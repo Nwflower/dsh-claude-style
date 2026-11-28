@@ -133,6 +133,14 @@ export function createReasoningStream() {
 
   /** Each tick remeasures growth and catches up by whole steps without passing the newest line. */
   function tick(row: Element, state: WindowState) {
+    if (windows.get(row) !== state) return
+    const active = row.getAttribute(ROW_PHASE_ATTRIBUTE) === RUNNING_STATE && row.hasAttribute(EXPANDED_ATTRIBUTE)
+    // Phase left running before the fold's frame ran: hand off to readRows's
+    // leaving grace so the automatic fold still starts from the capped height.
+    if (state.running && !active) {
+      queue(row)
+      return
+    }
     writeStep(row, state, readStep(row, state))
   }
 
