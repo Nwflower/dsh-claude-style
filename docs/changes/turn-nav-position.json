@@ -1,8 +1,0 @@
-{
-  "at": "2026-11-28",
-  "group": "new",
-  "order": 0,
-  "external": true,
-  "zh": "对话设置新增「消息导航位置」选项，支持在左上角、左侧居中与右侧居中之间切换",
-  "en": "Add Message navigator position in Chat settings to choose between top left, left center and right center"
-}

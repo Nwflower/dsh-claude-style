@@ -2,6 +2,46 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.22.5] - 2026-11-28
+
+[中文](#cn-0.22.5) | [English](#en-0.22.5)
+
+<h3 id="cn-0.22.5">新增功能</h3>
+
+- 思考内容显示新增「保持折叠」选项，在保留聊天区滚动与折叠动画的同时不自动展开思考块，避免配合思考翻译插件时触发全量翻译消耗
+- 对话设置新增「消息导航位置」选项，支持在左上角、左侧居中与右侧居中之间切换
+
+### 体验优化
+
+- 适配宿主最新版本中的 React 19 运行时、列表插槽项包装层、折叠程序工具调用与侧边对话过滤，并同步外观卡片选中色与进行中消息操作的可见状态
+
+### 问题修复
+
+- 修复与 dsh-voice-prompt-enhancer 同时启用时“优化”按钮与模型选择器重叠的问题，并保留它与后续语音按钮的紧凑间距
+- 修复开启「悬停展开侧栏」后，指针移到对话区左上方的消息导航栏时侧栏先行展开、遮住导航栏而无法选择轮次
+
+### 其他变更
+
+- 延后加载的功能改由宿主的客户端模块系统按插件当前修订号提供，会话面板的统计与 Token 用量两节直接读取宿主的会话投影，面板路由不再汇总这两项
+
+<h3 id="en-0.22.5">New Features</h3>
+
+- Add a Keep collapsed option to Reasoning display so thinking rows stay collapsed while chat animations stay on, preventing automatic full thinking translation when paired with cot-translation
+- Add Message navigator position in Chat settings to choose between top left, left center and right center
+
+### Improvements
+
+- Adapted to the latest host runtime with React 19 peer support, list-slot item wrappers, collapsed program call previews, side-conversation filtering, appearance card selection tokens and ongoing message-action visibility
+
+### Bug Fixes
+
+- Keep dsh-voice-prompt-enhancer's enhance button clear of the model selector while preserving its tightening beside a following voice control
+- Keep the hover-to-peek sidebar from opening over the message navigator rail at the conversation's top left, so its turns can be picked while the peek is on
+
+### Chores
+
+- Deferred features now load through the host's client module system at the plugin's current revision, and the session panel's statistics and token usage sections read the host's session projections directly instead of the panel route's summary
+
 ## [0.22.4] - 2026-11-26
 
 [中文](#cn-0.22.4) | [English](#en-0.22.4)
