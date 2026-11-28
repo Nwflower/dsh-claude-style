@@ -1,4 +1,4 @@
-import { REWIND_PEER_PACKAGE } from './session-rewind'
+import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
 
 /**
  * Host-owned DOM contract (D3); hashed class names and localized text are excluded.
