@@ -251,7 +251,7 @@ export function createReasoningStream() {
     queued = false
     const rows = [...pending]
     pending.clear()
-    /** Rows read here whose phase has just left running: each is read once more, so a window no fold took comes off. */
+    /** Rows read here whose window is held past active streaming (leaving or folding): keep watching until the fold finishes and takes the window off. */
     const graced: Element[] = []
     for (const row of rows) {
       if (!row.isConnected) continue
@@ -261,13 +261,12 @@ export function createReasoningStream() {
       // A fold owns the body's height until its door settles: keep the cap through
       // that interval. Every read in a frame also runs before any write, and the
       // fold marks itself busy in that write phase, so the read that sees the phase
-      // leave running keeps the cap as well: the fold starting in this frame starts
-      // from the capped height, and the read after it either finds the fold busy or
-      // takes the window off.
-      const leaving = held !== undefined && held.running && !active
-      if (leaving) graced.push(row)
+      // leave running keeps the cap as well; subsequent frames keep watching while
+      // the fold is busy and take the window off on the first frame after it ends.
+      const holding = held !== undefined && !active && (held.running || isChatFoldBusy())
+      if (holding) graced.push(row)
       if (held !== undefined) held.running = active
-      const live = active || leaving || (held !== undefined && isChatFoldBusy())
+      const live = active || holding
       const text = live && !motionReduced()
         && readPrefs().reasoningDisplay === REASONING_DISPLAY_STEPPED ? textOf(row) : null
       const viewport = text === null ? null : windowOf(row, text)
