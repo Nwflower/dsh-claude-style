@@ -6,7 +6,7 @@
  * figures are the host's own projections, which the page reads without this route.
  */
 
-import type { HostContextPressureProjection } from './services'
+import type { HostContextPressureProjection } from '@dsh-claude-style/contracts/services'
 
 /** The context window's occupancy and its composition. */
 export interface PanelContext {

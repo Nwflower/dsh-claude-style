@@ -13,7 +13,7 @@
  * closes that run and opens the next. The strings of one block go in together, so
  * a word crossing a string boundary is priced once.
  */
-import { imageTokens } from './image-tokens'
+import { imageTokens } from '@dsh-claude-style/contracts/image-tokens'
 
 /** A Latin word's price by length; the tenth entry stands for ten letters and up. */
 const WORD = [0, 0.496, 0.496, 0.62, 0.62, 0.62, 0.636, 0.636, 0.776, 0.776, 1.593]

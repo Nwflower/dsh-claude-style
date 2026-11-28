@@ -11,7 +11,7 @@
  * table imports this module.
  */
 
-import { appearancePair, findRecordById, HEX_COLOR_RE, normalizeRecords, parseRecordObject, RECORD_ID_RE } from './records'
+import { appearancePair, findRecordById, HEX_COLOR_RE, normalizeRecords, parseRecordObject, RECORD_ID_RE } from '@dsh-claude-style/contracts/records'
 
 /** The most records kept: the reader's schemes and the presets' override records together. */
 export const PALETTE_SCHEME_LIMIT = 16

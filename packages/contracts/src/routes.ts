@@ -1,5 +1,5 @@
 /** Private route names registered by the host and addressed by the browser (D73). */
-import { PACKAGE_NAME } from './package'
+import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 
 /** The origin root the host registers this plugin's routes under. */
 export const ROUTE_ROOT = `/${PACKAGE_NAME}`

@@ -1,4 +1,4 @@
-import type { HomeSessionScope } from './prefs'
+import type { HomeSessionScope } from '@dsh-claude-style/contracts/prefs'
 
 /**
  * Shared usage payload (D73). The narrower `sessions.list` roll-up omits fields

@@ -2,9 +2,9 @@
  * UI-owned appearance overlay contract shared by host storage, preference
  * clamping, and browser overlay transport (D73).
  */
-import { BRANDING_PRESET_ID_MAX, normalizeBrandingPresets } from './branding-presets'
-import { PALETTE_SCHEME_ID_MAX, normalizePaletteSchemes } from './palette-schemes'
-import { isPlainObject } from './records'
+import { BRANDING_PRESET_ID_MAX, normalizeBrandingPresets } from '@dsh-claude-style/contracts/branding-presets'
+import { PALETTE_SCHEME_ID_MAX, normalizePaletteSchemes } from '@dsh-claude-style/contracts/palette-schemes'
+import { isPlainObject } from '@dsh-claude-style/contracts/records'
 
 export interface AppearanceOverlay {
   paletteSchemeOverrides: string[]

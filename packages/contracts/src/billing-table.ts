@@ -2,8 +2,8 @@
  * Custom rates overlay the table by model; blank buckets inherit its rates.
  * Stored as `model|input|cacheRead|output` text to preserve entered digits, and shared by both halves (D73).
  */
-import { bareModelId } from './prices'
-import type { PriceTier } from './prices'
+import { bareModelId } from '@dsh-claude-style/contracts/prices'
+import type { PriceTier } from '@dsh-claude-style/contracts/prices'
 
 /** Parsed custom price row. */
 export interface BillingRow {

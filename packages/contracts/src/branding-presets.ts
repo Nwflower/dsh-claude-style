@@ -1,5 +1,5 @@
-import type { BrandImageKind } from './brand'
-import { appearancePair, findRecordById, normalizeRecords, parseRecordObject, RECORD_ID_RE } from './records'
+import type { BrandImageKind } from '@dsh-claude-style/contracts/brand'
+import { appearancePair, findRecordById, normalizeRecords, parseRecordObject, RECORD_ID_RE } from '@dsh-claude-style/contracts/records'
 
 /** Named logo images kept independently of the selected colour scheme. */
 export const BRANDING_PRESET_LIMIT = 16

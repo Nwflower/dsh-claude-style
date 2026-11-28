@@ -2,8 +2,8 @@
  * Build/test registry for dom.ts literals and their live-host probes (D3, D92).
  * Every literal needs an entry and every id a manifest owner (D76).
  */
-import * as dom from './dom'
-import { REWIND_PEER_PACKAGE } from './session-rewind'
+import * as dom from '@dsh-claude-style/contracts/dom'
+import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
 
 /** Live page state required by a probe; `any` has no state requirement (D92). */
 type HostDomProbeState = 'any' | 'hero' | 'sending' | 'streaming' | 'conversation' | 'menu' | 'dark'

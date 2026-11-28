@@ -2,13 +2,13 @@
  * Shared preference declarations (D73): values, defaults, limits and legacy shapes.
  * Browser types and host Config derive from this table; settings rows follow it too (D76).
  */
-import { STRUCTURED_RECORD_LIST_KEYS } from './appearance-overlays'
-import { PACKAGE_NAME } from './package'
-import { HEX_COLOR_RE, mergeRecordOverlay } from './records'
-import { OFFICIAL_MODEL_GROUP } from './services'
-import { PALETTE_SCHEME_CUSTOM, PALETTE_SCHEME_ENTRY_MAX, PALETTE_SCHEME_FOLLOW, PALETTE_SCHEME_ID_MAX, PALETTE_SCHEME_LIMIT, carryClassicInlineCode, carryCustomPalette, findPaletteScheme, normalizePaletteSchemes, parsePaletteScheme } from './palette-schemes'
-import { CURRENCIES, CURRENCY_CNY } from './prices'
-import { BRAND_INK_ORIGINAL, BRAND_INKS, BRANDING_PRESET_ENTRY_MAX, BRANDING_PRESET_ID_MAX, BRANDING_PRESET_LIMIT, brandingVendorOf, findBrandingPreset, normalizeBrandingPresets, parseBrandingPreset } from './branding-presets'
+import { STRUCTURED_RECORD_LIST_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
+import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
+import { HEX_COLOR_RE, mergeRecordOverlay } from '@dsh-claude-style/contracts/records'
+import { OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
+import { PALETTE_SCHEME_CUSTOM, PALETTE_SCHEME_ENTRY_MAX, PALETTE_SCHEME_FOLLOW, PALETTE_SCHEME_ID_MAX, PALETTE_SCHEME_LIMIT, carryClassicInlineCode, carryCustomPalette, findPaletteScheme, normalizePaletteSchemes, parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
+import { CURRENCIES, CURRENCY_CNY } from '@dsh-claude-style/contracts/prices'
+import { BRAND_INK_ORIGINAL, BRAND_INKS, BRANDING_PRESET_ENTRY_MAX, BRANDING_PRESET_ID_MAX, BRANDING_PRESET_LIMIT, brandingVendorOf, findBrandingPreset, normalizeBrandingPresets, parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import {
   CONTEXT_RAMP_CLASSIC,
   CONTEXT_RAMP_ENTRY_MAX,
@@ -17,15 +17,15 @@ import {
   CONTEXT_RAMP_MODE_CUSTOM,
   CONTEXT_RAMP_MODE_DEFAULT,
   normalizeContextRamp,
-} from './context-ramp'
+} from '@dsh-claude-style/contracts/context-ramp'
 export {
   CONTEXT_RAMP_MODES,
   CONTEXT_RAMP_MODE_CLASSIC,
   CONTEXT_RAMP_MODE_CUSTOM,
   CONTEXT_RAMP_MODE_DEFAULT,
-} from './context-ramp'
-import { SOUND_LEVELS, SOUND_LEVEL_OFF } from './sound'
-import { clampFontStack, FONT_NAME_MAX, FONT_STACK_MAX } from './typeface'
+} from '@dsh-claude-style/contracts/context-ramp'
+import { SOUND_LEVELS, SOUND_LEVEL_OFF } from '@dsh-claude-style/contracts/sound'
+import { clampFontStack, FONT_NAME_MAX, FONT_STACK_MAX } from '@dsh-claude-style/contracts/typeface'
 
 /* ---------- the value vocabulary ---------- */
 
@@ -65,7 +65,7 @@ export const INLINE_CODE_COLOR_PALETTE = 'palette'
 export const INLINE_CODE_COLOR_CLASSIC = 'classic'
 export const INLINE_CODE_COLORS = [INLINE_CODE_COLOR_PALETTE, INLINE_CODE_COLOR_CLASSIC] as const
 
-export { BRAND_INK_ACCENT, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_INKS } from './branding-presets'
+export { BRAND_INK_ACCENT, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_INKS } from '@dsh-claude-style/contracts/branding-presets'
 /** Longest accepted brand name. */
 export const BRAND_NAME_MAX = 40
 
