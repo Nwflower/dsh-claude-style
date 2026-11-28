@@ -196,12 +196,16 @@ function fileMergeScenario({ check }) {
       // control's own shell keeps the group header out of sight until it opens:
       // the turn's control first, then the group's header, then any folded
       // program call (`run_code`), puts the rows up.
-      const turn = page.locator('button[data-turn-process]')
-      if (await turn.isEnabled()) await turn.click()
-      await page.waitForTimeout(400)
+      const turn = page.locator('button[data-turn-process]').first()
       const header = page.locator('button[data-process-activity]').first()
-      if (await header.count() > 0) await header.click()
-      await page.waitForTimeout(500)
+      if (await turn.count() > 0 && await turn.isEnabled() && !(await header.isVisible())) {
+        await turn.click()
+        await page.waitForTimeout(400)
+      }
+      if (await header.count() > 0 && await header.getAttribute('aria-expanded') === 'false') {
+        await header.click()
+        await page.waitForTimeout(500)
+      }
       const program = page.locator(COLLAPSED_PROGRAM_TOGGLE).first()
       if (await program.count() > 0) {
         await program.click()
