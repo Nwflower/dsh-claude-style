@@ -1,6 +1,6 @@
 import {
   CONVERSATION_CONTENT_SELECTOR, CONVERSATION_HEADER_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR,
-  MENU_TRIGGER_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, RIGHTBAR_HANDLE_SELECTOR,
+  MENU_TRIGGER_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, RIGHTBAR_HANDLE_SELECTOR, SESSION_PANEL_SELECTOR,
 } from '@dsh-claude-style/contracts/dom'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { createStamp, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
@@ -49,13 +49,14 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const slot = frame?.querySelector(`:scope > ${CONVERSATION_HEADER_SLOT_SELECTOR}`)
     const header = slot?.querySelector<HTMLElement>(CONVERSATION_HEADER_SELECTOR) ?? null
     if (frame === null || header === null) return null
-    const content = frame.querySelector<HTMLElement>(`:scope > ${CONVERSATION_CONTENT_SELECTOR}`)
+    const content = frame.querySelector<HTMLElement>(CONVERSATION_CONTENT_SELECTOR)
+    const sessionPanel = frame.querySelector<HTMLElement>(SESSION_PANEL_SELECTOR)
     const { utilities } = conversationHeaderTools(header)
     const menu = conversationHeaderMore(utilities)
     const title = menu === null ? null : conversationHeaderTitle(header)
     const utilityPaint = utilityPaintTargets(utilities, menu)
     return {
-      header, content, menu, title, utilityPaint,
+      header, content, sessionPanel, menu, title, utilityPaint,
       rightbar: rightbar(),
       rightbarHandle: rightbarHandle(),
     }
@@ -72,6 +73,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function keepsToolbar(target: EventTarget | null) {
     if (!(target instanceof Node) || reading === null) return false
     return reading.header.contains(target) || reading.content?.contains(target) === true
+      || reading.sessionPanel?.contains(target) === true
       || reading.rightbar?.contains(target) === true || reading.rightbarHandle?.contains(target) === true
   }
 
@@ -82,6 +84,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   function hovered() {
     return reading?.header.matches(':hover') === true || reading?.content?.matches(':hover') === true
+      || reading?.sessionPanel?.matches(':hover') === true
       || reading?.rightbar?.matches(':hover') === true || reading?.rightbarHandle?.matches(':hover') === true
   }
 
