@@ -6,6 +6,9 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { PROGRAM_CALL_SELECTOR } from '@dsh-claude-style/contracts/dom'
+
+const COLLAPSED_PROGRAM_TOGGLE = `${PROGRAM_CALL_SELECTOR}[aria-expanded="false"], ${PROGRAM_CALL_SELECTOR} [aria-expanded="false"]`
 
 /** What the four scripted edits replace: the file the scenario writes before the turn. */
 const APP = 'const first = 1\nconst second = 1\nconst third = 1\nconst fourth = 1\n'
@@ -169,13 +172,21 @@ function fileMergeScenario({ check }) {
       for (const name of ['notes.md', 'only.md']) fs.rmSync(path.join(workspace, name), { force: true })
       await startRecording(context.page, 'app.js')
     },
-    /** Hold the turn, then take the page's own record of the row that stands in it. */
+    /** Hold the turn, expanding a folded program call once it mounts so live merge samples reach the page. */
     async duringTurn(context) {
       const { page } = context
       const deadline = Date.now() + 60000
+      let expandedProgram = false
       while (Date.now() < deadline) {
+        if (!expandedProgram) {
+          const toggle = page.locator(COLLAPSED_PROGRAM_TOGGLE).first()
+          if (await toggle.count() > 0) {
+            await toggle.click()
+            expandedProgram = true
+          }
+        }
         if (await page.evaluate(() => document.querySelector('[data-chat-running]') === null)) break
-        await page.waitForTimeout(100)
+        await page.waitForTimeout(50)
       }
       context.notes.samples = await page.evaluate(() => window.__fileMergeSamples ?? [])
     },
@@ -183,13 +194,19 @@ function fileMergeScenario({ check }) {
       const { page } = context
       // A finished turn folds its process under the host's own control, and that
       // control's own shell keeps the group header out of sight until it opens:
-      // the turn's control first, then the group's header, puts the rows up.
+      // the turn's control first, then the group's header, then any folded
+      // program call (`run_code`), puts the rows up.
       const turn = page.locator('button[data-turn-process]')
       if (await turn.isEnabled()) await turn.click()
       await page.waitForTimeout(400)
       const header = page.locator('button[data-process-activity]').first()
       if (await header.count() > 0) await header.click()
       await page.waitForTimeout(500)
+      const program = page.locator(COLLAPSED_PROGRAM_TOGGLE).first()
+      if (await program.count() > 0) {
+        await program.click()
+        await page.waitForTimeout(400)
+      }
       context.notes.rows = await readRows(page)
       // Opening the row that stands has to read every change of the file: the
       // card caps its lines, so its own fold control is pressed first. The press
