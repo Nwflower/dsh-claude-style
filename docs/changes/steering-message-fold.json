@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-28",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复插话发送的长消息不再折叠的问题，插话消息无论在等待接管还是被本轮取用后都与普通读者消息一样封顶并带展开控件",
+  "en": "Fix long messages sent into a running turn not folding, giving a steering message the same cap and expand control as any other message from the reader, both while it waits and after the turn takes it in"
+}
