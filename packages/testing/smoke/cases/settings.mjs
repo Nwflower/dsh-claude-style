@@ -23,7 +23,7 @@ export default {
     const expected = {
       general: ['brand', 'username', 'pageZoom', 'interfaceFontSize', 'sodium', 'soundCues', 'systemNotifications', 'statsFooterTokenFormat', 'billingCurrency', 'billingTable'],
       appearance: ['sidebarBrand', 'brandLockup', 'typeface', 'homeLayout', 'homeSessionScope', 'homeRipple', 'mascot', 'mascotScope', 'palette', 'paletteCards', 'backgroundOpacity'],
-      conversation: ['viewTabs', 'hideToolbarOutsideConversation', 'headerBand', 'processRows', 'questionCard', 'answerAnchor', 'messageActions'],
+      conversation: ['viewTabs', 'hideToolbarOutsideConversation', 'headerBand', 'processRows', 'questionCard', 'answerAnchor', 'turnNavPosition', 'messageActions'],
       composer: ['composerScope', 'composerBottomGap', 'permissionsControl', 'modelPicker', 'effortSlider', 'effortAccent', 'modelDescriptions', 'quickProviders', 'peakrate', 'contextDisplay', 'statsPosition'],
       sidebar: ['collapseFooter', 'banLocale', 'sidebarSearch', 'searchStyle', 'workspaceView', 'sidebarPeek', 'sidebarLayout', 'sessionPanel'],
       motion: ['motion', 'chatAnimations', 'chatWait', 'statusDetail', 'statusMotion', 'chatReveal', 'chatSend', 'messageEnter', 'caretMotion', 'ongoingIndicator', 'reasoningDisplay', 'autoPopover'],
@@ -34,7 +34,7 @@ export default {
     ]
     const conversationGroups = [
       { label: 'Header and views', rows: ['viewTabs', 'hideToolbarOutsideConversation', 'headerBand'] },
-      { label: 'Transcript and rewind', rows: ['processRows', 'questionCard', 'answerAnchor', 'messageActions'] },
+      { label: 'Transcript and rewind', rows: ['processRows', 'questionCard', 'answerAnchor', 'turnNavPosition', 'messageActions'] },
     ]
     const composerGroups = [
       { label: 'Input and models', rows: ['composerScope', 'composerBottomGap', 'permissionsControl', 'modelPicker', 'effortSlider', 'effortAccent', 'modelDescriptions', 'quickProviders', 'peakrate'] },

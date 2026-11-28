@@ -1,0 +1,246 @@
+/**
+ * The conversation navigator's position preference: top left (default), left
+ * center, and right center move the rail, flip the card and dashes cleanly on
+ * the right edge, and keep pointer steering aligned with the rail's side.
+ *
+ * @capability turn-nav
+ * @features turn-nav
+ * @risk Switching the message navigator position misaligns the rail, leaves stale card edges when flipping left and right, or freezes pointer steering on the wrong side.
+ */
+import { CONVERSATION_PARTS } from '@dsh-claude-style/engine/parts-table'
+import { host, spec } from '../../fixtures/behaviour.mjs'
+import { partClass } from '../../fixtures/parts.mjs'
+
+const PHASE_ATTR = host('shell.phase')
+const SESSION_ATTR = host('conversation.session-attribute')
+const CONVERSATION_SCROLL_ATTR = host.attribute('chat.scroller')
+const CHAT_FLOW_ATTR = host.attribute('chat.flow')
+const TURN_ATTR = host('chat.turn-attribute')
+const RAIL_FRAME_CLASS = partClass(CONVERSATION_PARTS, 'rail-frame')
+const RAIL_SCROLLER_CLASS = partClass(CONVERSATION_PARTS, 'rail-scroller')
+
+async function mountConversation(t, { sessionId, count, current }) {
+  const railSelector = t.surface('turn-nav.rail')
+  await t.page.evaluate(({
+    sessionId, count, current, phaseAttr, sessionAttr, scrollAttr, flowAttr, turnAttr, frameClass, scrollerClass,
+  }) => {
+    document.querySelector('[data-test-turn-nav]')?.remove()
+    const phase = document.createElement('div')
+    phase.setAttribute('data-test-turn-nav', '')
+    phase.setAttribute(phaseAttr, 'active')
+    phase.style.cssText = '--dsh-conversation-viewport-height: 600px; --dsh-composer-height: 120px;'
+
+    const session = document.createElement('div')
+    session.setAttribute(sessionAttr, sessionId)
+    const scroller = document.createElement('div')
+    scroller.setAttribute(scrollAttr, '')
+    scroller.style.cssText = 'height:600px;overflow:auto'
+
+    const slot = document.createElement('div')
+    slot.setAttribute('data-test-slot', '')
+    slot.style.cssText = 'position:relative;height:600px;width:100%'
+
+    const nav = document.createElement('nav')
+    nav.className = frameClass
+    nav.style.cssText = 'position:fixed;right:12px;top:100px;width:28px'
+    const railScroller = document.createElement('div')
+    railScroller.className = scrollerClass
+    railScroller.style.cssText = 'position:relative;overflow:auto;max-height:200px'
+    const marksWrap = document.createElement('div')
+    marksWrap.style.cssText = `position:relative;height:${count * 10 + 2}px`
+    for (let index = 0; index < count; index += 1) {
+      const mark = document.createElement('button')
+      mark.type = 'button'
+      mark.dataset.index = String(index)
+      if (index === current) mark.setAttribute('aria-current', 'true')
+      mark.style.cssText = `position:absolute;left:0;right:0;height:10px;top:${1 + index * 10}px`
+      marksWrap.appendChild(mark)
+    }
+    railScroller.appendChild(marksWrap)
+    nav.appendChild(railScroller)
+    slot.appendChild(nav)
+
+    const flow = document.createElement('div')
+    flow.setAttribute(flowAttr, '')
+    flow.style.cssText = 'display:flex;flex-direction:column'
+    for (const [turn, label] of [[count - 1, 'penultimate question'], [count, 'last question']]) {
+      const row = document.createElement('div')
+      row.setAttribute(turnAttr, String(turn))
+      row.textContent = label
+      flow.appendChild(row)
+    }
+
+    scroller.append(slot, flow)
+    session.appendChild(scroller)
+    phase.appendChild(session)
+    document.body.appendChild(phase)
+  }, {
+    sessionId,
+    count,
+    current,
+    phaseAttr: PHASE_ATTR,
+    sessionAttr: SESSION_ATTR,
+    scrollAttr: CONVERSATION_SCROLL_ATTR,
+    flowAttr: CHAT_FLOW_ATTR,
+    turnAttr: TURN_ATTR,
+    frameClass: RAIL_FRAME_CLASS,
+    scrollerClass: RAIL_SCROLLER_CLASS,
+  })
+  await t.page.waitForSelector(railSelector, { timeout: 5000 })
+  await t.settle()
+}
+
+async function readGeometry(t) {
+  return t.page.evaluate(({
+    railSelector, markSelector, cardSelector, rowSelector, dashSelector, textSelector, currentAttr, openAttr,
+  }) => {
+    const slot = document.querySelector('[data-test-slot]')
+    const rail = document.querySelector(railSelector)
+    const mark = rail?.querySelector(`${markSelector}[${currentAttr}]`) ?? null
+    const card = document.querySelector(cardSelector)
+    const row = card?.querySelector(`${rowSelector}[${currentAttr}]`) ?? null
+    const dash = row?.querySelector(dashSelector) ?? null
+    const text = row?.querySelector(textSelector) ?? null
+    if (slot === null || rail === null) return null
+    const slotBox = slot.getBoundingClientRect()
+    const railBox = rail.getBoundingClientRect()
+    const markBox = mark?.getBoundingClientRect() ?? null
+    const cardBox = card?.getBoundingClientRect() ?? null
+    const rowBox = row?.getBoundingClientRect() ?? null
+    const dashBox = dash?.getBoundingClientRect() ?? null
+    const textBox = text?.getBoundingClientRect() ?? null
+    return {
+      leftOffset: Math.round(railBox.left - slotBox.left),
+      rightOffset: Math.round(slotBox.right - railBox.right),
+      topOffset: Math.round(railBox.top - slotBox.top),
+      centerOffset: Math.round((railBox.top + railBox.bottom) / 2 - slotBox.top),
+      cardOpen: card?.getAttribute(openAttr) ?? null,
+      cardLeftInline: card instanceof HTMLElement ? card.style.left : null,
+      cardRightInline: card instanceof HTMLElement ? card.style.right : null,
+      rowGap: rowBox === null || markBox === null ? null : Math.round(rowBox.top - markBox.top),
+      leftDashGap: dashBox === null ? null : Math.round(dashBox.left - railBox.left),
+      rightDashGap: dashBox === null ? null : Math.round(dashBox.right - railBox.right),
+      dashBeforeText: dashBox !== null && textBox !== null ? dashBox.right <= textBox.left : null,
+      textBeforeDash: dashBox !== null && textBox !== null ? textBox.right <= dashBox.left : null,
+      cardRightOfRail: cardBox !== null ? cardBox.right > railBox.right : null,
+      cardLeftOfRail: cardBox !== null ? cardBox.left < railBox.left : null,
+    }
+  }, {
+    railSelector: t.surface('turn-nav.rail'),
+    markSelector: t.surface('turn-nav.rail-mark'),
+    cardSelector: t.surface('turn-nav.card'),
+    rowSelector: t.surface('turn-nav.row'),
+    dashSelector: t.surface('turn-nav.dash'),
+    textSelector: t.surface('turn-nav.text'),
+    currentAttr: t.surface.attribute('turn-nav.current'),
+    openAttr: t.surface.attribute('popover.open'),
+  })
+}
+
+async function openCard(t) {
+  await t.page.evaluate((railSelector) => {
+    document.querySelector(railSelector)?.dispatchEvent(new PointerEvent('pointerenter'))
+  }, t.surface('turn-nav.rail'))
+  await t.settle()
+}
+
+export default spec({ page: 'turn-nav' }, ({ test }) => {
+  test('all three positions place the rail, align dashes and flip the card cleanly while switching live', async (t) => {
+    const positionAttr = t.surface.attribute('turn-nav.position')
+    // Band = 600px viewport - 120px composer = 480px; vertical centre = 240px.
+    const expectedCenter = 240
+
+    await mountConversation(t, { sessionId: 'smoke-nav', count: 5, current: 4 })
+    t.expectThat.equal(await t.read.attribute('body', positionAttr), 'left-top', 'default position is top left')
+
+    await openCard(t)
+    const leftTop = await readGeometry(t)
+    t.expectThat.equal(leftTop.leftOffset, 12, 'top-left rail stands 12px from the left edge')
+    t.expectThat.equal(leftTop.topOffset, 16, 'top-left rail stands 16px from the top edge')
+    t.expectThat.equal(leftTop.cardOpen, 'true', 'top-left card opens')
+    t.expectThat.equal(leftTop.rowGap, 0, 'top-left current row aligns with its mark')
+    t.expectThat.equal(leftTop.leftDashGap, 0, 'top-left dash aligns with the rail left edge')
+    t.expectThat.equal(leftTop.dashBeforeText, true, 'top-left row places dash before text')
+    t.expectThat.equal(leftTop.cardRightOfRail, true, 'top-left card extends to the right')
+    t.expectThat.equal(leftTop.cardRightInline, '', 'top-left card carries no inline right offset')
+
+    // Switch live while the card is open: left-center keeps the left edge and centres vertically.
+    await t.prefs({ turnNavPosition: 'left-center' })
+    await t.settle()
+    t.expectThat.equal(await t.read.attribute('body', positionAttr), 'left-center', 'body mirrors left-center')
+    const leftCenter = await readGeometry(t)
+    t.expectThat.equal(leftCenter.leftOffset, 12, 'left-center rail stays 12px from the left edge')
+    t.expectThat.equal(Math.abs(leftCenter.centerOffset - expectedCenter) <= 1, true, 'left-center rail is vertically centred in the band above the composer')
+    t.expectThat.equal(leftCenter.rowGap, 0, 'left-center card follows the rail live without vertical drift')
+    t.expectThat.equal(leftCenter.leftDashGap, 0, 'left-center dash stays aligned with the rail left edge')
+    t.expectThat.equal(leftCenter.dashBeforeText, true, 'left-center row keeps dash before text')
+    t.expectThat.equal(leftCenter.cardRightInline, '', 'left-center card carries no inline right offset')
+
+    // Switch live to right-center: moves to right edge, flips dashes right and clears inline left.
+    await t.prefs({ turnNavPosition: 'right-center' })
+    await t.settle()
+    t.expectThat.equal(await t.read.attribute('body', positionAttr), 'right-center', 'body mirrors right-center')
+    const rightCenter = await readGeometry(t)
+    t.expectThat.equal(rightCenter.rightOffset, 12, 'right-center rail stands 12px from the right edge')
+    t.expectThat.equal(Math.abs(rightCenter.centerOffset - expectedCenter) <= 1, true, 'right-center rail is vertically centred in the band above the composer')
+    t.expectThat.equal(rightCenter.rowGap, 0, 'right-center current row aligns with its mark')
+    t.expectThat.equal(rightCenter.rightDashGap, 0, 'right-center dash aligns with the rail right edge')
+    t.expectThat.equal(rightCenter.textBeforeDash, true, 'right-center row places text before dash')
+    t.expectThat.equal(rightCenter.cardLeftOfRail, true, 'right-center card extends to the left')
+    t.expectThat.equal(rightCenter.cardLeftInline, '', 'right-center card clears stale inline left offset')
+
+    // Switch back to left-top: clears inline right and restores left alignment.
+    await t.prefs({ turnNavPosition: 'left-top' })
+    await t.settle()
+    const restored = await readGeometry(t)
+    t.expectThat.equal(restored.leftOffset, 12, 'restored top-left rail returns to left edge')
+    t.expectThat.equal(restored.topOffset, 16, 'restored top-left rail returns to top edge')
+    t.expectThat.equal(restored.rowGap, 0, 'restored top-left card realigns vertically')
+    t.expectThat.equal(restored.leftDashGap, 0, 'restored top-left dash realigns horizontally')
+    t.expectThat.equal(restored.cardRightInline, '', 'restored top-left card clears stale inline right offset')
+  })
+
+  test('pointer steering freezes over the text side on both left-center and right-center', async (t) => {
+    await mountConversation(t, { sessionId: 'smoke-nav-long', count: 20, current: 9 })
+
+    const steer = async (side) => {
+      await t.prefs({ turnNavPosition: side })
+      await t.settle()
+      await openCard(t)
+      return t.page.evaluate(async ({ railSelector, cardSelector, listSelector, onRight }) => {
+        const rail = document.querySelector(railSelector)
+        const card = document.querySelector(cardSelector)
+        const list = document.querySelector(listSelector)
+        const box = rail.getBoundingClientRect()
+        const span = box.height - 16
+        const lineX = onRight ? box.right - 4 : box.left + 4
+        const textX = onRight ? box.left - 120 : box.right + 120
+        const move = async (x, y) => {
+          card.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, bubbles: true }))
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          return list.scrollTop
+        }
+        const atTop = await move(lineX, box.top)
+        const quarter = await move(lineX, box.top + 8 + span * 0.25)
+        const frozen = await move(textX, box.bottom)
+        const atBottom = await move(lineX, box.bottom)
+        return { atTop, quarter, frozen, atBottom, most: list.scrollHeight - list.clientHeight }
+      }, {
+        railSelector: t.surface('turn-nav.rail'),
+        cardSelector: t.surface('turn-nav.card'),
+        listSelector: t.surface('turn-nav.list'),
+        onRight: side === 'right-center',
+      })
+    }
+
+    const left = await steer('left-center')
+    t.expectThat.equal(left.atTop, 0, 'left-center steers to top over rail lines')
+    t.expectThat.equal(left.frozen, left.quarter, 'left-center holds list still over text to the right')
+    t.expectThat.equal(left.atBottom, left.most, 'left-center steers to bottom over rail lines')
+
+    const right = await steer('right-center')
+    t.expectThat.equal(right.atTop, 0, 'right-center steers to top over rail lines')
+    t.expectThat.equal(right.frozen, right.quarter, 'right-center holds list still over text to the left')
+    t.expectThat.equal(right.atBottom, right.most, 'right-center steers to bottom over rail lines')
+  })
+})

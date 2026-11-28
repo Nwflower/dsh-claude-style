@@ -149,6 +149,12 @@ export const ONGOING_SIDE_LEFT = 'left'
 export const ONGOING_SIDE_RIGHT = 'right'
 export const ONGOING_SIDES = [ONGOING_SIDE_LEFT, ONGOING_SIDE_RIGHT] as const
 
+/** Where the conversation navigator's rail stands: top left (default), vertically centred on the left edge, or vertically centred on the right edge. */
+export const TURN_NAV_POSITION_LEFT_TOP = 'left-top'
+export const TURN_NAV_POSITION_LEFT_CENTER = 'left-center'
+export const TURN_NAV_POSITION_RIGHT_CENTER = 'right-center'
+export const TURN_NAV_POSITIONS = [TURN_NAV_POSITION_LEFT_TOP, TURN_NAV_POSITION_LEFT_CENTER, TURN_NAV_POSITION_RIGHT_CENTER] as const
+
 /** The chat area's animation switch: on plays the ported set (features/chat-*), off leaves the area to the host. */
 export const CHAT_ANIMATIONS_OFF = 'off'
 
@@ -440,6 +446,8 @@ export const PREFS = {
   reasoningDisplay: { type: 'choice', values: REASONING_DISPLAYS, default: REASONING_DISPLAY_STEPPED },
   /** Moves the reading position when an answer starts; default off because this is unsolicited movement. */
   answerAnchor: { type: 'boolean', default: false },
+  /** Where the conversation navigator's rail stands along the conversation edges. */
+  turnNavPosition: { type: 'choice', values: TURN_NAV_POSITIONS, default: TURN_NAV_POSITION_LEFT_TOP },
   caretMotion: { type: 'choice', values: CARET_MOTIONS, default: CARET_MOTION_TYPING },
   messageEnter: { type: 'choice', values: MESSAGE_ENTER_MODES, default: MESSAGE_ENTER_FLIGHT },
   processRows: { type: 'choice', values: PROCESS_ROWS_LAYOUTS, default: PROCESS_ROWS_FLAT },

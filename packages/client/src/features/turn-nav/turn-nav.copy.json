@@ -1,0 +1,6 @@
+{
+  "turnNavPositionTitle": { "zh": "消息导航位置", "en": "Message navigator position" },
+  "turnNavPositionLeftTop": { "zh": "左上角", "en": "Top left" },
+  "turnNavPositionLeftCenter": { "zh": "左侧居中", "en": "Left center" },
+  "turnNavPositionRightCenter": { "zh": "右侧居中", "en": "Right center" }
+}

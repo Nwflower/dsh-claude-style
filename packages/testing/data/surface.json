@@ -202,6 +202,15 @@
     { "id": "typeface.reset", "selector": ".dsh-claude-typeface-card-reset", "feature": "settings", "sees": "the icon-only refresh button resetting a customized typography role back to its preset default" },
     { "id": "skin.font-prose", "selector": "body", "property": "--dsh-claude-font-prose", "feature": "core", "sees": "the prose font-family custom property projected onto body when the user customizes prose fonts" },
     { "id": "skin.font-serif", "selector": "body", "property": "--dsh-claude-font-serif", "feature": "core", "sees": "the display serif font-family custom property projected alongside prose custom fonts" },
-    { "id": "skin.font-code", "selector": "body", "property": "--dsh-claude-font-code", "feature": "core", "sees": "the code font-family custom property projected onto body when the user customizes code fonts" }
+    { "id": "skin.font-code", "selector": "body", "property": "--dsh-claude-font-code", "feature": "core", "sees": "the code font-family custom property projected onto body when the user customizes code fonts" },
+    { "id": "turn-nav.position", "attribute": "data-dsh-claude-turn-nav-position", "feature": "turn-nav", "sees": "where the conversation navigator's rail stands: top left, left center, or right center" },
+    { "id": "turn-nav.rail", "selector": ".dsh-claude-turn-rail", "feature": "turn-nav", "sees": "the skin's turn rail along the chosen conversation edge" },
+    { "id": "turn-nav.rail-mark", "selector": ".dsh-claude-turn-rail-mark", "feature": "turn-nav", "sees": "one turn mark on the skin's turn rail" },
+    { "id": "turn-nav.card", "selector": ".dsh-claude-turn-nav", "feature": "turn-nav", "sees": "the floating turn list opened over the turn rail" },
+    { "id": "turn-nav.list", "selector": ".dsh-claude-turn-nav-list", "feature": "turn-nav", "sees": "the scrolling list of turns inside the turn navigator card" },
+    { "id": "turn-nav.row", "selector": ".dsh-claude-turn-nav-row", "feature": "turn-nav", "sees": "one turn row inside the turn navigator card" },
+    { "id": "turn-nav.dash", "selector": ".dsh-claude-turn-nav-dash", "feature": "turn-nav", "sees": "the dash mark inside a turn row, aligned over its rail mark" },
+    { "id": "turn-nav.text", "selector": ".dsh-claude-turn-nav-text", "feature": "turn-nav", "sees": "the turn prompt label beside the dash inside a turn row" },
+    { "id": "turn-nav.current", "attribute": "data-current", "feature": "turn-nav", "sees": "the active mark and row matching the current reading position" }
   ]
 }

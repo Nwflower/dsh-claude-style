@@ -12,8 +12,9 @@ body[data-dsh-claude-style] [data-conversation-scroll] nav[data-dsh-claude-turn-
   pointer-events: none;
 }
 
-/* The skin's rail stands 12px in from the slot's left edge, pinned near the
-   top of the conversation, at most the band less 64px — and at most ten turns. */
+/* The skin's rail stands 12px in from the chosen conversation edge, pinned near
+   the top by default or vertically centred in the band above the composer, at
+   most the band less 64px — and at most ten turns. */
 body[data-dsh-claude-style] .dsh-claude-turn-rail {
   --dsh-claude-turn-rail-band: calc(var(--dsh-conversation-viewport-height, var(--dsh-claude-page-height, 100dvh)) - var(--dsh-composer-height, 152px));
   position: absolute;
@@ -25,6 +26,16 @@ body[data-dsh-claude-style] .dsh-claude-turn-rail {
   overflow: hidden;
   pointer-events: auto;
   cursor: pointer;
+}
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="left-center"] .dsh-claude-turn-rail {
+  top: calc(var(--dsh-claude-turn-rail-band) / 2);
+  transform: translateY(-50%);
+}
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-rail {
+  top: calc(var(--dsh-claude-turn-rail-band) / 2);
+  left: auto;
+  right: 12px;
+  transform: translateY(-50%);
 }
 /* The host hides its rail in a narrow conversation; the slot is the container
    its rule asks, so the same rule hides this one. */
@@ -76,6 +87,14 @@ body[data-dsh-claude-style] .dsh-claude-turn-rail-mark::before {
   left: 0;
   top: 11px;
 }
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-rail-mark::before,
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-nav-dash {
+  transform-origin: 100% 50%;
+}
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-rail-mark::before {
+  left: auto;
+  right: 0;
+}
 body[data-dsh-claude-style] .dsh-claude-turn-rail-mark[data-unloaded]::before,
 body[data-dsh-claude-style] .dsh-claude-turn-nav-row[data-unloaded] .dsh-claude-turn-nav-dash {
   opacity: 0.6;
@@ -105,6 +124,10 @@ body[data-dsh-claude-style] .dsh-claude-turn-nav[data-open="true"] {
   max-width: calc(var(--dsh-claude-page-width, 100vw) - 16px);
   transform: none;
   transition: opacity var(--dsh-claude-timing-feedback);
+}
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-nav,
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-nav[data-open="true"] {
+  left: auto;
 }
 /* The rows scroll in step with the rail's track; the wheel never reaches the page. */
 body[data-dsh-claude-style] .dsh-claude-turn-nav-list {
@@ -137,6 +160,10 @@ body[data-dsh-claude-style] .dsh-claude-turn-nav-row {
   text-align: left;
   cursor: pointer;
   transition: background-color var(--dsh-claude-timing-feedback), color var(--dsh-claude-timing-feedback);
+}
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-nav-row {
+  flex-direction: row-reverse;
+  padding: 0 0 0 10px;
 }
 body[data-dsh-claude-style] .dsh-claude-turn-nav-row:hover {
   background: var(--dsh-claude-hover-bg, rgba(0, 0, 0, 0.08));

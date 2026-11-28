@@ -118,6 +118,8 @@ export const CONTEXT_DISPLAY_ATTR = 'data-dsh-claude-context-display'
 export const CONTEXT_NUMBERS_ATTR = 'data-dsh-claude-context-numbers'
 /** The room under the conversation's composer (features/composer/bottom-gap.css); the host's own writes no attribute. */
 export const COMPOSER_GAP_ATTR = 'data-dsh-claude-composer-gap'
+/** Where the conversation navigator's rail stands (features/turn-nav/turn-nav.css): `left-top`, `left-center` or `right-center`. */
+export const TURN_NAV_POSITION_ATTR = 'data-dsh-claude-turn-nav-position'
 /** The requirement the settings rows under the conversation's composer carry (D76): they restyle that composer, which the hero's own and the "all" scope do not stand for. */
 export const CONVERSATION_COMPOSER_REQUIRES = {
   pref: 'composerScope',
