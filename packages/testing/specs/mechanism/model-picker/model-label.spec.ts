@@ -1,0 +1,146 @@
+/**
+ * The host's inline model label in the rebuilt picker rows: a plugin that
+ * registers `conversation.input.model.label` draws the row's own words through
+ * the slot bridge, receiving the owner props the host passes (`provider`,
+ * `model`, `placement`, `selected`) beside the standard session kit, its
+ * `inject(sessionId)` face and its `t`. A picker with no contribution keeps the
+ * skin's own label, a hand-back repaints the rows, a row that left the page
+ * takes its portal with it, and the teardown hands the bridge back.
+ *
+ * @capability model-picker
+ * @features model
+ * @risk A third-party quota or status label registered for the host's model rows never reaches the skin's picker, renders with another row's model or session, keeps drawing after it was handed back, or leaves a portal on a row that left the page.
+ */
+import { React } from '../../fixtures/react'
+import {
+  cleanups,
+  createSlotHost,
+  createSource,
+  runCleanups,
+  settle,
+} from '../../fixtures/slot-host'
+import { afterEach, expect, test, vi } from 'vitest'
+import { MODEL_LABEL_SLOT_KEY, createModelLabel } from '@dsh-claude-style/client/mechanisms'
+import type { HostModelEntry, HostModelGroup, HostSlotRegistration } from '@dsh-claude-style/contracts/services'
+
+const group: HostModelGroup = { id: 'deepseek-official', name: 'DeepSeek', models: [] }
+const model: HostModelEntry = { id: 'deepseek-v4', name: 'DeepSeek V4' }
+const otherModel: HostModelEntry = { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' }
+
+afterEach(() => {
+  runCleanups()
+  document.body.innerHTML = ''
+})
+
+/** One row's name line, in the document, the way a painted row carries it. */
+function rowLine(): HTMLElement {
+  const body = document.createElement('div')
+  document.body.appendChild(body)
+  const line = document.createElement('span')
+  body.appendChild(line)
+  return line
+}
+
+/** A label module on the harness, with its wake recorded. */
+function createLabel(host: ReturnType<typeof createSlotHost>, wake: () => void = () => {}) {
+  const label = createModelLabel({ ctx: host.ctx, slots: () => host.slots, schedule: wake })
+  cleanups.push(() => label.dispose())
+  return label
+}
+
+/** A contribution that writes every owner prop it was handed. */
+function badgeComponent(props: Record<string, unknown>) {
+  const owner = props.provider as { id: string, name?: string }
+  const entry = props.model as HostModelEntry
+  const t = props.t as ((key: string) => string) | undefined
+  return React.createElement(
+    'span',
+    { className: 'third-party-badge' },
+    `${entry.name}|${owner.id}|${owner.name ?? ''}|${String(props.placement)}|${props.selected ? 'on' : 'off'}|${t === undefined ? 'no-t' : t('quota')}`,
+  )
+}
+
+test('leaves the row to the skin until a plugin claims the label', async () => {
+  const host = createSlotHost('sess-plain')
+  const label = createLabel(host)
+  expect(label.cell(group, model, false)).toBeNull()
+  expect(label.signature()).toContain('sess-plain')
+})
+
+test('draws the contribution into each row with the host owner props, its inject face and its t', async () => {
+  const host = createSlotHost('sess-label')
+  const quota = createSource('12.5M/100M')
+  const injectCalls = vi.fn()
+  const entry: HostSlotRegistration = {
+    options: { id: 'quota-badge' },
+    locale: 'pstack.quota',
+    inject(sessionId) {
+      injectCalls(sessionId)
+      return { hooks: { quota } }
+    },
+    component: badgeComponent,
+  }
+  host.addEntry(MODEL_LABEL_SLOT_KEY, entry)
+
+  const label = createLabel(host)
+
+  const line = rowLine()
+  const cell = label.cell(group, model, true)
+  expect(cell).not.toBeNull()
+  const otherCell = label.cell(group, otherModel, false)
+  line.appendChild(cell!)
+  line.appendChild(otherCell!)
+  label.publish()
+
+  expect(host.bridgeRegistrations.length).toBe(1)
+  host.mountBridge('sess-label')
+  await settle()
+
+  const written = cell!.textContent ?? ''
+  expect(written).toBe('DeepSeek V4|deepseek-official|DeepSeek|option|on|pstack.quota:quota')
+  expect(otherCell!.textContent).toBe('DeepSeek V4 Flash|deepseek-official|DeepSeek|option|off|pstack.quota:quota')
+  expect(injectCalls).toHaveBeenCalledTimes(1)
+  expect(injectCalls).toHaveBeenCalledWith('sess-label')
+})
+
+test('repaints the rows when the claim is handed back, and drops the portal of a row that left the page', async () => {
+  const host = createSlotHost('sess-hand-back')
+  host.addEntry(MODEL_LABEL_SLOT_KEY, { options: { id: 'quota-badge' }, component: badgeComponent })
+
+  const wake = vi.fn()
+  const label = createLabel(host, wake)
+  const before = label.signature()
+
+  const line = rowLine()
+  const kept = label.cell(group, model, false)
+  const dropped = label.cell(group, otherModel, false)
+  line.appendChild(kept!)
+  line.appendChild(dropped!)
+  label.publish()
+  host.mountBridge('sess-hand-back')
+  await settle()
+  expect(dropped!.textContent).toContain('DeepSeek V4 Flash')
+
+  // A row this paint no longer carries keeps no portal: its node left the page.
+  dropped!.remove()
+  label.publish()
+  await settle()
+  expect(dropped!.textContent).toBe('')
+  expect(kept!.textContent).toContain('DeepSeek V4')
+
+  // The plugin leaving hands the label back: the rows ask for cells again and get none.
+  host.clearEntries(MODEL_LABEL_SLOT_KEY)
+  expect(wake).toHaveBeenCalled()
+  expect(label.signature()).not.toBe(before)
+  expect(label.cell(group, model, false)).toBeNull()
+})
+
+test('hands the slot bridge back with the picker that owned it', async () => {
+  const host = createSlotHost('sess-close')
+  host.addEntry(MODEL_LABEL_SLOT_KEY, { options: { id: 'quota-badge' }, component: badgeComponent })
+
+  const label = createModelLabel({ ctx: host.ctx, slots: () => host.slots })
+  expect(host.bridgeRegistrations.length).toBe(1)
+  label.dispose()
+  expect(host.bridgeRegistrations.length).toBe(0)
+})

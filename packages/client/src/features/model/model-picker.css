@@ -298,6 +298,19 @@ body[data-dsh-claude-style] .dsh-claude-model-line {
 body[data-dsh-claude-style] .dsh-claude-model-line .dsh-claude-model-name {
   min-width: 0;
 }
+/* A plugin that registered the host's inline model label draws the row's own
+   words (model-label.ts): its cell stands where the skin's name would, at the
+   name's size and line, so a contribution that returns the name plus a badge
+   keeps the row's rhythm and only the badge is new. The cell shrinks before the
+   row does: a long contribution wraps inside its share of the line. */
+body[data-dsh-claude-style] .dsh-claude-model-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 16px;
+}
 /* The release marker is metadata, not a second accent: a neutral plate and the
    secondary ink let the model name and the effort colour carry the emphasis. */
 body[data-dsh-claude-style] .dsh-claude-model-tag {

@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-29",
+  "group": "new",
+  "order": 0,
+  "external": true,
+  "zh": "重绘的模型选择器接入宿主的模型行标签插槽，第三方插件注册 conversation.input.model.label 后可在模型名旁显示配额用量、计费倍率或延迟状态，没有插件提供标签时仍由皮肤绘制模型名与发布标记",
+  "en": "The rebuilt model picker renders the host's inline model label, so a third-party plugin that registers conversation.input.model.label can draw quota usage, a billing multiplier or a latency mark beside the model name, and with no contribution the skin still draws the model's name and release mark"
+}

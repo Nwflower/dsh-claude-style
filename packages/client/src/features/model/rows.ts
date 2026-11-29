@@ -20,9 +20,11 @@ import { modelComparator as compareModelOrder } from './model-order'
  * the row half of the model picker feature. createModelRows reaches the
  * feature's closure only through its options: ctx (the copy lookup),
  * pickModel(provider, modelId) (commit a row), subHoverIntent (the
- * More-models dwell/grace), and isSubOpen() / closeSub() / openSub() (the
- * second level's state). The two SVG strings stay at the fragment's top
- * level; the pure ordering rules live in model-order.ts.
+ * More-models dwell/grace), isSubOpen() / closeSub() / openSub() (the
+ * second level's state), rate (the peak rate meter's badge) and label (the
+ * host's inline model label, when a plugin owns the row's words). The two SVG
+ * strings stay at the fragment's top level; the pure ordering rules live in
+ * model-order.ts.
  */
 export const MODEL_CHEVRON_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>'
 
@@ -66,6 +68,12 @@ export function createModelRows(options: {
   openSub: (focusField?: boolean) => void
   /** The peak rate meter's badge for one row, or null (features/peakrate). */
   rate: (provider: string, modelId: string) => HTMLElement | null
+  /**
+   * The row's own words, when a plugin owns the host's inline model label
+   * (model-label.ts): a cell the picker's slot bridge fills, or null when no
+   * contribution stands and the row keeps the skin's own label.
+   */
+  label?: (group: HostModelGroup, model: HostModelEntry, selected: boolean) => HTMLElement | null
   /**
    * Place the open cards again from their own size. A card anchored above its
    * trigger is laid out from its height, so the travel a fold starts has to be
@@ -244,7 +252,12 @@ export function createModelRows(options: {
     // the row's own contents spell neither of the two.
     item.setAttribute('aria-label', name)
     const line = buildElement('span', 'dsh-claude-model-line')
-    line.appendChild(buildModelLabel(name, brand))
+    // A plugin may own the row's words: the host's inline model label renders
+    // where the model's name stands, and the skin's own lockup stays off that
+    // line. The release tag is the skin's own metadata and keeps its place.
+    const claimed = options.label === undefined ? null : options.label(group, model, selected)
+    if (claimed === null) line.appendChild(buildModelLabel(name, brand))
+    else line.appendChild(claimed)
     const tag = releaseTag(group.id, model)
     if (tag !== null) line.appendChild(buildElement('span', 'dsh-claude-model-tag', tag))
     copy.appendChild(line)
