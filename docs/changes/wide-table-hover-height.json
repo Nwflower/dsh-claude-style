@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-29",
+  "group": "fixes",
+  "order": 1,
+  "external": true,
+  "zh": "修复宽表格在指针悬停时高度增加的问题，全局滚动条规则改为读取宿主的滚动条宽度 token",
+  "en": "Fix wide tables growing taller when their horizontal scrollbar appears by reading the host's scrollbar width token instead of overriding scrollbar-width globally"
+}
