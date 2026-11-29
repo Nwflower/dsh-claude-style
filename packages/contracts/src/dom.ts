@@ -199,6 +199,8 @@ export const CHAT_MOTION_SCOPE_SELECTOR = '[data-chat-motion]'
 export const CHAT_TURN_ATTRIBUTE = 'data-chat-turn'
 /** On a settled user row; the submission hold keys on its arrival. */
 export const USER_ROW_KIND = 'user'
+/** On a steering message's row: a message the reader sent into the running turn, rendered with the reader's own bubble. */
+export const STEERING_ROW_KIND = 'steering'
 /** The kind attribute itself, whose values say what a flow row is. */
 export const FLOW_KIND_ATTRIBUTE = 'data-chat-flow-kind'
 /** The kind of an assistant step's row: its thinking or its output. */

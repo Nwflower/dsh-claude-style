@@ -1,4 +1,4 @@
-import { CHAT_FLOW_SELECTOR, FLOW_KIND_ATTRIBUTE, MESSAGE_BUBBLE_SELECTOR, SUBMISSION_ECHO_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
+import { CHAT_FLOW_SELECTOR, FLOW_KIND_ATTRIBUTE, MESSAGE_BUBBLE_SELECTOR, PENDING_STEERING_SELECTOR, STEERING_ROW_KIND, SUBMISSION_ECHO_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { resolveColour } from './colour'
 import { findConversationScroller } from './host-seats'
 
@@ -38,12 +38,20 @@ export function findFollowTailButton() {
   return root.nextElementSibling.querySelector('button')
 }
 
+/** One flow row of a given kind. */
+const flowKind = (kind: string) => `[${FLOW_KIND_ATTRIBUTE}="${kind}"]`
 /** Settled and optimistic echo rows carry marks at different depths and need separate selectors. */
-export const USER_ROW_SELECTOR = `[${FLOW_KIND_ATTRIBUTE}="${USER_ROW_KIND}"]`
+export const USER_ROW_SELECTOR = flowKind(USER_ROW_KIND)
 export const CHAT_USER_ROW_SELECTOR = `${CHAT_FLOW_SELECTOR} ${USER_ROW_SELECTOR}`
 export const SUBMISSION_ROW_SELECTOR = `${USER_ROW_SELECTOR}, ${SUBMISSION_ECHO_SELECTOR}`
 /** Both faces inside the chat column, asked in one query. */
 export const CHAT_ROW_SELECTOR = `${CHAT_USER_ROW_SELECTOR}, ${SUBMISSION_ECHO_SELECTOR}`
+/** The reader's own message rows: a settled user row, or a steering message's row the turn took in. */
+const CHAT_READER_ROW_SELECTOR = `${CHAT_USER_ROW_SELECTOR}, ${CHAT_FLOW_SELECTOR} ${flowKind(STEERING_ROW_KIND)}`
+/** The bubble a steering message stands as until the turn takes it in; it carries no flow kind of its own. */
+const CHAT_PENDING_STEERING_SELECTOR = `${CHAT_FLOW_SELECTOR} ${PENDING_STEERING_SELECTOR}`
+/** Every row the message fold reads: the reader's own messages, in both shapes the host mounts a steering message, and the submission echo. */
+export const CHAT_READER_MESSAGE_ROW_SELECTOR = `${CHAT_READER_ROW_SELECTOR}, ${CHAT_PENDING_STEERING_SELECTOR}, ${SUBMISSION_ECHO_SELECTOR}`
 
 /** Parse ordinary `rgb()` directly; resolve other CSS colour forms through a painted pixel (D97). */
 export function colorParts(color: string) {

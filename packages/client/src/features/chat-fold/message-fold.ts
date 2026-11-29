@@ -1,13 +1,14 @@
 import { observeMatches, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
-import { CHAT_ROW_SELECTOR, conversationColumn, userBubble } from '@dsh-claude-style/engine/chat-dom'
+import { CHAT_READER_MESSAGE_ROW_SELECTOR, conversationColumn, userBubble } from '@dsh-claude-style/engine/chat-dom'
 import { buildElement, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { MESSAGE_FOLD_ATTR } from '../../constants'
 import { MESSAGE_BUBBLE_SELECTOR, SUBMISSION_ECHO_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { copy } from './copy'
 
-/* Fold both the submission echo and durable row: send-flight measures the echo immediately.
-   Reader expansion is remembered per bubble; cap and fade come from message-fold.css so the
-   threshold and clamp share one source. */
+/* Fold the submission echo and every durable row holding a message the reader wrote — a
+   settled user row and a steering message, which the host mounts as a pending bubble first:
+   send-flight measures the echo immediately. Reader expansion is remembered per bubble; cap
+   and fade come from message-fold.css so the threshold and clamp share one source. */
 
 /** The toggle the skin draws under a foldable message: the stylesheet and the press route both read it. */
 export const MESSAGE_FOLD_TOGGLE_CLASS = 'dsh-claude-message-fold-toggle'
@@ -25,8 +26,8 @@ export function createMessageFold(requestPass: () => void) {
     requestPass()
   }
 
-  /** Every row a submission is recognised by, kept current by the bus (D40). */
-  const rows = observeMatches<HTMLElement>(CHAT_ROW_SELECTOR, structureChanged)
+  /** Every row the fold reads — the reader's own messages and the submission echo — kept current by the bus (D40). */
+  const rows = observeMatches<HTMLElement>(CHAT_READER_MESSAGE_ROW_SELECTOR, structureChanged)
   /** A marked bubble can be replaced while its row stays mounted. */
   const markedBubbles = observeMatches<HTMLElement>(MESSAGE_BUBBLE_SELECTOR, structureChanged)
   /** Live bubbles sharing one size subscription; entries leave when their bubble leaves. */
@@ -264,9 +265,9 @@ export function createMessageFold(requestPass: () => void) {
         for (const echo of node.querySelectorAll(SUBMISSION_ECHO_SELECTOR)) settleRow(echo)
         // The row a batch mounts, the rows a mounted subtree carries, and the
         // row a bubble landed in: the pass after it reads those alone.
-        const row = node.matches(CHAT_ROW_SELECTOR) ? node : node.closest(CHAT_ROW_SELECTOR)
+        const row = node.matches(CHAT_READER_MESSAGE_ROW_SELECTOR) ? node : node.closest(CHAT_READER_MESSAGE_ROW_SELECTOR)
         if (row !== null) touch(row)
-        for (const mounted of node.querySelectorAll(CHAT_ROW_SELECTOR)) touch(mounted)
+        for (const mounted of node.querySelectorAll(CHAT_READER_MESSAGE_ROW_SELECTOR)) touch(mounted)
       }
     }
   })
