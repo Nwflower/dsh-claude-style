@@ -1,0 +1,41 @@
+/* The table frame is the host's scroll container; this overlay is a sibling so its
+   edge shadows stay put while the table pans instead of travelling with the cells.
+   The script makes the frame's parent the positioning context; no rule here may
+   broaden that to every markdown block. */
+body[data-dsh-claude-style] .dsh-claude-table-shadow {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+body[data-dsh-claude-style] .dsh-claude-table-shadow::before,
+body[data-dsh-claude-style] .dsh-claude-table-shadow::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 24px;
+  opacity: 0;
+  transition: opacity var(--dsh-claude-timing-feedback);
+}
+
+body[data-dsh-claude-style] .dsh-claude-table-shadow::before {
+  left: 0;
+  background: linear-gradient(to right, color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent), transparent);
+}
+
+body[data-dsh-claude-style] .dsh-claude-table-shadow::after {
+  right: 0;
+  background: linear-gradient(to left, color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent), transparent);
+}
+
+body[data-dsh-claude-style] .dsh-claude-table-shadow[data-left]::before,
+body[data-dsh-claude-style] .dsh-claude-table-shadow[data-right]::after {
+  opacity: 1;
+}
+
+body[data-dsh-claude-style] .dsh-claude-table-shadow[data-empty] {
+  display: none;
+}
