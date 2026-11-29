@@ -13,6 +13,7 @@ import type { HostContext, HostFiber } from '@dsh-claude-style/engine/host'
 import { loadModelCopy } from './shared/model-copy'
 import { installExternalControls } from './core/external-controls'
 import { mountModelPicker } from './external-model-picker'
+import { mountEffortCard } from './external-effort-card'
 import { adoptPrefs, adoptSettingsForm, clearPrefsAttributes, disposePrefsBinding, prefs, readPrefs, retireComposerRestyle, retireFooterTakeover, subscribePrefs } from './core/prefs'
 import { reportFeatureFailure } from '@dsh-claude-style/engine/scheduler'
 import { installScheduler } from './core/scheduler'
@@ -475,7 +476,7 @@ export function apply(ctx: HostContext) {
   }
 
   setHostContext(ctx)
-  stopExternalControls = installExternalControls({ 'model-picker': options => mountModelPicker(ctx, options) })
+  stopExternalControls = installExternalControls({ 'model-picker': options => mountModelPicker(ctx, options), 'effort-card': options => mountEffortCard(options) })
   // Bind the official settings form before anything reads a preference:
   // the host serves namespaces through `ctx.configForms`. Bound once here,
   // and retried when the settings page installs.
