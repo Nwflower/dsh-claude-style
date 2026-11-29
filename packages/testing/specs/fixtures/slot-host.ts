@@ -48,7 +48,7 @@ export function createSource<T>(initial: T): HostSnapshotSource<T> & { set(next:
  * Build one in-memory host: its slots ledger, the session it names, the locale
  * and the mount the bridge registers into.
  */
-export function createSlotHost(initialSessionId: string | null) {
+export function createSlotHost(initialSessionId: string | null, options: { subscribe?: boolean } = {}) {
   let sessionId = initialSessionId
   const ledger = new Map<string, HostSlotRegistration[]>()
   const listeners = new Map<string, Set<() => void>>()
@@ -98,7 +98,11 @@ export function createSlotHost(initialSessionId: string | null) {
         if (index >= 0) bridgeRegistrations.splice(index, 1)
       }
     },
-    subscribe(key, listener) {
+  }
+  // A host that serves no subscription moves its ledger silently: the skin's own
+  // wakes are the only sign, which is what the label spec exercises.
+  if (options.subscribe !== false) {
+    slots.subscribe = (key, listener) => {
       let set = listeners.get(key)
       if (set === undefined) {
         set = new Set()
@@ -106,7 +110,7 @@ export function createSlotHost(initialSessionId: string | null) {
       }
       set.add(listener)
       return () => { set.delete(listener) }
-    },
+    }
   }
 
   const locale = {

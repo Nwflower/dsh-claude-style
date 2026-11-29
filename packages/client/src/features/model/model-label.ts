@@ -46,16 +46,18 @@ export function createModelLabel(options: {
 
   /**
    * The entry that owns the rows' label right now, or null when no plugin claims
-   * it. One paint asks once per row, so the answer is kept for the registration
-   * revision and the session it was read under: a registration change reaches
-   * this feature as a wake (slots/subscribe here, slots/changed on the picker),
-   * and a session switch changes the session the entries are drawn for.
+   * it. One paint asks once per row, so the answer is kept for the session, the
+   * registration revision and the picker's own wakes it was read under. A host
+   * that serves no `slots.subscribe` moves its ledger without a revision, so
+   * the picker's `slots/changed` handler calls `invalidate` and the next read
+   * asks the registry again.
    */
+  let invalidations = 0
   let ownerKey = ''
   let ownerEntry: HostSlotRegistration | null = null
   function owner(): HostSlotRegistration | null {
     const sessionId = currentSessionId(ctx)
-    const key = `${sessionId ?? ''}:${bridge.revision(MODEL_LABEL_SLOT_KEY)}`
+    const key = `${sessionId ?? ''}:${bridge.revision(MODEL_LABEL_SLOT_KEY)}:${invalidations}`
     if (key === ownerKey) return ownerEntry
     ownerKey = key
     ownerEntry = null
@@ -118,7 +120,15 @@ export function createModelLabel(options: {
     /** Whether a contribution stands, and which: what a row's paint depends on besides the catalog. */
     signature(): string {
       const entry = owner()
-      return `${currentSessionId(ctx) ?? ''}:${bridge.revision(MODEL_LABEL_SLOT_KEY)}:${entry?.options.id ?? ''}`
+      return `${currentSessionId(ctx) ?? ''}:${bridge.revision(MODEL_LABEL_SLOT_KEY)}:${invalidations}:${entry?.options.id ?? ''}`
+    },
+    /**
+     * A registration change the bridge's own subscription cannot see (a host
+     * that serves no `slots.subscribe`): drop the kept answer, so the next
+     * signature and the next row read the registry again.
+     */
+    invalidate() {
+      invalidations += 1
     },
     dispose() {
       bridge.detach(sinkId)

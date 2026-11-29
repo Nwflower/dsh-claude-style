@@ -135,6 +135,33 @@ test('repaints the rows when the claim is handed back, and drops the portal of a
   expect(label.cell(group, model, false)).toBeNull()
 })
 
+test('re-reads the registry on a wake from the picker when the host serves no subscription', async () => {
+  const host = createSlotHost('sess-silent', { subscribe: false })
+  const label = createLabel(host)
+  expect(label.cell(group, model, false)).toBeNull()
+  const plain = label.signature()
+
+  // The ledger moves with no subscription to report it: only the wake the picker's
+  // slots/changed handler sends drops the kept answer.
+  host.addEntry(MODEL_LABEL_SLOT_KEY, { options: { id: 'quota-badge' }, component: badgeComponent })
+  expect(label.cell(group, model, false)).toBeNull()
+  label.invalidate()
+  expect(label.signature()).not.toBe(plain)
+  const cell = label.cell(group, model, false)
+  expect(cell).not.toBeNull()
+  const line = rowLine()
+  line.appendChild(cell!)
+  label.publish()
+  host.mountBridge('sess-silent')
+  await settle()
+  expect(cell!.textContent).toContain('DeepSeek V4')
+
+  // Handing the label back finds no claim on the next read either.
+  host.clearEntries(MODEL_LABEL_SLOT_KEY)
+  label.invalidate()
+  expect(label.cell(group, model, false)).toBeNull()
+})
+
 test('hands the slot bridge back with the picker that owned it', async () => {
   const host = createSlotHost('sess-close')
   host.addEntry(MODEL_LABEL_SLOT_KEY, { options: { id: 'quota-badge' }, component: badgeComponent })

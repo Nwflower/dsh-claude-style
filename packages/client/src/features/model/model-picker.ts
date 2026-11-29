@@ -360,7 +360,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
   function syncModelPicker() {
     const seat = labels.sync()
     if (seat === 'handedBack' || seat === 'drawnInNewChrome') modelBodySig = ''
-    if (seat === 'handedBack' || seat === 'noSlot') return
+    if (seat === 'handedBack' || seat === 'noSlot') {
+      // The rows' document went with the seat: the cells' portals come off now,
+      // rather than on whatever pass rebuilds the cards next.
+      modelLabel.publish()
+      return
+    }
     renderModelBody()
     modelLabel.publish()
     modelFooter.refresh()
@@ -381,9 +386,17 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * slot changes are rare, and the pass the wake buys is the same one the
    * ledger's read needs. A host without the event answers the swap's other
    * wakes (a seat resize) a frame later instead.
+   *
+   * The model rows read the same ledger (model-label.ts), and a host that
+   * serves no `slots.subscribe` moves it without the bridge's revision: the
+   * kept label answer drops here, so the pass below paints the rows the new
+   * ledger calls for.
    */
   if (typeof ctx.on === 'function') {
-    ctx.effect(() => ctx.on!('slots/changed', () => { ui.schedule?.() }), 'dsh-claude-style: model seat ledger')
+    ctx.effect(() => ctx.on!('slots/changed', () => {
+      modelLabel.invalidate()
+      ui.schedule?.()
+    }), 'dsh-claude-style: model seat ledger')
   }
 
   // One sweep of this generation's strays, before the first pass: a document
