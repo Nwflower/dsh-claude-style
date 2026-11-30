@@ -1,8 +1,0 @@
-{
-  "at": "2026-11-30",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复输入框粘贴多段草稿后编辑或换行导致后续段落消失的问题，原位渲染按文本节点内的嵌入换行拆分逻辑行并将共享同一文本节点的块合并渲染，不再裁切同节点内的后续段落或错位隐藏后续源码行",
-  "en": "Fix subsequent paragraphs disappearing after editing or inserting a line break in a pasted multi-paragraph draft — in-place composer rendering now splits embedded newlines inside a Lexical text span into logical lines and renders blocks sharing a span together instead of clipping later paragraphs or shifting hidden-line selectors onto following blocks"
-}

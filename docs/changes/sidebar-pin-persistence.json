@@ -1,8 +1,0 @@
-{
-  "at": "2026-11-30",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "侧栏取消固定在重启后立即恢复，取消的入口写入插件自己的 overlay 文件并在启动时立刻重放，面板注册那一刻就隐藏，不再先以固定态出现几秒",
-  "en": "Restore unpinned sidebar entries immediately on restart — the choice persists in the plugin's own overlay file, replays at plugin start, and hides a launcher as soon as its panel registers instead of showing it pinned for seconds"
-}

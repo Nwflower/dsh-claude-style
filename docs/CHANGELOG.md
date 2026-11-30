@@ -2,6 +2,36 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.22.6] - 2026-11-30
+
+[中文](#cn-0.22.6) | [English](#en-0.22.6)
+
+<h3 id="cn-0.22.6">新增功能</h3>
+
+- 重绘模型选择器新增分组默认折叠开关，打开后每次展开模型菜单先收起各供应商分组，点击分组标题再单独展开，设置变化即时生效
+- 重绘的模型选择器接入宿主的模型行标签插槽，第三方插件注册 conversation.input.model.label 后可在模型名旁显示配额用量、计费倍率或延迟状态，没有插件提供标签时仍由皮肤绘制模型名与发布标记
+- 宽表格横向溢出时在右缘显示渐隐阴影，提示右侧还有内容
+
+### 问题修复
+
+- 修复输入框粘贴多段草稿后编辑或换行导致后续段落消失的问题，原位渲染按文本节点内的嵌入换行拆分逻辑行并将共享同一文本节点的块合并渲染，不再裁切同节点内的后续段落或错位隐藏后续源码行
+- 侧栏取消固定在重启后立即恢复，取消的入口写入插件自己的 overlay 文件并在启动时立刻重放，面板注册那一刻就隐藏，不再先以固定态出现几秒
+- 修复插话发送的长消息不再折叠的问题，插话消息无论在等待接管还是被本轮取用后都与普通读者消息一样封顶并带展开控件
+- 修复宽表格在指针悬停时高度增加的问题，全局滚动条规则改为读取宿主的滚动条宽度 token
+
+<h3 id="en-0.22.6">New Features</h3>
+
+- The rebuilt model picker gains a fold-groups-by-default switch; when on, opening the model menu starts with each provider group folded and pressing a group heading expands just that group, with setting changes taking effect immediately
+- The rebuilt model picker renders the host's inline model label, so a third-party plugin that registers conversation.input.model.label can draw quota usage, a billing multiplier or a latency mark beside the model name, and with no contribution the skin still draws the model's name and release mark
+- Show a soft edge shadow on wide tables that overflow horizontally, so the reader can tell more columns lie beyond the visible edge
+
+### Bug Fixes
+
+- Fix subsequent paragraphs disappearing after editing or inserting a line break in a pasted multi-paragraph draft — in-place composer rendering now splits embedded newlines inside a Lexical text span into logical lines and renders blocks sharing a span together instead of clipping later paragraphs or shifting hidden-line selectors onto following blocks
+- Restore unpinned sidebar entries immediately on restart — the choice persists in the plugin's own overlay file, replays at plugin start, and hides a launcher as soon as its panel registers instead of showing it pinned for seconds
+- Fix long messages sent into a running turn not folding, giving a steering message the same cap and expand control as any other message from the reader, both while it waits and after the turn takes it in
+- Fix wide tables growing taller when their horizontal scrollbar appears by reading the host's scrollbar width token instead of overriding scrollbar-width globally
+
 ## [0.22.5] - 2026-11-28
 
 [中文](#cn-0.22.5) | [English](#en-0.22.5)
