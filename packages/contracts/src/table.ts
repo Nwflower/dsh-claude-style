@@ -61,6 +61,7 @@ export const HOST_DOM: HostDomEntry[] = [
   { id: 'chat.message-actions', value: dom.MESSAGE_ACTION_ROW_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'the row of controls under a message; the skin draws a reader’s edit and retract buttons into the row whose clock starts it' },
   { id: 'chat.message-clock', value: dom.MESSAGE_ACTION_ROW_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the same contract as an attribute name: which side the clock of a message’s controls stands on' },
   { id: 'chat.call', value: dom.CHAT_CALL_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'one tool call row: the estimate prices the call by the tool it runs' },
+  { id: 'chat.call-attribute', value: dom.CHAT_CALL_ID_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the host\'s stable identity for a call row, which survives a view switch remount' },
   { id: 'chat.call-tool', value: dom.CHAT_CALL_TOOL_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'the host’s tool view inside a call row, which names the tool the call runs' },
   { id: 'chat.call-tool-attribute', value: dom.CHAT_CALL_TOOL_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the same contract as an attribute name: the tool a call row runs' },
   { id: 'chat.think-row', value: dom.THINK_ROW_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'one thinking row, folded and quoted by its phase' },

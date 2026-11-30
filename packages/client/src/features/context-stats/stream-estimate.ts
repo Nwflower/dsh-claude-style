@@ -1,4 +1,4 @@
-import { CHAT_CALL_SELECTOR, CHAT_CALL_TOOL_ATTRIBUTE, CHAT_CALL_TOOL_SELECTOR, CONVERSATION_SCROLL_SELECTOR, CURRENT_SUBCALL_SELECTOR, PROGRAM_CALL_ATTRIBUTE, PROGRAM_CALL_SELECTOR, STREAMING_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CHAT_CALL_ID_ATTRIBUTE, CHAT_CALL_SELECTOR, CHAT_CALL_TOOL_ATTRIBUTE, CHAT_CALL_TOOL_SELECTOR, CONVERSATION_SCROLL_SELECTOR, CURRENT_SUBCALL_SELECTOR, PROGRAM_CALL_ATTRIBUTE, PROGRAM_CALL_SELECTOR, STREAMING_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { textTokens } from '@dsh-claude-style/contracts/tokens'
 import { batchAdditions, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { findConversationScroller } from '@dsh-claude-style/engine/host'
@@ -53,8 +53,10 @@ export function createStreamEstimate(onChange: () => void) {
   const seen = new Map<Element, number>()
   /** The streaming container the page has held since the settlement, or null. */
   let streamingSeen: Element | null = null
-  /** The call rows this session has accounted for, so none of them counts twice. */
-  const holds = new Set<Element>()
+  /** The host's call identities this session has accounted for, so none of them counts twice. */
+  const holds = new Set<string>()
+  /** Whether the next reading takes the rows already on the page as history (a session switch). */
+  let rebase = false
   /** The rows this reading has to count, with the column each was met in. */
   let batchRows: (Element | null)[] = []
   /** The batch's nodes the page did not hold, asked for their column at the reading. */
@@ -92,6 +94,32 @@ export function createStreamEstimate(onChange: () => void) {
   function conversationOf(node: Element | null): Element | null {
     if (node === null || node.parentElement === null) return null
     return node.parentElement.closest(CONVERSATION_SCROLL_SELECTOR)
+  }
+
+  /** The host's stable identity for a call row: a view switch mounts a new node and keeps this value. */
+  function callIdentity(row: Element) {
+    return row.getAttribute(CHAT_CALL_ID_ATTRIBUTE) ?? ''
+  }
+
+  /**
+   * Take the call rows already on the page as history after a session switch.
+   * The host mounts the new session's settled calls in one batch, and their
+   * output is in `settled`; counting their prices would add that output again.
+   * A reading with no row yet leaves nothing to hold, so later rows stay new work.
+   */
+  function takeHistory() {
+    const scroller = findConversationScroller()
+    if (scroller === null) {
+      rebase = false
+      return
+    }
+    const rows = scroller.querySelectorAll(CHAT_CALL_SELECTOR)
+    if (rows.length === 0) {
+      rebase = false
+      return
+    }
+    for (const row of rows) holds.add(callIdentity(row))
+    rebase = false
   }
 
   /** Note the streaming container the batch's nodes brought, if the settlement has met none yet. */
@@ -151,6 +179,7 @@ export function createStreamEstimate(onChange: () => void) {
    * @param now - the frame's time, so the interval rides the pipeline's clock.
    */
   function tokens(model: string | null, now = performance.now()) {
+    if (rebase) takeHistory()
     // The learned multiplier calibrates the route's tokenizer; STREAM_UNDERESTIMATE is
     // the separate intentional under-estimate for natural growth (D103). The settlement
     // ratio learns from the unfactored estimate, so this factor stays out of calibration.
@@ -213,7 +242,8 @@ export function createStreamEstimate(onChange: () => void) {
    * A step that streams no text (a call inside a call) has no streaming
    * container, so its rows count as they arrive; a step that streams text owns
    * everything the batch brings in that step. A row already accounted for stays
-   * so, a row the host re-renders in place being the same row. Each row counts
+   * so by the host's call identity: a re-render or a view switch that mounts a new
+   * node for it is the same call. Each row counts
    * its tool's own price (call-tokens.ts): a step that only calls a tool has no
    * text to price, and a mean over every tool would price a `read` like a
    * `write`. Before this session's first settlement the page's rows are history:
@@ -231,15 +261,16 @@ export function createStreamEstimate(onChange: () => void) {
     const rows = batchRows.splice(0)
     for (let index = 0; index < rows.length; index += 2) {
       const row = rows[index] as Element
-      if (!row.isConnected || holds.has(row)) continue
+      const key = callIdentity(row)
+      if (!row.isConnected || holds.has(key)) continue
       const price = callTokens(toolOf(row))
       if (streaming) {
         // The step that streams owns the rows its column has just taken in.
         if (conversationOf(row) !== scroller) continue
         grown += price
-        holds.add(row)
+        holds.add(key)
       } else {
-        holds.add(row)
+        holds.add(key)
         if (settled !== null) grown += price
       }
     }
@@ -285,7 +316,6 @@ export function createStreamEstimate(onChange: () => void) {
       // still waiting for a reading is dropped with it.
       batchRows = []
       batchNodes = []
-      for (const row of holds) if (!row.isConnected) holds.delete(row)
     },
     /** The estimate, reading the page again if the last reading is old enough. */
     tokens,
@@ -312,9 +342,10 @@ export function createStreamEstimate(onChange: () => void) {
         noteStructure(records)
       })
     },
-    /** Forget the estimate, every container and every row (a session switch). */
+    /** Forget the estimate, every container and every row, and take the new session's rows as history. */
     reset() {
       forget()
+      rebase = true
     },
     /** Forget the estimate and let the bus go (the teardown). */
     stop() {
@@ -322,6 +353,7 @@ export function createStreamEstimate(onChange: () => void) {
       watching = null
       watchingToken += 1
       forget()
+      rebase = false
     },
   }
 }

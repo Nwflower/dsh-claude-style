@@ -6,10 +6,10 @@
  *
  * @capability context-stats
  * @features context-stats
- * @risk While the model streams, the token figure under the composer stands still, jumps by the whole answer twice when the step settles, prices a write like a read, keeps its own model's error after its settlements showed it, or counts a sidebar preview or a re-rendered tool call as new output.
+ * @risk While the model streams, the token figure under the composer stands still, jumps by the whole answer twice when the step settles, prices a write like a read, keeps its own model's error after its settlements showed it, or counts a sidebar preview or a tool call remounted by a view or conversation switch as new output.
  */
 import { spec } from '../../fixtures/behaviour.mjs'
-import { readWrittenBackTokens, seatStreamingStatsSession } from '../../fixtures/stats-session.mjs'
+import { readWrittenBackTokens, seatStreamingStatsSession, showSession } from '../../fixtures/stats-session.mjs'
 
 /**
  * A streaming container of the host's, filled the way a stream fills it. The
@@ -40,6 +40,18 @@ async function stream(t, text, { inside = true, id = 'stream' } = {}) {
     container.setAttribute('data-test-tick', String(Date.now()))
   }, [t.host('chat.scroller'), t.host('chat.streaming-attribute'), text, inside, id])
   await t.settle()
+}
+
+/** The figure after the line's count has stopped moving between two readings. */
+async function settledTokens(t) {
+  let value = await readWrittenBackTokens(t)
+  for (let i = 0; i < 20; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    const next = await readWrittenBackTokens(t)
+    if (next === value) return value
+    value = next
+  }
+  return value
 }
 
 /** A tool call row of the host's, mounted in the conversation and naming `tool` when given. */
@@ -107,22 +119,43 @@ export default spec({ page: 'stats-inline' }, ({ test }) => {
     t.expectThat.equal(write > 400, true, `a write adds several times a read (added ${write})`)
   })
 
-  test('a call row counts once, however often the host re-renders it', async (t) => {
+  test('a call row counts once, however often the host re-renders or remounts it', async (t) => {
     await seatStreamingStatsSession(t)
     await stream(t, 'abcd')
     const before = await readWrittenBackTokens(t)
-    await callRow(t, 'call-1', 'write')
+    await callRow(t, 'call-1', 'read')
     await stream(t, 'e')
-    const withCall = await readWrittenBackTokens(t)
-    t.expectThat.equal(withCall - before >= 400, true, `the call adds its tool's price (added ${withCall - before})`)
+    const withCall = await settledTokens(t)
+    t.expectThat.equal(withCall - before > 0 && withCall - before <= 120, true, `the call adds its tool's price (added ${withCall - before})`)
     await t.page.evaluate(() => {
       const row = document.getElementById('call-1')
       const parent = row.parentElement
       row.remove()
       parent.append(row)
+      // A view switch mounts a new node for the same call: the host keeps its call ID.
+      row.replaceWith(row.cloneNode(true))
     })
     await stream(t, 'f')
-    t.expectThat.equal((await readWrittenBackTokens(t)) - withCall < 5, true, 'the re-rendered row is not counted again')
+    const remounted = await settledTokens(t)
+    t.expectThat.equal(Math.abs(remounted - withCall) < 5, true, `the remounted row keeps its call ID and is not counted again (${withCall} -> ${remounted})`)
+  })
+
+  test('a session switch takes the call rows already on the page as history', async (t) => {
+    await seatStreamingStatsSession(t)
+    await callRow(t, 'call-history', 'read')
+    await stream(t, 'a')
+    t.expectThat.equal((await settledTokens(t)) > 100, true, 'the live call moved the figure off the settled total')
+    // Leave the conversation and come back: the watch resets, and the mounted
+    // history is part of the settled total rather than work this session added.
+    await showSession(t, '')
+    await showSession(t, 'smoke-stats')
+    t.expectThat.equal(await settledTokens(t), 100, 'the switched-to conversation starts from its settled total')
+    await t.page.evaluate(() => {
+      const row = document.getElementById('call-history')
+      row.replaceWith(row.cloneNode(true))
+    })
+    await stream(t, 'b')
+    t.expectThat.equal(await settledTokens(t), 100, 'remounting the settled history after the switch adds nothing')
   })
 
   test('text streaming outside the shown conversation is not counted', async (t) => {

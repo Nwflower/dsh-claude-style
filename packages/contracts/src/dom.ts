@@ -28,7 +28,8 @@ export const TURN_PROCESS_MEMBER_ATTRIBUTE = 'data-turn-process-member'
  * One tool call's row. It lives inside the assistant block, so it does not
  * have to arrive as a new flow block of its own.
  */
-export const CHAT_CALL_SELECTOR = '[data-chat-call-id]'
+export const CHAT_CALL_ID_ATTRIBUTE = 'data-chat-call-id'
+export const CHAT_CALL_SELECTOR = `[${CHAT_CALL_ID_ATTRIBUTE}]`
 /**
  * The tool a call row runs, on the tool view the host renders inside that row.
  * Its name is what the statistics' estimate prices the call's own output by.

@@ -57,4 +57,16 @@ async function readWrittenBackTokens(t) {
   return figure === null ? null : Number(figure[1].replace(/,/g, ''))
 }
 
-export { COST_ROUTE, COST_PRICES, PRICED_STATS, PRICED_USAGE, seatStatsSession, seatStreamingStatsSession, readWrittenBackTokens }
+/** Show a session id and nudge a pass, the way a session switch reaches the page. */
+async function showSession(t, id) {
+  await t.page.evaluate(([attribute, next]) => {
+    const shown = document.querySelector(`[${attribute}]`)
+    shown.setAttribute(attribute, next)
+    const nudge = document.createElement('span')
+    document.body.appendChild(nudge)
+    nudge.remove()
+  }, [t.host('conversation.session-attribute'), id])
+  await t.settle()
+}
+
+export { COST_ROUTE, COST_PRICES, PRICED_STATS, PRICED_USAGE, seatStatsSession, seatStreamingStatsSession, readWrittenBackTokens, showSession }

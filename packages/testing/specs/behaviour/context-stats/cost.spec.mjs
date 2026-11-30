@@ -8,27 +8,12 @@
  * @risk A switch during the first cost ask strands the total: the line keeps the currency's dash for the rest of the page's life.
  */
 import { spec } from '../../fixtures/behaviour.mjs'
-import { COST_PRICES as prices, COST_ROUTE as ROUTE, PRICED_STATS as stats, PRICED_USAGE as usage, seatStatsSession } from '../../fixtures/stats-session.mjs'
+import { COST_PRICES as prices, COST_ROUTE as ROUTE, PRICED_STATS as stats, PRICED_USAGE as usage, seatStatsSession, showSession } from '../../fixtures/stats-session.mjs'
 
 /** 12340 micro units of a yuan, as the line writes it. */
 const TOTAL = { cny: 12340, usd: 1720, partial: false, model: ROUTE }
 /** What the old conversation's answer carries; it must never reach the line. */
 const STALE = { cny: 999000000, usd: 1, partial: false, model: ROUTE }
-
-/**
- * Show one conversation id, then nudge a pass: the scheduler follows childList
- * changes, and this switch writes an attribute.
- */
-async function showSession(t, id) {
-  await t.page.evaluate(([attribute, next]) => {
-    const host = document.querySelector(`[${attribute}]`)
-    host.setAttribute(attribute, next)
-    const nudge = document.createElement('span')
-    document.body.appendChild(nudge)
-    nudge.remove()
-  }, [t.host('conversation.session-attribute'), id])
-  await t.settle()
-}
 
 export default spec({ page: 'stats-inline' }, ({ test }) => {
   test('a switch during the cost ask still prices the conversation it lands on', async (t) => {

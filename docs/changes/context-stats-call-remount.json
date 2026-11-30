@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-30",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复切换视图或会话后统计栏会话费用凭空增加的问题，流式估算按宿主的调用 ID 记账并在会话切换后把新会话已有调用作为历史基线，不再把重新挂载的整批调用行重复计价",
+  "en": "Fix the session cost in the statistics bar growing without new output after a view or conversation switch - the stream estimate now accounts for calls by the host call ID and takes the mounted calls of a switched-to conversation as history instead of pricing the whole remounted batch again"
+}
