@@ -13,12 +13,28 @@
   var host = window.__dshSmokeHost
   var CASE = host.CASE
 
+  // The skin keeps its own appearance settings here rather than in the settings
+  // form. The sidebar case starts with one entry taken off, so the stored list
+  // has something to replay and a later write has somewhere to land.
+  window.__appearanceOverlay = { sidebarHidden: [] }
+
   var realFetch = window.fetch
   function jsonResponse(payload) {
     return new Response(JSON.stringify(payload), { headers: { 'content-type': 'application/json' } })
   }
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || ''
+    if (url.split('?')[0] === '/dsh-claude-style/appearance-overlays' && CASE === 'search') {
+      var overlayMethod = (init && init.method) || 'GET'
+      if (overlayMethod !== 'PUT') {
+        return Promise.resolve(jsonResponse({ ok: true, value: window.__appearanceOverlay }))
+      }
+      return Promise.resolve(init.body).then(function (text) {
+        var patch = JSON.parse(String(text))
+        for (var key in patch) window.__appearanceOverlay[key] = patch[key]
+        return jsonResponse({ ok: true, value: window.__appearanceOverlay })
+      })
+    }
     if (url === '/dsh-claude-style/username') return Promise.resolve(jsonResponse({ ok: true, username: 'Tester' }))
     if (url === '/dsh-claude-style/brand') return Promise.resolve(jsonResponse({ ok: true, mark: null, wordmark: null }))
     if (url === '/dsh-claude-style/branding/status' && CASE === 'custom-brand') {

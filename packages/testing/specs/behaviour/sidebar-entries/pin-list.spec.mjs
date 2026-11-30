@@ -12,8 +12,8 @@
  */
 import { spec } from '../../fixtures/behaviour.mjs'
 
-/** The stored list, as the settings form holds it. */
-const stored = (page) => page.evaluate(() => window.__dshSmokeHost.formValue.sidebarHidden)
+/** The stored list, as the appearance overlay holds it. */
+const stored = (page) => page.evaluate(() => window.__appearanceOverlay.sidebarHidden)
 const calls = (page) => page.evaluate(() => window.__sidebarPins.calls)
 const hostList = (page) => page.evaluate(() => window.__sidebarPins.unpinned())
 /** The search entry's panel id, which the stand-in's sidebar keeps. */
@@ -32,10 +32,10 @@ export default spec({ page: 'search' }, ({ test }) => {
     await t.page.waitForFunction(() => window.__sidebarPins.unpinned().length > 0, undefined, { timeout: 5000 })
     const search = await searchId(t.page)
     await t.page.evaluate(() => window.__sidebarPins.setPinned('another-panel', false))
-    await t.page.waitForFunction(() => window.__dshSmokeHost.formValue.sidebarHidden.length === 2, undefined, { timeout: 5000 })
+    await t.page.waitForFunction(() => window.__appearanceOverlay.sidebarHidden.length === 2, undefined, { timeout: 5000 })
     t.expectThat.equal(await stored(t.page), [search, 'another-panel'], 'the unpin made with the host button is stored after the one already there')
     await t.page.evaluate((id) => window.__sidebarPins.setPinned(id, true), search)
-    await t.page.waitForFunction(() => window.__dshSmokeHost.formValue.sidebarHidden.length === 1, undefined, { timeout: 5000 })
+    await t.page.waitForFunction(() => window.__appearanceOverlay.sidebarHidden.length === 1, undefined, { timeout: 5000 })
     t.expectThat.equal(await stored(t.page), ['another-panel'], 'pinning an entry back takes it out of the stored list')
   })
 
