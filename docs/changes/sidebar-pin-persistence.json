@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-30",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "恢复侧栏条目的取消固定跨重启保存，取消固定的入口写入本地偏好并在启动时重放，宿主重启后仍保持取消固定状态",
+  "en": "Restore persistence of unpinned sidebar entries, writing the choice to local preferences and replaying it on startup so launchers stay unpinned across host restarts"
+}
