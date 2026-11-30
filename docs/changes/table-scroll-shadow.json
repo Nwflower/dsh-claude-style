@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-29",
+  "group": "new",
+  "order": 0,
+  "external": true,
+  "zh": "宽表格横向溢出时在右缘显示渐隐阴影，提示右侧还有内容",
+  "en": "Show a soft edge shadow on wide tables that overflow horizontally, so the reader can tell more columns lie beyond the visible edge"
+}
