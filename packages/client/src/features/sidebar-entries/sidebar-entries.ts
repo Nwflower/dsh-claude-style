@@ -111,13 +111,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** When each stored id was first seen registered while its icon was still missing. */
   const waitingSince = new Map<string, number>()
   let wake: ReturnType<typeof setTimeout> | null = null
-   /**
-    * The overlay holding `sidebarHidden` loads after the first pass on a cold
-    * page, so the stored ids can change without the host's pin object changing.
-    * followPins refills the replay queue only when the pin object is new; without
-    * this the ids read back from disk are never replayed and every unpin is
-    * forgotten on restart. Refill on a preference change and ask for a pass.
-    */
+  /**
+   * The overlay holding `sidebarHidden` loads after the first pass on a cold
+   * page, so the stored ids can change without the host's pin object changing.
+   * followPins refills the replay queue only when the pin object is new; without
+   * this the ids read back from disk are never replayed and every unpin is
+   * forgotten on restart. Refill on a preference change and ask for a pass.
+   */
   let lastStored = ''
   const offPrefs = subscribePrefs((next) => {
     const stored = next.sidebarHidden
