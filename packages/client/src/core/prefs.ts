@@ -31,7 +31,6 @@ const binding = createSettingsBinding({
   adoptForm(value) {
     readFromForm = true
     adoptPrefs(clampPrefs({ ...value, ...readAppearanceOverlay() }))
-    loadAppearanceOverlay()
     writeBackMigrated(value)
   },
 })
@@ -41,8 +40,20 @@ let offOverlayLoaded: (() => void) | null = null
 
 /** Bind the official settings form (engine/src/settings-binding.ts); true once a form is bound. */
 export function adoptSettingsForm(ctx: HostContext) {
-  if (offOverlayLoaded === null) offOverlayLoaded = onAppearanceOverlayLoaded(() => { loadPrefs() })
+  if (offOverlayLoaded === null) offOverlayLoaded = onAppearanceOverlayLoaded(() => {
+    // Apply overlay values the moment they arrive, without waiting for the host
+    // settings form: sidebar pin replay needs sidebarHidden live now, and the
+    // form can answer seconds late (D74). The form's own adoptForm re-merges
+    // later, so this early adoption is only bringing the overlay fields forward.
+    adoptPrefs(clampPrefs({ ...readPrefs(), ...readAppearanceOverlay() }))
+    loadPrefs()
+  })
   return binding.adopt(ctx)
+}
+
+/** Start reading the overlay at plugin start, before the host settings form arrives (D74). */
+export function armOverlayEarly() {
+  loadAppearanceOverlay()
 }
 
 /** Release the form and overlay subscriptions and reset per-generation state (D12). */

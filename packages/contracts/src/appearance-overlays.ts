@@ -6,6 +6,14 @@ import { BRANDING_PRESET_ID_MAX, normalizeBrandingPresets } from '@dsh-claude-st
 import { PALETTE_SCHEME_ID_MAX, normalizePaletteSchemes } from '@dsh-claude-style/contracts/palette-schemes'
 import { isPlainObject } from '@dsh-claude-style/contracts/records'
 
+/**
+ * Bounds for the sidebar ids this overlay carries. They mirror PANEL_ID_MAX and
+ * SIDEBAR_HIDDEN_MAX in prefs.ts, which cannot be imported here: prefs.ts already
+ * imports this module, so the reverse edge would make the pair circular.
+ */
+const HIDDEN_PANEL_ID_MAX = 128
+const HIDDEN_PANEL_MAX = 32
+
 export interface AppearanceOverlay {
   paletteSchemeOverrides: string[]
   paletteSchemeDeleted: string[]
@@ -13,6 +21,7 @@ export interface AppearanceOverlay {
   brandingPresetOverrides: string[]
   brandingPresetDeleted: string[]
   brandingPresetOverride: string
+  sidebarHidden: string[]
 }
 
 export const APPEARANCE_OVERLAY_DEFAULT: Readonly<AppearanceOverlay> = Object.freeze({
@@ -22,6 +31,7 @@ export const APPEARANCE_OVERLAY_DEFAULT: Readonly<AppearanceOverlay> = Object.fr
   brandingPresetOverrides: [],
   brandingPresetDeleted: [],
   brandingPresetOverride: '',
+  sidebarHidden: [],
 })
 
 /** Preference keys that persist in the UI overlay file rather than the host settings form. */
@@ -32,6 +42,7 @@ export const APPEARANCE_OVERLAY_KEYS = [
   'brandingPresetOverrides',
   'brandingPresetDeleted',
   'brandingPresetOverride',
+  'sidebarHidden',
 ] as const
 
 /** Preference keys whose UI edits route into the appearance overlay so file-defined bases stay intact. */
@@ -59,6 +70,7 @@ export function emptyAppearanceOverlay(): AppearanceOverlay {
     brandingPresetOverrides: [],
     brandingPresetDeleted: [],
     brandingPresetOverride: '',
+    sidebarHidden: [],
   }
 }
 
@@ -82,5 +94,6 @@ export function normalizeAppearanceOverlay(value: unknown, palettePresets: reado
     brandingPresetOverrides: branding.entries,
     brandingPresetDeleted: ids(value.brandingPresetDeleted, BRANDING_PRESET_ID_MAX),
     brandingPresetOverride: typeof value.brandingPresetOverride === 'string' ? value.brandingPresetOverride.slice(0, BRANDING_PRESET_ID_MAX) : '',
+    sidebarHidden: ids(value.sidebarHidden, HIDDEN_PANEL_ID_MAX).slice(0, HIDDEN_PANEL_MAX),
   }
 }

@@ -14,7 +14,7 @@ import { loadModelCopy } from './shared/model-copy'
 import { installExternalControls } from './core/external-controls'
 import { mountModelPicker } from './external-model-picker'
 import { mountEffortCard } from './external-effort-card'
-import { adoptPrefs, adoptSettingsForm, clearPrefsAttributes, disposePrefsBinding, prefs, readPrefs, retireComposerRestyle, retireFooterTakeover, subscribePrefs } from './core/prefs'
+import { adoptPrefs, adoptSettingsForm, armOverlayEarly, clearPrefsAttributes, disposePrefsBinding, prefs, readPrefs, retireComposerRestyle, retireFooterTakeover, subscribePrefs } from './core/prefs'
 import { reportFeatureFailure } from '@dsh-claude-style/engine/scheduler'
 import { installScheduler } from './core/scheduler'
 import type { HandleName, Ui } from './core/scheduler'
@@ -483,6 +483,7 @@ export function apply(ctx: HostContext) {
   adoptSettingsForm(ctx)
   // The service can mount after this plugin: wait for it declaratively and
   // bind then, so the first settings change never meets an unbound store.
+  armOverlayEarly()
   if (typeof ctx.inject === 'function') stopConfigForms = ctx.inject(['configForms'], () => { adoptSettingsForm(ctx) })
   loadModelCopy()
   loadUsername()
