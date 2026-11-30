@@ -6,13 +6,10 @@ import { BRANDING_PRESET_ID_MAX, normalizeBrandingPresets } from '@dsh-claude-st
 import { PALETTE_SCHEME_ID_MAX, normalizePaletteSchemes } from '@dsh-claude-style/contracts/palette-schemes'
 import { isPlainObject } from '@dsh-claude-style/contracts/records'
 
-/**
- * Bounds for the sidebar ids this overlay carries. They mirror PANEL_ID_MAX and
- * SIDEBAR_HIDDEN_MAX in prefs.ts, which cannot be imported here: prefs.ts already
- * imports this module, so the reverse edge would make the pair circular.
- */
-const HIDDEN_PANEL_ID_MAX = 128
-const HIDDEN_PANEL_MAX = 32
+/** Hidden-panel limits; Plugins is host-pinned and must never be stored as hidden. */
+export const SIDEBAR_HIDDEN_MAX = 32
+export const PANEL_ID_MAX = 128
+export const PLUGINS_PANEL_ID = 'plugins'
 
 export interface AppearanceOverlay {
   paletteSchemeOverrides: string[]
@@ -94,6 +91,6 @@ export function normalizeAppearanceOverlay(value: unknown, palettePresets: reado
     brandingPresetOverrides: branding.entries,
     brandingPresetDeleted: ids(value.brandingPresetDeleted, BRANDING_PRESET_ID_MAX),
     brandingPresetOverride: typeof value.brandingPresetOverride === 'string' ? value.brandingPresetOverride.slice(0, BRANDING_PRESET_ID_MAX) : '',
-    sidebarHidden: ids(value.sidebarHidden, HIDDEN_PANEL_ID_MAX).slice(0, HIDDEN_PANEL_MAX),
+    sidebarHidden: [...new Set(ids(value.sidebarHidden, PANEL_ID_MAX).filter(entry => entry !== PLUGINS_PANEL_ID))].slice(0, SIDEBAR_HIDDEN_MAX),
   }
 }

@@ -14,9 +14,10 @@ import {
   BRAND_CLAUDE, BRAND_DEEPSEEK, BRAND_DEEPSEEK_LEGACY, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_NAME_MAX,
   CHAT_ANIMATIONS_OFF, CONTEXT_DISPLAY_PIE, CONTEXT_DISPLAY_RING, CONTEXT_RAMP_MODE_CLASSIC, CONTEXT_RAMP_MODE_CUSTOM, CONTEXT_RAMP_MODE_DEFAULT,
   MASCOT_CRAB, MASCOT_DEEPY, MASCOT_OFF, ONGOING_INDICATOR_BREATHE, ONGOING_INDICATOR_RING, ONGOING_INDICATOR_SHIMMER, ONGOING_SIDE_LEFT, ONGOING_SIDE_RIGHT, PREFS, PREF_DEFAULTS,
-  PALETTE_PRESETS, PROVIDER_ID_MAX, QUICK_PROVIDERS_MAX, STATS_POSITION_FOOTER, STATS_POSITION_INLINE, STATS_POSITION_OFF, STATUS_MOTION_WASH,
+  PALETTE_PRESETS, PANEL_ID_MAX, PLUGINS_PANEL_ID, PROVIDER_ID_MAX, QUICK_PROVIDERS_MAX, SIDEBAR_HIDDEN_MAX, STATS_POSITION_FOOTER, STATS_POSITION_INLINE, STATS_POSITION_OFF, STATUS_MOTION_WASH,
   TURN_NAV_POSITION_LEFT_CENTER, TURN_NAV_POSITION_LEFT_TOP, TURN_NAV_POSITION_RIGHT_CENTER, USERNAME_MAX, clampPrefs,
 } from '@dsh-claude-style/contracts/prefs'
+import { normalizeAppearanceOverlay } from '@dsh-claude-style/contracts/appearance-overlays'
 import { CONTEXT_RAMP_CLASSIC } from '@dsh-claude-style/contracts/context-ramp'
 import { parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
@@ -234,4 +235,16 @@ test('the turn navigator position defaults to top left and clamps unknown values
   expect(clampPrefs({ turnNavPosition: TURN_NAV_POSITION_LEFT_CENTER }).turnNavPosition).toBe(TURN_NAV_POSITION_LEFT_CENTER)
   expect(clampPrefs({ turnNavPosition: TURN_NAV_POSITION_RIGHT_CENTER }).turnNavPosition).toBe(TURN_NAV_POSITION_RIGHT_CENTER)
   expect(clampPrefs({ turnNavPosition: 'bottom-left' }).turnNavPosition).toBe(TURN_NAV_POSITION_LEFT_TOP)
+})
+
+test('appearance overlay normalization deduplicates sidebarHidden, drops plugins, and enforces panel id limits', () => {
+  const long = 'x'.repeat(PANEL_ID_MAX + 1)
+  const many = Array.from({ length: SIDEBAR_HIDDEN_MAX + 5 }, (_, index) => `panel-${index}`)
+  expect(normalizeAppearanceOverlay({
+    sidebarHidden: ['a', 'b', 'a', '', 3, long, PLUGINS_PANEL_ID, 'c'],
+  }, PALETTE_PRESETS).sidebarHidden).toEqual(['a', 'b', 'c'])
+  expect(normalizeAppearanceOverlay({
+    sidebarHidden: [PLUGINS_PANEL_ID, 'a', 'a', ...many],
+  }, PALETTE_PRESETS).sidebarHidden).toHaveLength(SIDEBAR_HIDDEN_MAX)
+  expect(normalizeAppearanceOverlay({ sidebarHidden: 'not-a-list' }, PALETTE_PRESETS).sidebarHidden).toEqual([])
 })

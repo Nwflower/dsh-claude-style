@@ -47,4 +47,19 @@ export default spec({ page: 'search' }, ({ test }) => {
     t.expectThat.equal(await hostList(t.page), [search], 'the reloaded host list holds the stored entry again')
     t.expectThat.equal(await stored(t.page), [search], 'the stored list was not replaced by the empty one')
   })
+
+  test('a late-registered panel already in the stored list is hidden synchronously on registration', async (t) => {
+    await t.page.waitForFunction(() => window.__sidebarPins.unpinned().length > 0, undefined, { timeout: 5000 })
+    await t.page.evaluate(() => window.__sidebarPins.setPinned('late-panel', false))
+    await t.page.waitForFunction(() => window.__appearanceOverlay.sidebarHidden.includes('late-panel'), undefined, { timeout: 5000 })
+    await t.page.evaluate(() => window.__sidebarPins.reload())
+    await t.page.waitForFunction(() => window.__sidebarPins.unpinned().length > 0, undefined, { timeout: 5000 })
+    const immediate = await t.page.evaluate(() => {
+      const dispose = window.__dshSmokeHost.slotRegistry.register({ name: 'sidebar.panellist', id: 'late-panel', label: 'Late' }, () => null)
+      const list = window.__sidebarPins.unpinned()
+      dispose()
+      return list
+    })
+    t.expectThat.equal(immediate.includes('late-panel'), true, 'the late panel is unpinned synchronously inside its slot registration')
+  })
 })

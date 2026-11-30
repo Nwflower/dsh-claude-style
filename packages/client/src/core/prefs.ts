@@ -31,27 +31,27 @@ const binding = createSettingsBinding({
   adoptForm(value) {
     readFromForm = true
     adoptPrefs(clampPrefs({ ...value, ...readAppearanceOverlay() }))
+    loadAppearanceOverlay()
     writeBackMigrated(value)
   },
 })
+
+/** Re-adopt preferences after the overlay loads or saves, using the form snapshot when ready (D75). */
+function syncOverlayPrefs() {
+  if (readFromForm) loadPrefs()
+  else adoptPrefs(clampPrefs({ ...readPrefs(), ...readAppearanceOverlay() }))
+}
 
 /** Unsubscribes the overlay reload listener owned by the active generation. */
 let offOverlayLoaded: (() => void) | null = null
 
 /** Bind the official settings form (engine/src/settings-binding.ts); true once a form is bound. */
 export function adoptSettingsForm(ctx: HostContext) {
-  if (offOverlayLoaded === null) offOverlayLoaded = onAppearanceOverlayLoaded(() => {
-    // Apply overlay values the moment they arrive, without waiting for the host
-    // settings form: sidebar pin replay needs sidebarHidden live now, and the
-    // form can answer seconds late (D74). The form's own adoptForm re-merges
-    // later, so this early adoption is only bringing the overlay fields forward.
-    adoptPrefs(clampPrefs({ ...readPrefs(), ...readAppearanceOverlay() }))
-    loadPrefs()
-  })
+  if (offOverlayLoaded === null) offOverlayLoaded = onAppearanceOverlayLoaded(syncOverlayPrefs)
   return binding.adopt(ctx)
 }
 
-/** Start reading the overlay at plugin start, before the host settings form arrives (D74). */
+/** Start reading the overlay at plugin start, before the host settings form arrives (D75). */
 export function armOverlayEarly() {
   loadAppearanceOverlay()
 }
@@ -349,8 +349,9 @@ export function savePrefs(patch: Partial<Prefs>): Promise<Prefs | null> {
   }
   const overlayWrite = Object.keys(overlay).length > 0 ? writeAppearanceOverlay(overlay) : Promise.resolve(null)
   const formWrite = Object.keys(form).length > 0 ? binding.save(form) : Promise.resolve(true)
-  return Promise.all([overlayWrite, formWrite]).then(([, accepted]) => {
-    loadPrefs()
+  return Promise.all([overlayWrite, formWrite]).then(([overlaySaved, accepted]) => {
+    if (overlaySaved !== null) syncOverlayPrefs()
+    else loadPrefs()
     return accepted === null || accepted === false ? null : prefs
   })
 }

@@ -2,7 +2,7 @@
  * Shared preference declarations (D73): values, defaults, limits and legacy shapes.
  * Browser types and host Config derive from this table; settings rows follow it too (D76).
  */
-import { STRUCTURED_RECORD_LIST_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
+import { PANEL_ID_MAX, PLUGINS_PANEL_ID, SIDEBAR_HIDDEN_MAX, STRUCTURED_RECORD_LIST_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 import { HEX_COLOR_RE, mergeRecordOverlay } from '@dsh-claude-style/contracts/records'
 import { OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
@@ -250,9 +250,7 @@ export const USERNAME_MAX = 64
 export const QUICK_PROVIDERS_MAX = 64
 export const PROVIDER_ID_MAX = 128
 /** Hidden-panel limits; Plugins is host-pinned and must never be stored as hidden. */
-export const SIDEBAR_HIDDEN_MAX = 32
-export const PANEL_ID_MAX = 128
-export const PLUGINS_PANEL_ID = 'plugins'
+export { PANEL_ID_MAX, PLUGINS_PANEL_ID, SIDEBAR_HIDDEN_MAX } from '@dsh-claude-style/contracts/appearance-overlays'
 /** Custom-price storage limits; decimal text avoids losing entered digits to floats. */
 export const PRICE_ROWS_MAX = 32
 

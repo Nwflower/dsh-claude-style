@@ -39,6 +39,14 @@
     },
   } : undefined
 
+  var slotListeners = {}
+  function notifySlot(key) {
+    var list = slotListeners[key]
+    if (!list || list.length === 0) return
+    var current = list.slice()
+    for (var i = 0; i < current.length; i++) current[i]()
+  }
+
   var slotRegistry = CASE === 'search' || CASE === 'studio' || CASE === 'effort' || CASE === 'settings' || CASE === 'chunk-late' || CASE === 'chat-files' || CASE === 'peer-chat-ux' || CASE === 'skin-center-handoff' || CASE === 'skin-center-arrival' || switchCase ? {
     inject: function (key, callback) {
       var declared = CASE === 'search'
@@ -76,6 +84,7 @@
       window.__slots.push(entry)
       window.__slotComponents = window.__slotComponents || {}
       window.__slotComponents[spec.id === undefined ? spec.key : spec.id] = component
+      notifySlot(spec.name)
       // The host hands back a disposer and the skin calls it when a feature
       // comes down: the list is live, so a case can tell "registered" from
       // "handed back".
@@ -85,11 +94,20 @@
         live = false
         var at = window.__slots.indexOf(entry)
         if (at >= 0) window.__slots.splice(at, 1)
+        notifySlot(entry.key)
         if (entry.key === 'conversation.input.model') {
           var wake = document.createElement('i')
           document.body.appendChild(wake)
           wake.remove()
         }
+      }
+    },
+    subscribe: function (key, listener) {
+      var list = slotListeners[key] || (slotListeners[key] = [])
+      list.push(listener)
+      return function () {
+        var at = list.indexOf(listener)
+        if (at >= 0) list.splice(at, 1)
       }
     },
     // The host lists a slot's entries in render order (ui-slots' registry),

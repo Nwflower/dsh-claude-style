@@ -118,13 +118,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * this the ids read back from disk are never replayed and every unpin is
    * forgotten on restart. Refill on a preference change and ask for a pass.
    */
-  let lastStored = ''
+  let lastStored = readPrefs().sidebarHidden.join('\u0000')
   const offPrefs = subscribePrefs((next) => {
     const stored = next.sidebarHidden
     const key = stored.join('\u0000')
     if (key === lastStored) return
     lastStored = key
-    if (pins === null) return
+    if (pins === null) {
+      if (stored.length > 0) ui.schedule?.()
+      return
+    }
     const unpinned = pins.unpinned.getSnapshot()
     let added = false
     for (const id of stored) {
@@ -151,16 +154,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     })
   }
 
-  /** Follow the sidebar plugin's pin list; a new list means the sidebar plugin reloaded and forgot every unpin. */
-  function followPins() {
-    if (slots === null) return
+  /** Bind the sidebar plugin's pin list; a new list means the sidebar plugin reloaded and forgot every unpin. */
+  function bindPins(): HostSidebarPins | null {
+    if (slots === null) return null
     // A stored pin list comes from the overlay on disk, which loads at plugin
     // start and needs no host form. Waiting for the form here delayed replay
-    // by the form's readiness (3-4s on a cold start, D74). Only a first visit
-    // with nothing stored still waits for the reader's own form.
-    if (!prefsFromForm() && readPrefs().sidebarHidden.length === 0) return
+    // by the form's readiness (D75). Only a first visit with nothing stored
+    // still waits for the reader's own form.
+    if (!prefsFromForm() && readPrefs().sidebarHidden.length === 0) return null
     const served = hostSidebarPins(slots)
-    if (served === null) return
+    if (served === null) return null
     if (pins === null || served.unpinned !== pins.unpinned) {
       if (unfollow !== null) unfollow()
       pins = served
@@ -169,7 +172,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       waitingSince.clear()
       for (const id of readPrefs().sidebarHidden) toReplay.add(id)
     }
-    replayStored(served)
+    return served
+  }
+
+  /** Follow the sidebar plugin's pin list and replay stored ids on this pass. */
+  function followPins() {
+    const served = bindPins()
+    if (served !== null) replayStored(served)
   }
 
   /**
@@ -213,21 +222,26 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * draws the row. A pass-based replay waits for the glyph that only a drawn row
    * carries, so a panel whose plugin loads later than this bundle (a larger
    * client parses for seconds) stood pinned in the list until the next pass
-   * hid it (D74). The registration notification runs inside the host's own slot
+   * hid it (D43). The registration notification runs inside the host's own slot
    * change, before React renders the new entry, so the row never appears pinned.
    */
   function replayOnRegistration() {
-    if (slots === null || pins === null || toReplay.size === 0) return
+    const served = bindPins()
+    if (served === null || toReplay.size === 0) return
     const known = registeredPanels()
-    const unpinned = pins.unpinned.getSnapshot()
+    const unpinned = served.unpinned.getSnapshot()
     let hid = false
     for (const id of [...toReplay]) {
       if (!known.has(id)) continue
       toReplay.delete(id)
       waitingSince.delete(id)
       if (unpinned.includes(id)) continue
-      pins.setPinned(id, false)
+      served.setPinned(id, false)
       hid = true
+    }
+    if (waitingSince.size === 0 && wake !== null) {
+      clearTimeout(wake)
+      wake = null
     }
     if (hid) ui.schedule?.()
   }
@@ -404,9 +418,9 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     scope.effect(() => () => { slots = null }, 'dsh-claude-style: sidebar entries registry')
     // A panel's launcher appears when its own plugin registers the entry, which
     // can be seconds after this bundle runs. Hide the stored ids in that
-    // notification, before React draws the row (D74).
+    // notification, before React draws the row (D43).
     if (typeof served.subscribe === 'function') {
-      scope.effect(() => served.subscribe?.(PANEL_SLOT, () => { followPins(); replayOnRegistration() }) ?? (() => undefined), 'dsh-claude-style: sidebar entries registration')
+      scope.effect(() => served.subscribe?.(PANEL_SLOT, replayOnRegistration) ?? (() => undefined), 'dsh-claude-style: sidebar entries registration')
     }
     ui.schedule?.()
   })
