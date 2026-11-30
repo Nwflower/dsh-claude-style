@@ -1,0 +1,8 @@
+{
+  "at": "2026-11-30",
+  "group": "new",
+  "order": 0,
+  "external": true,
+  "zh": "重绘模型选择器新增分组默认折叠开关，打开后每次展开模型菜单先收起各供应商分组，点击分组标题再单独展开，设置变化即时生效",
+  "en": "The rebuilt model picker gains a fold-groups-by-default switch; when on, opening the model menu starts with each provider group folded and pressing a group heading expands just that group, with setting changes taking effect immediately"
+}

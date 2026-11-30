@@ -172,8 +172,8 @@ export function createModelRows(options: {
    * One provider's heading, its fold control and its models. The heading is the
    * rule the list already had — the name first, the divider running to the
    * right edge — with the caret after the name in the name's own ink. The fold
-   * is the open card's own state: nothing is stored, so reopening the picker or
-   * reloading the page finds every group open again.
+   * is the open card's own state: nothing per group is stored, so reopening the
+   * picker starts from the reader's `modelGroupsFolded` choice.
    */
   function buildProviderGroup(group: HostModelGroup, models: HostModelEntry[], name: string, current: { group: HostModelGroup, model: HostModelEntry } | null, withDescription: boolean) {
     const section = buildElement('div', 'dsh-claude-model-group-section')
@@ -183,10 +183,15 @@ export function createModelRows(options: {
     // A provider that needs no naming (the official source) keeps the bare
     // rule: there is no word for the reader to press.
     if (name !== '') {
+      // A group starts from the picker's default fold, not from a remembered
+      // per-group state: the reader's setting decides, and the toggle flips
+      // only this group for as long as the card stands.
+      const open = !readPrefs().modelGroupsFolded
       const toggle = buildElement('button', 'dsh-claude-model-group-toggle')
       toggle.type = 'button'
-      toggle.setAttribute('aria-expanded', 'true')
+      toggle.setAttribute('aria-expanded', String(open))
       toggle.setAttribute('aria-controls', content.id)
+      content.hidden = !open
       toggle.appendChild(buildElement('span', 'dsh-claude-model-rule-name', name))
       const caret = buildElement('span', 'dsh-claude-model-group-caret')
       caret.innerHTML = PROVIDER_CARET_SVG

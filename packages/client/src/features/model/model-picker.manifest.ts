@@ -25,6 +25,14 @@ export default {
     parent: 'modelPicker',
     title: 'modelDescriptionsTitle',
     desc: 'modelDescriptionsDesc',
+  }, {
+    // Start each provider group folded; the toggle still opens it per group.
+    tab: 'composer',
+    rank: 37,
+    pref: 'modelGroupsFolded',
+    parent: 'modelPicker',
+    title: 'modelGroupsFoldedTitle',
+    desc: 'modelGroupsFoldedDesc',
   }],
   cases: ['brand', 'composer', 'settings', 'sync-fault', 'model-meter', 'model-account']
 } satisfies FeatureManifest

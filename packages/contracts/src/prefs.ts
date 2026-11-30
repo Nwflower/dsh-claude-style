@@ -345,6 +345,8 @@ export const PREFS = {
   /** Off restores the host model seat so third-party effort controls remain reachable. */
   effortSlider: { type: 'boolean', default: true },
   modelDescriptions: { type: 'boolean', default: true },
+  /** Whether provider groups start folded in the rebuilt model picker. */
+  modelGroupsFolded: { type: 'boolean', default: false },
   /** Whether the reasoning-effort trigger takes its colour from the rung in force (features/effort/effort-picker.css). */
   effortAccent: { type: 'boolean', default: true },
   peakrate: { type: 'boolean', default: true },
