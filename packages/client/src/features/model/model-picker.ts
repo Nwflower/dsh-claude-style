@@ -246,7 +246,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     const groups = (snap && snap.groups) || []
     const current = modelCatalog.current(snap)
     const prefs = readPrefs()
-    let sig = [status, activeLocale(), modelFooter.signature(), modelLabel.signature(), current ? `${current.group.id}/${current.model.id}` : '', prefs.quickProviders.join(','), prefs.modelDescriptions !== false].join('|')
+    let sig = [status, activeLocale(), modelFooter.signature(), modelLabel.signature(), current ? `${current.group.id}/${current.model.id}` : '', prefs.quickProviders.join(','), prefs.modelDescriptions !== false, prefs.modelGroupsFolded === true].join('|')
     sig += rowsSignature(groups)
     if (sig === modelBodySig) {
       modelRows.refreshRates()
