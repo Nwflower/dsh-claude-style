@@ -10,7 +10,9 @@
   var host = window.__dshSmokeHost
   if (host.CASE !== 'search') return
   var SEARCH = 'dsh-claude-style.search'
-  host.formValue.sidebarHidden = [SEARCH]
+  // The stored list lives in the appearance overlay, not in the settings form:
+  // the form is the host's copy and stays empty until the skin writes one.
+  window.__appearanceOverlay.sidebarHidden = [SEARCH]
   var unpinned = []
   var listeners = []
   var store = null
