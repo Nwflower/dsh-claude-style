@@ -17,6 +17,9 @@ body[data-dsh-claude-style] .dsh-claude-composer-live-block {
   pointer-events: none;
   overflow-wrap: anywhere;
 }
+body[data-dsh-claude-style] .dsh-claude-composer-live-gap {
+  height: 1lh;
+}
 body[data-dsh-claude-style] .dsh-claude-composer-live-block :is(p, ul, ol, blockquote, pre, table) { margin: 0; }
 body[data-dsh-claude-style] .dsh-claude-composer-live-block :is(h1, h2, h3, h4, h5, h6) { margin: 0; line-height: 1.35; font-weight: 600; }
 body[data-dsh-claude-style] .dsh-claude-composer-live-block h1 { font-size: 1.55em; }

@@ -12,12 +12,75 @@ import { findComposerInput, observeComposerCards } from '@dsh-claude-style/engin
 import { mountStylesheet, rewriteStylesheet } from '@dsh-claude-style/engine/stylesheet'
 import { COMPOSER_LIVE_ATTR, COMPOSER_LIVE_PLUGIN_CSS, COMPOSER_LIVE_STYLE_ID, PACKAGE_NAME } from '../../constants'
 import { renderBlock, splitBlocks } from './blocks'
+import type { DraftBlock, DraftBlocks } from './blocks'
 import { lineAt, readDraftLines } from './lines'
 import type { DraftLine } from './lines'
 
 const LAYER_CLASS = 'dsh-claude-composer-live'
 const BLOCK_CLASS = 'dsh-claude-composer-live-block'
+const GAP_CLASS = 'dsh-claude-composer-live-gap'
 const LAYER_SELECTOR = '.' + LAYER_CLASS
+
+/**
+ * One indivisible rendering unit: top-level Markdown blocks that share a DOM
+ * segment (such as pasted text whose embedded newlines live in one Lexical
+ * text span) merge and expand to cover every logical line of their segments.
+ */
+interface BlockGroup {
+  firstLine: number
+  lastLine: number
+  blocks: DraftBlock[]
+}
+
+/** Merge blocks that share a DOM segment and align each group to full segment bounds. */
+function groupBlocks(lines: readonly DraftLine[], blocks: readonly DraftBlock[]): BlockGroup[] {
+  const bounds = new Map<number, [number, number]>()
+  lines.forEach((line, index) => {
+    const existing = bounds.get(line.segment)
+    if (existing === undefined) bounds.set(line.segment, [index, index])
+    else existing[1] = index
+  })
+  const groups: BlockGroup[] = []
+  for (const block of blocks) {
+    const firstLine = bounds.get(lines[block.first]!.segment)![0]
+    const lastLine = bounds.get(lines[block.last]!.segment)![1]
+    const previous = groups.at(-1)
+    if (previous !== undefined && firstLine <= previous.lastLine) {
+      previous.lastLine = Math.max(previous.lastLine, lastLine)
+      previous.blocks.push(block)
+    } else {
+      groups.push({ firstLine, lastLine, blocks: [block] })
+    }
+  }
+  return groups
+}
+
+/**
+ * Render one group as a single fragment, preserving empty lines inside a
+ * multi-block or padded span as explicit line-height gaps. Returns null when
+ * any block in the group renders to nothing visible, so source-only constructs
+ * (reference definitions, HTML comments) are never hidden behind a shared span.
+ */
+function renderGroup(group: BlockGroup, links: DraftBlocks['links']): DocumentFragment | null {
+  const fragment = document.createDocumentFragment()
+  const appendGaps = (count: number) => {
+    for (let i = 0; i < count; i++) {
+      const gap = document.createElement('div')
+      gap.className = GAP_CLASS
+      fragment.append(gap)
+    }
+  }
+  let cursor = group.firstLine
+  for (const block of group.blocks) {
+    const content = renderBlock(block.token, links)
+    if (content === null) return null
+    appendGaps(block.first - cursor)
+    fragment.append(content)
+    cursor = block.last + 1
+  }
+  appendGaps(group.lastLine + 1 - cursor)
+  return fragment
+}
 
 /** One rendered block, kept while a block with the same source stands in the draft. */
 interface BlockView {
@@ -135,7 +198,7 @@ export function install() {
       const view = viewsByElement.get(entry.target)
       const box = entry.borderBoxSize[0]
       if (view === undefined || box === undefined) continue
-      const height = Math.ceil(box.blockSize)
+      const height = box.blockSize > 0 ? Math.ceil(box.blockSize) : null
       if (view.height === height) continue
       view.height = height
       changed = true
@@ -198,22 +261,28 @@ export function install() {
 
     const { lines } = read
     const { blocks, links } = splitBlocks(lines.map(line => line.text))
+    const groups = groupBlocks(lines, blocks)
     const linksKey = Object.keys(links).length === 0 ? '' : JSON.stringify(links)
     const reuseViews = linksKey === state.links
     const views = new Map<string, BlockView>()
     const placed: PlacedBlock[] = []
     const seen = new Map<string, number>()
-    for (const block of blocks) {
-      const own = lines.slice(block.first, block.last + 1)
-      const head = own[0]
-      if (head === undefined || head.items.length !== 1 || !own.every(line => line.plain)) continue
-      if (read.active !== null && read.active[0] <= block.last && read.active[1] >= block.first) continue
-      const occurrence = seen.get(block.token.raw) ?? 0
-      seen.set(block.token.raw, occurrence + 1)
-      const key = occurrence + '\u0000' + block.token.raw
+    for (const group of groups) {
+      const segments: DraftLine[] = []
+      for (let i = group.firstLine; i <= group.lastLine; i++) {
+        const line = lines[i]!
+        if (segments.at(-1)?.segment !== line.segment) segments.push(line)
+      }
+      const head = segments[0]
+      if (head === undefined || head.items.length !== 1 || !segments.every(line => line.plain)) continue
+      if (read.active !== null && read.active[0] <= group.lastLine && read.active[1] >= group.firstLine) continue
+      const raw = lines.slice(group.firstLine, group.lastLine + 1).map(line => line.text).join('\n')
+      const occurrence = seen.get(raw) ?? 0
+      seen.set(raw, occurrence + 1)
+      const key = occurrence + '\u0000' + raw
       let view = reuseViews ? state.views.get(key) : undefined
       if (view === undefined) {
-        const content = renderBlock(block.token, links)
+        const content = renderGroup(group, links)
         if (content === null) continue
         const element = document.createElement('div')
         element.className = BLOCK_CLASS
@@ -227,9 +296,9 @@ export function install() {
       const anchor = `--dsh-claude-live-${state.id}-${placed.length}`
       view.element.style.setProperty('position-anchor', anchor)
       const hidden: string[] = []
-      own.forEach((line, index) => {
+      segments.forEach((line, index) => {
         if (index > 0) for (const item of line.items) hidden.push(childSelector(state.id, line.paragraph, item))
-        if (index < own.length - 1 && line.terminator !== null) hidden.push(childSelector(state.id, line.paragraph, line.terminator))
+        if (index < segments.length - 1 && line.terminator !== null) hidden.push(childSelector(state.id, line.paragraph, line.terminator))
       })
       placed.push({ view, anchor, first: childSelector(state.id, head.paragraph, head.items[0]!), hidden })
     }

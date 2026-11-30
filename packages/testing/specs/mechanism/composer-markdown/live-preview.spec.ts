@@ -196,3 +196,90 @@ test('editing a reference link definition updates blocks that reference it', asy
   lineSpan(input, 1).textContent = '[ref]: https://two.example'
   await vi.waitFor(() => expect(card.querySelector<HTMLAnchorElement>(`${BLOCK} a`)?.href).toBe('https://two.example/'))
 })
+
+test('embedded newlines inside one text span split into shared-segment lines and locate the caret', () => {
+  const p = document.createElement('p')
+  const multi = textSpan('alpha\r\n\r\nbeta')
+  const tail = textSpan('gamma')
+  p.append(multi, document.createElement('br'), tail)
+  const input = hostElement(COMPOSER_INPUT_SELECTOR)
+  input.append(p)
+  const lines = readComposerLines(input)
+  expect(lines.map(line => [line.segment, line.text, line.plain])).toEqual([
+    [0, 'alpha', true],
+    [0, '', true],
+    [0, 'beta', true],
+    [1, 'gamma', true],
+  ])
+  expect(composerLineAt(input, lines, multi.firstChild!, 2)).toBe(0)
+  expect(composerLineAt(input, lines, multi.firstChild!, 7)).toBe(1)
+  expect(composerLineAt(input, lines, multi.firstChild!, 10)).toBe(2)
+  expect(composerLineAt(input, lines, p, 0)).toBe(0)
+  expect(composerLineAt(input, lines, p, 1)).toBe(2)
+  expect(composerLineAt(input, lines, tail.firstChild!, 1)).toBe(3)
+})
+
+test('a pasted multi-paragraph span renders every paragraph in full without clipping or shifting later lines', async () => {
+  const { card, input } = composer(['first paragraph', '', 'pasted **one**\n\npasted **two**\ncontinued', '', 'tail **three**'])
+  stop = installComposerMarkdown()
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(3))
+
+  input.focus()
+  caretInto(lineSpan(input, 0).firstChild!, 5)
+  await vi.waitFor(() => {
+    expect(card.querySelectorAll(BLOCK)).toHaveLength(2)
+    expect(getComputedStyle(lineSpan(input, 0)).color).not.toBe('rgba(0, 0, 0, 0)')
+  })
+  const blocks = [...card.querySelectorAll<HTMLElement>(BLOCK)]
+  expect(blocks[0]!.textContent).toContain('pasted one')
+  expect(blocks[0]!.textContent).toContain('pasted two')
+  expect(blocks[0]!.textContent).toContain('continued')
+  expect(blocks[1]!.querySelector('strong')?.textContent).toBe('three')
+  expect(getComputedStyle(lineSpan(input, 2)).display).not.toBe('none')
+  await vi.waitFor(() => {
+    expect(Math.round(lineSpan(input, 1).getBoundingClientRect().height)).toBe(Math.ceil(blocks[0]!.getBoundingClientRect().height))
+    expect(Math.round(blocks[1]!.getBoundingClientRect().top)).toBe(Math.round(lineSpan(input, 2).getBoundingClientRect().top))
+  })
+})
+
+test('a multi-paragraph span followed by a trailing line break renders all paragraphs and reveals source when re-entered', async () => {
+  const { card, input } = composer(['para **one**\n\npara **two**', ''])
+  stop = installComposerMarkdown()
+  input.focus()
+  const p = input.firstElementChild!
+  caretInto(p, p.childNodes.length)
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(1))
+  const rendered = card.querySelector<HTMLElement>(BLOCK)!
+  expect([...rendered.querySelectorAll('strong')].map(el => el.textContent)).toEqual(['one', 'two'])
+  await vi.waitFor(() => {
+    expect(Math.round(lineSpan(input, 0).getBoundingClientRect().height)).toBe(Math.ceil(rendered.getBoundingClientRect().height))
+  })
+  caretInto(lineSpan(input, 0).firstChild!, 2)
+  await vi.waitFor(() => {
+    expect(card.querySelectorAll(BLOCK)).toHaveLength(0)
+    expect(getComputedStyle(lineSpan(input, 0)).color).not.toBe('rgba(0, 0, 0, 0)')
+  })
+})
+
+test('blocks bridging a multi-line span and a following line stay grouped, and a span holding a link definition stays in source', async () => {
+  const { card, input } = composer(['para one\n\npara two a', 'para two b', '', '[site][ref]\n\n[ref]: https://example.com', '', 'standalone **tail**'])
+  stop = installComposerMarkdown()
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(2))
+  const blocks = [...card.querySelectorAll<HTMLElement>(BLOCK)]
+  expect(blocks[0]!.textContent).toContain('para one')
+  expect(blocks[0]!.textContent).toContain('para two a')
+  expect(blocks[0]!.textContent).toContain('para two b')
+  expect(getComputedStyle(lineSpan(input, 1)).display).toBe('none')
+  // The span holding the reference definition stays visible in source rather than hiding the definition.
+  expect(getComputedStyle(lineSpan(input, 2)).color).not.toBe('rgba(0, 0, 0, 0)')
+  expect(blocks[1]!.querySelector('strong')?.textContent).toBe('tail')
+
+  // Placing the caret on the continuation line reveals the whole merged group while the tail stays rendered.
+  input.focus()
+  caretInto(lineSpan(input, 1).firstChild!, 2)
+  await vi.waitFor(() => {
+    expect(card.querySelectorAll(BLOCK)).toHaveLength(1)
+    expect(getComputedStyle(lineSpan(input, 0)).color).not.toBe('rgba(0, 0, 0, 0)')
+    expect(getComputedStyle(lineSpan(input, 1)).display).not.toBe('none')
+  })
+})
