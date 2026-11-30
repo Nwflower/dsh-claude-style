@@ -2,16 +2,8 @@
   "note": "The selectors whose last compound carries no class, id, attribute or tag once the build has written their lists out, each under the reason it has to stand that way (D101). The browser tries such a selector on every element of the page, so the build refuses one that is not recorded here and a record that names no selector any more: the list is a debt, and it only shrinks (scripts/ci/ci-scope.mjs --ledgers).",
   "groups": [
     {
-      "reason": "任何元素都可能滚动，标准滚动条属性里的宽度不继承，规则落在每个元素上",
-      "selectors": [
-        "body[data-dsh-claude-style] *",
-        "body[data-dsh-claude-style]:not([data-ds-dark-theme]) *"
-      ]
-    },
-    {
       "reason": "滚动条伪元素没有可取键的主体：任何元素都可能带滚动条",
       "selectors": [
-        "body[data-dsh-claude-style] ::-webkit-scrollbar",
         "body[data-dsh-claude-style] ::-webkit-scrollbar-track",
         "body[data-dsh-claude-style] ::-webkit-scrollbar-thumb",
         "body[data-dsh-claude-style] ::-webkit-scrollbar-thumb:hover",

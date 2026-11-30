@@ -258,16 +258,15 @@ body[data-dsh-claude-style] :is(
 }
 
 /* ---------- chrome details ---------- */
-/* Unlike `::selection` below, the document-wide scrollbar rules cost nothing
-   measurable, so they keep `*`. */
-body[data-dsh-claude-style] * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--dsh-claude-scrollbar) transparent;
-}
-
-body[data-dsh-claude-style] ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* The host owns scrollbar geometry through --dsh-scrollbar-width: its wide-table
+   wrapper reserves exactly that much room for the bar it reveals on hover.
+   Rebinding the host's scrollbar tokens keeps the bar the skin's colour while
+   the geometry stays one number, so the table no longer grows when its
+   horizontal bar appears. */
+body[data-dsh-claude-style] {
+  --dsh-scrollbar-width: 8px;
+  --dsh-scrollbar-thumb: var(--dsh-claude-scrollbar);
+  --dsh-scrollbar-thumb-hover: var(--dsh-claude-scrollbar-hover);
 }
 
 body[data-dsh-claude-style] ::-webkit-scrollbar-track {

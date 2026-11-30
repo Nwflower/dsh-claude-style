@@ -79,10 +79,6 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme]) pre {
 }
 
 
-body[data-dsh-claude-style]:not([data-ds-dark-theme]) * {
-  scrollbar-color: var(--dsh-claude-scrollbar) transparent;
-}
-
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) ::-webkit-scrollbar-thumb {
   background: var(--dsh-claude-scrollbar);
 }
