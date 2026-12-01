@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-01",
+  "group": "fixes",
+  "order": 1,
+  "external": true,
+  "zh": "修复会话分支后用量面板把父会话历史在子会话里重复计算的问题，折叠在继承切点清零并只统计子会话自有结算",
+  "en": "Fix the usage panel counting a parent session's history again inside each fork - the fold now clears at the inherited cut and counts only the child session's own settlements"
+}

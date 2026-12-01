@@ -33,6 +33,7 @@ export interface UsageEvent {
   step?: number
   data?: {
     usage?: UsageSample
+    inherited?: boolean
     turn?: number
     step?: number
     stream?: { type?: string, chunk?: { type?: string, usage?: UsageSample } }[]
@@ -212,6 +213,16 @@ export function advanceSessionFold(cursor: SessionFoldCursor, events: readonly U
       cursor.nextSeq = null
     }
     const type = event?.type
+    // A fork log starts with the parent's copied events and marks their end
+    // with `session/end-seed { inherited: true }`; the parent's own log already
+    // accounts for that prefix. Dropping what was folded before the marker keeps
+    // one settlement on one day, while later child-owned events still count.
+    if (type === 'session/end-seed' && event.data?.inherited === true) {
+      days.clear()
+      hours.fill(0)
+      cursor.last = null
+      continue
+    }
     if (type === 'llm/retry-started') {
       const data = event.data
       if (cursor.last !== null && cursor.last.turn === data?.turn && cursor.last.step === data?.step) cursor.last = null

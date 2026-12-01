@@ -406,6 +406,16 @@ async function hostUsage({ mod, fakeHost, request, browser, scratchHome, scratch
     check('every logical id round-trips through its stored directory name',
       bad.length === 0, bad.join('; '))
 
+    const fold = await import(pathToFileURL(path.join(ROOT, 'lib', 'host', 'usage-fold.js')).href)
+    const parent = { ...settlement(at(0, 15), 1), seq: 0 }
+    const marker = { type: 'session/end-seed', seq: 1, time: at(0, 15).getTime(), data: { inherited: true } }
+    const child = { ...settlement(at(0, 15), 2), seq: 2 }
+    const forked = fold.foldSession([parent, marker, child])
+    const forkedDay = [...forked.days.values()][0]
+    check('a seeded fork counts only its own settlements, not the parent history it copied',
+      forked.days.size === 1 && forkedDay?.input === 10 && forkedDay?.output === 1 && forkedDay?.calls === 1,
+      JSON.stringify({ days: [...forked.days.entries()] }))
+
     const summary = await import(pathToFileURL(path.join(ROOT, 'lib', 'host', 'usage-summary.js')).href)
     const buckets = (input, sessionId) => ({
       input, output: 0, cacheRead: 0, cacheWrite: 0, calls: 1, sessionIds: [sessionId],
