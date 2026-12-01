@@ -1,0 +1,12 @@
+/* A workspace pick shows its name before the new session is bound. The model
+   and permission controls still read the old session during that gap, so they
+   wait, visibly, until the switch settles; the guard also drops their presses. */
+body[data-dsh-claude-style][data-dsh-claude-workspace-switching] :is([data-slot="conversation.input.model"], [data-slot="conversation.input.permission"], [data-dsh-claude-external-control="model-picker"]):not([data-sidebar-chat] *) {
+  cursor: progress;
+  opacity: 0.55;
+}
+
+body[data-dsh-claude-style] .dsh-claude-workspace-opening {
+  align-self: center;
+  font-size: calc(12px * var(--dsh-claude-interface-font-scale, 1));
+}

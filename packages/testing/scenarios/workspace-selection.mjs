@@ -110,11 +110,13 @@ function workspaceSelectionScenario() {
       try {
         const { result } = await canceledCreation.pick(() => pick(canceled))
         await page.getByRole('button', { name: '新建会话', exact: true }).first().click()
+        const restored = await chip.getByText(originTitle, { exact: true }).filter({ visible: true }).waitFor({ timeout: 5000 })
+          .then(() => testModel(), () => false)
         await canceledCreation.deliver()
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
         const modelReopened = await testModel()
         notes.workspaceSelection = [
-          check('侧栏发起新会话取消切换后恢复当前工作区和模型菜单', result?.ok === true && modelReopened && await currentSession() === origin && await label() === originTitle, `modelOpen=${modelReopened}`),
+          check('侧栏取消切换后立即恢复当前工作区和模型菜单', result?.ok === true && restored && modelReopened && await currentSession() === origin && await label() === originTitle, `beforeReply=${restored} afterReply=${modelReopened}`),
         ]
       } finally {
         await canceledCreation.stop()

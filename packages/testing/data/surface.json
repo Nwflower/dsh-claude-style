@@ -3,6 +3,7 @@
   "surface": [
     { "id": "width-handle.rest", "attribute": "data-dsh-claude-handle-rest", "feature": "width-handle", "sees": "the conversation width handle whose bar is up because the pointer has rested on it" },
     { "id": "model.release-tag", "selector": ".dsh-claude-model-tag", "feature": "model", "sees": "the secondary model release tag, which yields before the model identity in tight toolbars" },
+    { "id": "model.combine", "selector": ".dsh-claude-model-combine", "feature": "model", "sees": "the vendor lockup on a model row, which stays beside the words a plugin contributes through the host label slot" },
     { "id": "composer.frame", "attribute": "data-dsh-claude-composer-frame", "feature": "composer", "sees": "the structurally verified main native phase frame owned by the active composer; only its active phase clips accidental outer scrolling while the inner transcript keeps its native scroll" },
     { "id": "composer.responsive-toolbar", "attribute": "data-dsh-claude-composer-toolbar", "feature": "composer", "sees": "the actual composer toolbar whose measured height anchors send and stop controls" },
     { "id": "composer.responsive-layout", "attribute": "data-dsh-claude-composer-layout", "feature": "composer", "sees": "the input card choosing a wide, compact or stacked toolbar from its own width" },

@@ -62,4 +62,6 @@ export { buildWaitLoader, releaseWaitLoader, startWaitLoader } from './features/
 export { createPluginOptions, MODEL_OPTIONS_SLOT_KEY } from './features/model/plugin-options'
 export { mountEffortCard } from './external-effort-card'
 export { createModelLabel, MODEL_LABEL_SLOT_KEY } from './features/model/model-label'
+export { buildClaimedModelLabel } from './features/model/brand'
+export { install as installWorkspaceSwitch, WORKSPACE_SWITCH_ATTR } from './features/workspace-switch/workspace-switch'
 export { SLOT_BRIDGE_SLOT_KEY } from './features/model/slot-bridge'
