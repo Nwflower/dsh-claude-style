@@ -17,6 +17,7 @@ import { buildFonts, checkClaimed, checkSheetPixels, checkSheets, layoutCells, p
 import { openBuildCache } from './build-cache.mjs'
 import { checkContracts, checkCycles, checkDependencies, checkListed, checkManifests, checkMotionSources, checkScrollOwner, checkTypes } from './build-checks.mjs'
 import { chunkFiles, chunkModules, ownModuleIds, splitChunks } from './chunks.mjs'
+import { combineLockups } from './combines.mjs'
 import { checkPaletteCards, checkPaletteContrast, checkLinkResolution } from './palette-checks.mjs'
 import { TOKEN_SHEET, loadTokens, writeTokenTable } from './theme-tokens.mjs'
 import { buildStylesheet, writeLayerTable, writeMotionTable } from './css.mjs'
@@ -183,33 +184,6 @@ const BRAND_MARKS = [
 ]
 
 /**
- * The vendored vendor lockups, keyed by brand id: one file per vendor, composed by
- * scripts/data/fetch-lobe-combines.py, each carrying its word in `data-combine-word` (the
- * word is not derivable from the brand id: `moonshot` draws "MoonshotAI"). Markup
- * rather than a data URI, because the picker stamps it in with `innerHTML` so the
- * mono layer inherits the row's `color`.
- */
-function loadCombines(plan, claimed) {
-  const out = {}
-  for (const [file, entry] of plan.entries) {
-    if (!file.startsWith('icons/combine/') || !file.endsWith('.svg')) continue
-    claimed.add(file)
-    const id = path.basename(file, '.svg')
-    const svg = entry.text.replace(/\r\n/g, '\n').trim()
-    if (!svg.startsWith('<svg') || !svg.includes('viewBox=')) {
-      throw new Error(`build: packages/assets/src/${file} is not a scalable SVG (needs <svg viewBox=…>)`)
-    }
-    if (svg.includes('</') && /<\/script/i.test(svg)) throw new Error(`build: packages/assets/src/${file} carries a script end tag`)
-    if (svg.includes('\n')) throw new Error(`build: packages/assets/src/${file} is multi-line; run scripts/data/fetch-lobe-combines.py`)
-    const word = /data-combine-word="([^"]+)"/.exec(svg)
-    if (word === null) throw new Error(`build: packages/assets/src/${file} has no data-combine-word`)
-    out[id] = { svg, word: word[1] }
-  }
-  if (Object.keys(out).length === 0) throw new Error('build: packages/assets/src/icons/combine/ holds no lockups; run scripts/data/fetch-lobe-combines.py')
-  return out
-}
-
-/**
  * Deepy's sheets as the vectors the browser plays: each PNG held to its animation table's
  * crop box and rebuilt as SVG over the sprite's own cell layout. A vector is cached under
  * the PNG's bytes, its table entry, the scale, the gutter and packages/assets/assets.mjs,
@@ -294,7 +268,11 @@ async function main() {
     claimed.add(`brand/${file}`)
     images[path.basename(file, '.svg')] = entry.url
   }
-  const combines = loadCombines(plan, claimed)
+  const combines = {}
+  for (const [id, lockup] of combineLockups([...plan.entries].map(([file, entry]) => [file, entry.text]))) {
+    claimed.add(lockup.file)
+    combines[id] = { svg: lockup.svg, word: lockup.word }
+  }
 
   // The crab's sheets ride the bundle: one pair of data URIs per animation.
   const crab = {}
