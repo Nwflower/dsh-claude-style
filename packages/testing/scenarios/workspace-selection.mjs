@@ -21,10 +21,13 @@ async function createWorkspace({ page, home, url }, name) {
 async function holdCreation(page, workspaceId) {
   const reply = Promise.withResolvers()
   const release = Promise.withResolvers()
+  const handled = Promise.withResolvers()
+  let intercepted = false
   const matches = request => request.postDataJSON()?.payload?.args?.request?.workspaceId === workspaceId
   const endpoint = '**/api/session/create'
   const handle = async route => {
     if (!matches(route.request())) return route.fallback()
+    intercepted = true
     try {
       const response = await route.fetch({ timeout: 15000 })
       reply.resolve(await response.json())
@@ -33,6 +36,8 @@ async function holdCreation(page, workspaceId) {
     } catch (error) {
       reply.reject(error)
       throw error
+    } finally {
+      handled.resolve()
     }
   }
   await page.route(endpoint, handle)
@@ -52,6 +57,7 @@ async function holdCreation(page, workspaceId) {
     },
     async stop() {
       release.resolve()
+      if (intercepted) await handled.promise
       await page.unroute(endpoint, handle)
     },
   }
@@ -71,14 +77,15 @@ function workspaceSelectionScenario() {
     patch: ['- id: ui-skin-claude-style', '  config:', '    brand: deepseek', '    autoPopover: account', '    modelPicker: false'],
     async beforeSend(context) {
       const { page, notes } = context
+      const canceled = await createWorkspace(context, 'workspace-canceled')
       const rejected = await createWorkspace(context, 'workspace-retry')
       const target = await createWorkspace(context, 'workspace-target')
       const chip = page.getByRole('button', { name: '选择工作区', exact: true }).first()
-      const model = page.locator(`${MODEL_SLOT_SELECTOR} button[aria-haspopup="menu"]`).first()
+      const model = page.locator(`${MODEL_SLOT_SELECTOR} button[aria-haspopup="menu"]`).filter({ visible: true }).first()
       const permission = page.locator(`${PERMISSION_SLOT_SELECTOR} button`).filter({ visible: true }).first()
       const editor = page.locator(COMPOSER_INPUT_SELECTOR).first()
       const currentSession = () => editor.evaluate((input, attribute) => input.closest(`[${attribute}]`)?.getAttribute(attribute), CONVERSATION_SESSION_ATTRIBUTE)
-      const label = async () => (await chip.textContent()).trim()
+      const label = async () => (await chip.innerText()).trim()
       const pick = async workspace => {
         await chip.click()
         await page.getByRole('menuitem', { name: workspace.title, exact: true }).click()
@@ -99,6 +106,20 @@ function workspaceSelectionScenario() {
       await editor.fill(DRAFT)
       const origin = await currentSession()
       const originTitle = await label()
+      const canceledCreation = await holdCreation(page, canceled.workspaceId)
+      try {
+        const { result } = await canceledCreation.pick(() => pick(canceled))
+        await page.getByRole('button', { name: '新建会话', exact: true }).first().click()
+        await canceledCreation.deliver()
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)))
+        const modelReopened = await testModel()
+        notes.workspaceSelection = [
+          check('侧栏发起新会话取消切换后恢复当前工作区和模型菜单', result?.ok === true && modelReopened && await currentSession() === origin && await label() === originTitle, `modelOpen=${modelReopened}`),
+        ]
+      } finally {
+        await canceledCreation.stop()
+      }
+
       const parked = `${rejected.path}.directory`
       fs.renameSync(rejected.path, parked)
       fs.writeFileSync(rejected.path, 'The registered workspace is temporarily unavailable.\n')
@@ -112,12 +133,12 @@ function workspaceSelectionScenario() {
         await refused.deliver()
         await waitForLabel(originTitle)
         const modelReopened = await testModel()
-        notes.workspaceSelection = [
+        notes.workspaceSelection.push(
           check('宿主真实拒绝创建，等待响应时仍在原会话', result?.ok === false && typeof origin === 'string' && during === origin, ''),
           check('绑定前原生模型按钮无法打开菜单', modelOpen === false, `menuOpen=${modelOpen}`),
           check('绑定前权限按钮和输入框无法获得焦点', !permissionFocused && !editorFocused, `permission=${permissionFocused} editor=${editorFocused}`),
           check('切换失败后恢复原工作区的模型菜单和草稿', modelReopened && await currentSession() === origin && await editor.textContent() === DRAFT, ''),
-        ]
+        )
       } finally {
         await refused.stop()
         fs.renameSync(rejected.path, `${rejected.path}.blocker`)

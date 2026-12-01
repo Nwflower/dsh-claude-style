@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-01",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复首页切换工作区时模型菜单闪退，以及模型、权限和输入仍作用于旧会话的问题。",
+  "en": "Keep model, permission, and input controls on hold until the selected workspace is bound to the composer."
+}

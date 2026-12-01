@@ -1,7 +1,7 @@
 import { AUTO_POPOVER_ALL } from '../../constants'
 import { readPrefs } from '../../core/prefs'
 import { buildElement, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
-import { POPOVER_CLOSE_DELAY, POPOVER_OPEN_DELAY, buildPopoverItem, closeOtherPopovers, createHoverIntent, positionAnchoredPopover, pressKeepsPopoverOpen, registerPopover, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
+import { POPOVER_CLOSE_DELAY, POPOVER_OPEN_DELAY, buildPopoverItem, canOpenPopover, closeOtherPopovers, createHoverIntent, positionAnchoredPopover, pressKeepsPopoverOpen, registerPopover, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
 import type { PermissionCatalog } from './permission-catalog'
 
 /** Names one card's trigger and popover across a client reload's orphaned nodes. */
@@ -133,7 +133,7 @@ export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLa
     function openPerm() {
       // A trigger the page cannot act through (the cold start screen) never
       // opens its card: the press belongs to the workspace pick under it.
-      if (btn.disabled) return
+      if (btn.disabled || !canOpenPopover(btn)) return
       if (permHoverIntent) permHoverIntent.cancel()
       closeOtherPopovers(popoverKey)
       positionAnchoredPopover(btn, popover, PERM_POPOVER_PLACEMENT)

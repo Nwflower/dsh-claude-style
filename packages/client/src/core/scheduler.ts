@@ -36,6 +36,7 @@ export interface Handles {
   footer: FooterHandle
   ban: BanHandle
   workspace: FeatureHandle
+  workspaceSelection: FeatureHandle
   search: FeatureHandle
   sidebarPeek: FeatureHandle
   sidebarStatus: FeatureHandle

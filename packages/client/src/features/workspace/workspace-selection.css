@@ -1,0 +1,4 @@
+body[data-dsh-claude-style] .dsh-claude-workspace-opening {
+  align-self: center;
+  font-size: calc(12px * var(--dsh-claude-interface-font-scale, 1));
+}

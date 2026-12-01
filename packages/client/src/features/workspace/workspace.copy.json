@@ -2,6 +2,7 @@
   "viewActive": { "zh": "工作区", "en": "Workspace" },
   "viewArchived": { "zh": "已归档", "en": "Archived" },
   "viewAll": { "zh": "全部", "en": "All" },
+  "workspaceOpening": { "zh": "正在打开工作区…", "en": "Opening workspace…" },
   "archiveEmpty": { "zh": "没有已归档的会话", "en": "No archived conversations" },
   "archiveUnarchive": { "zh": "取消归档", "en": "Unarchive" },
   "archiveDelete": { "zh": "删除会话", "en": "Delete conversation" },
