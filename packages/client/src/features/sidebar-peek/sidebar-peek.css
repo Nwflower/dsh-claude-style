@@ -47,9 +47,21 @@ html[data-windows-titlebar] body[data-dsh-claude-style] [data-dsh-claude-part~="
 /* The host animates the frame's first track while it opens or closes the
    sidebar, from the host's own state (`[data-animating]`). The peek keeps the
    page standing where it was, so the track must land at once: played out, it
-   would replay the collapse under the column after the slide is done. */
+   would replay the collapse under the column after the slide is done. The
+   frame's own track list is held at the value it had before the host opened the
+   sidebar: the open track would otherwise take room from the centre and the
+   right column on a frame too narrow to hold all three. */
 body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek] {
+  grid-template-columns: var(--dsh-claude-sidebar-peek-columns) !important;
   transition: none;
+}
+/* The right panel's width is set by the host from the open Sidebar's solve, so
+   holding the frame's tracks alone would leave it narrower than the track it
+   stands in. While the peek stands, the panel fills the right track the frame
+   kept, and the docked items slide against that same width. */
+body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek]:not([data-rightbar-collapsed]) [data-sidebar-right-panel][data-sidebar-right-panel="push"] {
+  width: 100% !important;
+  --dsh-sidebar-width: 100%;
 }
 html body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek] > [data-dsh-claude-part~="sidebar-column"],
 html body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek] [data-dsh-claude-part~="sidebar-root"] > [data-dsh-claude-part~="logo-row"],
@@ -60,9 +72,10 @@ html body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-dsh-cla
 html body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek] [data-dsh-claude-part~="sidebar-root"] > [data-dsh-claude-part~="logo-row"] > [data-dsh-claude-part~="brand-button"] > [data-dsh-claude-part~="brand-identity"] {
   animation: none;
 }
-/* The handle the host places at the open sidebar's edge would resize a sidebar
-   that is only standing over the page. */
-body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek] > [data-side="sidebar"] {
+/* The handles the host places at the open columns' edges would resize a column
+   that is only standing over the page or a panel whose edge the peek holds. */
+body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek] > [data-side="sidebar"],
+body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"][data-dsh-claude-sidebar-peek] > [data-side="rightbar"] {
   display: none;
 }
 

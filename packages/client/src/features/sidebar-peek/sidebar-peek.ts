@@ -2,7 +2,7 @@ import { RIGHTBAR_COLLAPSED_ATTRIBUTE, SIDEBAR_BESIDE_RIGHTBAR_MIN_PX, SIDEBAR_C
 import { observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { findForeground, findSidebarRoot, findSidebarToggle, hostLayout } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
-import { MOTION_ATTR, MOTION_REDUCED, POINTER_CLAIM_ATTR, SIDEBAR_PEEK_ATTR, SIDEBAR_PEEK_CLOSING, SIDEBAR_PEEK_OPEN, SIDEBAR_PEEK_RAIL_PROPERTY, SIDEBAR_PEEK_WIDTH_PROPERTY } from '../../constants'
+import { MOTION_ATTR, MOTION_REDUCED, POINTER_CLAIM_ATTR, SIDEBAR_PEEK_ATTR, SIDEBAR_PEEK_CLOSING, SIDEBAR_PEEK_COLUMNS_PROPERTY, SIDEBAR_PEEK_OPEN, SIDEBAR_PEEK_RAIL_PROPERTY, SIDEBAR_PEEK_WIDTH_PROPERTY } from '../../constants'
 import { motionMs } from '../../shared/motion'
 import { FRAME_SELECTOR } from '../../shared/page-scale-columns'
 
@@ -185,6 +185,7 @@ export function install(ctx: HostContext) {
       frame.removeAttribute(SIDEBAR_PEEK_ATTR)
       frame.style.removeProperty(SIDEBAR_PEEK_RAIL_PROPERTY)
       frame.style.removeProperty(SIDEBAR_PEEK_WIDTH_PROPERTY)
+      frame.style.removeProperty(SIDEBAR_PEEK_COLUMNS_PROPERTY)
     }
     releaseMenuStart()
     frame = null
@@ -245,6 +246,12 @@ export function install(ctx: HostContext) {
     frame = box
     phase = 'open'
     holdMenuStart()
+    // The host's open Sidebar widens its first track and solves the right
+    // column's width from that track. The peek draws the column out of the grid;
+    // holding the track list the frame has before the toggle keeps the centre and
+    // the right panel where they stand.
+    const columns = box.style.getPropertyValue('grid-template-columns')
+    if (columns !== '') box.style.setProperty(SIDEBAR_PEEK_COLUMNS_PROPERTY, columns)
     box.style.setProperty(SIDEBAR_PEEK_RAIL_PROPERTY, `${center.offsetLeft}px`)
     box.setAttribute(SIDEBAR_PEEK_ATTR, SIDEBAR_PEEK_OPEN)
     offFrame = subscribeMutations(box, { attributes: true, attributeFilter: [SIDEBAR_COLLAPSED_ATTRIBUTE] }, onFrameChange)

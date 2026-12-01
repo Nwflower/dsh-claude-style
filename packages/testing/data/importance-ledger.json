@@ -990,6 +990,30 @@
       "selector": "body[data-dsh-claude-style][data-dsh-claude-page-zoom] [data-plugin-bar][data-measuring]",
       "prop": "width",
       "verdict": "transient state"
+    },
+    "body[data-dsh-claude-style] [data-dsh-claude-part~=layout-frame][data-dsh-claude-sidebar-peek]|grid-template-columns": {
+      "selector": "body[data-dsh-claude-style] [data-dsh-claude-part~=layout-frame][data-dsh-claude-sidebar-peek]",
+      "prop": "grid-template-columns",
+      "verdict": "needed",
+      "state": "sidebar peek",
+      "opponents": [
+        {
+          "kind": "inline",
+          "owner": "element"
+        }
+      ]
+    },
+    "body[data-dsh-claude-style] [data-dsh-claude-part~=layout-frame][data-dsh-claude-sidebar-peek]:not([data-rightbar-collapsed]) [data-sidebar-right-panel][data-sidebar-right-panel=push]|width": {
+      "selector": "body[data-dsh-claude-style] [data-dsh-claude-part~=layout-frame][data-dsh-claude-sidebar-peek]:not([data-rightbar-collapsed]) [data-sidebar-right-panel][data-sidebar-right-panel=push]",
+      "prop": "width",
+      "verdict": "needed",
+      "state": "sidebar peek",
+      "opponents": [
+        {
+          "kind": "inline",
+          "owner": "element"
+        }
+      ]
     }
   }
 }
