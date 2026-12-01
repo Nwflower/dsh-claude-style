@@ -82,12 +82,13 @@ export const SKIN_PART_MARKS = {
 } as const
 
 /** The host frame's mark while the sidebar stands over the page from a hover (features/sidebar-peek): `open`, then `closing` for the slide back out.
- * The two custom properties carry the collapsed width the centre keeps clear of and the width the slide travels. */
+ * The custom properties carry the collapsed width the centre keeps clear of, the width the slide travels, and the frame's track list held while the peek stands. */
 export const SIDEBAR_PEEK_ATTR = 'data-dsh-claude-sidebar-peek'
 export const SIDEBAR_PEEK_OPEN = 'open'
 export const SIDEBAR_PEEK_CLOSING = 'closing'
 export const SIDEBAR_PEEK_RAIL_PROPERTY = '--dsh-claude-sidebar-peek-rail'
 export const SIDEBAR_PEEK_WIDTH_PROPERTY = '--dsh-claude-sidebar-peek-width'
+export const SIDEBAR_PEEK_COLUMNS_PROPERTY = '--dsh-claude-sidebar-peek-columns'
 /** On a skin element that stands inside the sidebar peek's left-edge strip and takes the pointer itself (features/turn-nav's rail and its card): the strip opens no peek while the pointer is over such an element, so the control under the pointer keeps it. The sidebar's toggle still opens the peek. */
 export const POINTER_CLAIM_ATTR = 'data-dsh-claude-pointer-claim'
 
