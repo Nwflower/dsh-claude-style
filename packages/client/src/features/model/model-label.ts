@@ -21,7 +21,9 @@ import type { BridgeCell } from './slot-bridge'
  * cell is filled through the slot bridge (slot-bridge.ts) with the entry's own
  * component and the owner props the host would have passed (`provider`,
  * `model`, `placement`, `selected`), and a picker with no contribution keeps
- * drawing its own label — the brand lockup and the release tag — as before.
+ * drawing its own label — the brand lockup and the release tag — as before. A
+ * claimed row keeps the vendor lockup beside the contribution (brand.ts), so a
+ * plugin's words never take the skin's own mark off the line.
  *
  * The description line is not this seat: a row's static copy stays the copy
  * document's (D5), and a plugin's words take the model's place on the name line

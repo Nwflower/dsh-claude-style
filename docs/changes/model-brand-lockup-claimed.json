@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-01",
+  "group": "fixes",
+  "order": 2,
+  "external": true,
+  "zh": "修复模型选择器接入第三方模型标签后所有厂商组合标消失的问题，第三方文字旁仍由皮肤绘制厂商组合标",
+  "en": "Fix the vendor lockups disappearing from every model row once a plugin contributes the host model label, which now keeps the vendor lockup"
+}

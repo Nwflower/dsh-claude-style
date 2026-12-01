@@ -455,6 +455,13 @@ export interface HostUiWorkspaceService {
   openSession(id: string): void
   /** Start a new session, in `workspaceId` when one is named; the search palette's project row and its new-session action press it. */
   startSession(workspaceId?: string): void
+  /**
+   * Create a session in the picked workspace and bind it. The conversation's
+   * workspace picker calls this while its chip already names the target; absent
+   * on a host that does not expose the picker's navigation, where the switch
+   * guard stands down.
+   */
+  openWorkspace?(workspaceId: string, beforeOpen?: (sessionId: string) => void, options?: { agentPreset?: string }): Promise<void>
 }
 
 /** The shell's `uiConversation`: one session's conversation binding. */

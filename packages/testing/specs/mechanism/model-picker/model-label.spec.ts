@@ -20,8 +20,9 @@ import {
   settle,
 } from '../../fixtures/slot-host'
 import { afterEach, expect, test, vi } from 'vitest'
-import { MODEL_LABEL_SLOT_KEY, createModelLabel } from '@dsh-claude-style/client/mechanisms'
+import { MODEL_LABEL_SLOT_KEY, buildClaimedModelLabel, createModelLabel } from '@dsh-claude-style/client/mechanisms'
 import type { HostModelEntry, HostModelGroup, HostSlotRegistration } from '@dsh-claude-style/contracts/services'
+import { surfaceSelector } from '../../fixtures/surface'
 
 const group: HostModelGroup = { id: 'deepseek-official', name: 'DeepSeek', models: [] }
 const model: HostModelEntry = { id: 'deepseek-v4', name: 'DeepSeek V4' }
@@ -59,6 +60,31 @@ function badgeComponent(props: Record<string, unknown>) {
     `${entry.name}|${owner.id}|${owner.name ?? ''}|${String(props.placement)}|${props.selected ? 'on' : 'off'}|${t === undefined ? 'no-t' : t('quota')}`,
   )
 }
+
+test('keeps the vendor lockup beside the words a plugin owns', () => {
+  const words = document.createElement('span')
+  words.className = 'third-party-badge'
+  words.textContent = 'DeepSeek V4 · 12.5M/100M'
+  const line = document.createElement('span')
+  line.appendChild(buildClaimedModelLabel('DeepSeek V4', 'deepseek', words))
+
+  const lockup = line.querySelector(surfaceSelector('model.combine'))
+  expect(lockup).not.toBeNull()
+  expect(lockup!.getAttribute('aria-hidden')).toBe('true')
+  expect(line.lastElementChild).toBe(words)
+  expect(words.textContent).toBe('DeepSeek V4 · 12.5M/100M')
+})
+
+test('leaves a contribution alone when the brand table has no lockup', () => {
+  const words = document.createElement('span')
+  words.className = 'third-party-badge'
+  words.textContent = 'Unlisted model'
+  const line = document.createElement('span')
+  line.appendChild(buildClaimedModelLabel('Unlisted model', null, words))
+
+  expect(line.querySelector(surfaceSelector('model.combine'))).toBeNull()
+  expect(line.textContent).toBe('Unlisted model')
+})
 
 test('leaves the row to the skin until a plugin claims the label', async () => {
   const host = createSlotHost('sess-plain')

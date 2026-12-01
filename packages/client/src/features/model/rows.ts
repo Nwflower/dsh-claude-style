@@ -2,7 +2,7 @@ import { AUTO_POPOVER_ALL } from '../../constants'
 import { levelOneSections as selectLevelOneSections } from './level-one'
 import { readPrefs } from '../../core/prefs'
 import { localized } from '../../core/i18n'
-import { buildModelLabel, modelBrand } from './brand'
+import { buildClaimedModelLabel, buildModelLabel, modelBrand } from './brand'
 import { modelCopy, resolveModelCopy } from '../../shared/model-copy'
 import { releaseTag } from './release-tag'
 import { buildElement } from '@dsh-claude-style/engine/dom'
@@ -258,11 +258,12 @@ export function createModelRows(options: {
     item.setAttribute('aria-label', name)
     const line = buildElement('span', 'dsh-claude-model-line')
     // A plugin may own the row's words: the host's inline model label renders
-    // where the model's name stands, and the skin's own lockup stays off that
-    // line. The release tag is the skin's own metadata and keeps its place.
+    // where the model's name stands, and the vendor lockup stays beside it. The
+    // release tag is the skin's own metadata and keeps its place.
     const claimed = options.label === undefined ? null : options.label(group, model, selected)
-    if (claimed === null) line.appendChild(buildModelLabel(name, brand))
-    else line.appendChild(claimed)
+    line.appendChild(claimed === null
+      ? buildModelLabel(name, brand)
+      : buildClaimedModelLabel(name, brand, claimed))
     const tag = releaseTag(group.id, model)
     if (tag !== null) line.appendChild(buildElement('span', 'dsh-claude-model-tag', tag))
     copy.appendChild(line)

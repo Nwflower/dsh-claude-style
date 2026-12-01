@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-01",
+  "group": "fixes",
+  "order": 3,
+  "external": true,
+  "zh": "修复工作区切换尚未完成时模型控件仍指向旧会话的问题，切换期间模型控件等待并在绑定结束或失败后恢复",
+  "en": "Fix model controls still addressing the old session while a workspace switch is binding, which now wait until the switch settles or is refused"
+}

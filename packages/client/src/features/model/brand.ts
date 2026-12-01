@@ -15,6 +15,38 @@ export function modelCombine(brand: string | null, name: string) {
   return { id: brand, word, svg: COMBINE_SVGS[brand], at }
 }
 
+/** The artwork box every lockup sits in, whichever words the row draws beside it. */
+function combineBox(svg: string) {
+  const box = buildElement('span', 'dsh-claude-model-combine')
+  box.setAttribute('aria-hidden', 'true')
+  box.innerHTML = svg
+  return box
+}
+
+/**
+ * The vendor lockup alone, or null when the brand table has no artwork for it.
+ * A row whose words a plugin draws still keeps the vendor's mark; the mark is
+ * hidden from assistive technology because the row itself carries its name.
+ */
+export function buildModelCombineMark(name: unknown, brand: string | null) {
+  const text = typeof name === 'string' ? name : ''
+  const mark = modelCombine(brand, text)
+  return mark === null ? null : combineBox(mark.svg)
+}
+
+/**
+ * A row's name line when a plugin owns its words: the vendor lockup still
+ * belongs to the skin, followed by the contribution exactly where it stands.
+ * The contribution decides the words and badges; the lockup is not its to draw.
+ */
+export function buildClaimedModelLabel(name: unknown, brand: string | null, words: HTMLElement) {
+  const fragment = document.createDocumentFragment()
+  const mark = buildModelCombineMark(name, brand)
+  if (mark !== null) fragment.appendChild(mark)
+  fragment.appendChild(words)
+  return fragment
+}
+
 /**
  * The model's display name, with the vendor's word drawn as the lockup in its
  * place. The lockup is art, so it is hidden from assistive technology and the
@@ -29,9 +61,7 @@ export function buildModelLabel(name: unknown, brand: string | null) {
     el.textContent = text
     return el
   }
-  const box = buildElement('span', 'dsh-claude-model-combine')
-  box.setAttribute('aria-hidden', 'true')
-  box.innerHTML = mark.svg
+  const box = combineBox(mark.svg)
   const head = mark.at === -1 ? '' : text.slice(0, mark.at)
   // The word's own separator goes with the word: the lockup's margin stands in
   // for it, so the label does not end up with two gaps.
