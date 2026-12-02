@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-02",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复长对话中流式滚动的每片开销随历史思考行累积的问题，滑动只跟踪已展开的思考行并保持原有的位移、时长与曲线",
+  "en": "Fix the stream slide's per-piece cost growing with the closed thinking rows in a long conversation - it now tracks only the open rows and keeps the same travel, duration and curve"
+}

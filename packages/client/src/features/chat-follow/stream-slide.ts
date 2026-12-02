@@ -77,7 +77,13 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
    * expanded thinking header so neither jumps while the column glides (D95).
    */
   const runningRows = observeMatches<HTMLElement>(CHAT_RUNNING_SELECTOR)
-  const thinkRows = observeMatches<HTMLElement>(THINK_ROW_SELECTOR)
+  /**
+   * Thinking rows the reader has open, kept current as the attribute arrives and
+   * leaves (D40). The counter-slide is for an open row's stuck header; a closed
+   * row was never part of it, and walking every thinking row of a long
+   * transcript on each growth is that transcript's size paid per streamed piece.
+   */
+  const openThinkRows = observeMarker<HTMLElement>(`${THINK_ROW_SELECTOR}[${EXPANDED_ATTRIBUTE}]`)
   /**
    * Whether content is arriving right now: the mark the host writes while it
    * streams. It rides the newest block — the answer the flow is writing — so
@@ -159,10 +165,10 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
     if (scroller === null) return []
     const found: HTMLElement[] = []
     let scrollerTop: number | null = null
-    const all = thinkRows.all()
+    const all = openThinkRows.all()
     for (let i = all.length - 1; i >= 0; i -= 1) {
       const think = all[i]
-      if (!think.hasAttribute(EXPANDED_ATTRIBUTE) || !flow.contains(think)) continue
+      if (!flow.contains(think)) continue
       // Inside a capped process body, the whole body glides as one box with the column.
       const processBody = think.closest(PROCESS_BODY_SELECTOR)
       if (processBody !== null && processBody.closest(`[${PROCESS_EXPANDED_MODE_ATTRIBUTE}]`) === null) continue
@@ -388,7 +394,7 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
       releaseHold()
       stopSlide()
       runningRows.release()
-      thinkRows.release()
+      openThinkRows.release()
       runningMarks.release()
       column = null
     },
