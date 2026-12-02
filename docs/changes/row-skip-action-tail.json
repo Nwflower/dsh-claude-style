@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-02",
+  "group": "fixes",
+  "order": 6,
+  "external": true,
+  "zh": "修复消息尾部操作行在悬停提示出现时重新参与布局导致图标和时钟轻微跳动的问题，尾行保持排版并继续承载非 portal 提示气泡",
+  "en": "Fix the message tail action row re-entering layout while a hover tooltip opens, which nudged its controls and clock - the tail row stays laid out and keeps carrying its non-portal tooltip bubble"
+}
