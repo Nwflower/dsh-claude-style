@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-02",
+  "group": "fixes",
+  "order": 4,
+  "external": true,
+  "zh": "修复首页问候语、工作区行和输入卡片上的文字能被拖选出一片蓝色选区的问题，这些窗口界面元素不再参与文字选择，输入框与对话正文保持可选中",
+  "en": "Fix the home greeting, workspace row and composer card painting a blue selection when dragged across them - these window chrome surfaces no longer take part in text selection, while the draft and the transcript stay selectable"
+}
