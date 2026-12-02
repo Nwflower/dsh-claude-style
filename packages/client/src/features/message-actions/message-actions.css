@@ -27,8 +27,8 @@ body[data-dsh-claude-style] .dsh-claude-message-actions {
    host's own action button (ui-chat's MessageIconActions), so the row reads as
    one set of controls. */
 body[data-dsh-claude-style] .dsh-claude-message-action {
-  width: 28px;
-  height: 28px;
+  width: calc(28px + var(--dsh-content-font-delta, 0px));
+  height: calc(28px + var(--dsh-content-font-delta, 0px));
   padding: 6px;
   display: inline-flex;
   align-items: center;
@@ -48,8 +48,36 @@ body[data-dsh-claude-style] .dsh-claude-message-action {
 }
 
 body[data-dsh-claude-style] .dsh-claude-message-action svg {
-  width: 15px;
-  height: 15px;
+  width: calc(15px + var(--dsh-content-font-delta, 0px));
+  height: calc(15px + var(--dsh-content-font-delta, 0px));
+}
+
+/* The host draws the answer's controls as one flex line with its children
+   shrinkable and the height fixed. On a narrow conversation column that
+   divides the shortage among the buttons, the turn-usage pill and the clock:
+   the pill can fall below its icon while the clock paints past the row. Keep
+   every control at its own size; when the row runs out, the metadata group
+   (the host's last child) takes its own line instead of compressing. */
+body[data-dsh-claude-style] [data-clock="end"] {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: calc(28px + var(--dsh-content-font-delta, 0px));
+  row-gap: 4px;
+}
+
+body[data-dsh-claude-style] [data-clock="end"] > span,
+body[data-dsh-claude-style] [data-clock="end"] button,
+body[data-dsh-claude-style] [data-clock="end"] div {
+  flex: none;
+}
+
+body[data-dsh-claude-style] [data-clock="end"] > span:last-child {
+  margin-left: 0;
+  flex-wrap: wrap;
+}
+
+body[data-dsh-claude-style] [data-clock="end"] > span:last-child > span {
+  flex: none;
 }
 
 /* While the editor stands, the bubble it replaces steps out of the row. */

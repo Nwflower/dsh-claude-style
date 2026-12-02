@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-02",
+  "group": "fixes",
+  "order": 5,
+  "external": true,
+  "zh": "修复窄屏下消息操作行的按钮、本轮用量和时钟互相挤压的问题，动作行空间不足时用量与时间整体换到下一行，按钮与用量保持各自点击区",
+  "en": "Fix message action buttons, turn usage and clock compressing into each other on a narrow column - the action row wraps the metadata group onto its own line and keeps every control at its own hit area"
+}
