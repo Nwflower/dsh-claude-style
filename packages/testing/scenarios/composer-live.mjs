@@ -77,14 +77,75 @@ function composerLiveScenario() {
       const resting = await read(page)
       await sanitizePage((expression) => page.evaluate(expression))
       await page.screenshot({ path: path.join(out, 'composer-live.png') })
-      return [
+      const checks = [
         check('光标所在的公式块显示源码，其余块显示渲染结果', typing.blocks.length === 2 && typing.heading === 'Heading' && typing.display === false, JSON.stringify(typing.blocks)),
         check('失去焦点后三个块都显示渲染结果', resting.blocks.length === 3 && resting.display === true, JSON.stringify(resting.blocks)),
         check('公式由宿主加载的 KaTeX 样式排版', resting.mathFace !== null && resting.mathFace.includes('KaTeX_Main'), String(resting.mathFace)),
         check('渲染块与源码首行同高、同位置，源码文字透明', resting.aligned !== null && Math.abs(resting.aligned.top) <= 1 && Math.abs(resting.aligned.height) <= 1 && resting.aligned.sourceColour === 'rgba(0, 0, 0, 0)', JSON.stringify(resting.aligned)),
         check('编辑器里的文字仍是输入的原文', resting.text === DRAFT.join(''), JSON.stringify(resting.text)),
-        check('控制台没有异常', session.problems.length === 0, session.problems.slice(0, 3).join(' | ')),
       ]
+
+      // A caret leaving a multi-line paragraph must hand its reserved height to
+      // the returning rendering in the same frame: a block rendered without a
+      // measured height contracts the field until the ResizeObserver reports one
+      // (composer-markdown.ts's measureNewViews).
+      await input.focus()
+      await page.keyboard.press('Control+A')
+      await page.keyboard.press('Backspace')
+      for (const [index, line] of ['1', '2', ''].entries()) {
+        if (index > 0) await page.keyboard.press('Shift+Enter')
+        if (line !== '') await page.keyboard.type(line)
+      }
+      await waitForBlocks(page, 1, false)
+      await page.keyboard.press('ArrowUp')
+      await waitForBlocks(page, 0, false)
+      const baseline = await page.evaluate((selector) => {
+        const input = [...document.querySelectorAll(selector)].find((element) => element.getClientRects().length > 0)
+        return input === null ? null : Math.round(input.getBoundingClientRect().height)
+      }, COMPOSER_INPUT_SELECTOR)
+      await page.evaluate(({ card: cardSelector, input: inputSelector, line: lineSelector, block }) => {
+        const input = [...document.querySelectorAll(inputSelector)].find((element) => element.getClientRects().length > 0)
+        if (input === undefined) throw new Error('the composer is missing')
+        const card = input.closest(cardSelector) ?? document
+        const trace = []
+        window.__caretTrace = trace
+        const sample = () => {
+          const rendered = [...card.querySelectorAll(block)].find((element) => element.textContent.trim() === '12') ?? null
+          const first = input.querySelector(lineSelector)
+          const source = first === null ? null : getComputedStyle(first)
+          const sourceBox = first?.getBoundingClientRect() ?? null
+          const renderedBox = rendered?.getBoundingClientRect() ?? null
+          trace.push({
+            inputHeight: Math.round(input.getBoundingClientRect().height),
+            lineHeight: Math.round(Number.parseFloat(getComputedStyle(input).lineHeight)),
+            sourceSized: source !== null && source.display === 'inline-block' && source.color === 'rgba(0, 0, 0, 0)',
+            sourceHeight: sourceBox === null ? null : Math.round(sourceBox.height),
+            renderedHeight: renderedBox === null ? null : Math.round(renderedBox.height),
+          })
+          if (trace.length < 60) requestAnimationFrame(sample)
+        }
+        requestAnimationFrame(sample)
+      }, { card: COMPOSER_CARD_SELECTOR, input: COMPOSER_INPUT_SELECTOR, line: COMPOSER_LINE_TEXT_SELECTOR, block: BLOCK })
+      // Lexical puts an Up press from the blank line on the paragraph's first
+      // line, so reaching the blank line again takes two Down presses.
+      await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(120)
+      await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(400)
+      const caretTrace = await page.evaluate(() => window.__caretTrace)
+      const heights = caretTrace.map((frame) => frame.inputHeight)
+      const returned = caretTrace.filter((frame) => frame.sourceSized && frame.renderedHeight !== null)
+      const tallest = returned.reduce((height, frame) => Math.max(height, frame.renderedHeight), 0)
+      const lineHeight = returned[0]?.lineHeight ?? 0
+      const mismatched = caretTrace.filter((frame) => frame.sourceSized && frame.renderedHeight !== null &&
+        (frame.sourceHeight === null || Math.abs(frame.sourceHeight - frame.renderedHeight) > 1))
+      checks.push(
+        check('多行段落从源码切回渲染，渲染高度超过一行', returned.length > 0 && tallest >= lineHeight * 2 - 1, `returned=${returned.length} frames, tallest=${tallest}px, line=${lineHeight}px`),
+        check('光标离开多行段落时输入区高度不收缩', baseline !== null && caretTrace.length >= 10 && heights.every((height) => Math.abs(height - baseline) <= 1), `baseline=${baseline}, heights=${[...new Set(heights)].join(',')}`),
+        check('多行段落的源码首行与渲染块同高', caretTrace.length >= 10 && mismatched.length === 0, `${mismatched.length} of ${caretTrace.length} frames: ${JSON.stringify(mismatched.slice(0, 3))}`),
+        check('控制台没有异常', session.problems.length === 0, session.problems.slice(0, 3).join(' | ')),
+      )
+      return checks
     },
   }
 }

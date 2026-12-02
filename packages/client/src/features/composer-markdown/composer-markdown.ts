@@ -173,9 +173,37 @@ export function install() {
 
   // Plain generated text, read by no part vocabulary: the engine mounts it as it is.
   const stopSheet = mountStylesheet({ id: COMPOSER_LIVE_STYLE_ID, text: sheet, packageName: PACKAGE_NAME, pluginCss: COMPOSER_LIVE_PLUGIN_CSS })
+  /**
+   * Size each newly rendered block's source line in the sheet that exposes it.
+   *
+   * A block coming back from under the caret is newly rendered. Its view starts
+   * without a height, and a sheet published before the ResizeObserver reported
+   * one leaves the source line at its own single-line height: the input contracts
+   * by every further line of the block, then grows back a frame later. The block
+   * already carries its final width from the anchor rule, so the same write reads
+   * its height and republishes the sheet, all before the frame can paint.
+   */
+  const measureNewViews = () => {
+    let measured = false
+    for (const state of states.values()) {
+      for (const block of state.placed) {
+        if (block.view.height !== null) continue
+        const height = Math.ceil(block.view.element.getBoundingClientRect().height)
+        if (height <= 0) continue
+        block.view.height = height
+        measured = true
+      }
+    }
+    return measured
+  }
   const writeSheet = () => {
-    const next = sheetText(states.values())
-    if (next === sheet) return
+    let next = sheetText(states.values())
+    if (next !== sheet) {
+      if (!rewriteStylesheet(COMPOSER_LIVE_STYLE_ID, sheet, next)) throw new Error('composer-markdown: the line sheet left the page')
+      sheet = next
+    }
+    if (!measureNewViews()) return
+    next = sheetText(states.values())
     if (!rewriteStylesheet(COMPOSER_LIVE_STYLE_ID, sheet, next)) throw new Error('composer-markdown: the line sheet left the page')
     sheet = next
   }

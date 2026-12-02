@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-02",
+  "group": "fixes",
+  "order": 4,
+  "external": true,
+  "zh": "修复在多行草稿段落之间移动光标时输入区短暂收缩再恢复的问题，渲染块返回时先量好高度并写进同一帧的样式表，源码首行不再短暂停在单行高度",
+  "en": "Fix the composer briefly contracting when the caret leaves a multi-line draft paragraph - a returning rendering now has its height measured and written into the same frame's line sheet, so the source line no longer rests at a single-line height"
+}
