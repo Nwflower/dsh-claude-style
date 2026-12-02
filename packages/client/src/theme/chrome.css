@@ -61,6 +61,28 @@ body[data-dsh-claude-style] :is([data-slot="sidebar"], [data-slot="conversation.
   user-select: none;
 }
 
+/* The new-conversation page is window chrome too: its greeting, workspace row
+   and composer card are prompts and controls, and a drag that starts on any of
+   them must paint no selection across the labels it passes. The draft keeps
+   its own selection, which Chromium grants an editing host under a locked
+   ancestor. */
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-hero"] :is(
+  [data-dsh-claude-part~="hero-headline"],
+  [data-dsh-claude-part~="hero-workspace-row"],
+  [data-composer-card]
+) {
+  user-select: none;
+}
+
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-hero"] :is(
+  [data-composer-input],
+  textarea,
+  input,
+  [contenteditable="true"]
+) {
+  user-select: text;
+}
+
 /* ---------- Windows titlebar: the columns run to the window's top ---------- */
 /* The shell keeps a caption row above every column and paints the three window
    buttons over it. Each column extends its fill up through the row with an

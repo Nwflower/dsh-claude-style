@@ -4,13 +4,23 @@
  * stands where the git branch and the worktree picker stand (#378). The host's
  * class names are assembled at runtime so this file spells no mark.
  */
+export async function markComposerHero(t) {
+  await t.page.evaluate(() => {
+    const suffix = 'x_1'
+    const cls = (name) => '_' + name + '_' + suffix
+    const card = document.querySelector('[data-composer-card]')
+    card.parentElement.classList.add(cls('composerHero'))
+  })
+  await t.settle()
+}
+
 export async function mountRowControl(t) {
+  await markComposerHero(t)
   await t.page.evaluate(() => {
     const suffix = 'x_1'
     const cls = (name) => '_' + name + '_' + suffix
     const card = document.querySelector('[data-composer-card]')
     const stack = card.parentElement
-    stack.classList.add(cls('composerHero'))
     const row = document.createElement('div')
     row.className = cls('heroWorkspaceRow')
     row.style.display = 'flex'
