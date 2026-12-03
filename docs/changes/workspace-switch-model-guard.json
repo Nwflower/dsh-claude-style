@@ -3,6 +3,6 @@
   "group": "fixes",
   "order": 3,
   "external": true,
-  "zh": "修复工作区切换尚未完成时模型控件仍指向旧会话的问题，切换期间模型控件等待并在绑定结束或失败后恢复",
-  "en": "Fix model controls still addressing the old session while a workspace switch is binding, which now wait until the switch settles or is refused"
+  "zh": "切换工作区期间暂停模型、权限和输入操作，会话完成绑定后恢复。切换失败或取消时，恢复实际会话所属的工作区。",
+  "en": "Pause the composer while a workspace switch binds. Restore the active workspace and its controls if the switch fails or is superseded."
 }

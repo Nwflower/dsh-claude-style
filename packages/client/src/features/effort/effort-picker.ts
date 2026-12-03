@@ -10,7 +10,7 @@ import type { CloseReason } from '@dsh-claude-style/engine/scheduler'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './effort-picker.manifest'
 import { setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
-import { POPOVER_CLOSE_DELAY, POPOVER_OPEN_DELAY, closeOtherPopovers, createHoverIntent, positionAnchoredPopover, pressKeepsPopoverOpen, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
+import { POPOVER_CLOSE_DELAY, POPOVER_OPEN_DELAY, canOpenPopover, closeOtherPopovers, createHoverIntent, positionAnchoredPopover, pressKeepsPopoverOpen, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
 import { copy } from './copy'
 
 /**
@@ -99,6 +99,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
   function openEffortPopover() {
     effortHoverIntent.cancel()
     ensureEffortChrome()
+    if (!canOpenPopover(effortBtn)) return
     // One card at a time: the model's text sits in the same box, so leaving its
     // card up would stack two panels over the same corner.
     closeOtherPopovers(popoverKey)

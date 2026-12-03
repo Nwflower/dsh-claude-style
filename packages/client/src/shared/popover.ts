@@ -387,6 +387,10 @@ export function unregisterPopover(name: string) {
   }
 }
 
+export function canOpenPopover(trigger: Element | null) {
+  return trigger !== null && trigger.closest('[inert]') === null
+}
+
 /** Close every registered popover except the one named, so two cards never share the screen. */
 export function closeOtherPopovers(name: string) {
   for (let i = 0; i < popoverRegistry.length; i++) {

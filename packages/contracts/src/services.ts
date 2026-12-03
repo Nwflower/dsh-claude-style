@@ -77,6 +77,16 @@ export interface HostWorkspacesService {
   unarchiveSession(id: string): Promise<unknown>
 }
 
+/** The workspace picker owner share on DSH 0.2.2-rc.5 and 0.2.3-alpha.3 (D3). */
+export interface HostWorkspacePickerOwner<Anchor> {
+  open: boolean
+  anchorRef: { readonly current: Anchor | null }
+  /** The projected pick can precede the session that owns the composer. */
+  selectedId: string | undefined
+  onPick(id: string): void
+  onClose(): void
+}
+
 /** Session-list grouping: sibling Workspace sections, a Workspace tree, or one flat list. */
 export type HostSessionGroupBy = 'workspace' | 'workspace-tree' | 'flat'
 

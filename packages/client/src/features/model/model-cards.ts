@@ -1,7 +1,7 @@
 import { AUTO_POPOVER_ALL } from '../../constants'
 import { readPrefs } from '../../core/prefs'
 import { closestFrom } from '@dsh-claude-style/engine/dom'
-import { POPOVER_MARGIN, POPOVER_OPEN_DELAY, closeOtherPopovers, createHoverIntent, createPointerWatch, positionAnchoredPopover, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
+import { POPOVER_MARGIN, POPOVER_OPEN_DELAY, canOpenPopover, closeOtherPopovers, createHoverIntent, createPointerWatch, positionAnchoredPopover, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
 import { pageViewport } from '../../shared/page-zoom'
 import { releaseCardHeight } from './card-resize'
 import { createModelSubMenu } from './sub-menu'
@@ -116,6 +116,8 @@ export function createModelCards(options: {
   }
 
   function openModelPopover() {
+    const trigger = options.trigger()
+    if (!canOpenPopover(trigger)) return
     cancelCloseModel()
     // One card at a time: the second level is this same choice and stays,
     // every other popover folds (the level's card hangs from the same box, so
@@ -128,7 +130,6 @@ export function createModelCards(options: {
     options.onOpen()
     positionModelPopovers()
     if (modelPop) {
-      const trigger = options.trigger()
       modelPop.id ||= `dsh-claude-model-menu-${owner}`
       trigger?.setAttribute('aria-controls', modelPop.id)
       setMenuPopoverOpen(modelPop, true, trigger)
@@ -136,6 +137,7 @@ export function createModelCards(options: {
   }
 
   function openModelSub(focusField?: boolean) {
+    if (!canOpenPopover(options.trigger())) return
     cancelCloseModel()
     // Open BEFORE placing: the placement pass reads the sub card only while
     // it is marked open, so positioning first would skip it and leave the

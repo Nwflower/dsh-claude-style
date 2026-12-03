@@ -1,8 +1,9 @@
 import { AUTO_POPOVER_ALL, HERO_MENU_ATTR } from '../../constants'
+import { WORKSPACE_CHIP_LABEL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { cacheFirstMatch, findHostMenuOf } from '@dsh-claude-style/engine/host'
 import { readPrefs } from '../../core/prefs'
 import { closestFrom, createStamp } from '@dsh-claude-style/engine/dom'
-import { POPOVER_CLOSE_DELAY, POPOVER_MARGIN, POPOVER_OPEN_DELAY, anchorSpace, clampToViewport, closeOtherPopovers, createHoverIntent, createPointerWatch, isProgrammaticPress, pressKeepsPopoverOpen, programmaticPress, registerPopover, resolveAnchoredPosition, unregisterPopover } from '../../shared/popover'
+import { POPOVER_CLOSE_DELAY, POPOVER_MARGIN, POPOVER_OPEN_DELAY, anchorSpace, canOpenPopover, clampToViewport, closeOtherPopovers, createHoverIntent, createPointerWatch, isProgrammaticPress, pressKeepsPopoverOpen, programmaticPress, registerPopover, resolveAnchoredPosition, unregisterPopover } from '../../shared/popover'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './hero-menu.manifest'
@@ -66,7 +67,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   /** Click the host's trigger once the dwell has passed; the host's menu has no hover of its own. */
   function openFromHover(trigger: HTMLElement) {
-    if (!hoverEnabled()) return
+    if (!hoverEnabled() || !canOpenPopover(trigger)) return
     if (trigger.getAttribute('aria-expanded') === 'true') return
     // One card at a time: the row's two pickers are two host menus while the
     // shared registry holds one entry, so the sibling folds here — crossing
@@ -169,7 +170,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * open the workspace picker, anything else in the row is the preset seat.
    */
   function pickerKind(trigger: HTMLElement) {
-    if (trigger.querySelector('[data-dsh-claude-part~="workspace-chip-label"]') !== null) return 'workspace'
+    if (trigger.querySelector(WORKSPACE_CHIP_LABEL_SELECTOR) !== null) return 'workspace'
     if (closestFrom(trigger, '[data-dsh-claude-part~="card-workspace-trigger"]') !== null) return 'workspace'
     return 'preset'
   }
