@@ -1,22 +1,10 @@
-import { COMPOSER_CARD_SELECTOR, COMPOSER_SELECTOR, CONVERSATION_CONTENT_SELECTOR, CONVERSATION_SESSION_ATTRIBUTE, WORKSPACE_CHIP_LABEL_SELECTOR, WORKSPACE_COMPOSER_AUXILIARY_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_SELECTOR, WORKSPACE_CHIP_LABEL_SELECTOR, WORKSPACE_COMPOSER_AUXILIARY_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { subscribeMutations } from './bus'
-import { conversationSessionId } from './host-seats'
 
-/** Suspend the picker's own composer until the host has rendered its committed Session (D3). */
-export function observeWorkspaceComposer(
-  anchor: HTMLButtonElement,
-  expectedSession: string | null,
-  opening: boolean,
-  onWaiting: (waiting: boolean) => void,
-) {
+/** Suspend the picker's own composer while its Workspace switch runs (D3). */
+export function holdWorkspaceComposer(anchor: HTMLButtonElement) {
   const seat = anchor.closest<HTMLElement>(COMPOSER_SELECTOR)
-  const conversation = anchor.closest<HTMLElement>(CONVERSATION_CONTENT_SELECTOR)
-  if (seat === null || conversation === null) return
-
-  const waitingForBinding = () => opening || conversationSessionId(conversation) !== expectedSession
-  const waiting = waitingForBinding()
-  onWaiting(waiting)
-  if (!waiting) return
+  if (seat === null) return
 
   // Retain only controls this pick made inert, until the pick settles or its slot unmounts.
   const held = new Set<HTMLElement>()
@@ -26,17 +14,6 @@ export function observeWorkspaceComposer(
   }
 
   const sync = () => {
-    if (!waitingForBinding()) {
-      stop()
-      release()
-      onWaiting(false)
-      return
-    }
-    for (const element of held) {
-      if (seat.contains(element)) continue
-      element.inert = false
-      held.delete(element)
-    }
     for (const element of seat.querySelectorAll<HTMLElement>(`${COMPOSER_CARD_SELECTOR}, ${WORKSPACE_COMPOSER_AUXILIARY_SELECTOR}`)) {
       if (element.inert) continue
       element.inert = true
@@ -44,8 +21,8 @@ export function observeWorkspaceComposer(
     }
   }
 
-  const stop = subscribeMutations(conversation, {
-    childList: true, subtree: true, attributes: true, attributeFilter: [CONVERSATION_SESSION_ATTRIBUTE], beforePaint: true,
+  const stop = subscribeMutations(seat, {
+    childList: true, subtree: true, beforePaint: true,
   }, sync)
   sync()
   return () => {

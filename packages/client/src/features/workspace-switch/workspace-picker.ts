@@ -3,7 +3,7 @@ import { SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import type { HostSnapshotSource, HostWorkspaceListSnapshot, HostWorkspacePickerOwner } from '@dsh-claude-style/contracts/services'
 import { currentSessionId, hostLocale, hostSlots, hostUiSession } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
-import { observeWorkspaceComposer, showCommittedWorkspace } from '@dsh-claude-style/engine/workspace-composer'
+import { holdWorkspaceComposer, showCommittedWorkspace } from '@dsh-claude-style/engine/workspace-composer'
 import { createCopy } from '../../core/i18n'
 import COPY from './workspace-switch.copy.json'
 
@@ -32,14 +32,16 @@ export function installWorkspacePicker(ctx: HostContext, switching: HostSnapshot
       const sessionId = React.useSyncExternalStore(subscribe, getSession)
       const committed = useWorkspaces(snapshot => snapshot.items.find(item => sessionId !== null && item.sessionIds.includes(sessionId)))
       const [picked, setPicked] = React.useState(false)
-      const [waiting, setWaiting] = React.useState(false)
       const effectiveId = picked && !opening ? committed?.workspaceId : selectedId
 
+      // The guarded openWorkspace promise is the switch's exact end. Comparing the
+      // rendered Session id afterwards can outlive it on a blank Session, leaving
+      // the status and the inert composer behind until another navigation.
       React.useLayoutEffect(() => {
         const anchor = anchorRef.current
-        if (anchor === null || anchor.closest(SIDEBAR_CHAT_SELECTOR) !== null || (!opening && !picked)) return
-        return observeWorkspaceComposer(anchor, sessionId, opening, setWaiting)
-      }, [anchorRef, opening, picked, sessionId])
+        if (!opening || anchor === null || anchor.closest(SIDEBAR_CHAT_SELECTOR) !== null) return
+        return holdWorkspaceComposer(anchor)
+      }, [anchorRef, opening, sessionId])
 
       React.useLayoutEffect(() => {
         const anchor = anchorRef.current
@@ -58,7 +60,7 @@ export function installWorkspacePicker(ctx: HostContext, switching: HostSnapshot
 
       return React.createElement(React.Fragment, null,
         renderFactorySlot(PICKER_FACTORY, { open, anchorRef, selectedId: effectiveId, onPick: choose, onClose }),
-        waiting && React.createElement('span', { className: 'dsh-claude-workspace-opening', role: 'status' }, copy('workspaceOpening')),
+        opening && React.createElement('span', { className: 'dsh-claude-workspace-opening', role: 'status' }, copy('workspaceOpening')),
       )
     }
 
