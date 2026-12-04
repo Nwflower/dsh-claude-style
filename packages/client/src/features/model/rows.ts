@@ -30,6 +30,33 @@ export const MODEL_CHEVRON_SVG = '<svg viewBox="0 0 16 16" width="12" height="12
 
 export { byModelId } from './model-order'
 
+/** A provider group's fold choice outlives the card and the page (D12). */
+const GROUP_EXPANDED_KEY = 'dsh-claude-style:model-group-expanded:'
+
+function readGroupExpanded(groupId: string): boolean | null {
+  try {
+    const stored = localStorage.getItem(GROUP_EXPANDED_KEY + groupId)
+    if (stored === 'true') return true
+    if (stored === 'false') return false
+    if (stored === null) return null
+    throw new Error(`Invalid model group fold state: ${stored}`)
+  } catch (error) {
+    // The control must keep working when browser storage is unavailable or
+    // damaged; the default still gives this group a valid state (D12).
+    console.warn('dsh-claude-style: could not read a model group fold state:', error)
+    return null
+  }
+}
+
+function writeGroupExpanded(groupId: string, expanded: boolean): void {
+  try {
+    localStorage.setItem(GROUP_EXPANDED_KEY + groupId, String(expanded))
+  } catch (error) {
+    // The visible fold still follows the press; only its persistence is lost (D12).
+    console.warn('dsh-claude-style: could not save a model group fold state:', error)
+  }
+}
+
 /** Order a provider's rows with the same brand lookup the row painter uses. */
 export function modelComparator() {
   return compareModelOrder(modelBrand)
@@ -172,8 +199,8 @@ export function createModelRows(options: {
    * One provider's heading, its fold control and its models. The heading is the
    * rule the list already had — the name first, the divider running to the
    * right edge — with the caret after the name in the name's own ink. The fold
-   * is the open card's own state: nothing per group is stored, so reopening the
-   * picker starts from the reader's `modelGroupsFolded` choice.
+   * remembers the reader's last press per group; a group they have not pressed
+   * starts from the `modelGroupsFolded` setting.
    */
   function buildProviderGroup(group: HostModelGroup, models: HostModelEntry[], name: string, current: { group: HostModelGroup, model: HostModelEntry } | null, withDescription: boolean) {
     const section = buildElement('div', 'dsh-claude-model-group-section')
@@ -183,10 +210,9 @@ export function createModelRows(options: {
     // A provider that needs no naming (the official source) keeps the bare
     // rule: there is no word for the reader to press.
     if (name !== '') {
-      // A group starts from the picker's default fold, not from a remembered
-      // per-group state: the reader's setting decides, and the toggle flips
-      // only this group for as long as the card stands.
-      const open = !readPrefs().modelGroupsFolded
+      // A group the reader has pressed keeps that choice across cards and page
+      // loads. Every other group follows the default fold setting.
+      const open = readGroupExpanded(group.id) ?? !readPrefs().modelGroupsFolded
       const toggle = buildElement('button', 'dsh-claude-model-group-toggle')
       toggle.type = 'button'
       toggle.setAttribute('aria-expanded', String(open))
@@ -198,12 +224,13 @@ export function createModelRows(options: {
       toggle.appendChild(caret)
       toggle.addEventListener('click', (event) => {
         event.stopPropagation()
-        // Folding is this list's own state: the rows below hide under the
-        // heading without the picker repainting, and nothing is stored. The
-        // card takes the new height over transitions.dev's "Card resize".
+        // Save before changing the rows so the same choice also restores the
+        // next card. The card takes the new height over transitions.dev's
+        // "Card resize".
         const card = section.closest<HTMLElement>('.dsh-claude-model-popover')
         const before = card === null ? 0 : card.getBoundingClientRect().height
         const shown = toggle.getAttribute('aria-expanded') !== 'true'
+        writeGroupExpanded(group.id, shown)
         toggle.setAttribute('aria-expanded', String(shown))
         content.hidden = !shown
         if (card !== null) travelCardHeight(card, before, options.reposition)
