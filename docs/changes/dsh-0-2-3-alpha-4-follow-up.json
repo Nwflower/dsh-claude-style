@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-05",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "适配宿主 0.2.3-alpha.4 变更，兼容 span 结构的状态加载指示器，透传输入区高度以保持运行状态行贴底位置，在 DeepSeek 账号与官方 API 模型选择器中隐藏非默认 Off 推理等级，跳过不可折叠的程序调用行动画，跟随会话岛胶囊宽度重排桌面标题栏，并在启用远程执行环境时让出静态本机行与标记远程文件改动不可本地回退",
-  "en": "Adapted to host 0.2.3-alpha.4 by styling the span-based ongoing StateDot loader, forwarding live composer height to keep the pinned running status row aligned, hiding non-default Off reasoning effort on DeepSeek account and official API providers, skipping fold animation on non-expandable open DisclosureRows, resizing desktop caption placement with the animated Session island pill, yielding the static local-machine row when the host environment row renders, and marking remote-environment file mutations non-restorable in local rewind checkpoints"
-}
