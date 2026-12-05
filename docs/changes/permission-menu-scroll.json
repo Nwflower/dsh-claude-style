@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-04",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复对话区滚动时权限菜单意外关闭的问题，菜单会保持展开并跟随权限按钮定位",
+  "en": "Keep the permission menu open and anchored to its trigger when the conversation scrolls"
+}

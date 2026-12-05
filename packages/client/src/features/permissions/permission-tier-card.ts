@@ -45,7 +45,7 @@ export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLa
     return pressKeepsPopoverOpen(permHoverOn(), permBtn !== null && permBtn.getAttribute('data-open') === 'true')
   }
 
-  /** Every dismiss route (item pick, outside pointer, resize/scroll, Escape) closes the menu through this one path. */
+  /** 滚动时由帧管线重新定位菜单（D40），关闭操作在这里同步按钮与菜单状态。 */
   function closePermMenu() {
     if (permBtn === null || permPopover === null) return
     permBtn.removeAttribute('data-open')
@@ -190,7 +190,6 @@ export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLa
         if (permPopover && permBtn && permPopover.getAttribute('data-open') === 'true') closePermMenu()
       }
       window.addEventListener('resize', permResizeListener)
-      window.addEventListener('scroll', permResizeListener, true)
     }
 
     container.appendChild(btn)
@@ -291,7 +290,6 @@ export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLa
       }
       if (permResizeListener) {
         window.removeEventListener('resize', permResizeListener)
-        window.removeEventListener('scroll', permResizeListener, true)
         permResizeListener = null
       }
       permContainer = null
