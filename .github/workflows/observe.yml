@@ -10,8 +10,8 @@ name: Observe
 # Build must succeed before smoke or behaviour; `!cancelled()` lets them run
 # independently. The summary annotates failures without changing the verdict.
 #
-# Concurrency is per event and commit, with no cancellation so every push keeps
-# its own result.
+# Concurrency is per event and ref; push runs cancel superseded master commits
+# while manual runs run to completion.
 on:
   push:
     branches: [master]
@@ -21,8 +21,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: Observe-${{ github.event_name }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: Observe-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -79,10 +79,11 @@ jobs:
         run: node packages/testing/stand-in.mjs --quick
         timeout-minutes: 45
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: observe-behaviour
           path: .debug/runs/behaviour
+          retention-days: 7
           if-no-files-found: ignore
       - name: Report what failed
         if: always()

@@ -1,19 +1,21 @@
 name: Nightly
 
-# Check external drift daily: e2e tests the newest published host's contract
-# and appearance (D92), while macOS behaviour covers platform fonts and Chrome.
+# Check external drift twice a week: e2e tests the newest published host's
+# contract and appearance (D92), while macOS behaviour covers platform fonts
+# and Chrome.
 #
 # These jobs block neither merges nor releases; manual runs check the same
 # lanes on a chosen commit. Build each tested tree because `lib/` is generated
 # and not versioned (D47).
 on:
   schedule:
-    - cron: '41 16 * * *'
+    # Mondays and Thursdays at 16:41 UTC.
+    - cron: '41 16 * * 1,4'
   workflow_dispatch:
 
 concurrency:
-  group: Nightly-${{ github.event_name }}-${{ github.sha }}
-  cancel-in-progress: false
+  group: Nightly-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -40,6 +42,7 @@ jobs:
         with:
           name: nightly-behaviour-macos
           path: .debug/runs/behaviour
+          retention-days: 7
           if-no-files-found: ignore
 
   e2e-host:
@@ -63,8 +66,9 @@ jobs:
       - run: node packages/testing/e2e.mjs
         timeout-minutes: 35
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: nightly-e2e-traces
           path: .debug/runs/e2e/out
+          retention-days: 7
           if-no-files-found: ignore

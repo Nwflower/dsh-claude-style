@@ -10,7 +10,8 @@ name: CI
 # `scripts/ci/ci-scope.mjs` supplies the feature selection and tree-keyed build
 # cache; page lanes wait for checks and scope, then share one `lib/` artifact.
 #
-# Concurrency is per event and commit; merge-queue runs are never cancelled.
+# Concurrency is per event and branch/PR; merge-queue and manual dispatch runs
+# are never cancelled so release verdicts stay intact.
 # `required` aggregates every job with `always()` because GitHub counts skipped
 # jobs as passed.
 on:
@@ -26,8 +27,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: CI-${{ github.event_name }}-${{ github.sha }}
-  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
+  group: CI-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -102,6 +103,7 @@ jobs:
         with:
           name: lib
           path: lib
+          retention-days: 1
           if-no-files-found: error
 
   unit-smoke:
@@ -137,6 +139,7 @@ jobs:
         with:
           name: behaviour-evidence-linux
           path: .debug/runs/behaviour
+          retention-days: 7
           if-no-files-found: ignore
 
   # Windows exercises host filesystem behavior only; page behavior is covered
@@ -189,6 +192,7 @@ jobs:
         with:
           name: behaviour-evidence-macos
           path: .debug/runs/behaviour
+          retention-days: 7
           if-no-files-found: ignore
 
   # Test the assembled plugin against the newest published host (D92).
@@ -221,10 +225,11 @@ jobs:
       - run: node packages/testing/e2e.mjs --shard ${{ matrix.shard }}:4
         timeout-minutes: 25
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: e2e-traces-${{ matrix.shard }}
           path: .debug/runs/e2e/out
+          retention-days: 7
           if-no-files-found: ignore
 
   required:

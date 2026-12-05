@@ -2,13 +2,10 @@ name: Faults
 
 # Verify that each known defect still turns a spec red in a scratch tree (D92).
 #
-# Run weekly or manually because browser faults each need a build; failures
-# mean the defect corpus or specs need updating.
+# Run manually because browser faults each need a build; failures mean the
+# defect corpus or specs need updating.
 
 on:
-  schedule:
-    # Mondays at 04:00 UTC, after weekly dependency updates.
-    - cron: '0 4 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -38,4 +35,5 @@ jobs:
         with:
           name: faults-report
           path: .debug/runs/faults/report-new.json
+          retention-days: 7
           if-no-files-found: ignore
