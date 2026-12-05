@@ -297,7 +297,7 @@
       "title": "B.AI DeepSeek Flash pricing clock",
       "subtitle": "B.AI Flash campaign hours in your local time",
       "kicker": "V4.1 Flash · 50% of the applicable reference rate",
-      "policyNote": "Current published offer: 50% of the applicable peak or off-peak API reference price. Chat uses the off-peak base. Confirmed November 19; B.AI does not publish the rate changeover or offer end. The clock switches at the audit timestamp, not a verified billing cutoff.",
+      "policyNote": "Current published offer: 50% of the applicable peak or off-peak API reference price. Chat uses the off-peak base. Confirmed November 19; B.AI does not publish the rate changeover or offer end. The clock switches at the audit timestamp, not a verified billing cutoff. The displayed promotion assumes eligibility and sufficient applicable quota; B.AI bills at the regular rate when an applicable quota is insufficient. Daily promotion quotas, where applicable, reset at 00:00 UTC+8.",
       "schedule": {
         "timeZone": "Asia/Shanghai",
         "peakDays": [1, 2, 3, 4, 5],
@@ -1361,7 +1361,7 @@
       "title": "B.AI GLM Flash campaign clock",
       "subtitle": "B.AI GLM campaign rates in your local time",
       "kicker": "GLM-5.3-Flash · 40% off the standard reference rate",
-      "policyNote": "Current published offer: 60% of the standard reference price for eligible API and Chat usage. Confirmed November 19; B.AI does not publish the rate changeover or offer end. The clock switches at the audit timestamp, not a verified billing cutoff.",
+      "policyNote": "Current published offer: 60% of the standard reference price for eligible API and Chat usage. Confirmed November 19; B.AI does not publish the rate changeover or offer end. The clock switches at the audit timestamp, not a verified billing cutoff. The displayed promotion assumes eligibility and sufficient applicable quota; B.AI bills at the regular rate when an applicable quota is insufficient. Daily promotion quotas, where applicable, reset at 00:00 UTC+8.",
       "schedule": {
         "timeZone": "Asia/Shanghai",
         "peakDays": [0, 1, 2, 3, 4, 5, 6],
