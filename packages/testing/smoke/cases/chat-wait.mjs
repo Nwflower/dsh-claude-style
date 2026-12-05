@@ -369,6 +369,11 @@ export default {
     check('replacing the host words transfers their hiding marker without hiding the third-party line',
       replaced.previousMarked === false && replaced.current?.wordsMarked === true && replaced.current?.wordsShown === false &&
         replaced.current?.foreignShown === true, JSON.stringify(replaced))
+    check('a running row keeps its sticky bottom offset across data-holding handover until it leaves',
+      wait.holdingPin?.before === '135px' && wait.holdingPin?.wordsShownImmediate === true &&
+        wait.holdingPin?.immediate === '135px' && wait.holdingPin?.settled === '135px' &&
+        wait.removed?.inlineStyleCount === 1,
+      JSON.stringify({ holdingPin: wait.holdingPin, removed: wait.removed }))
     check('a running row leaving removes its host words marker', wait.removed?.wordsMarked === false, JSON.stringify(wait.removed))
     for (const name of ['takeover', 'visibleReplacement', 'existingOwner']) {
       const owner = wait[name] || {}

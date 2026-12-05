@@ -593,16 +593,34 @@
       // `data-holding` and hidden, until the turn's actions row replaces it
       // (RunningStatus). That node still matches `[data-chat-running]` and still
       // holds its content span, so the line must not be drawn into it: two
-      // lines beside each other are the same dots drawn twice.
+      // lines beside each other are the same dots drawn twice. Its sticky bottom
+      // keeps mirroring the scrollport's live composer height past the transcript
+      // root's 152px reset across the holding frame until the row leaves.
+      waitHolder.style.setProperty('--dsh-composer-height', '78px')
+      waitSession.style.setProperty('--dsh-composer-height', '152px')
+      await probe.settle()
+      var holdingBottomBefore = getComputedStyle(row).bottom
       row.setAttribute('data-holding', '')
+      await new Promise(function (resolve) { setTimeout(resolve, 0) })
+      var holdingBottomImmediate = getComputedStyle(row).bottom
+      var holdingWordsImmediate = getComputedStyle(words).display !== 'none'
       await probe.settle()
       r.wait.holding = await owned(false, 'the line handing a holding row back')
+      r.wait.holdingPin = {
+        before: holdingBottomBefore,
+        immediate: holdingBottomImmediate,
+        wordsShownImmediate: holdingWordsImmediate,
+        settled: getComputedStyle(row).bottom,
+      }
       row.removeAttribute('data-holding')
       await probe.settle()
       r.wait.holdingReleased = await owned(true, 'the line coming back once the row is live again')
       waitSession.remove()
       await probe.settle()
-      r.wait.removed = { wordsMarked: words.hasAttribute('data-dsh-claude-wait-words') }
+      r.wait.removed = {
+        wordsMarked: words.hasAttribute('data-dsh-claude-wait-words'),
+        inlineStyleCount: row.style.length,
+      }
     })
   })
 })()

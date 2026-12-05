@@ -331,7 +331,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const [row, reading] of readings) {
       if (!row.isConnected || !row.matches(CHAT_RUNNING_SELECTOR)) continue
       row.toggleAttribute(TAIL_ATTR, reading.tail)
-      composerHeight.write(row, reading.composerHeight)
+      if (reading.tail) composerHeight.write(row, reading.composerHeight)
+      else composerHeight.release(row)
     }
   }
 
@@ -481,7 +482,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     follows.get(row)?.stop()
     follows.delete(row)
     row.removeAttribute(WAIT_ATTR)
-    composerHeight.release(row)
   }
 
   function syncLines() {
@@ -502,6 +502,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       if (running.has(row)) continue
       stop()
       ownershipWatches.delete(row)
+      composerHeight.release(row)
     }
     composerHeight.syncWatches(rows)
     // A wait the model ended, or a turn that closed, starts over next time; a
@@ -573,7 +574,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // still standing.
     for (const followed of [...follows.values()]) followed.stop()
     follows.clear()
-    for (const stop of [...ownershipWatches.values()]) stop()
+    for (const [row, stop] of [...ownershipWatches]) {
+      stop()
+      composerHeight.release(row)
+    }
     ownershipWatches.clear()
     composerHeight.dispose()
     delete ui.chatWait
