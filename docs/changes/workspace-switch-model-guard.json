@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-01",
-  "group": "fixes",
-  "order": 3,
-  "external": true,
-  "zh": "切换工作区期间暂停模型、权限和输入操作，会话完成绑定后恢复。切换失败或取消时，恢复实际会话所属的工作区。",
-  "en": "Pause the composer while a workspace switch binds. Restore the active workspace and its controls if the switch fails or is superseded."
-}

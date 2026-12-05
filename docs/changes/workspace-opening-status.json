@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-03",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复切换到空白工作区后「正在打开工作区…」一直不消失、输入区持续不可操作的问题，切换结束时状态和输入区一起恢复",
-  "en": "Fix the opening status and inert composer staying behind after switching to a blank workspace - both now recover when the switch ends"
-}

@@ -2,6 +2,48 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.22.7] - 2026-12-05
+
+[中文](#cn-0.22.7) | [English](#en-0.22.7)
+
+<h3 id="cn-0.22.7">体验优化</h3>
+
+- 记住模型选择器中各供应商分组的手动展开与折叠状态，关闭菜单或刷新页面后恢复，未调整的分组继续遵循默认折叠设置
+
+### 问题修复
+
+- 修复切换视图或会话后统计栏会话费用凭空增加的问题，流式估算按宿主的调用 ID 记账并在会话切换后把新会话已有调用作为历史基线，不再把重新挂载的整批调用行重复计价
+- 修复对话区滚动时权限菜单意外关闭的问题，菜单会保持展开并跟随权限按钮定位
+- 修复悬停展开侧栏时右侧栏被挤窄的问题，右侧栏打开时侧栏仍浮在页面上方，中栏与右侧栏的宽度和位置保持不变
+- 修复长对话中流式滚动的每片开销随历史思考行累积的问题，滑动只跟踪已展开的思考行并保持原有的位移、时长与曲线
+- 修复切换到空白工作区后「正在打开工作区…」一直不消失、输入区持续不可操作的问题，切换结束时状态和输入区一起恢复
+- 修复会话分支后用量面板把父会话历史在子会话里重复计算的问题，折叠在继承切点清零并只统计子会话自有结算
+- 修复模型选择器接入第三方模型标签后所有厂商组合标消失的问题，第三方文字旁仍由皮肤绘制厂商组合标
+- 切换工作区期间暂停模型、权限和输入操作，会话完成绑定后恢复。切换失败或取消时，恢复实际会话所属的工作区。
+- 修复在多行草稿段落之间移动光标时输入区短暂收缩再恢复的问题，渲染块返回时先量好高度并写进同一帧的样式表，源码首行不再短暂停在单行高度
+- 修复首页问候语、工作区行和输入卡片上的文字能被拖选出一片蓝色选区的问题，这些窗口界面元素不再参与文字选择，输入框与对话正文保持可选中
+- 修复窄屏下消息操作行的按钮、本轮用量和时钟互相挤压的问题，动作行空间不足时用量与时间整体换到下一行，按钮与用量保持各自点击区
+- 修复消息尾部操作行在悬停提示出现时重新参与布局导致图标和时钟轻微跳动的问题，尾行保持排版并继续承载非 portal 提示气泡
+
+<h3 id="en-0.22.7">Improvements</h3>
+
+- Remember manual expand and fold choices for each provider group in the model picker across menu closes and page reloads, while untouched groups keep following the default fold setting
+
+### Bug Fixes
+
+- Fix the session cost in the statistics bar growing without new output after a view or conversation switch - the stream estimate now accounts for calls by the host call ID and takes the mounted calls of a switched-to conversation as history instead of pricing the whole remounted batch again
+- Keep the permission menu open and anchored to its trigger when the conversation scrolls
+- Fix the right panel shrinking when the hover-expanded sidebar opens - with the right panel open the sidebar still stands over the page and the centre and right column keep their width and place
+- Fix the stream slide's per-piece cost growing with the closed thinking rows in a long conversation - it now tracks only the open rows and keeps the same travel, duration and curve
+- Fix the opening status and inert composer staying behind after switching to a blank workspace - both now recover when the switch ends
+- Fix the usage panel counting a parent session's history again inside each fork - the fold now clears at the inherited cut and counts only the child session's own settlements
+- Fix the vendor lockups disappearing from every model row once a plugin contributes the host model label, which now keeps the vendor lockup
+- Pause the composer while a workspace switch binds. Restore the active workspace and its controls if the switch fails or is superseded.
+- Fix the composer briefly contracting when the caret leaves a multi-line draft paragraph - a returning rendering now has its height measured and written into the same frame's line sheet, so the source line no longer rests at a single-line height
+- Fix the home greeting, workspace row and composer card painting a blue selection when dragged across them - these window chrome surfaces no longer take part in text selection, while the draft and the transcript stay selectable
+- Fix message action buttons, turn usage and clock compressing into each other on a narrow column - the action row wraps the metadata group onto its own line and keeps every control at its own hit area
+- Fix the message tail action row re-entering layout while a hover tooltip opens, which nudged its controls and clock - the tail row stays laid out and keeps carrying its non-portal tooltip bubble
+
 ## [0.22.6] - 2026-11-30
 
 [中文](#cn-0.22.6) | [English](#en-0.22.6)

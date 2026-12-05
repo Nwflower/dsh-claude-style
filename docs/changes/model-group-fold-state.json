@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-04",
-  "group": "improvements",
-  "order": 2,
-  "external": true,
-  "zh": "记住模型选择器中各供应商分组的手动展开与折叠状态，关闭菜单或刷新页面后恢复，未调整的分组继续遵循默认折叠设置",
-  "en": "Remember manual expand and fold choices for each provider group in the model picker across menu closes and page reloads, while untouched groups keep following the default fold setting"
-}

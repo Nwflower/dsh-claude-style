@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-01",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复悬停展开侧栏时右侧栏被挤窄的问题，右侧栏打开时侧栏仍浮在页面上方，中栏与右侧栏的宽度和位置保持不变",
-  "en": "Fix the right panel shrinking when the hover-expanded sidebar opens - with the right panel open the sidebar still stands over the page and the centre and right column keep their width and place"
-}
