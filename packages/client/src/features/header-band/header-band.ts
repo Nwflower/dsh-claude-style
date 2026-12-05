@@ -113,14 +113,21 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const actionsStamp = createStamp<HTMLElement>(ACTIONS_ATTR)
   const cornerStamp = createStamp<HTMLElement>(CORNER_ATTR)
   const rightbarOpenStamp = createStamp<HTMLElement>('data-dsh-header-rightbar-open')
-  /** The row whose size the pass follows. */
-  let watched: HTMLElement | null = null
-  /** Stops watching it. */
-  let stopSize: (() => void) | null = null
-  /** The title whose size the pass follows beside the row. */
-  let watchedTitle: HTMLElement | null = null
-  /** Stops watching the title. */
-  let stopTitleSize: (() => void) | null = null
+  /** Track one element's ResizeObserver subscription, switching cleanly on identity change. */
+  function createSizeWatch() {
+    let target: HTMLElement | null = null
+    let stop: (() => void) | null = null
+    return (next: HTMLElement | null) => {
+      if (next === target) return
+      stop?.()
+      stop = null
+      target = next
+      if (next !== null) stop = observeSize(next, () => { ui.schedule?.() })
+    }
+  }
+  const watchRow = createSizeWatch()
+  const watchTitle = createSizeWatch()
+  const watchUtilities = createSizeWatch()
   /** The cluster's needed width, measured while nothing capped it (D9). */
   let clusterNeed: number | null = null
   /** Every candidate title row, kept current by the bus (D40), and the one this pass took. */
@@ -303,20 +310,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * width the words take without a mutation and without moving the row, which
    * spans the header. The cluster's place is computed from that width, so
    * without this report it would keep the gap the fallback font measured.
+   * The utilities cluster is followed alongside them: from 0.2.3-alpha.4 onward
+   * the session-panel toggle animates between a 28px icon square and a wider
+   * Session island pill with no DOM mutation while lifted out of flow.
    */
-  function watch(row: HTMLElement | null, title: HTMLElement | null) {
-    if (row !== watched) {
-      if (stopSize !== null) stopSize()
-      stopSize = null
-      watched = row
-      if (row !== null) stopSize = observeSize(row, () => { ui.schedule?.() })
-    }
-    if (title !== watchedTitle) {
-      if (stopTitleSize !== null) stopTitleSize()
-      stopTitleSize = null
-      watchedTitle = title
-      if (title !== null) stopTitleSize = observeSize(title, () => { ui.schedule?.() })
-    }
+  function watch(row: HTMLElement | null, title: HTMLElement | null, utilities: HTMLElement | null) {
+    watchRow(row)
+    watchTitle(title)
+    watchUtilities(utilities)
   }
 
   /**
@@ -417,12 +418,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     measured = false
     const current = reading
     if (current === null) {
-      watch(null, null)
+      watch(null, null, null)
       clear()
       return
     }
     const { band, row, title, utilities, corner } = current
-    watch(row, title)
+    watch(row, title, utilities)
     const rowBox = current.rowBox
     if (rowBox === null) {
       clear()
@@ -553,7 +554,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (utilities !== null) utilities.style.removeProperty(ACTIONS_RIGHT)
     if (corner !== null) corner.style.removeProperty(ACTIONS_RIGHT)
     clear()
-    watch(null, null)
+    watch(null, null, null)
     titleRows.release()
     stopRightbarOpen()
     rightbarPanels.release()

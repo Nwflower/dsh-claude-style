@@ -11,6 +11,7 @@ import { mount, nativeDot, PART } from './fixture'
 import { surfaceAttribute } from '../../fixtures/surface'
 
 const STATUS = surfaceAttribute('sidebar-status.row')
+const ONGOING_INDICATOR = surfaceAttribute('skin.ongoing-indicator')
 
 function center(element: Element) {
   const rect = element.getBoundingClientRect()
@@ -211,4 +212,42 @@ test('empty list-slot item wrappers in the leading outlet keep native idle and a
   populated.outlet.append(item)
   populated.sync()
   expect(populated.row.getAttribute(STATUS)).toBe('foreign')
+})
+
+test('span-based ongoing StateDot is bounded over inline size while outer ongoing wrappers stay untouched', () => {
+  const view = mount(null)
+  const spinner = document.createElement('span')
+  spinner.setAttribute(PART, 'state-spinner')
+  spinner.setAttribute(SESSION_PHASE_ATTRIBUTE, 'ongoing')
+  spinner.style.cssText = 'width:14px;height:14px;--dsh-state-dot-stroke:1.17px;--dsh-state-dot-inset:0.875px'
+  const track = document.createElement('span')
+  const rotor = document.createElement('span')
+  spinner.append(track, rotor)
+  view.seat.prepend(spinner)
+  view.sync()
+
+  expect(view.row.getAttribute(STATUS)).toBe('active')
+  expect(getComputedStyle(spinner).width).toBe('6px')
+  expect(getComputedStyle(spinner).height).toBe('6px')
+  expect(getComputedStyle(track).display).toBe('none')
+  expect(getComputedStyle(rotor).display).toBe('none')
+
+  document.body.setAttribute(ONGOING_INDICATOR, 'ring')
+  try {
+    expect(getComputedStyle(spinner).width).toBe('10px')
+    expect(getComputedStyle(spinner).height).toBe('10px')
+  } finally {
+    document.body.removeAttribute(ONGOING_INDICATOR)
+  }
+
+  const wrapper = document.createElement('span')
+  wrapper.setAttribute(SESSION_PHASE_ATTRIBUTE, 'ongoing')
+  wrapper.style.cssText = 'display:inline-flex;width:28px;height:28px'
+  document.body.append(wrapper)
+  try {
+    expect(getComputedStyle(wrapper).width).toBe('28px')
+    expect(getComputedStyle(wrapper).height).toBe('28px')
+  } finally {
+    wrapper.remove()
+  }
 })

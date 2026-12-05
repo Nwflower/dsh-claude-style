@@ -58,7 +58,7 @@ body[data-dsh-claude-style] [data-dsh-claude-row-status="active"] > [data-dsh-cl
   color: var(--dsh-claude-status-awaiting);
 }
 /* Keep the reader's ring choice; the default dot uses Claude's opacity-only cadence. */
-body[data-dsh-claude-style]:not([data-dsh-claude-ongoing-indicator="ring"]) [data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > svg[data-state="ongoing"],
+body[data-dsh-claude-style]:not([data-dsh-claude-ongoing-indicator="ring"]) [data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > [data-state="ongoing"],
 body[data-dsh-claude-style] .dsh-claude-ongoing-preview:not([data-look="ring"]) .dsh-claude-ongoing-mark,
 body[data-dsh-claude-style] .dsh-claude-sidebar-group-seat .dsh-claude-ongoing-mark:not([data-look="ring"]) {
   background: var(--dsh-claude-status-running);
@@ -68,7 +68,7 @@ body[data-dsh-claude-style] .dsh-claude-sidebar-group-seat .dsh-claude-ongoing-m
   0%, 100% { opacity: 0.3; }
   50% { opacity: 1; }
 }
-body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > svg[data-state="ongoing"],
+body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > [data-state="ongoing"],
 body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-ongoing-preview .dsh-claude-ongoing-mark,
 body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-sidebar-group-seat .dsh-claude-ongoing-mark {
   animation: none;
@@ -104,7 +104,7 @@ body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-sideba
       --dsh-claude-title-angle: 240deg;
       animation-name: dsh-claude-title-shine-rtl;
     }
-    body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-running-title] > [data-dsh-claude-part~="row-slot"] > svg[data-state="ongoing"],
+    body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-running-title] > [data-dsh-claude-part~="row-slot"] > [data-state="ongoing"],
     body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"]) .dsh-claude-ongoing-preview[data-look="shimmer"] .dsh-claude-ongoing-mark {
       visibility: hidden;
       animation: none;
@@ -131,19 +131,19 @@ body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-sideba
   85%, 100% { background-position: 83.333% 0; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"][data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > svg[data-state="ongoing"],
+  body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"][data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > [data-state="ongoing"],
   body[data-dsh-claude-style] .dsh-claude-ongoing-preview .dsh-claude-ongoing-mark[data-look],
   body[data-dsh-claude-style] .dsh-claude-sidebar-group-seat .dsh-claude-ongoing-mark[data-look] { animation: none; }
 }
 @media (forced-colors: active) {
-  body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"][data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > svg[data-state="ongoing"],
+  body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"][data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > [data-state="ongoing"],
   body[data-dsh-claude-style] .dsh-claude-ongoing-preview .dsh-claude-ongoing-mark[data-look],
   body[data-dsh-claude-style] .dsh-claude-sidebar-group-seat .dsh-claude-ongoing-mark[data-look] {
     forced-color-adjust: none;
     background: CanvasText;
     border-color: CanvasText;
   }
-  body[data-dsh-claude-style][data-dsh-claude-ongoing-indicator="ring"] [data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > svg[data-state="ongoing"],
+  body[data-dsh-claude-style][data-dsh-claude-ongoing-indicator="ring"] [data-dsh-claude-row-status="active"] > [data-dsh-claude-part~="row-slot"] > [data-state="ongoing"],
   body[data-dsh-claude-style] .dsh-claude-ongoing-preview[data-look="ring"] .dsh-claude-ongoing-mark,
   body[data-dsh-claude-style] .dsh-claude-sidebar-group-seat .dsh-claude-ongoing-mark[data-look="ring"] { background: transparent; }
 }

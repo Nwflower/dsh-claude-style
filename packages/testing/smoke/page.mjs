@@ -525,11 +525,11 @@ function page(name, tier, cases, probe = PROBE) {
   var tree = name === 'desktop'
     ? '<div class="_treeBody_x_1" role="tree">' +
         '<div class="_sessionRow_x_1" role="treeitem"><span class="_slot_x_1"><div data-slot="sidebar.session.row.leading" style="display:contents"></div></span><span class="_title_x_1">idle session</span></div>' +
-        '<div class="_sessionRow_x_1" role="treeitem"><span class="_slot_x_1"><svg data-state="ongoing" viewBox="0 0 16 16" width="10" height="10"></svg></span><span class="_title_x_1">running session</span></div>' +
+        '<div class="_sessionRow_x_1" role="treeitem"><span class="_slot_x_1"><span class="_spinner_x_1" data-state="ongoing" style="width:14px;height:14px;--dsh-state-dot-stroke:1.17px;--dsh-state-dot-inset:0.875px" aria-hidden="true"><span></span><span></span></span></span><span class="_title_x_1">running session</span></div>' +
       '</div>'
     : '<div class="_treeBody_x_1" role="tree">' +
         '<div class="_sessionRow_x_1" role="treeitem"><span class="_slot_x_1"><div data-slot="sidebar.session.row.leading" style="display:contents"></div></span><span class="_title_x_1">idle session</span></div>' +
-        '<div class="_sessionRow_x_1" role="treeitem"><span class="_slot_x_1"><svg data-state="ongoing" viewBox="0 0 16 16" width="10" height="10"></svg></span><span class="_title_x_1">running session</span></div>' +
+        '<div class="_sessionRow_x_1" role="treeitem"><span class="_slot_x_1"><span class="_spinner_x_1" data-state="ongoing" style="width:14px;height:14px;--dsh-state-dot-stroke:1.17px;--dsh-state-dot-inset:0.875px" aria-hidden="true"><span></span><span></span></span></span><span class="_title_x_1">running session</span></div>' +
       '</div>'
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>dsh-claude-style smoke: ${name}</title></head>

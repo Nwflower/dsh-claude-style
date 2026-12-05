@@ -12,6 +12,7 @@ import { activityWords, waitingWord, THINKING_KEY } from './turn-activity'
 import { sessionProjectionFaces } from '../../shared/session-projections'
 import { buildWaitLoader, startWaitLoader, releaseWaitLoader, resyncWaitLoader, setWaitLoaderOutputting } from './wait-loader'
 import { CHAT_FLOW_SELECTOR, CHAT_RUNNING_SELECTOR, CHAT_RUNNING_HOLDING_ATTRIBUTE, CHAT_RUNNING_TEXT_SELECTOR, SHIMMER_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import { createComposerHeightMirror, WAIT_COMPOSER_HEIGHT_VAR } from './composer-height'
 import { openTurn, overtimeMargin, waitStart, wordForPass } from './wait-state'
 import { foreignRunningLineOwns } from './running-owner'
 import type { RowWords } from './wait-state'
@@ -83,12 +84,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const follows = new Map<HTMLElement, { sessionId: string, stop: () => void }>()
   /** Each running row's watch for the marks the hand-over reads (watchOwnership). */
   const ownershipWatches = new Map<HTMLElement, () => void>()
+  const composerHeight = createComposerHeightMirror(() => requestTailPass())
   let timer: number | null = null
   let cancelTick: (() => void) | null = null
   let queued: Promise<void> | null = null
   let cancelTailPass: (() => void) | null = null
-  /** A single frame's tail readings, consumed once by its first write. */
-  let tailReadings: Map<HTMLElement, boolean> | null = null
+  /** A single frame's tail and composer-height readings, consumed once by its first write. */
+  let tailReadings: Map<HTMLElement, { tail: boolean, composerHeight: string }> | null = null
   /**
    * What the last reading saw of one row's surroundings, and the structure it
    * saw it on.
@@ -191,6 +193,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       let handedOver = false
       for (const record of records) {
         if (record.type === 'attributes') {
+          if (record.target === row && record.attributeName === 'style' && composerHeight.isOwnStyle(row)) continue
           handedOver = true
           break
         }
@@ -307,13 +310,15 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     return foreign
   }
 
-  /** Read the pin's classification before any frame task writes its words. */
+  /** Read the pin's classification and live composer height before any frame task writes its words. */
   function readTails() {
     if (stopped || tailReadings !== null) return
-    const readings = new Map<HTMLElement, boolean>()
+    const readings = new Map<HTMLElement, { tail: boolean, composerHeight: string }>()
     if (hostChatSeat(ctx) !== null) {
       const now = Date.now()
-      for (const row of runningRows.all()) readings.set(row, tailOf(row, shapeOf(row), now))
+      for (const row of runningRows.all()) {
+        readings.set(row, { tail: tailOf(row, shapeOf(row), now), composerHeight: composerHeight.read(row) })
+      }
     }
     tailReadings = readings
   }
@@ -323,8 +328,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const readings = tailReadings
     tailReadings = null
     if (stopped || readings === null) return
-    for (const [row, tail] of readings) {
-      if (row.isConnected && row.matches(CHAT_RUNNING_SELECTOR)) row.toggleAttribute(TAIL_ATTR, tail)
+    for (const [row, reading] of readings) {
+      if (!row.isConnected || !row.matches(CHAT_RUNNING_SELECTOR)) continue
+      row.toggleAttribute(TAIL_ATTR, reading.tail)
+      composerHeight.write(row, reading.composerHeight)
     }
   }
 
@@ -474,6 +481,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     follows.get(row)?.stop()
     follows.delete(row)
     row.removeAttribute(WAIT_ATTR)
+    composerHeight.release(row)
   }
 
   function syncLines() {
@@ -495,6 +503,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       stop()
       ownershipWatches.delete(row)
     }
+    composerHeight.syncWatches(rows)
     // A wait the model ended, or a turn that closed, starts over next time; a
     // turn no row speaks for any more forgets the wording it stood on.
     for (const key of [...waits.keys()]) {
@@ -553,9 +562,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (cancelTick !== null) cancelTick()
     cancelTick = null
     for (const row of [...lines.keys()]) release(row)
-    for (const row of document.querySelectorAll(`[${WAIT_ATTR}], [${TAIL_ATTR}]`)) {
+    for (const row of document.querySelectorAll<HTMLElement>(`[${WAIT_ATTR}], [${TAIL_ATTR}]`)) {
       row.removeAttribute(WAIT_ATTR)
       row.removeAttribute(TAIL_ATTR)
+      row.style.removeProperty(WAIT_COMPOSER_HEIGHT_VAR)
     }
     waits.clear()
     wording.clear()
@@ -565,6 +575,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     follows.clear()
     for (const stop of [...ownershipWatches.values()]) stop()
     ownershipWatches.clear()
+    composerHeight.dispose()
     delete ui.chatWait
   }
 }

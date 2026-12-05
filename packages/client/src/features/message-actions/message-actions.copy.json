@@ -37,6 +37,7 @@
   "reasonIncompleteLater": { "zh": "部分后续轮次缺少完整检查点", "en": "a subsequent turn is missing a complete checkpoint" },
   "reasonUnrestorableFiles": { "zh": "检查点包含无法恢复的文件", "en": "the checkpoint contains files that cannot be restored" },
   "reasonWorkspaceMoved": { "zh": "后续轮次的工作目录发生了变化", "en": "the workspace directory changed in a later turn" },
+  "reasonRemoteEnvironment": { "zh": "本轮修改了远程执行环境中的文件", "en": "files in a remote execution environment were modified during this turn" },
   "reasonDirtyFilesExceeded": { "zh": "工作区变更文件数超出上限（{count} > {limit}）", "en": "modified workspace files exceeded the limit ({count} > {limit})" },
   "reasonSnapshotSizeExceeded": { "zh": "单次快照体积超出上限（>{limit} MB）", "en": "snapshot size exceeded the limit (>{limit} MB)" },
   "rewindSideEffects": { "zh": "Git 提交、外部服务与命令产生的其他副作用不会自动撤销。", "en": "Git commits, external services and other command side effects are not undone." },

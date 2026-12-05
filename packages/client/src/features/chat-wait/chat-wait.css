@@ -15,7 +15,11 @@
 body[data-dsh-claude-style][data-dsh-claude-chat-follow] [data-conversation-scroll]:not([data-dsh-claude-reader-hold]) [data-chat-following-tail] [data-chat-running][data-dsh-claude-wait-tail],
 body[data-dsh-claude-style][data-dsh-claude-chat-follow] [data-conversation-scroll]:not([data-dsh-claude-reader-hold]) [data-dsh-claude-follow-hold] [data-chat-running][data-dsh-claude-wait-tail] {
   position: sticky;
-  bottom: calc(var(--dsh-composer-height, 0px) + var(--dsh-composer-fade-h, 40px) + 16px + 1px);
+  /* From 0.2.3-alpha.4 onward the host resets `--dsh-composer-height` to its
+     152px initial value on the transcript root to isolate style updates;
+     chat-wait.ts mirrors the scrollport's live value onto each running row so
+     the pin stays above a resized composer while preserving that isolation. */
+  bottom: calc(var(--dsh-claude-wait-composer-height, var(--dsh-composer-height, 0px)) + var(--dsh-composer-fade-h, 40px) + 16px + 1px);
   z-index: 1;
   /* Pinned, the row floats over the tail of the transcript, and the words there
      would show through it. The canvas it already stands on paints the band, the

@@ -1,9 +1,24 @@
 import { MODEL_EFFORT_DEFAULT } from './model-labels'
 import { currentSessionId, hostModelDirectories } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
+import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
 import type { HostModelCatalogSnapshot, HostModelDirectory, HostModelEntry, HostModelGroup, HostModelReasoning } from '@dsh-claude-style/contracts/services'
 import { notifyAll } from '@dsh-claude-style/engine/notify'
 import { dropHostRejection } from './host-rejection'
+
+/**
+ * DeepSeek routes accept `off` in requests, yet the host model selector hides
+ * `off` from their effort choices unless the model declares `off` as its own
+ * default (0.2.3-alpha.4).
+ */
+const OFF_HIDDEN_PROVIDERS: ReadonlySet<string> = new Set([ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP])
+
+/** Reasoning descriptor with `off` filtered on DeepSeek routes while keeping an explicit `off` default. */
+export function visibleReasoning(providerId: string, reasoning: HostModelReasoning): HostModelReasoning {
+  if (!OFF_HIDDEN_PROVIDERS.has(providerId)) return reasoning
+  const efforts = reasoning.efforts.filter(level => level.id !== 'off' || level.id === reasoning.defaultEffort)
+  return efforts.length === reasoning.efforts.length ? reasoning : { ...reasoning, efforts }
+}
 
 /** One provider the catalog lists, with how many models it carries. */
 export interface CatalogProvider {
@@ -169,7 +184,7 @@ export function createModelCatalog(options: { ctx: HostContext, schedule?: () =>
    * Start the host's model catalog load as soon as a session resolves, rather
    * than waiting for the first popover open.
    *
-   * The catalog is one RPC per Host generation (`remote.session.modelCatalog`)
+   * The catalog is one RPC per Host generation (`remote.models.catalog`)
    * and nothing else fetches it: the host kicks it off from its own menu's
    * `show()`, and this skin hides that seat, so leaving it to the first open
    * pays the whole round-trip inside a popover the user is waiting on. Starting
@@ -204,20 +219,21 @@ export function createModelCatalog(options: { ctx: HostContext, schedule?: () =>
   function effort(snap: HostModelCatalogSnapshot | null): { reasoning: HostModelReasoning, effective: string | undefined, label: string } | null {
     const active = current(snap)
     if (active === null || !active.model.reasoning || snap === null || snap.current === null) return null
-    const reasoning = active.model.reasoning
+    const rawReasoning = active.model.reasoning
     const selection = snap.current
-    const effective = selection.reasoningEffort !== undefined ? selection.reasoningEffort : reasoning.defaultEffort
+    const effective = selection.reasoningEffort !== undefined ? selection.reasoningEffort : rawReasoning.defaultEffort
     let label = MODEL_EFFORT_DEFAULT
     if (effective !== undefined) {
       label = effective
-      for (let i = 0; i < reasoning.efforts.length; i++) {
-        if (reasoning.efforts[i].id === effective) {
-          label = reasoning.efforts[i].name
+      // Resolve the label against the unfiltered catalog so a retained `off` selection keeps its display name.
+      for (let i = 0; i < rawReasoning.efforts.length; i++) {
+        if (rawReasoning.efforts[i].id === effective) {
+          label = rawReasoning.efforts[i].name
           break
         }
       }
     }
-    return { reasoning, effective, label }
+    return { reasoning: visibleReasoning(active.group.id, rawReasoning), effective, label }
   }
 
   /** Register a provider-list listener; the returned call removes it again. */

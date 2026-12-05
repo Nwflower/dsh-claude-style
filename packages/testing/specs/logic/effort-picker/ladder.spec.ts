@@ -12,7 +12,8 @@
  */
 import { expect, test } from 'vitest'
 import fc from 'fast-check'
-import { effortSteps, effortTint, isRankedEffort, orderEffortIds } from '@dsh-claude-style/client/pure'
+import { effortSteps, effortTint, isRankedEffort, orderEffortIds, visibleReasoning } from '@dsh-claude-style/client/pure'
+import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
 import type { EffortLadder } from '@dsh-claude-style/client/pure'
 
 const RANKED = ['none', 'off', 'low', 'medium', 'high', 'on', 'xhigh', 'max', 'ultra']
@@ -118,4 +119,13 @@ test('the default rung rests, and a lone thinking rung takes the ramp\'s end', (
   expect(effortTint(lone.steps, 0)).toBe(1)
   expect(effortTint([], 0)).toBe(null)
   expect(effortTint(steps, -1)).toBe(null)
+})
+
+test('visibleReasoning hides non-default off on DeepSeek routes while keeping off default and other providers', () => {
+  const efforts = [{ id: 'off', name: 'Off' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }]
+  for (const provider of [ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP]) {
+    expect(visibleReasoning(provider, { defaultEffort: 'high', efforts }).efforts.map(item => item.id)).toEqual(['medium', 'high'])
+    expect(visibleReasoning(provider, { defaultEffort: 'off', efforts }).efforts.map(item => item.id)).toEqual(['off', 'medium', 'high'])
+  }
+  expect(visibleReasoning('anthropic', { defaultEffort: 'high', efforts }).efforts.map(item => item.id)).toEqual(['off', 'medium', 'high'])
 })

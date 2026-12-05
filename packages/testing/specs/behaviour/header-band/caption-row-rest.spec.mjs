@@ -190,5 +190,41 @@ export default spec({ page: 'desktop', bands: ['wide', 'compact'] }, ({ test }) 
     t.expectThat.equal(closed.rowTop, ROW_LINE, 'the row stands on the line from the inset alone')
     t.expectThat.equal(closed.inset, ROW_LINE + 'px', 'the inset walks the header down to the line')
     t.expectThat.equal(closed.lift, '0px', 'the row needs no rise of its own')
+
+    // Growing and shrinking the fixed utilities cluster (as the animated Session
+    // island pill does) schedules a pass via ResizeObserver with no manual trigger,
+    // either tightening title max-width or handing a crowded piece back to the row.
+    await place(t, { top: COLUMN_TOP + 'px' })
+    const beforeIsland = await read(t)
+    await t.page.evaluate(([id, part]) => {
+      const utilities = document.getElementById(id).querySelector('[' + part + '~="header-utilities"]')
+      utilities.style.width = '234px'
+    }, [HEADER, PART])
+    await t.page.waitForFunction(([id, titleSelector, trailSelector, rowSelector, tokensAttr, prev]) => {
+      const header = document.getElementById(id)
+      const title = header?.querySelector(titleSelector)
+      const trail = header?.querySelector(trailSelector)
+      const row = header?.querySelector(rowSelector)
+      if (!header || !title || !trail || !row) return false
+      const tokens = header.getAttribute(tokensAttr) ?? ''
+      const max = parseFloat(getComputedStyle(title).maxWidth) || null
+      const trailInRow = Math.round(trail.getBoundingClientRect().top) >= Math.round(row.getBoundingClientRect().top) - 1
+      return !tokens.includes('title') || (!prev.trailInRow && trailInRow) || (max !== null && prev.titleMax !== null && max < prev.titleMax)
+    }, [HEADER, TITLE, TRAIL, TITLE_ROW, TOKENS, beforeIsland], { timeout: 3000 })
+    const duringIsland = await read(t)
+    t.expectThat.equal(same(duringIsland, beforeIsland), false, 'expanding utilities reflows the caption row automatically')
+
+    await t.page.evaluate(([id, part]) => {
+      const utilities = document.getElementById(id).querySelector('[' + part + '~="header-utilities"]')
+      utilities.style.width = '114px'
+    }, [HEADER, PART])
+    await t.page.waitForFunction(([id, titleSelector, tokensAttr, prev]) => {
+      const header = document.getElementById(id)
+      const title = header?.querySelector(titleSelector)
+      if (!header || !title) return false
+      const max = parseFloat(getComputedStyle(title).maxWidth) || null
+      return header.getAttribute(tokensAttr) === prev.tokens && max === prev.titleMax
+    }, [HEADER, TITLE, TOKENS, beforeIsland], { timeout: 3000 })
+    t.expectThat.equal(same(await read(t), beforeIsland), true, 'shrinking utilities restores the caption row automatically')
   })
 })

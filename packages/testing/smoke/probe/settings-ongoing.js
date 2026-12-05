@@ -36,7 +36,7 @@
       var titleSelector = surface('settings.ongoing-title')
       var markSelector = surface('settings.ongoing-mark')
       var part = surface('skin.part')
-      var runningMark = document.querySelector('[' + part + '~="session-row"] svg[data-state="ongoing"]')
+      var runningMark = document.querySelector('[' + part + '~="session-row"] [data-state="ongoing"]')
       if (runningMark === null) throw new Error('smoke: no native running row')
       var runningRow = runningMark.closest('[' + part + '~="session-row"]')
       var runningTitle = runningRow.querySelector('[' + part + '~="row-title"]')

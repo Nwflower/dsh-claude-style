@@ -147,7 +147,7 @@ export class SessionRewind {
   private readonly documentPath: string
   private document: RewindDocument
   private readonly recorders = new Map<string, SessionRecorder>()
-  private readonly mutations = new WeakMap<object, SessionRecorder>()
+  private readonly mutations = new WeakMap<object, { recorder: SessionRecorder, remote: boolean }>()
   private readonly plans = new Map<string, PendingPlan>()
   private readonly disposers: (() => void)[] = []
   private readonly abort = new AbortController()
@@ -257,21 +257,32 @@ export class SessionRewind {
       this.recorders.get(session.id)?.discard()
       this.recorders.delete(session.id)
     })
-    listen('tools/pre-execute', async (exec: { agent?: { session?: HostLiveSession } }, next: () => Promise<unknown>) => {
+    listen('tools/pre-execute', async (exec: { agent?: { session?: HostLiveSession }, environment?: unknown }, next: () => Promise<unknown>) => {
       const recorder = exec.agent?.session === undefined ? undefined : this.recorders.get(exec.agent.session.id)
       if (recorder !== undefined) {
-        this.mutations.set(exec as object, recorder)
+        this.mutations.set(exec as object, { recorder, remote: exec.environment !== undefined })
         await recorder.settled()
       }
       return next()
     })
     const capture = async (target: unknown, actor: object | undefined): Promise<void> => {
-      const recorder = actor === undefined ? undefined : this.mutations.get(actor)
-      if (recorder === undefined) return
+      const entry = actor === undefined ? undefined : this.mutations.get(actor)
+      if (entry === undefined) return
+      // Non-local execution environments (dsh-fs-env, 0.2.3-alpha.4) encode target keys as
+      // `<handle>\0<realpath>`; mark the turn non-restorable instead of reading the local host.
+      if (entry.remote) {
+        await entry.recorder.markIncomplete('remote-environment')
+        return
+      }
       const fs = this.ctx.get('fs')
       if (typeof fs?.processPath !== 'function') throw new Error('session rewind: host fs.processPath is unavailable')
-      await recorder.capture(fs.processPath(target))
-      await recorder.settled()
+      const targetPath = fs.processPath(target)
+      if (targetPath.includes('\u0000')) {
+        await entry.recorder.markIncomplete('remote-environment')
+        return
+      }
+      await entry.recorder.capture(targetPath)
+      await entry.recorder.settled()
     }
     for (const name of ['fs/write-intent', 'fs/edit-intent', 'fs/delete-intent']) {
       listen(name, async (target: unknown, actor: object | undefined, next: () => Promise<unknown>) => {
@@ -662,6 +673,14 @@ class SessionRecorder {
         state.reason = messageOf(error)
         this.owner.warn(`capture failed for ${path}: ${state.reason}`)
       }
+    })
+  }
+
+  async markIncomplete(reason: string): Promise<void> {
+    await this.enqueue(async () => {
+      if (this.active === null || !this.active.complete) return
+      this.active.complete = false
+      this.active.reason = reason
     })
   }
 

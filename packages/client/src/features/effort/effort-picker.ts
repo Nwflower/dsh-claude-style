@@ -252,9 +252,11 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
     // setAttribute queues a record the scheduler's observer sees).
     const ladder = effortSteps(info, MODEL_EFFORT_DEFAULT)
     // Where the rung stands on the level's colour ramp. The stylesheet reads the
-    // tint only while the Composer tab's effort-accent row is on; a rung with no
-    // place on the ramp takes the mark off and keeps the resting ink.
-    paintEffortTint(button, ladder.steps, ladder.index)
+    // tint only while the Composer tab's effort-accent row is on; a rung absent
+    // from the offered ladder (such as a retained `off` selection on DeepSeek)
+    // takes the mark off and keeps the resting ink.
+    const tintIndex = ladder.steps[ladder.index]?.id === info.effective ? ladder.index : -1
+    paintEffortTint(button, ladder.steps, tintIndex)
     const labelEl = button.querySelector('.dsh-claude-effort-btn-label')
     if (labelEl !== null && labelEl.textContent !== info.label) labelEl.textContent = info.label
     setAttributeIfChanged(button, 'aria-label', `${copy('effortLabel')} ${info.label}`)

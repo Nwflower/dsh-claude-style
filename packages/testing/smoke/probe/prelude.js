@@ -13,10 +13,11 @@
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms) }) }
   /** One frame, through the rAF the stand-in did not wrap, so asking for it is no pass of the skin's. */
   function frame() { return new Promise(function (done) { window.__nativeRaf(function () { done() }) }) }
-  /** Whether every finite animation on the page has landed; an endless one is the page's own life. */
+  /** Whether every finite time-based animation on the page has landed; endless and scroll-driven ones hold their own schedules. */
   function landed() {
     return document.getAnimations().every(function (animation) {
       if (animation.playState !== 'running' && animation.playState !== 'pending') return true
+      if (animation.timeline !== document.timeline) return true
       var timing = animation.effect === null ? null : animation.effect.getComputedTiming()
       return timing !== null && timing.iterations === Infinity
     })

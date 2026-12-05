@@ -581,19 +581,26 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"] [data-dsh-clau
   box-sizing: border-box;
 }
 
-/* Session status ongoing indicator: the host's own spinner, repainted as the
-   mark the Motion tab picks. Its glyph is a `<g>` of two circles and is hidden
-   below, so the box itself is the whole paint. The idle seat's hollow circle
-   stays 6px, so the shipped look is a filled dot of the same size breathing in
-   place — filled against hollow is what reads a row as running, and the breath
-   is what tells it from a state the host paints filled and still. The other
-   look is the 10px ring the skin drew before the dot: a track with one lit head
-   turning through it. The settings page's two preview cards carry the same
-   looks on `.dsh-claude-ongoing-mark`, which is why every rule below names both
-   boxes. */
-body[data-dsh-claude-style] :is(svg[data-state="ongoing"], .dsh-claude-ongoing-mark) {
+/* Session status ongoing indicator: the host's own spinner (`svg` on earlier
+   hosts, `span.spinner` from 0.2.3-alpha.4 onward), repainted as the mark the
+   Motion tab picks. Min/max bounds override the span loader's inline diameter
+   without `!important` (D9), and its inner elements are hidden below so the box
+   itself is the whole paint. The idle seat's hollow circle stays 6px, so the
+   shipped look is a filled dot of the same size breathing in place — filled
+   against hollow is what reads a row as running, and the breath is what tells
+   it from a state the host paints filled and still. The other look is the 10px
+   ring the skin drew before the dot: a track with one lit head turning through
+   it. The settings page's two preview cards carry the same looks on
+   `.dsh-claude-ongoing-mark`, which is why every rule below names all boxes. */
+body[data-dsh-claude-style] svg[data-state="ongoing"],
+body[data-dsh-claude-style] span[data-state="ongoing"][data-dsh-claude-part~="state-spinner"],
+body[data-dsh-claude-style] .dsh-claude-ongoing-mark {
   width: 6px;
   height: 6px;
+  min-width: 6px;
+  max-width: 6px;
+  min-height: 6px;
+  max-height: 6px;
   box-sizing: border-box;
   border: none;
   border-radius: 50%;
@@ -611,9 +618,14 @@ body[data-dsh-claude-style] :is(svg[data-state="ongoing"], .dsh-claude-ongoing-m
    preview card's own `data-look`. The track is the theme's own, kept apart from
    the head on top of it, which is what the rotation carries. */
 body[data-dsh-claude-style] .dsh-claude-ongoing-mark[data-look="ring"],
-body[data-dsh-claude-style][data-dsh-claude-ongoing-indicator="ring"] svg[data-state="ongoing"] {
+body[data-dsh-claude-style][data-dsh-claude-ongoing-indicator="ring"] svg[data-state="ongoing"],
+body[data-dsh-claude-style][data-dsh-claude-ongoing-indicator="ring"] span[data-state="ongoing"][data-dsh-claude-part~="state-spinner"] {
   width: 10px;
   height: 10px;
+  min-width: 10px;
+  max-width: 10px;
+  min-height: 10px;
+  max-height: 10px;
   border: 1.5px solid rgba(255, 255, 255, 0.18);
   border-top-color: var(--dsw-alias-label-primary);
   background: transparent;
@@ -621,7 +633,8 @@ body[data-dsh-claude-style][data-dsh-claude-ongoing-indicator="ring"] svg[data-s
   transform-origin: center center;
 }
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) .dsh-claude-ongoing-mark[data-look="ring"],
-body[data-dsh-claude-style]:not([data-ds-dark-theme])[data-dsh-claude-ongoing-indicator="ring"] svg[data-state="ongoing"] {
+body[data-dsh-claude-style]:not([data-ds-dark-theme])[data-dsh-claude-ongoing-indicator="ring"] svg[data-state="ongoing"],
+body[data-dsh-claude-style]:not([data-ds-dark-theme])[data-dsh-claude-ongoing-indicator="ring"] span[data-state="ongoing"][data-dsh-claude-part~="state-spinner"] {
   border-color: rgba(20, 20, 19, 0.12);
   border-top-color: var(--dsw-alias-label-secondary);
 }
@@ -629,15 +642,18 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme])[data-dsh-claude-ongoing-in
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
-body[data-dsh-claude-style] svg[data-state="ongoing"] * {
+body[data-dsh-claude-style] svg[data-state="ongoing"] *,
+body[data-dsh-claude-style] span[data-state="ongoing"][data-dsh-claude-part~="state-spinner"] > span {
   display: none;
 }
 /* The reader's animation choice (D40): Reduced holds both looks still — the lit
    dot and the ring's lit head still read a row as running — so neither needs the
    exception the ring carried while it was the only mark. The system's own
    setting reaches this rule through the resolved attribute, and the host's
-   reduced-motion block reaches its spinner's `<g>` and arc, hidden above, and
+   reduced-motion block reaches its spinner's inner layers, hidden above, and
    never this box. */
-body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] :is(svg[data-state="ongoing"], .dsh-claude-ongoing-mark) {
+body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] svg[data-state="ongoing"],
+body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] span[data-state="ongoing"][data-dsh-claude-part~="state-spinner"],
+body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-ongoing-mark {
   animation: none;
 }

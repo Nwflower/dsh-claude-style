@@ -46,10 +46,10 @@ function commonChecks(r) {
       contrast(r.topUpInk, r.topUpFill) >= 3,
     JSON.stringify({ ink: r.topUpInk, fill: r.topUpFill }))
   check('an idle session has no visible indicator or decorative circle',
-    r.seatIdle !== null && r.seatIdle.content === 'none' && r.seatIdle.visibility === 'hidden' && r.seatIdle.svgs === 0,
+    r.seatIdle !== null && r.seatIdle.content === 'none' && r.seatIdle.visibility === 'hidden' && r.seatIdle.indicators === 0,
     JSON.stringify(r.seatIdle))
   check('a seat carrying the running status dot draws no circle',
-    r.seatRunning !== null && r.seatRunning.content === 'none' && r.seatRunning.visibility === 'visible' && r.seatRunning.svgs > 0,
+    r.seatRunning !== null && r.seatRunning.content === 'none' && r.seatRunning.visibility === 'visible' && r.seatRunning.indicators > 0,
     JSON.stringify(r.seatRunning))
   check('scheduler idle once settled (0 passes in 1 s)', r.idlePasses === 0,
     `${r.idlePasses} passes${(r.idlePassTimes ?? []).length === 0 ? '' : ` at ${r.idlePassTimes.join('ms, ')}ms`}`, 'timing')

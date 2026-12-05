@@ -50,7 +50,7 @@
       var outlet = seat.querySelector(':scope > [data-slot]')
       var target = outlet !== null ? outlet : seat
       var after = getComputedStyle(target, '::after')
-      return { visibility: getComputedStyle(seat).visibility, content: after.content, width: after.width, border: after.borderTopWidth, svgs: seat.querySelectorAll('svg').length }
+      return { visibility: getComputedStyle(seat).visibility, content: after.content, width: after.width, border: after.borderTopWidth, indicators: seat.querySelectorAll('svg, [data-state]').length }
     }
     r.seatIdle = seatState(seats[0])
     r.seatRunning = seatState(seats[1])

@@ -45,7 +45,8 @@ export const PROGRAM_CALL_ATTRIBUTE = 'data-program-call'
 export const PROGRAM_CALL_SELECTOR = `[${PROGRAM_CALL_ATTRIBUTE}]`
 /**
  * The inert single-row preview of the active sub-call under a collapsed, running
- * program call: excluded from file-row merging and sized to the column card's row height.
+ * program call on hosts through 0.2.3-alpha.3 (removed in 0.2.3-alpha.4): excluded
+ * from file-row merging and sized to the column card's row height.
  */
 export const CURRENT_SUBCALL_SELECTOR = '[data-current-subcall]'
 /** On a message action button while its asynchronous action runs; keeps the hover action row visible. */
@@ -411,6 +412,9 @@ export const SESSION_PANEL_SECTION_ATTRIBUTE = 'data-session-panel-section'
 export const SESSION_PANEL_SECTION_SELECTOR = `[${SESSION_PANEL_SECTION_ATTRIBUTE}]`
 /** A section's trailing actions slot in the host's session panel: the seat the skin's folded summary readings register into (D113). */
 export const SESSION_PANEL_ACTIONS_SLOT_SELECTOR = '[data-slot="conversation.session.panel.section.actions"]'
+/** The host environment row (`dsh-client-ui-environment`): present when remote execution environments are configured or selected, so the skin's static local-machine row yields to it (D113). */
+export const SESSION_PANEL_ENVIRONMENT_ATTRIBUTE = 'data-session-panel-environment'
+export const SESSION_PANEL_ENVIRONMENT_SELECTOR = `[${SESSION_PANEL_ENVIRONMENT_ATTRIBUTE}]`
 /** The right panel publishes its expanded state before the frame starts its width transition. */
 export const RIGHTBAR_OPEN_ATTRIBUTE = 'data-sidebar-right-open'
 /** The panel chrome strip's own collapse control; present only while the panel is open. */

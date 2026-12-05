@@ -1,6 +1,6 @@
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { CHAT_ROLLING_ATTR } from '../../constants'
-import { CONVERSATION_SCROLL_SELECTOR, DISCLOSURE_HEADER_SELECTOR, DISCLOSURE_ROW_SELECTOR, FOLD_TOGGLE_SELECTOR, FOLLOW_THRESHOLD_PX, PROCESS_BODY_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_SCROLL_SELECTOR, DISCLOSURE_EXPANDABLE_SELECTOR, DISCLOSURE_HEADER_SELECTOR, DISCLOSURE_ROW_SELECTOR, FOLD_TOGGLE_SELECTOR, FOLLOW_THRESHOLD_PX, PROCESS_BODY_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { handBackFollow, readerMovedSince } from '@dsh-claude-style/engine/scroll-owner'
 import { motionMs } from '../../shared/motion'
 import { inPagePixels } from '../../shared/page-zoom'
@@ -53,30 +53,41 @@ export function foldVisibleReach(element: Element) {
 }
 
 /**
- * The fold control a press on `target` works: a DisclosureRow, or any other
- * button carrying aria-expanded (a process group's header among them).
+ * The fold control a press on `target` works: an expandable DisclosureRow
+ * (whole-row button or its inner leading `[aria-expanded]` button), or any
+ * other control carrying `aria-expanded`. Non-expandable open DisclosureRows
+ * (such as Verbose-mode ProgramCallRow from 0.2.3-alpha.4 onward) return null.
  */
 export function foldControlAt(target: Element) {
   const disclosure = target.closest<HTMLElement>(DISCLOSURE_ROW_SELECTOR)
-  return disclosure !== null ? disclosure : target.closest<HTMLElement>(FOLD_TOGGLE_SELECTOR)
+  if (disclosure !== null) {
+    if (disclosure.hasAttribute('aria-expanded') || disclosure.matches(DISCLOSURE_EXPANDABLE_SELECTOR) || disclosure.tagName === 'BUTTON') {
+      return disclosure
+    }
+    const toggle = target.closest<HTMLElement>(FOLD_TOGGLE_SELECTOR)
+    return toggle !== null && disclosure.contains(toggle) ? toggle : null
+  }
+  return target.closest<HTMLElement>(FOLD_TOGGLE_SELECTOR)
 }
 
 /* Prefer aria-controls; useId values can contain colons. Without it, support both the sibling-body
-   and wrapped-header host shapes. Process headers are handled separately because they animate the root. */
+   and wrapped-header host shapes, including an inner leading toggle button when `expandOnRowClick`
+   is false. Process headers are handled separately because they animate the root. */
 export function foldExpandedBody(control: Element) {
   const controls = control.getAttribute('aria-controls')
   if (controls !== null) {
     const target = document.getElementById(controls)
     return target instanceof HTMLElement ? target : null
   }
-  const wrapper = control.parentElement
-  const header = wrapper !== null && control.matches(DISCLOSURE_ROW_SELECTOR) && wrapper.matches(DISCLOSURE_HEADER_SELECTOR) ? wrapper : control
+  const row = control.matches(DISCLOSURE_ROW_SELECTOR) ? control : control.closest(DISCLOSURE_ROW_SELECTOR) ?? control
+  const wrapper = row.parentElement
+  const header = wrapper !== null && row.matches(DISCLOSURE_ROW_SELECTOR) && wrapper.matches(DISCLOSURE_HEADER_SELECTOR) ? wrapper : row
   const family = header.parentElement
   const last = family === null ? null : family.lastElementChild
   if (!(last instanceof HTMLElement) || last === header) return null
   if (!last.contains(header)) return last
   const inner = last.lastElementChild
-  return inner instanceof HTMLElement && inner !== control ? inner : null
+  return inner instanceof HTMLElement && inner !== row ? inner : null
 }
 
 /** Only ProcessGroupHeader uses aria-controls for the group body; member rows must not match via closest(). */

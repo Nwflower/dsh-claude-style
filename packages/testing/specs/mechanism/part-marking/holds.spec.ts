@@ -11,7 +11,7 @@
 import { expect, test } from 'vitest'
 import { installParts } from '@dsh-claude-style/engine/parts'
 import { holdRelations } from '@dsh-claude-style/engine/parts-table'
-import { ACTION_ONGOING_ATTRIBUTE, ACTION_ONGOING_SELECTOR, COMPOSER_CARD_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_INPUT_RIGHT_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, PHASE_ATTRIBUTE, ROOT_SLOT_SELECTOR, SESSION_STATUS_OUTLET_SELECTOR, SIDEBAR_SLOT_SELECTOR, SLOT_ITEM_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
+import { ACTION_ONGOING_ATTRIBUTE, ACTION_ONGOING_SELECTOR, COMPOSER_CARD_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_INPUT_RIGHT_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, PHASE_ATTRIBUTE, ROOT_SLOT_SELECTOR, SESSION_PANEL_ENVIRONMENT_ATTRIBUTE, SESSION_PANEL_SECTION_SELECTOR, SESSION_PHASE_ATTRIBUTE, SESSION_STATUS_OUTLET_SELECTOR, SIDEBAR_SLOT_SELECTOR, SLOT_ITEM_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { partRegion } from '../../fixtures/part-region'
 import { hostElement } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
@@ -223,6 +223,28 @@ test('a user message row tracks ongoing action buttons for hover-row visibility'
   row.append(active)
   await settle()
   expect(holds(row)).toBe(hold('message-action-ongoing'))
+})
+
+test('a session-panel section tracks the host environment row and body marks the StateDot spinner part', async () => {
+  const page = region('body')
+  const section = hostElement(SESSION_PANEL_SECTION_SELECTOR)
+  const envRow = document.createElement('div')
+  const spinner = page.box('spinner')
+  spinner.setAttribute(SESSION_PHASE_ATTRIBUTE, 'ongoing')
+  section.append(envRow)
+  mount(section, spinner)
+  install()
+
+  expect(marked(page.part('spinner'))).toBe(spinner)
+  expect(holds(section)).toBeNull()
+
+  envRow.setAttribute(SESSION_PANEL_ENVIRONMENT_ATTRIBUTE, '')
+  await settle()
+  expect(holds(section)).toBe(hold('host-environment-row'))
+
+  envRow.removeAttribute(SESSION_PANEL_ENVIRONMENT_ATTRIBUTE)
+  await settle()
+  expect(holds(section)).toBeNull()
 })
 
 test('the teardown takes every hold mark off with the parts', () => {

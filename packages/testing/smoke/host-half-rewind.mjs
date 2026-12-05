@@ -385,6 +385,51 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
     String(fs.existsSync(path.join(defaultHome, 'dsh-claude-style', 'rewind', 'objects'))))
   defaultHost.dispose()
 
+  // Remote execution environments (dsh-fs-env) mark the checkpoint non-restorable without reading local files.
+  const remoteHome = path.join(root, 'remote-env-home')
+  let processPathCalls = 0
+  const remoteEvents = {
+    'session-remote': [
+      { seq: 0, type: 'user/message', data: { turn: 1 } },
+      { seq: 1, type: 'turn/start', data: { turn: 1 } },
+      { seq: 2, type: 'turn/end', data: { turn: 1 } },
+      { seq: 3, type: 'user/message', data: { turn: 2 } },
+      { seq: 4, type: 'turn/start', data: { turn: 2 } },
+      { seq: 5, type: 'turn/end', data: { turn: 2 } },
+    ],
+  }
+  const remoteHost = fakeHost(mod, {
+    fenced: true,
+    home: remoteHome,
+    listen: true,
+    config: { messageActions: true, rewindCheckpoints: true, rewindStorageLimit: '512mb', rewindStorageDir: '' },
+    live: ['session-remote'],
+    events: remoteEvents,
+    directories: { 'session-remote': repo },
+    filesystem: { processPath: target => { processPathCalls += 1; return target.path } },
+  })
+  const remoteSession = remoteHost.ctx.get('sessions').get('session-remote')
+  const remoteExec = { agent: { session: remoteSession }, environment: { id: 'ssh-host', cwd: '/srv/app' } }
+  await remoteHost.emit('session/event', remoteSession, { seq: 1, type: 'turn/start', data: { turn: 1 } })
+  await remoteHost.emit('tools/pre-execute', remoteExec, async () => {})
+  await remoteHost.emit('fs/write-intent', { path: 'ssh-host\u0000/srv/app/app.js' }, remoteExec, async () => ({}))
+  await remoteHost.emit('session/event', remoteSession, { seq: 2, type: 'turn/end', data: { turn: 1 } })
+  const callsAfterRemoteExec = processPathCalls
+  const nulExec = { agent: { session: remoteSession } }
+  await remoteHost.emit('session/event', remoteSession, { seq: 4, type: 'turn/start', data: { turn: 2 } })
+  await remoteHost.emit('tools/pre-execute', nulExec, async () => {})
+  await remoteHost.emit('fs/write-intent', { path: 'ssh-host\u0000/srv/app/other.js' }, nulExec, async () => ({}))
+  await remoteHost.emit('session/event', remoteSession, { seq: 5, type: 'turn/end', data: { turn: 2 } })
+  const remotePlan1 = JSON.parse((await request(remoteHost, PLAN, 'POST', JSON.stringify({ sessionId: 'session-remote', messageSeq: 2, turn: 1 }), browser)).body).value
+  const remotePlan2 = JSON.parse((await request(remoteHost, PLAN, 'POST', JSON.stringify({ sessionId: 'session-remote', messageSeq: 5, turn: 2 }), browser)).body).value
+  check('a tool execution bound to a remote environment skips local fs.processPath and marks the turn remote-environment',
+    callsAfterRemoteExec === 0 && remotePlan1?.restoreAvailable === false && remotePlan1?.reason === 'remote-environment',
+    JSON.stringify({ callsAfterRemoteExec, remotePlan1 }))
+  check('a NUL-delimited environment target key is marked remote-environment without throwing on lstat',
+    remotePlan2?.restoreAvailable === false && remotePlan2?.reason === 'remote-environment',
+    JSON.stringify(remotePlan2))
+  remoteHost.dispose()
+
   host.dispose()
   check('disposing the host routes unregisters SessionRewind listeners',
     (host.listeners['session/event']?.length ?? 0) === 0

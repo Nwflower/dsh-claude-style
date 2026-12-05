@@ -19,7 +19,7 @@ export interface PartsTableVocabulary {
 /**
  * The host class names the skin reads, as data (D3): host CSS-module local name → the skin's own part name. The host hashes its class names, so a stylesheet cannot name one at build time and a substring match takes whatever else holds the fragment. A sheet names the part instead: packages/engine/src/parts.ts walks these tables, reports each hashed name it meets and writes the part names onto the elements for the browser half's queries and the hold relations, and packages/engine/src/part-classes.ts finishes the sheet on the page with the names reported (D101). This file is data only, so the build reads it directly (scripts/build/css.mjs, the part gate); a host rename is one line here.
  */
-import { COMPOSER_CARD_SELECTOR, COMPOSER_OVERLAY_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, ROOT_SLOT_SELECTOR, SHIMMER_DECORATION_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_OVERLAY_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, ROOT_SLOT_SELECTOR, SESSION_PANEL_ENVIRONMENT_ATTRIBUTE, SESSION_PANEL_ENVIRONMENT_SELECTOR, SESSION_PANEL_SECTION_SELECTOR, SHIMMER_DECORATION_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 
 /** Host CSS-module local name → the skin's part name. */
 export type PartTable = Record<string, string>
@@ -249,6 +249,9 @@ export const PAGE_PARTS: PartTable = {
   kindTagLabel: 'kind-tag-label',
   rowTag: 'row-tag',
   optionLine: 'option-line',
+  // The host's ongoing StateDot root (`ui-primitives` StateDot.module.css `.spinner`),
+  // distinguishing the loader itself from outer wrappers that also carry `data-state="ongoing"`.
+  spinner: 'state-spinner',
   badge: 'badge',
   attemptBadge: 'attempt-badge',
   keyBadge: 'key-badge',
@@ -471,6 +474,14 @@ export function holdRelations(vocabulary: PartsTableVocabulary): HoldRelation[] 
     held: '[role="tooltip"]',
     scope: '[data-chat-flow]',
     attributes: ['role'],
+  },
+  // features/session-panel/session-panel.css: hide the skin's static local-machine
+  // row while dsh-client-ui-environment renders the session's active environment row (D113).
+  {
+    name: 'host-environment-row',
+    holder: SESSION_PANEL_SECTION_SELECTOR,
+    held: SESSION_PANEL_ENVIRONMENT_SELECTOR,
+    attributes: [SESSION_PANEL_ENVIRONMENT_ATTRIBUTE],
   },
   // features/process-column/process-column.css: a row's title steps aside only
   // where a description follows it; the host writes the decorative separator

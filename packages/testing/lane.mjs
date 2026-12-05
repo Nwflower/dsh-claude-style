@@ -106,11 +106,14 @@ function measureFrameMs(page) {
 /**
  * Record `read(arg)` inside the page on every frame from now until the page has
  * settled, and answer the readings (D92: the settle rule). The page has settled
- * when its finite animations have landed and the document has not changed for
- * eight frames' worth of a 60 Hz display (134 ms, over at least two frames, so a
- * slower display waits the same wall clock); an endless animation (a sweep, a
- * pulse) is the page's own life and is not waited for. `read` runs in the page,
- * so it carries no closure; without it this only waits. A page that never
+ * when its finite time-based animations have landed and the document has not
+ * changed for eight frames' worth of a 60 Hz display (134 ms, over at least two
+ * frames, so a slower display waits the same wall clock); an endless animation
+ * (a sweep, a pulse) is the page's own life, and a progress-linked animation
+ * whose timeline is not `document.timeline` (such as `animation-timeline: scroll()`,
+ * used by dockkit's tab strip fade from 0.2.3-alpha.4 onward) stays `running` at
+ * rest with `iterations === 1`, so neither is waited for. `read` runs in the
+ * page, so it carries no closure; without it this only waits. A page that never
  * settles fails by name.
  */
 function watchPage(page, read, arg) {
@@ -125,6 +128,7 @@ function watchPage(page, read, arg) {
     const started = performance.now()
     let lastChange = started
     const landed = () => document.getAnimations().every((animation) => (animation.playState !== 'running' && animation.playState !== 'pending') ||
+      animation.timeline !== document.timeline ||
       animation.effect?.getComputedTiming().iterations === Infinity)
     const look = () => {
       if (reader !== null) frames.push(reader(input))

@@ -7,9 +7,9 @@
  * @risk Opening or folding a thinking row animates the wrong element: the accessory beside the row, or a neighbouring control's content, slides instead of the reasoning body.
  */
 import { afterEach, expect, test } from 'vitest'
-import { foldExpandedBody } from '@dsh-claude-style/client/pure'
-import { DISCLOSURE_HEADER_SELECTOR, DISCLOSURE_ROW_SELECTOR, FOLD_TOGGLE_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { hostElement } from '../../fixtures/host-markup'
+import { foldControlAt, foldExpandedBody } from '@dsh-claude-style/client/pure'
+import { DISCLOSURE_EXPANDABLE_SELECTOR, DISCLOSURE_HEADER_SELECTOR, DISCLOSURE_ROW_SELECTOR, FOLD_TOGGLE_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { hostAttribute, hostElement } from '../../fixtures/host-markup'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -88,4 +88,31 @@ test('a control naming its body with aria-controls gets that body wherever it st
   body.id = ':r1:'
   family(header(named), box(), body)
   expect(foldExpandedBody(named)).toBe(body)
+})
+
+test('foldControlAt ignores non-expandable open DisclosureRows and resolves row or inner leading toggles', () => {
+  const staticRow = row()
+  const staticLabel = document.createElement('span')
+  staticRow.append(staticLabel)
+  family(header(staticRow), box())
+  expect(foldControlAt(staticLabel)).toBeNull()
+
+  const expandableRow = hostElement(DISCLOSURE_EXPANDABLE_SELECTOR)
+  expandableRow.setAttribute(hostAttribute(DISCLOSURE_ROW_SELECTOR), '')
+  const expandableLabel = document.createElement('span')
+  expandableRow.append(expandableLabel)
+  family(header(expandableRow), box())
+  expect(foldControlAt(expandableLabel)).toBe(expandableRow)
+
+  const buttonOnlyRow = row()
+  const leading = hostElement(FOLD_TOGGLE_SELECTOR, 'true')
+  const icon = document.createElement('span')
+  leading.append(icon)
+  const title = document.createElement('span')
+  buttonOnlyRow.append(leading, title)
+  const body = box()
+  family(header(buttonOnlyRow), body)
+  expect(foldControlAt(title)).toBeNull()
+  expect(foldControlAt(icon)).toBe(leading)
+  expect(foldExpandedBody(leading)).toBe(body)
 })

@@ -166,6 +166,12 @@ body[data-dsh-claude-style] .dsh-claude-panel-quiet-mark [data-row-part="icon"] 
   opacity: 0.65;
 }
 
+/* Yield the static local-machine row while dsh-client-ui-environment displays
+   the session's active execution environment in the same section (D113). */
+body[data-dsh-claude-style] [data-session-panel-section][data-dsh-claude-holds~="host-environment-row"] .dsh-claude-panel-computer {
+  display: none;
+}
+
 /* A row's trailing state is words in the secondary ink, at the size of the
    panel's section counts. */
 body[data-dsh-claude-style] .dsh-claude-panel-chip {

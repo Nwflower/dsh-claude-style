@@ -103,8 +103,8 @@
   },
   "devDependencies": {
     "@csstools/selector-specificity": "6.0.1",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.2.3-alpha.3",
-    "@deepseek-ai/dsh-util-workspace-path": "0.2.3-alpha.3",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.2.3-alpha.4",
+    "@deepseek-ai/dsh-util-workspace-path": "0.2.3-alpha.4",
     "@deepseek-ai/schemastery": "3.19.0",
     "@types/node": "^26.6.4",
     "@types/react": "19.3.3",

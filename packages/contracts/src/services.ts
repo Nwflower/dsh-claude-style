@@ -77,7 +77,7 @@ export interface HostWorkspacesService {
   unarchiveSession(id: string): Promise<unknown>
 }
 
-/** The workspace picker owner share on DSH 0.2.2-rc.5 and 0.2.3-alpha.3 (D3). */
+/** The workspace picker owner share on DSH 0.2.2-rc.5 through 0.2.3-alpha.4 (D3). */
 export interface HostWorkspacePickerOwner<Anchor> {
   open: boolean
   anchorRef: { readonly current: Anchor | null }

@@ -64,6 +64,7 @@ function formatRewindReason(reason: string): string {
   if (reason === 'incomplete-later') return copy('reasonIncompleteLater')
   if (reason === 'unrestorable-files') return copy('reasonUnrestorableFiles')
   if (reason === 'workspace-moved') return copy('reasonWorkspaceMoved')
+  if (reason === 'remote-environment') return copy('reasonRemoteEnvironment')
   if (reason.startsWith('dirty-files-exceeded:')) {
     const [, count = '', limit = ''] = reason.split(':')
     return copy('reasonDirtyFilesExceeded', { count, limit })
