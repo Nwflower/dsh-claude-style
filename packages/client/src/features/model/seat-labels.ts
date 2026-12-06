@@ -30,7 +30,7 @@ import type { createModelCards } from './model-cards'
 /**
  * The mark naming the model in force on <body>. A reader's own tooling reads it
  * to know which model the session is on; the value is the catalog's
- * `provider/id`, the pair the copy rules read (features/model/model-copy.ts).
+ * `provider/id`, the pair the copy rules read (shared/model-copy.ts).
  */
 const MODEL_ATTR = 'data-dsh-claude-model'
 
@@ -143,7 +143,7 @@ export function createSeatLabels(options: SeatLabelOptions) {
     modelCatalog.warm()
     // The seat stands in the page's main composer: a sub-agent's docked
     // conversation draws a card of its own, and the shell the reader types in
-    // must not lose its model seat to one (engine/host.ts::findPrimaryModelSlot).
+    // must not lose its model seat to one (packages/engine/src/host.ts::findPrimaryModelSlot).
     const slot = mount.slot ?? findPrimaryModelSlot()
     modelSlot = slot
     if (slot === null) {
@@ -230,7 +230,7 @@ export function createSeatLabels(options: SeatLabelOptions) {
       // mutation — which is what keeps the scheduler's observer quiet.
       setSwappingText(labelEl as HTMLElement, label)
       // The dimmed tone means "no seat to name yet". A re-enumeration no longer
-      // counts: the catalogue stands on the last seat it named (catalog.ts), so
+      // counts: the catalogue stands on the last seat it named (shared/model-catalog.ts), so
       // the words in the box are the seat in force and keep the normal tone.
       labelEl.classList.toggle('dsh-claude-model-btn-loading', current === null)
     }
@@ -269,7 +269,6 @@ export function createSeatLabels(options: SeatLabelOptions) {
     drop: dropModelControl,
     /** The seat box while it is in the document; the effort picker appends its button to it. */
     seatBox() { return seatBox !== null && seatBox.isConnected ? seatBox : null },
-    /** The skin's trigger while it is in the document. */
     trigger() { return modelBtn !== null && modelBtn.isConnected ? modelBtn : null },
   }
 }

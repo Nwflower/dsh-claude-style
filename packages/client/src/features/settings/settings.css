@@ -1,11 +1,9 @@
-/* ---------- Settings dialog: modal panel background ---------- */
 /* In light mode, the host dialog defaults to var(--dsw-alias-bg-layer-2);
    align the dialog card with the main canvas (#ffffff). */
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) :is([data-dsh-claude-part~="settings-area"] [data-dsh-claude-part~="panel"], [data-dsh-claude-part~="settings-area"] [role="dialog"], [data-dsh-claude-part~="overlay"] > [data-dsh-claude-part~="panel"]) {
   background: var(--dsw-alias-bg-base);
 }
 
-/* ---------- Settings dialog: Claude Style tab icon ---------- */
 /* Replace the host's default settings gear icon on the Claude Style nav tab
    with the monochrome Claude starburst icon (black in light mode). */
 body[data-dsh-claude-style] button[data-dsh-section="claude-style"] [data-dsh-claude-part~="nav-icon"] {
@@ -27,7 +25,6 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme]) button[data-dsh-section="c
   background-color: var(--dsw-alias-label-primary);
 }
 
-/* ---------- Claude Code layout: settings page ---------- */
 /* The skin's own page in the settings dialog and on the plugin page. Its
    segmented controls reuse the composer permission picker's classes
    (`.dsh-claude-segments` / `.dsh-claude-segment`), so the two are literally one

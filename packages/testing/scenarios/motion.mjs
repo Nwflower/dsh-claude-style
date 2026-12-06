@@ -145,10 +145,6 @@ function cardInPage(marks) {
   }
 }
 
-/**
- * The model card open, or closed, once the motion the press started has run
- * and landed; each runs in the page, so neither carries a closure.
- */
 const cardOpened = (frames) => frames.some((frame) => frame !== null && frame.running) &&
   frames[frames.length - 1] !== null && frames[frames.length - 1].open === 'true' && !frames[frames.length - 1].running
 const cardClosed = (frames) => frames.some((frame) => frame !== null && frame.running) &&

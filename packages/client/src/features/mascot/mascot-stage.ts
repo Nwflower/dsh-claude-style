@@ -6,17 +6,14 @@ import type { MascotLevel, MascotMoment } from './mascot-signals'
  * animations and the one timer, and asks these functions what to do.
  */
 
-/** How an animation plays: round and round, or once to its last frame. */
 export type PlayMode = 'loop' | 'once'
 
-/** What should be on screen (decideStage). */
 export interface MascotPick {
   key: string
   mode: PlayMode
   priority: number
 }
 
-/** Everything the mascot is doing on the page it stands on (freshStage). */
 export interface MascotStage {
   sessionId: string | null
   level: MascotLevel | null
@@ -111,7 +108,6 @@ export function takeMoment(stage: MascotStage, name: MascotMoment, now: number) 
   return true
 }
 
-/** What should be on screen now, given the level the signals read. */
 export function decideStage(stage: MascotStage, now: number, level: MascotLevel, around: StageSurroundings): MascotPick {
   if (stage.moment !== null && now >= stage.moment.until) {
     stage.moment = null
@@ -144,7 +140,6 @@ export function decideStage(stage: MascotStage, now: number, level: MascotLevel,
   return { key: 'idle', mode: 'loop', priority: 1 }
 }
 
-/** A once animation reached its last frame: whoever asked for it lets go. */
 export function finishStage(stage: MascotStage, key: string, now: number, random: () => number) {
   // A fresh reaction has not played yet: the one ending is its predecessor.
   if (stage.reaction !== null && stage.reaction.key === key && !stage.reaction.fresh) stage.reaction = null

@@ -5,11 +5,8 @@ import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
  * Every literal needs a packages/contracts/src/table.ts entry, enforced by the build.
  */
 
-/* ---------- the chat area ---------- */
-
 /** One per flow block: a new block means this piece of the stream moved on. */
 export const FLOW_BLOCK_SELECTOR = '[data-chat-flow-key]'
-/** The chat column. */
 export const CHAT_FLOW_SELECTOR = '[data-chat-flow]'
 /**
  * The node a flow item renders its one message into. The host's flow rules
@@ -75,7 +72,6 @@ export const STREAMING_ATTRIBUTE = 'data-streaming'
  * is still moving.
  */
 export const SHIMMER_ATTRIBUTE = 'data-shimmer'
-/** The shimmer attribute in selector form. */
 export const SHIMMER_SELECTOR = `[${SHIMMER_ATTRIBUTE}]`
 /** The chat column's scroller; the host hangs its own follow off it. */
 export const CONVERSATION_SCROLL_SELECTOR = '[data-conversation-scroll]'
@@ -87,7 +83,6 @@ export const CHAT_CONTENT_WIDTH_PROPERTY = '--dsh-chat-content-width'
 export const COMPOSER_CARD_MAX_WIDTH_PROPERTY = '--dsh-composer-card-max-width'
 /** Present while the host's follow is on; its absence is how the follow reads as off. */
 export const FOLLOWING_TAIL_ATTRIBUTE = 'data-chat-following-tail'
-/** The same contract in selector form. */
 export const FOLLOWING_TAIL_SELECTOR = '[data-chat-following-tail]'
 /** How close to the end counts as reading the tail: the host's own threshold. */
 export const FOLLOW_THRESHOLD_PX = 25
@@ -152,7 +147,6 @@ export const MESSAGE_BUBBLE_SELECTOR = '[data-message-bubble]'
  * reader's message, `end` under an answer.
  */
 export const MESSAGE_ACTION_ROW_ATTRIBUTE = 'data-clock'
-/** The same contract in selector form. */
 export const MESSAGE_ACTION_ROW_SELECTOR = '[data-clock]'
 /**
  * The key of the chat node a flow row renders, the same key the loaded
@@ -183,9 +177,9 @@ export const QUESTION_OPTION_ROW_SELECTOR = '[data-option-row]'
  * chose, with the question it answers and the answer itself.
  */
 export const QUESTION_REPLY_SELECTOR = '[data-question-reply]'
-/** The host puts this on every process group. */
+/** The host marks every process group with this attribute. */
 export const PROCESS_GROUP_SELECTOR = '[data-step-process]'
-/** The host puts this on every process group's body. */
+/** The host marks every process-group body with this attribute. */
 export const PROCESS_BODY_SELECTOR = '[data-step-process-body]'
 /** The content layer inside a process group's body; that layer is the one that scrolls. */
 export const PROCESS_CONTENT_SELECTOR = '[data-step-process-content]'
@@ -275,8 +269,6 @@ export const EXPANDED_ATTRIBUTE = 'data-expanded'
 export const FOLD_TOGGLE_SELECTOR = '[aria-expanded]'
 /** Controls whose opening is skipped whole: a turn's header and its trigger notice. */
 export const FOLD_SKIPPED_CONTROL_SELECTOR = '[data-turn-process], [data-turn-trigger]'
-
-/* ---------- the frame around the chat ---------- */
 
 /** The shown conversation column, and the session id it carries. */
 export const CONVERSATION_SESSION_SELECTOR = '[data-phase="active"] [data-conversation-session]'
@@ -438,8 +430,6 @@ export const RIGHTBAR_COLLAPSED_ATTRIBUTE = 'data-rightbar-collapsed'
 /** Host drops the right track below the combined 280px sidebar, 400px centre and 300px right minima. */
 export const SIDEBAR_BESIDE_RIGHTBAR_MIN_PX = 980
 
-/* ---------- the conversation header's own row ---------- */
-
 /** Placement measures this row; similar sidebar rows require matching title or utilities, not first match. */
 export const HEADER_TITLE_ROW_SELECTOR = '[data-dsh-claude-part~="title-row"]'
 /** Breadcrumb text box, not its stretching flex cluster; placement needs the actual title end. */
@@ -464,8 +454,6 @@ export const CONVERSATION_TABS_SELECTOR = '[data-conversation-tabs]'
 export const CONVERSATION_TAB_SELECTOR = '[data-dsh-claude-part~="view-tab"]'
 /** The selected native tab when the current view is visible in the tablist. */
 export const CONVERSATION_ACTIVE_TAB_SELECTOR = `${CONVERSATION_TAB_SELECTOR}[aria-selected="true"]`
-
-/* ---------- the document, the shell and the browser API ---------- */
 
 /** The shell's window marks: the Windows caption row, the platform, and fullscreen. */
 export const WINDOWS_TITLEBAR_ATTRIBUTE = 'data-windows-titlebar'
@@ -493,13 +481,10 @@ export const PLUGIN_STYLE_PATH_ATTRIBUTE = 'data-path'
 /** The sheet dsh-rewind's browser half tags with its package name while it runs, read to hand the rewind write actions over (D111). */
 export const REWIND_PEER_SHEET_SELECTOR = `style[data-plugin="${REWIND_PEER_PACKAGE}"]`
 
-/* ---------- a plugin's footer control ---------- */
 /** Plugin-owned footer naming lets the skin find update controls without hashed class names. */
 export const PLUGIN_ENTRY_ATTRIBUTE = 'data-dsh-part'
 export const PLUGIN_ENTRY_OWNER_ATTRIBUTE = 'data-dsh-plugin'
 export const PLUGIN_ENTRY_UPDATE_SELECTOR = `button[${PLUGIN_ENTRY_OWNER_ATTRIBUTE}="update"][${PLUGIN_ENTRY_ATTRIBUTE}="entry"]`
-
-/* ---------- ds-bot (Fei2411/DeepSeek-Bot) ---------- */
 
 /** ds-bot writes this on `<body>` only while its Bot surface owns the page. */
 export const DS_BOT_SURFACE_ATTRIBUTE = 'data-bt-motion'
@@ -514,11 +499,9 @@ export const DS_BOT_AGENT_ITEM_SELECTOR = '.bt-account-menu > .bt-menu-sep:first
 /** The top row of ds-bot's own sidebar: its brand, search and new buttons. */
 export const DS_BOT_SIDEBAR_TOP_SELECTOR = '.bt-side-top'
 
-/* ---------- dsh-video-skin ---------- */
 /** The boot animation is a full-window layer, not a dialog card capped against the scaled page (D81). */
 export const DSVS_BOOT_SELECTOR = '.dsvs-boot'
 
-/* ---------- the sidebar's session rows ---------- */
 /** `session:<id>` distinguishes session rows; their parent element remains the containing list. */
 export const SESSION_ROW_KEY_ATTRIBUTE = 'data-row-key'
 export const SESSION_ROW_SELECTOR = '[data-row-key^="session:"]'

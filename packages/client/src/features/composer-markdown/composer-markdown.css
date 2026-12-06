@@ -1,4 +1,3 @@
-/* ---------- in-place rendering of the draft (packages/client/src/features/composer-markdown/) ---------- */
 /* The layer has no box of its own: each block is placed against the host's
    grow layer, which is positioned, and anchored to the first source line of
    its block by the rules the feature generates (D115). The font is the

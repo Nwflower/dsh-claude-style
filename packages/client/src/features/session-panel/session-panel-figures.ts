@@ -39,10 +39,6 @@ export function figuresCostText(figures: SessionFigures) {
   return formatMoneyMicro(figures.cost, figures.currency)
 }
 
-/**
- * The tables' rows from the live reading.
- * @param figures - the live reading for the session the panel shows.
- */
 export function panelFiguresOf(figures: SessionFigures): PanelFigures {
   const stats = figures.stats
   const usage = figures.usage

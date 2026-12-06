@@ -70,7 +70,6 @@ const readerFloors = new WeakMap<Element, number>()
 const heldTowardEnd = new WeakSet<Element>()
 /** The conversation scrollers carrying the hold mark, so leaving the owner can take every one off again. */
 const markedScrollers = new Set<Element>()
-/** When the reader last made a moving intent, for movedSince. */
 let lastMovingIntentAt = 0
 /** The vertical reading the current touch drag last reported: touchstart's reading is its origin, and each touchmove's travel aims the hold. */
 let touchContactY: number | null = null
@@ -165,7 +164,6 @@ function setHeld(container: Element, holding: boolean) {
   syncHoldMark(container)
 }
 
-/** The ease running on a container now, and the source it serves. */
 function runningSource(container: Element) {
   if (!isScrollEasing(container)) {
     easeSources.delete(container)
@@ -509,10 +507,6 @@ export function joinScrollOwner() {
   }
 }
 
-/**
- * Put a container's position down now.
- * @returns whether the write was carried out.
- */
 export function writeScroll(container: Element, value: number, source: ScrollSource) {
   if (!claim(container, source)) return false
   const running = runningSource(container)

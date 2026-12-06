@@ -192,8 +192,6 @@ function dropImportance(text, dropped) {
   return root.toString()
 }
 
-/* ---------- in the page ---------- */
-
 /**
  * Hold the page still: every transition and every finite animation brought to
  * its end, every endless one stopped at its first frame — a stylesheet swap
@@ -525,8 +523,6 @@ function sweepInPage(selectors) {
   }
   return { matched, unparsed }
 }
-
-/* ---------- one audit over several page states ---------- */
 
 /**
  * An audit of one page: call `state(name)` once per page state, in order, then

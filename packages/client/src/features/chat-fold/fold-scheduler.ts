@@ -108,7 +108,6 @@ export function createFoldScheduler(options: FoldSchedule) {
   }
 }
 
-/** Collect changed rows and newly mounted descendants for either fold family. */
 export function collectFoldRows(records: readonly MutationRecord[], selector: string, add: (row: Element) => void, added = add) {
   for (const record of records) {
     const element = record.target instanceof Element ? record.target : record.target.parentElement

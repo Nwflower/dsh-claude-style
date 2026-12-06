@@ -36,7 +36,6 @@ export function createAccountSurface(options: {
 }) {
   let mode: AccountSurfaceMode | null = null
   let hostContainer: HTMLElement | null = null
-  /** The open account menu, marked for the stylesheet. */
   const menuStamp = createStamp(ACCOUNT_MENU_ATTR)
 
   // A menu portal arriving is earlier than the row injection. The expanded

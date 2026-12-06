@@ -78,7 +78,6 @@ function sitsInside(target: Node, record: MutationRecord) {
   return inside
 }
 
-/** Whether a subscription's own options select this record. */
 function selects(subscription: MutationSubscription, record: MutationRecord) {
   const options = subscription.options
   if (record.type === 'childList' && options.childList !== true) return false
@@ -116,7 +115,6 @@ interface DeferredBatch {
 const deferredBatches: DeferredBatch[] = []
 let dispatchTimer: ReturnType<typeof setTimeout> | null = null
 
-/** The cost a batch is read as (see SYNC_BATCH_WEIGHT). */
 function batchWeight(records: MutationRecord[]) {
   let weight = 0
   for (const record of records) {
@@ -315,7 +313,6 @@ function refreshMutationObserver(joining?: MutationSubscription) {
   }
 }
 
-/** Subscribe to selected mutations; returned function unsubscribes. */
 export function subscribeMutations(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void) {
   const subscription = { target, options, callback }
   mutationSubscriptions.push(subscription)

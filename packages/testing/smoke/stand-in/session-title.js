@@ -26,7 +26,7 @@
   var remote = host.remote === undefined ? {} : host.remote
   remote.session = {
     // The host answers with the title it accepted, and its own title row follows
-    // the name it now carries.
+    // the name it carries.
     rename: function (request) {
       window.__renamed.push(request)
       snapshot.byId['smoke-session'].displayTitle = request.title

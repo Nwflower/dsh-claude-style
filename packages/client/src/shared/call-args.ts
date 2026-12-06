@@ -1,6 +1,5 @@
 /** Shared readers accept the host's streamed JSON text and settled argument objects (D73). */
 
-/** A call's parsed arguments. */
 export type CallArgs = Record<string, unknown>
 
 /** Parse the raw argument JSON; null when it is cut off mid-stream or is not an object. */

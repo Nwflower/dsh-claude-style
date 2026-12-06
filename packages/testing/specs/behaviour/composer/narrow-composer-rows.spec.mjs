@@ -86,7 +86,6 @@ async function mountNestedForeignControl(t) {
   await t.settle()
 }
 
-/** What the row does: its layout, its height, the two clusters' alignment and the label's shortening. */
 async function read(t) {
   return t.page.evaluate(([card, layoutMark, part, label, toolbar, rightSlot]) => {
     const element = document.querySelector(card)

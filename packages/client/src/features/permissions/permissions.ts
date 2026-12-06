@@ -25,7 +25,6 @@ import { createPermissionCard, PERMISSION_OWNER_ATTR } from './permission-tier-c
  */
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let segments: HTMLElement | null = null
-  /** The segment group's sliding highlight (packages/client/src/shared/sliding-pill.ts). */
   const segmentPill = createSlidingPill('[data-active]')
   /** Whether the last pass drew the segments on the cold start screen. */
   let coldStartShown = false

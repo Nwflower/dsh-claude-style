@@ -81,7 +81,6 @@ async function pickArchived(t) {
   await t.settle()
 }
 
-/** The 工作区 view: the first row of the menu. */
 async function pickActive(t) {
   await t.page.locator(t.surface('workspace.view-menu-trigger')).click()
   await t.page.locator(`${t.surface('workspace.view-menu')} [${t.surface.attribute('workspace.view-menu-row')}="active"]`).click()

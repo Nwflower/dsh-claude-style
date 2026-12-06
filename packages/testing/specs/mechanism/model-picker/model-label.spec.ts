@@ -33,7 +33,6 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-/** One row's name line, in the document, the way a painted row carries it. */
 function rowLine(): HTMLElement {
   const body = document.createElement('div')
   document.body.appendChild(body)
@@ -42,7 +41,6 @@ function rowLine(): HTMLElement {
   return line
 }
 
-/** A label module on the harness, with its wake recorded. */
 function createLabel(host: ReturnType<typeof createSlotHost>, wake: () => void = () => {}) {
   const label = createModelLabel({ ctx: host.ctx, slots: () => host.slots, schedule: wake })
   cleanups.push(() => label.dispose())
@@ -154,7 +152,6 @@ test('repaints the rows when the claim is handed back, and drops the portal of a
   expect(dropped!.textContent).toBe('')
   expect(kept!.textContent).toContain('DeepSeek V4')
 
-  // The plugin leaving hands the label back: the rows ask for cells again and get none.
   host.clearEntries(MODEL_LABEL_SLOT_KEY)
   expect(wake).toHaveBeenCalled()
   expect(label.signature()).not.toBe(before)
@@ -182,7 +179,6 @@ test('re-reads the registry on a wake from the picker when the host serves no su
   await settle()
   expect(cell!.textContent).toContain('DeepSeek V4')
 
-  // Handing the label back finds no claim on the next read either.
   host.clearEntries(MODEL_LABEL_SLOT_KEY)
   label.invalidate()
   expect(label.cell(group, model, false)).toBeNull()

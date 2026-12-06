@@ -65,7 +65,6 @@ test('the words are laid out in steps that cover the flight end to end, the draf
   expect(windows[0].from).toBe(0)
   expect(windows.at(-1)!.until).toBe(1)
   for (let i = 1; i < windows.length; i += 1) expect(windows[i].from).toBe(windows[i - 1].until)
-  // Narrower steps break more lines: the words move into several layers.
   expect(windows.length).toBeGreaterThan(2)
   expect(windows.length).toBeLessThanOrEqual(CHAT_MAX_TEXT_LAYERS)
   const handoff = samples.find(sample => sample.m >= CHAT_DRAFT_HANDOFF_AT)!.u
@@ -82,7 +81,6 @@ test('a stand-in for a message the fold holds stands on the line to the landed r
   held.forEach((sample) => expect(sample.height).toBeCloseTo(240 - 140 * sample.m, 6))
   expect(windows[0]!.until).toBe(0)
   expect(windows[1]!.from).toBe(0)
-  // The same words on a flight that takes off as the card push the shape past the row.
   const free = narrowing(620, 240, 240)
   free.forEach((sample) => { sample.height = 240 - 140 * sample.m })
   chatSendTextWindows(words, getComputedStyle(words), free, 24, 10, 240, 100)

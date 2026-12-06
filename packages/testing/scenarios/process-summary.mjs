@@ -203,7 +203,7 @@ function processSummaryScenario({ check }) {
           early.line === true && early.wordsShown === false, JSON.stringify(early)),
         // The brand in force here is the Claude one, whose wait word is the
         // skin's own: the host's own words under the line are not what stands
-        // (shared/turn-activity.ts, one word per brand).
+        // (features/chat-wait/turn-activity.ts, one word per brand).
         check('a wait nothing can be read from stands on the brand\'s own word, not the host\'s',
           [COPY.chatWaitThinking.zh, COPY.chatWaitThinking.en].includes(early.label ?? '') &&
             (early.words ?? '').includes(early.label ?? '') === false,

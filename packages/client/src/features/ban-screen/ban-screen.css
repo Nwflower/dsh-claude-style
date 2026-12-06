@@ -1,4 +1,3 @@
-/* ---------- Claude Code layout: account-ban easter egg ---------- */
 /* A reproduction of Claude's own "Your account is on hold" page, shown when the
    account row at the top of the sidebar's account popover is clicked. It is an
    easter egg, not a real state (packages/client/src/features/ban-screen/ban-screen.ts), and it is a
@@ -102,7 +101,6 @@ body[data-dsh-claude-style] .dsh-claude-ban svg {
   height: 100%;
 }
 
-/* ---------- top bar: brand lockup, sign out, window controls ---------- */
 /* The bar sits 30px down from the window edge: it reproduces the shipped app's
    own titlebar row, which the real Claude page keeps clear of. */
 body[data-dsh-claude-style] .dsh-claude-ban-bar {
@@ -188,7 +186,6 @@ body[data-dsh-claude-style] .dsh-claude-ban-win:hover {
   color: var(--dsh-ban-text);
 }
 
-/* ---------- Desktop caption strip: the bar rides the native titlebar row ---------- */
 /* Both desktop platforms hand the top of the window to a NATIVE layer, and
    ban-screen.ts stamps data-dsh-ban-titlebar on the overlay once per open
    whenever the shared desktopBand() reports a strip, together with the strip's
@@ -246,7 +243,6 @@ body[data-dsh-claude-style] .dsh-claude-ban[data-dsh-ban-titlebar] .dsh-claude-b
   top: calc(var(--dsh-ban-caption-height, 40px) + 16px);
 }
 
-/* ---------- account_banned toast ---------- */
 body[data-dsh-claude-style] .dsh-claude-ban-toast {
   position: absolute;
   top: 94px;
@@ -296,7 +292,6 @@ body[data-dsh-claude-style] .dsh-claude-ban-toast:hover {
   border-color: var(--dsh-ban-toast-icon);
 }
 
-/* ---------- content column ---------- */
 /* The page is one centred column: the card stack is the page's measure, so it
    is centred in the window rather than pinned to a left inset, and capped so it
    never stretches into a measure no one wants to read. */
@@ -362,7 +357,6 @@ body[data-dsh-claude-style] .dsh-claude-ban-subtitle {
   color: var(--dsh-ban-text);
 }
 
-/* ---------- cards: the numbered steps and the two account actions ---------- */
 body[data-dsh-claude-style] .dsh-claude-ban-card {
   margin-top: 18px;
   border: 1px solid var(--dsh-ban-hairline);

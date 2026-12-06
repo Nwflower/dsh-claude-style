@@ -14,7 +14,6 @@ import type { HostContext } from '@dsh-claude-style/engine/host'
  */
 export function createHostSearchTakeover(options: {
   ctx: HostContext
-  /** Open the palette. */
   open(): void
   /** Whether the palette takes input right now. */
   isOpen(): boolean

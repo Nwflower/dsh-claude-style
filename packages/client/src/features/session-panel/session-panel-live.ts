@@ -15,13 +15,10 @@ import type { SessionFigures } from '../../shared/session-projections'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './session-panel.manifest'
 
-/** The features this generation reads: the statistics feature's live reading (session-panel.manifest.ts). */
 type PanelUi = FeatureUi<typeof manifest>
 
-/** The feature registry this generation runs on, for the statistics feature's handle. */
 let registry: PanelUi | null = null
 
-/** Hand the registry over for this generation; its teardown gives it back. */
 export function setPanelUi(next: PanelUi | null) {
   registry = next
   return next

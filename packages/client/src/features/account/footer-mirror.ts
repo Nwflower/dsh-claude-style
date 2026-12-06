@@ -81,13 +81,11 @@ export function createFooterMirror(options: {
     }
   }
 
-  /** Remove the mirrored text item for one entry index, if present. */
   function removeActionMirror(idx: number) {
     const item = openBody().querySelector(`[data-action-index="${idx}"]`)
     if (item && item.parentElement) item.parentElement.removeChild(item)
   }
 
-  /** Remove the embedded widget clone for one entry index, if present. */
   function removeEmbedMirror(idx: number) {
     const embed = openBody().querySelector(`[data-embed-index="${idx}"]`)
     if (embed && embed.parentElement) embed.parentElement.removeChild(embed)
@@ -254,7 +252,6 @@ export function createFooterMirror(options: {
     const cloneRoot = embed.firstElementChild
     if (!entry || !cloneRoot || !(clicked instanceof Element)) return embed.__dshForward
     if (clicked === embed || clicked === cloneRoot) return embed.__dshForward
-    // Child-index path from the clicked clone node up to the clone root.
     const path: number[] = []
     let node: Element = clicked
     while (node && node !== cloneRoot) {
@@ -263,7 +260,6 @@ export function createFooterMirror(options: {
       path.unshift(Array.prototype.indexOf.call(parent.children, node))
       node = parent
     }
-    // Replay the path on the live entry, verifying shape level by level.
     let original = entry
     let cloneNode = cloneRoot
     for (let i = 0; i < path.length; i++) {
@@ -395,9 +391,6 @@ export function createFooterMirror(options: {
         }
         removeEmbedMirror(idx)
 
-        // The mirrored item activates the first interactive element
-        // outside any overlay.
-        // entryIsActionLike answered true, so there is a trigger.
         const activator = trigger!
         let item = body.querySelector<HTMLElement>(`[data-action-index="${idx}"]`)
         const iconEl = (trigger && trigger.querySelector('svg')) || entry.querySelector('svg')
@@ -405,8 +398,6 @@ export function createFooterMirror(options: {
         const badge = activator.getAttribute('data-cordis-badge') || entry.getAttribute('data-cordis-badge') || ''
 
         if (!item) {
-          // The shared row skeleton: icon, text, and the badge slot the
-          // sync below fills or drops.
           const built = buildPopoverItem({ icon: true }).row
           built.setAttribute('data-action-index', String(idx))
 
@@ -439,8 +430,6 @@ export function createFooterMirror(options: {
         // click target must all re-sync, or the label shows one entry
         // while the click fires the previous occupant's trigger.
         syncMirrorItem(item, iconEl, text, badge)
-        // Rebind the click target to the entry currently behind this
-        // index. Done on every pass, for new and reused items alike.
         item.__dshActivator = activator
         })(footerEntries[f], f)
       } catch (error) {
@@ -483,7 +472,6 @@ export function createFooterMirror(options: {
     }
   }
 
-  /** Take the press tracker off: the listeners outlive no generation. */
   function stop() {
     document.removeEventListener('pointerdown', onPressStart, true)
     document.removeEventListener('pointerup', onPressEnd, true)

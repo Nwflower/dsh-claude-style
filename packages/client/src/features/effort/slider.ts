@@ -80,10 +80,8 @@ export function createEffortControl(opts: {
   root.appendChild(track)
   track.setAttribute('role', 'slider')
   track.setAttribute('tabindex', '0')
-  /** The top rung's dot matrix (effort/matrix.ts). */
   const dotMatrix = createEffortMatrix(matrix)
 
-  /** The ladder in force, the level it is on, and the words around it. */
   let steps: EffortStep[] = []
   let selected = -1
   let live = -1
@@ -108,7 +106,6 @@ export function createEffortControl(opts: {
   let pointerId: number | null = null
   /** The dash shown when there is no level to name; cached, not re-read per move. */
   let noneLabel = ''
-  /** The two name layers, driven by the knob's own travel. */
   const nameSwap = createNameSwap({
     root,
     value: valueEl,
@@ -117,7 +114,6 @@ export function createEffortControl(opts: {
     selected: () => selected,
     none: () => noneLabel,
   })
-  /** Whether the top-rung treatment (the matrix) is on. */
   let apexOn = false
   /** The track width the ticks were laid out for, so a late layout re-does them. */
   let ticksWidth = -1
@@ -182,12 +178,10 @@ export function createEffortControl(opts: {
   let measured: EffortTrackBox | null = null
   let trackLeft = 0
 
-  /** The knob's width and the track's: the pass's reading inside its update, the last reading anywhere else. */
   function trackBox(): EffortTrackBox {
     return passBox ?? measured ?? measureTrack()
   }
 
-  /** Read the knob's width, the track's width and the track's left edge off the layout. */
   function measureTrack(): EffortTrackBox {
     const box = { size: knob.offsetWidth || 16, width: track.clientWidth }
     measured = box
@@ -245,7 +239,6 @@ export function createEffortControl(opts: {
     })
   }
 
-  /** Where the pointer sits along the track, in knob-travel units. */
   function pointerTravel(clientX: number) {
     const box = geometry()
     // The distance the pointer covers, in the pixels the travel is written in;
@@ -287,7 +280,6 @@ export function createEffortControl(opts: {
     return (index + t - DETENT * Math.sin(2 * Math.PI * t) / (2 * Math.PI)) * seg
   }
 
-  /** The level nearest a travel position: the one a release settles on. */
   function nearest(x: number) {
     if (steps.length === 0) return -1
     if (steps.length === 1) return 0
@@ -577,7 +569,6 @@ export function createEffortControl(opts: {
          will never come. */
       clearPending()
     }
-    /* The echo test: the snapshot now names the level we committed. */
     if (pendingEcho && next.index >= 0 && next.steps[next.index] !== undefined && next.steps[next.index].id === pendingId) {
       clearPending()
     }

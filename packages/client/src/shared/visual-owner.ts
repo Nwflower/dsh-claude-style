@@ -4,11 +4,6 @@ import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 /**
  * Skin and ds-bot marks define page ownership (D74).
  * Until ds-bot's browser registry arrives, its saved mode prevents a Bot page flashing this theme.
- *
-
- *
-
-
  */
 export type PageOwner = 'skin' | 'ds-bot'
 

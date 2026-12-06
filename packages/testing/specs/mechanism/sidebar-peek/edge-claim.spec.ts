@@ -68,7 +68,6 @@ async function installed() {
   return toggleSidebar
 }
 
-/** A pointer resting on an element at one point: the event carries the element it lands on. */
 async function rest(target: Element, x: number, y: number) {
   target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerType: 'mouse' }))
   await new Promise(resolve => setTimeout(resolve, PAST_OPEN_DELAY_MS))
@@ -78,7 +77,6 @@ test('resting on the turn rail inside the edge strip leaves the sidebar collapse
   const { rail } = desktopFrame()
   const toggleSidebar = await installed()
   const box = rail.getBoundingClientRect()
-  // The rail reaches into the strip: the point is inside both.
   expect(box.left).toBeLessThan(32)
 
   await rest(rail, box.left + 4, box.top + box.height / 2)

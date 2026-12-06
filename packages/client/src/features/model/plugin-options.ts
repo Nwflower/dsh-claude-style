@@ -16,7 +16,6 @@ const DRAWN_BY_PICKER = new Set(['agent-team'])
 
 type OptionEntry = HostSlotRegistration & { options: { id: string } }
 
-/** One written row: the container the picker placed and the cell drawn into it. */
 interface WrittenRow {
   node: HTMLElement
   serial: number
@@ -40,7 +39,6 @@ export function createPluginOptions(options: {
   slots(): HostSlotsService | null
   /** Whether the seat refuses changes right now (a model selection is in flight). */
   locked(): boolean
-  /** Close the picker's cards. */
   dismiss(): void
   /** Show a notice: an entry's reported failure, or the picker having no detail pane. */
   notice(text: string): void

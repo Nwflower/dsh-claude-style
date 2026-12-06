@@ -15,7 +15,6 @@ export function modelCombine(brand: string | null, name: string) {
   return { id: brand, word, svg: COMBINE_SVGS[brand], at }
 }
 
-/** The artwork box every lockup sits in, whichever words the row draws beside it. */
 function combineBox(svg: string) {
   const box = buildElement('span', 'dsh-claude-model-combine')
   box.setAttribute('aria-hidden', 'true')

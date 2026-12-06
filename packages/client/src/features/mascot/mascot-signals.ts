@@ -3,26 +3,21 @@ import type { HostContext } from '@dsh-claude-style/engine/host'
 import { isNonPrimarySessionOrigin } from '@dsh-claude-style/contracts/services'
 import type { HostChatSnapshot, HostChatTarget, HostFeedEntry, HostSessionEvent, HostSessionListSnapshot, HostSessionStatusSnapshot, HostSnapshotSource, HostSubagentEntry } from '@dsh-claude-style/contracts/services'
 
-/** A state the mascot shows: its name, the animation that plays it, and how much it outranks. */
 export interface MascotLevel {
   state: string
   animation: string
   priority: number
 }
 
-/** A one-off moment that ends a piece of work. */
 export type MascotMoment = 'error' | 'attention'
 
 /** What the open turn is doing (turnPhase): reasoning or not answering yet, or writing and running tools. */
 export type MascotTurnPhase = 'thinking' | 'working'
 
-/** Everything a level is read from (mascotLevel). */
 export interface MascotReading {
-  /** The session on its conversation page, or null for the whole workspace on the home page. */
   sessionId: string | null
   status: HostSessionStatusSnapshot | null
   list: HostSessionListSnapshot | null
-  /** A compaction of the followed session runs. */
   compacting: boolean
   /** The followed session's open turn; null when none is open or nothing is followed. */
   phase: MascotTurnPhase | null
@@ -39,7 +34,6 @@ function isRunning(id: string, status: HostSessionStatusSnapshot | null, list: H
   return (live ?? list?.byId[id]?.running) === true
 }
 
-/** Top-level sessions running right now, across the workspace. */
 function busySessions(status: HostSessionStatusSnapshot | null, list: HostSessionListSnapshot | null) {
   if (list === null) return 0
   let busy = 0
@@ -136,7 +130,6 @@ export function createMascotSignals(ctx: HostContext, onMoment: (moment: MascotM
   /** The followed session's chat target (`uiConversation`, target `chat`), subscribed while followed. */
   let chat: HostChatTarget | null = null
   let stopChat: (() => void) | null = null
-  /** Compactions of the followed session that started and have not ended. */
   const compactions = new Set<string>()
   /** Sessions finished out of view at the last status read; null before the first. */
   let unread: Set<string> | null = null
@@ -201,7 +194,6 @@ export function createMascotSignals(ctx: HostContext, onMoment: (moment: MascotM
     })
   }
 
-  /** One live event of the followed session. */
   function take(event: HostSessionEvent) {
     if (event.type === 'turn/end') {
       const kind = event.data.reason.kind

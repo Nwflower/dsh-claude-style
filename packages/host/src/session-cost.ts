@@ -61,7 +61,6 @@ interface Settlement {
   usd: number
 }
 
-/** One session's running totals. */
 interface CostState {
   cny: number
   usd: number

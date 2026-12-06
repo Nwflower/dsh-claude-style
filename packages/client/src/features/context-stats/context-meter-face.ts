@@ -6,7 +6,6 @@
 /** The ring's viewBox, and the radius every face draws on. */
 export const METER_RING_SIZE = 14
 export const METER_RING_RADIUS = 5.5
-/** The arc's whole length. */
 export const METER_RING_CIRCUMFERENCE = 2 * Math.PI * METER_RING_RADIUS
 /** Two decimals: more is noise at 14 px. */
 const RING_PRECISION = 100

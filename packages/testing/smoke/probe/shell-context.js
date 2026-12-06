@@ -58,9 +58,9 @@
       var statsBlock = document.querySelector('.dsh-claude-context-stats')
       var statsPanel = statsBlock === null ? null : statsBlock.closest('[role="dialog"]')
       r.context.opened = statsPanel !== null
-      // Another plugin's popover is on the page, holding a `dl` of its own, and
-      // it carries what a generation before this one left on it. The block is
-      // the host's panel's, and none of that is left on the popover.
+      // Another plugin's popover is on the page, holding a `dl` of its own and
+      // the stale block and panel marks such a popover can carry. The block is
+      // the host's panel's, and none of those marks is left on the popover.
       r.context.panelId = statsPanel === null ? null : statsPanel.id
       r.context.strayBlockGone = document.getElementById('stray-context-block') === null
       var foreignPopover = document.getElementById('foreign-popover')

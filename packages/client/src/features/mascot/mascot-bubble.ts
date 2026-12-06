@@ -132,14 +132,12 @@ export function createMascotBubble(ctx: HostContext, ui: FeatureUi<typeof manife
     })
   }
 
-  /** The pointer came to rest on the mascot. */
   function enter(event: PointerEvent) {
     if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
     if (open || timer !== null) return
     timer = setTimeout(show, HOVER_DELAY_MS)
   }
 
-  /** The pointer left, a press started, or the mascot left the page. */
   function leave() {
     if (timer !== null) clearTimeout(timer)
     timer = null

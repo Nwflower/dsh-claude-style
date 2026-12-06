@@ -121,7 +121,6 @@ const HINT_SOURCES = [
  * @param composing - whether the reader's field is part-way through a composition.
  */
 export function createPlaceholderCopy(cards: MatchList<HTMLElement>, placeholders: MatchList<HTMLElement>, composing: () => boolean) {
-  /** How many passes this generation has run. */
   let pass = 0
   /** The shell's locale when the stand-in was last drawn. */
   let drawnLocale = ''
@@ -135,7 +134,6 @@ export function createPlaceholderCopy(cards: MatchList<HTMLElement>, placeholder
    */
   const replaced = new Map<HTMLElement, { original: string, written: string }>()
 
-  /** Whether a placeholder's text is one of the hints this skin replaces. */
   function isShippedHint(text: string) {
     for (let j = 0; j < HINT_SOURCES.length; j++) {
       if (text.indexOf(HINT_SOURCES[j]) === 0) return true
@@ -160,7 +158,6 @@ export function createPlaceholderCopy(cards: MatchList<HTMLElement>, placeholder
     return true
   }
 
-  /** Put the hint in the words this page wants, now. */
   function write(hero: boolean, active: boolean) {
     held = false
     const target = targetHint(hero)
@@ -192,7 +189,6 @@ export function createPlaceholderCopy(cards: MatchList<HTMLElement>, placeholder
     }
   }
 
-  /** Write the skin's words into every shipped hint the page shows. */
   function rewriteHint(target: string, active: boolean) {
     if (!active) {
       restoreHints()

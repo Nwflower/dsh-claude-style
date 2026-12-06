@@ -26,7 +26,6 @@ export interface HomeUsageState {
   answeredAt: number | null
 }
 
-/** One model's share in the session list's roll-up. */
 export interface ListedModel {
   id: string
   tokens: number
@@ -34,7 +33,6 @@ export interface ListedModel {
   lastAt: number
 }
 
-/** The session list's roll-up (summarizeSessionList). */
 export interface ListSummary {
   tokens: number
   sessions: number
@@ -68,7 +66,6 @@ export function createHomeUsage(ctx: HostContext) {
   let listLoading = false
   const listeners: (() => void)[] = []
   let pollTimer: ReturnType<typeof setTimeout> | null = null
-  /** Polls this read has made; reset by each ask (loadUsage). */
   let polls = 0
   let disposed = false
   // Per view: target changes and stop invalidate requests before another read (D12).
@@ -95,7 +92,6 @@ export function createHomeUsage(ctx: HostContext) {
   })
   let targetWorkspace = ''
 
-  /** The current blank's Workspace, falling back to the most recently active one. */
   function currentWorkspaceId() {
     const service = hostWorkspaces(ctx)
     if (service === null) return ''
@@ -291,7 +287,6 @@ export function createHomeUsage(ctx: HostContext) {
     list() { return listSummary },
     listLoading() { return listLoading },
     subscribe,
-    /** Ask every view to re-render; a state change outside the store uses it. */
     notify: emit,
     load: loadUsage,
     refresh: refreshUsage,

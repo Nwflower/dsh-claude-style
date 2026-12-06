@@ -100,7 +100,6 @@ export interface MeterRingHandle extends FeatureHandle {
  * @returns the teardown.
  */
 export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
-  /** The rings on the page, one per composer card the skin has restyled. */
   const faces = new Map<HTMLElement, RingFace>()
   /** The composer cards, kept current by the bus (D40): the pass reads the list rather than the document. */
   const cards = observeComposerCards()
@@ -122,7 +121,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     return slot === null ? null : closestComposerCard(slot)
   }
 
-  /** The main card's ring, which the session's own projection feeds. */
   function primaryFace() {
     const card = primaryCard()
     return card === null ? null : faces.get(card) ?? null
@@ -291,7 +289,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     face.stopExpandedWatch = meter === null ? null : subscribeMutations(meter, { subtree: true, attributeFilter: ['aria-expanded'] }, () => mirrorExpanded(face))
   }
 
-  /** Take a ring down and hand its card's meter back. */
   function dropFace(face: RingFace) {
     if (face.ring.parentElement !== null) face.ring.parentElement.removeChild(face.ring)
     if (face.hiddenMeter !== null) face.hiddenMeter.removeAttribute(METER_HIDDEN_ATTR)

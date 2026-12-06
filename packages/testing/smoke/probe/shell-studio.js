@@ -101,8 +101,6 @@
           crabHit.dispatchEvent(new PointerEvent('pointerup', Object.assign({ buttons: 0 }, crabPress)))
         }
         // Late image loads write hidden and ask the parts pass to settle. Wait
-        // for that host work before measuring the poke's animation frames.
-        // Late image loads write hidden and ask the parts pass to settle. Wait
         // for that host work before measuring the poke's animation frames. A
         // lazy image outside the viewport never starts its fetch, so the wait
         // would hang on it: the probe wants the load work done, and asks for it.

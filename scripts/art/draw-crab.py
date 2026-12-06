@@ -193,7 +193,6 @@ def hard_hat(f, x0, top, width):
         f.mark(x, top + 2)
 
 
-# ── Claude Code's laptop routine, laid onto the grid ────────────────────────
 LEGACY_FW = 34
 LEGACY_DX, LEGACY_DY = C0 - 14, R0 - 7
 
@@ -225,7 +224,6 @@ def new(**pose):
     return f
 
 
-# ── The animations ──────────────────────────────────────────────────────────
 def idle():
     frames = [new() for _ in range(20)]
     frames += [new(eyes='shut'), new(eyes='shut'), new(), new()]

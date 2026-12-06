@@ -201,7 +201,6 @@ export function ClaudeStyleSettingsSection(props: { embed?: boolean }) {
   /** Which way the open tab arrived, or null for the tab the page opened on. */
   const enterState = React.useState<PageDirection | null>(null)
   const usernameTimer = React.useRef<number | null>(null)
-  /** The text the field shows, as the reader last left it. */
   const usernameDraft = React.useRef(prefs.username)
   /** Whether that text is an edit the store has not taken yet: while it is, nothing writes the field. */
   const usernameEdited = React.useRef(false)

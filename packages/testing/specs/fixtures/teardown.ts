@@ -1,7 +1,6 @@
 /** What every mechanism spec does around its cases: run the stops it registered after the case, then empty the document. */
 import { afterEach } from 'vitest'
 
-/** Every teardown a case registered. */
 const cleanups: (() => void)[] = []
 
 afterEach(() => {

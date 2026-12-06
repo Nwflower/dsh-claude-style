@@ -12,15 +12,11 @@ import { createTeamMode } from './team-mode'
  */
 export function createModelFooter(options: {
   ctx: HostContext
-  /** The footer node of the current chrome, or null before the cards build it. */
   footer(): HTMLElement | null
-  /** The More-models row, built by the row half (rows.ts). */
   moreCell(): HTMLElement
   /** The slot registry from the scope that injected it (D75). */
   slots(): HostSlotsService | null
-  /** The scheduler wake-up a projection frame asks for. */
   schedule(): void
-  /** Close the picker's cards. */
   dismiss(): void
   /** Hand the focus back to the picker's trigger once a dialog is gone. */
   restoreFocus(): void

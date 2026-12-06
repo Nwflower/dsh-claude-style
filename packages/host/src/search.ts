@@ -89,10 +89,8 @@ interface LiveSession extends HostLiveSession<LogEvent> {
   snapshotEvents(fromSeq?: number, toSeqExclusive?: number): readonly LogEvent[]
 }
 
-/** The sessions service: the sessions the host holds open right now. */
 type SessionsService = HostSessionsService<LiveSession>
 
-/** One searchable message. */
 interface SearchMessage {
   seq: number
   time: number
@@ -177,7 +175,6 @@ function snippetOf(text: string, index: number, length: number) {
   return { snippet, match: span }
 }
 
-/** One message as a cache document stores it. */
 function isStoredMessage(value: unknown): value is SearchMessage {
   if (value === null || typeof value !== 'object') return false
   const message = value as { seq?: unknown, time?: unknown, role?: unknown, text?: unknown }
@@ -260,7 +257,6 @@ export function createSessionSearch(ctx: DshContext) {
   const lower = new Map<string, string[]>()
   /** How many characters the lowercased table holds. */
   let lowerChars = 0
-  /** When each session's cache file was last written, for the write throttle. */
   const writtenAt = new Map<string, number>()
   /** The revision and last sequence each session's disk document already holds, written here or read back. */
   const writtenState = new Map<string, string>()

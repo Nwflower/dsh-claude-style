@@ -13,21 +13,18 @@ export function surfaceEntry(id) {
   return entry
 }
 
-/** Selector of an element the skin draws. */
 export function surfaceSelector(id) {
   const { selector } = surfaceEntry(id)
   if (selector === undefined) throw new Error(`surface: "${id}" names an attribute, not an element`)
   return selector
 }
 
-/** Attribute name the skin writes. */
 export function surfaceAttribute(id) {
   const { attribute } = surfaceEntry(id)
   if (attribute === undefined) throw new Error(`surface: "${id}" names an element, not an attribute`)
   return attribute
 }
 
-/** CSS custom property the skin writes. */
 export function surfaceProperty(id) {
   const { property } = surfaceEntry(id)
   if (property === undefined) throw new Error(`surface: "${id}" names no custom property`)

@@ -83,7 +83,6 @@ function mount(h: ReturnType<typeof harness>) {
   return { closed, open, foreign, session, groups, passes: () => passes }
 }
 
-/** One pass over the rows, answering whether the closed workspace is marked. */
 function marked(view: ReturnType<typeof mount>): boolean {
   view.groups.measure()
   view.groups.sync()

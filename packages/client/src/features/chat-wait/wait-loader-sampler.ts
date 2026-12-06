@@ -46,7 +46,6 @@ type PairStop = {
 const PX_TOKEN_RE = /^(?:0|-?(?:\d+\.?\d*|\.\d+)px)$/
 const NUM_TOKEN_RE = /^-?(?:\d+\.?\d*|\.\d+)$/
 
-/** The motion the stylesheet runs on one dot, read off the animation itself. */
 export function clockOf(dot: Element): MotionClock {
   const motion = dot.getAnimations().find((one): one is CSSAnimation => one instanceof CSSAnimation)
   const effect = motion === undefined ? null : motion.effect
@@ -58,7 +57,6 @@ export function clockOf(dot: Element): MotionClock {
   const turn = typeof timing.duration === 'number' ? timing.duration : 0
   if (turn <= 0) throw new Error('chat-wait: a loader motion has no turn to hand over on (chat-wait.css)')
   const delay = Number(timing.delay ?? 0)
-  // The motion's own clock: its delay is the phase it was handed, negative.
   return { motion, turn, delay, alternate: timing.direction === 'alternate', active: Number(time) - delay }
 }
 
@@ -109,7 +107,6 @@ function parseScale(raw: string): [number, number] | null {
   return [sx, parts[1] === undefined ? sx : parseFloat(parts[1])]
 }
 
-/** Interpolate a sorted per-property keyframe track at normalised share `share` in `[0, 1]`. */
 function evalTrack(stops: PairStop[], share: number, fallbackX: number, fallbackY: number): [number, number] {
   if (stops.length === 0) return [fallbackX, fallbackY]
   if (share <= stops[0].offset) return [stops[0].x, stops[0].y]

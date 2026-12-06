@@ -29,7 +29,6 @@ import { announceClasses, meetClass } from './part-classes'
  * in the stylesheet, updated only where a held node arrived, left, or changed.
  */
 
-/** One region's lookup, compiled from its table. */
 interface RegionLookup {
   within: string
   parts: Map<string, string>
@@ -44,7 +43,6 @@ export interface PartsVocabulary extends PartsTableVocabulary {
   holds: string
 }
 
-/** The vocabulary the current generation installed, or null before one did. */
 let adopted: PartsVocabulary | null = null
 
 /**
@@ -62,7 +60,6 @@ function vocabulary(): PartsVocabulary {
   return adopted
 }
 
-/** Every region's lookup, compiled from the skin's own anchors. */
 function buildLookups(vocabulary: PartsTableVocabulary): RegionLookup[] {
   return partRegions(vocabulary).map((region) => ({
     within: region.within,
@@ -94,7 +91,6 @@ const LOCAL_NAMES = new Map<string, string | null>()
 /** The tokens kept before the record starts over: a page shows a few thousand names, and one that mints them without end must not grow this without end. */
 const LOCAL_NAMES_LIMIT = 8192
 
-/** One class token's local name, or null when it carries none. */
 function localOf(token: string): string | null {
   const known = LOCAL_NAMES.get(token)
   if (known !== undefined) return known
@@ -153,8 +149,6 @@ function writeParts(element: Element, lookups: readonly RegionLookup[], rootPart
   return MARK_CHANGED | MARK_STANDS
 }
 
-/* ---------- the holds a stylesheet reads as structure ---------- */
-
 /** One relation, with the held nodes the walk has found and the holders marked for each. */
 interface HoldState {
   spec: HoldRelation
@@ -166,7 +160,6 @@ let HOLD_STATES: HoldState[] = []
 /** The held side of every relation as one selector: a node the pass can skip in a single test. */
 let HELD_SELECTOR = ''
 
-/** Every attribute whose change can move a mark. */
 let HOLD_ATTRIBUTES = new Set<string>()
 
 /** How many held nodes keep each relation's mark on an element. */
@@ -182,7 +175,6 @@ const HOLD_COUNTS = new Map<Element, Map<string, number>>()
  */
 const HELD_IN = new Map<Element, number>()
 
-/** One relation more, or one fewer, holding this node. */
 function countHeld(node: Element, by: 1 | -1) {
   const next = (HELD_IN.get(node) ?? 0) + by
   if (next > 0) HELD_IN.set(node, next)
@@ -200,7 +192,6 @@ function writeHolds(element: Element) {
   setAttributeIfChanged(element, vocabulary().holds, value)
 }
 
-/** One more held node keeping `name` on this element. */
 function addMark(element: Element, name: string) {
   let counts = HOLD_COUNTS.get(element)
   if (counts === undefined) {
@@ -212,7 +203,6 @@ function addMark(element: Element, name: string) {
   if (next === 1) writeHolds(element)
 }
 
-/** One held node fewer keeping `name` on this element. */
 function removeMark(element: Element, name: string) {
   const counts = HOLD_COUNTS.get(element)
   if (counts === undefined) return
@@ -249,12 +239,10 @@ function holdersOf(spec: HoldRelation, node: Element): Element[] {
   return holders
 }
 
-/** Whether two holder lists name the same elements, in the same order. */
 function sameHolders(before: readonly Element[], after: readonly Element[]) {
   return before.length === after.length && before.every((element, at) => element === after[at])
 }
 
-/** Move one held node's marks from the holders that had them to the holders that should. */
 function remark(state: HoldState, node: Element, next: Element[]): boolean {
   const before = state.held.get(node)
   if (before !== undefined && sameHolders(before, next)) return false

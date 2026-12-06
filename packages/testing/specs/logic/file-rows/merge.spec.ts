@@ -48,7 +48,6 @@ function call(element: HTMLElement, callId: string, operation: FileToolOperation
   return { element, callId, path: 'app.js', operation, hunks, state: 'ok', read }
 }
 
-/** Let the registry's deferred unregister run. */
 const flushed = () => new Promise((resolve) => { queueMicrotask(() => resolve(null)) })
 
 test('the rows of one file in one content layer read as one group, the earliest of them standing for it', () => {

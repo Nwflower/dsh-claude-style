@@ -32,7 +32,6 @@ const HOLD_MS = motionMs('--dsh-claude-period-hold')
 /** One step's own glide, the time the stylesheet hangs on the text; a catch-up scales it by the distance it covers. */
 const STEP_MS = motionMs('--dsh-claude-duration-step')
 
-/** A duration, a count or a length written in a CSS token. */
 function tokenNumber(value: string, fallback: number) {
   const amount = Number.parseFloat(value)
   return Number.isFinite(amount) ? amount : fallback
@@ -144,7 +143,6 @@ export function createReasoningStream() {
     writeStep(row, state, readStep(row, state))
   }
 
-  /** One step's pixel travel for `state`. */
   function stepPxOf(state: WindowState, style: CSSStyleDeclaration) {
     return Math.round(lineHeightOf(state.text) * tokenNumber(style.getPropertyValue('--dsh-claude-reason-lines'), FALLBACKS.lines))
   }
@@ -287,7 +285,6 @@ export function createReasoningStream() {
     for (const row of graced) queue(row)
   }
 
-  /** Give each row read this frame the window its phase asks for, grow the window it holds, or take it off. */
   function writeRows() {
     for (const { row, state, step, grow } of plans.splice(0)) {
       if (state === null) {

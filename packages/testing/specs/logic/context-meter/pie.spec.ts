@@ -15,7 +15,6 @@ const REST = 'rgba(4, 5, 6, 0.2)'
 const BOX_RADIUS = 8
 const SEAM = 1.2
 
-/** The SVG document a pie value carries. */
 function imageOf(percent: number) {
   const value = contextPieImage(percent, TONE, REST)
   const match = /^url\("data:image\/svg\+xml,(.*)"\)$/.exec(value)
@@ -30,7 +29,6 @@ function documentOf(percent: number) {
   return parsed
 }
 
-/** The radius of the arc drawn in one colour; each part is painted once. */
 function radiusOf(percent: number, fill: string) {
   const path = documentOf(percent).querySelector(`path[fill="${fill}"]`)
   const match = /A ([\d.]+) [\d.]+ 0 \d 1 /.exec(path?.getAttribute('d') ?? '')

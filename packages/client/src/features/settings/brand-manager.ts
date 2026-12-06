@@ -70,12 +70,10 @@ function Manager(props: BrandManagerOpen & { close(): void }) {
 
 const manager = createModalHost<BrandManagerOpen>('brand-manager', Manager)
 
-/** Open the manager over the page, replacing one that is already up. */
 export function openBrandManager(first: BrandManagerOpen) {
   manager.open(first)
 }
 
-/** Close the manager, if one stands. */
 export function closeBrandManager() {
   manager.close()
 }

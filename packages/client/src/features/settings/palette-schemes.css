@@ -77,8 +77,6 @@ body[data-dsh-claude-style] .dsh-claude-scheme-item[data-active] {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
-/* ---------- the list ---------- */
-
 /* The list's column is the panel's face under a faint wash of the ink, parted
    from the editor by a separator. */
 body[data-dsh-claude-style] .dsh-claude-scheme-rail {

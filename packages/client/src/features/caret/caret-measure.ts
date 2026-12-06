@@ -5,14 +5,12 @@
  * touch host-owned containers (D9).
  */
 
-/** A caret's viewport box: its left edge, its top and its height. */
 export interface CaretBox {
   left: number
   top: number
   height: number
 }
 
-/** A caret box plus the input box used for clipping and repeated reads. */
 export interface CaretReading {
   box: CaretBox
   field: DOMRect | null
@@ -85,7 +83,6 @@ interface CaretSpot {
 /** The surfaces measured through a hidden mirror: a seat textarea, or a field of the skin's own. */
 type PlainSurface = HTMLTextAreaElement | HTMLInputElement
 
-/** The key a remembered spot was taken under, and the spot itself. */
 interface RememberedSpot {
   key: string
   spot: CaretSpot | null
@@ -117,12 +114,10 @@ let faceGeneration = 0
  */
 const measuredFamilies = new Set<string>()
 
-/** One `font-family` list's names, unquoted and lower-cased, as a face's `family` is compared to them. */
 function familyNames(list: string) {
   return list.split(',').map(name => name.trim().replace(/^["']|["']$/g, '').toLowerCase())
 }
 
-/** Remember the family list a surface is drawn in, read in the frame's read phase. */
 export function noteMeasuredFamily(surface: Element) {
   measuredFamilies.add(getComputedStyle(surface).fontFamily)
 }
@@ -168,7 +163,6 @@ export function caretEmptyLineBox(input: Element, probeHome: Element | null): Ca
   return { left: inputRect.left + spot.dx, top: inputRect.top + spot.dy, height: spot.height }
 }
 
-/** Build, read and remove the empty-line probe. */
 function takeEmptyLineSpot(copied: readonly string[], probeHome: Element): CaretSpot | null {
   const probe = document.createElement('div')
   probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none'
@@ -223,7 +217,6 @@ export function caretMeasureRich(input: Element, range: Range, probeHome: Elemen
  */
 export function caretMeasurePlain(input: PlainSurface, endKeyed: boolean, probeHome: Element | null): CaretReading | null {
   if (probeHome === null) return null
-  // Snapshot the field geometry for clipping and drawing in this frame.
   const field = DOMRect.fromRect(input.getBoundingClientRect())
   const style = getComputedStyle(input)
   const paddingX = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
@@ -241,7 +234,6 @@ export function caretMeasurePlain(input: PlainSurface, endKeyed: boolean, probeH
     plainSpots.set(input, { key, spot })
   }
   if (spot === null) return null
-  // The spot is inside the padding box; subtract the surface's scroll.
   return {
     box: {
       left: field.left + input.clientLeft + spot.dx - input.scrollLeft,
@@ -252,7 +244,6 @@ export function caretMeasurePlain(input: PlainSurface, endKeyed: boolean, probeH
   }
 }
 
-/** Build, read and remove the mirror. */
 function takePlainSpot(
   input: PlainSurface,
   caretAt: number,
@@ -291,7 +282,6 @@ function takePlainSpot(
   }
   mirror.remove()
   if (spot === undefined || edge === undefined) return null
-  // Centre a single-line input's line; textareas already lay out from the top.
   let dy = spot.top - mirrorRect.top
   if (input instanceof HTMLInputElement) {
     const contentHeight = input.clientHeight - (Number.parseFloat(getComputedStyle(input).paddingTop) || 0) - (Number.parseFloat(getComputedStyle(input).paddingBottom) || 0)

@@ -1,4 +1,3 @@
-/* ---------- The shared motion presets, and the motion tokens they read ---------- */
 /* Shared presets read generated tokens; features override their custom properties locally (D9).
    Presets end at the resting pose so reduced motion leaves no intermediate state (D40). */
 

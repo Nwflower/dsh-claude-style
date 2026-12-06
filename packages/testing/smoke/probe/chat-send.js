@@ -9,9 +9,6 @@
   var r = probe.report
 
   probe.step(async function () {
-    // The ported send flight (packages/client/src/features/chat-send/): a submission lifts a
-    // stand-in off the composer card, hides the real row while it flies, and puts
-    // everything back when it lands.
     await probe.onlyFor(['chat-send'], async function () {
       var sendInput = document.getElementById('editor')
       var sendFlow = document.createElement('div')
@@ -153,7 +150,8 @@
       holdRow.remove()
       await sleep(200)
       // The animation choice: with "reduced" in force the origin is not even
-      // measured, so no stand-in goes up and the echo stays visible (D40 — the // resolved choice, read at each submission).
+      // measured, so no stand-in goes up and the echo stays visible (D40 — the
+      // resolved choice, read at each submission).
       window.__pushForm({ motion: 'reduced' })
       await sleep(150)
       if (sendInput !== null) sendInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))

@@ -1,4 +1,3 @@
-/* ---------- process column: an open process group as one card ---------- */
 /* Every rule here paints the host's own process group under the column layout
    (process-column.ts writes the attribute) and, beside it, the settings card
    that shows that layout, so the card is the effect itself. The flat card is the
@@ -104,7 +103,6 @@ body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-c
   transform: rotate(90deg);
 }
 
-/* ---------- the settings card's sample ---------- */
 /* A process group in miniature inside a conversation-canvas stage: the counted
    summary header with its expanded chevron, three rows — a thought, a call, a
    thought — in the host's flat list or in the single-column card, and the

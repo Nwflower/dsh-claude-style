@@ -8,10 +8,8 @@
   var r = probe.report
 
   probe.step(async function () {
-    // The ported automatic folding (packages/client/src/features/chat-fold/): a running thinking
-    // row and a running process group are opened at install, both fold back when
-    // their section ends, a tier that does not cap its body is never pressed, and
-    // a group the reader opened himself in that phase stays open.
+    // A tier that does not cap its body is never pressed, and a group the reader
+    // opened himself in this phase stays open.
     await probe.onlyFor(['chat-fold'], async function () {
       var foldThink = document.getElementById('debugThink')
       var foldGroup = document.getElementById('debugGroup')
@@ -293,7 +291,7 @@
       // The message arrives before its own words do (the host mounts the row, the
       // fill and the text land after): the box moves once they land, and that is
       // when the fold has to be decided — a long message standing whole through
-      // the whole turn was the page bug this covers.
+      // the whole turn is the failure this covers.
       var foldedWords = document.createElement('div')
       foldedWords.style.height = '200px'
       foldedBubble.appendChild(foldedWords)

@@ -12,7 +12,6 @@ export { pageCleanups } from './page'
 export { HOLDS_ATTR, TEST_PARTS } from './vocabulary'
 export type { PartsVocabulary } from '@dsh-claude-style/engine/parts'
 
-/** One turn of the event loop, in which the marking pass runs. */
 export const settle = () => new Promise((resolve) => { setTimeout(resolve, 0) })
 
 /**

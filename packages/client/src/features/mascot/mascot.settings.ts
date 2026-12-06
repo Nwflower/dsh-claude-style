@@ -64,7 +64,6 @@ function frameTranslate(spec: CharacterSpec, frame: number) {
   return `translate(${x}px, ${y}px)`
 }
 
-/** One character's idle sprite inside its preview stage, playing on WAAPI or pinned under reduced motion. */
 function MascotSpritePreview(props: { spec: CharacterSpec, reduced: boolean }) {
   const { spec, reduced } = props
   const stageRef = React.useRef<HTMLSpanElement | null>(null)

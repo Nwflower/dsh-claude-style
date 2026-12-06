@@ -32,12 +32,10 @@ export function install(_ctx: HostContext, _ui: FeatureUi<typeof manifest>) {
   let cancel: (() => void) | null = null
   /** The frame's own work: the row measured in its read phase, and where that puts it. */
   let plan: { row: HTMLElement, top: number } | null = null
-  /** Stops the growth watch on the anchored answer; null while none stands. */
   let stopGrowth: (() => void) | null = null
   /** When the position was taken: a reader's move after it is his own. */
   let anchoredAt = 0
 
-  /** The live answer row an element belongs to, or null where it belongs to none. */
   const answerRowOf = (node: Element) => node.closest<HTMLElement>(CHAT_ANSWER_ROW_SELECTOR)
 
   /** The newest answer row in the column, walked from the tail instead of scanning the transcript. */

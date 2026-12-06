@@ -46,7 +46,6 @@ function request() {
 
 const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
 
-/** The files at a revision, as one archive this run extracts for every fault. */
 function archiveOf(base) {
   const archive = path.join(OUT, `base-${process.pid}.tar`)
   git('archive', '--format=tar', '-o', archive, base)
@@ -104,7 +103,6 @@ function reach(patch) {
   return { features: [...features], wide, browserHalf }
 }
 
-/** The spec ids or test files that went red in one Vitest JSON report. */
 function vitestRed(dir, file) {
   if (!fs.existsSync(file)) return ['(the lane did not report)']
   const report = JSON.parse(fs.readFileSync(file, 'utf8'))

@@ -79,7 +79,6 @@ function removeTarget(registry: SizeRegistry, subscription: SizeSubscription, ta
   registry.observer?.unobserve(target)
 }
 
-/** A dynamic set of elements sharing one size subscription. */
 export interface SizeGroup {
   add(target: Element | readonly Element[]): void
   delete(target: Element): void
@@ -123,7 +122,6 @@ export function observeSizeGroup(callback: (entries: ResizeObserverEntry[]) => v
   }
 }
 
-/** Hear the sizes of targets, one call per resize batch with their entries. */
 export function observeSize(targets: Element | Element[], callback: (entries: ResizeObserverEntry[]) => void, options?: { afterHost?: boolean }) {
   const group = observeSizeGroup(callback, options)
   group.add(Array.isArray(targets) ? targets : [targets])

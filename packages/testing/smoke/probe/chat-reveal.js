@@ -8,10 +8,6 @@
   var r = probe.report
 
   probe.step(async function () {
-    // The ported token reveal (packages/client/src/features/chat-reveal/): characters arriving in
-    // a streaming container are registered as named highlights from the faintest
-    // step, they are gone once faded, and the preference withdraws the engine
-    // whole.
     await probe.onlyFor(['chat-reveal'], async function () {
       var revealPeek = function () {
         var registry = window.CSS ? window.CSS.highlights : null

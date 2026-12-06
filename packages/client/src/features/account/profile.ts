@@ -44,7 +44,6 @@ export function createAccountProfile(ctx: HostContext, onChange: () => void) {
     onChange()
   }
 
-  /** Drop the read in flight (its answer is ignored) and any retry waiting. */
   function dropAccountRead() {
     accountRead++
     if (accountRetry !== null) {
@@ -118,7 +117,6 @@ export function createAccountProfile(ctx: HostContext, onChange: () => void) {
 
   let accountStream: HostStream<HostAccountFrame> | null = null
 
-  /** Close this generation's account stream and drop its reads. */
   function stopFollowingAccount() {
     dropAccountRead()
     if (accountStream === null) return

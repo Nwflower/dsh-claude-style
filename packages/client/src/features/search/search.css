@@ -1,4 +1,3 @@
-/* ---------- Sidebar search entry ---------- */
 /* The `standalone` style registers the entry in the host's panel list; `icon`
    leaves the host's own workspace search in place. The host owns the entry's
    row, label, collapsed state and click action (search-trigger.ts). */
@@ -55,7 +54,6 @@ body[data-dsh-claude-style]:not([data-dsh-claude-search-style="icon"]) [data-sid
   opacity: 0;
   pointer-events: none;
 }
-/* ---------- Search palette ---------- */
 /* The card is the host's Modal (its mask, focus return and Esc); these rules
    only re-cut the card: wider, set high in the window, no inner gaps, and the
    skin's own rows inside. It fades and settles in; on close search.ts marks

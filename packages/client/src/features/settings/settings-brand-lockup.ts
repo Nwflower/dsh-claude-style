@@ -84,7 +84,6 @@ function useBrandSeat(kind: BrandImageKind, image: BrandImage | null, preset: Br
 
 type Seat = ReturnType<typeof useBrandSeat>
 
-/** The hidden file input a seat opens. */
 function SeatPicker(props: { seat: Seat }) {
   return React.createElement('input', {
     ref: props.seat.picker,

@@ -21,7 +21,6 @@ export function sharePercent(value: number, whole: number) {
   return percent >= 10 && Math.round(percent) < 100 ? String(Math.round(percent)) : String(Math.round(percent * 10) / 10)
 }
 
-/** The overview of one session: the provider's occupancy, else the route's fold. */
 export function useOverview(sessionId: string, live = true) {
   const { value, failed } = usePanelReading(sessionId)
   const occupancy = useLiveOccupancy(sessionId, live)

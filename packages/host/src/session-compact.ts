@@ -17,22 +17,18 @@ import type { CompactionPolicy, PanelCompactAnswer } from '@dsh-claude-style/con
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
 import type { PanelContextState } from './session-panel-context.js'
 
-/** The registry that answers a session's live agent. */
 interface AgentLookup {
   get?(id: string): unknown
 }
 
-/** One command's outcome, as the registry reports it. */
 interface CommandExecution {
   result?: { kind?: string, text?: string }
 }
 
-/** The command registry, in the members this module drives. */
 interface CommandRegistry {
   execute?(agent: unknown, line: string, attachments: readonly unknown[], signal: AbortSignal): Promise<CommandExecution | undefined>
 }
 
-/** A context that can answer a service by name. */
 interface ServiceScope {
   get?(name: string): unknown
 }

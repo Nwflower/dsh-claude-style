@@ -444,7 +444,6 @@ async function startMockLlm(options = {}) {
   fs.mkdirSync(log, { recursive: true })
   /** Every request the host made, in order. */
   const requests = []
-  /** How many conversation replies the script has handed out. */
   const state = { conversation: 0 }
   let counter = 0
   const server = http.createServer((req, res) => {

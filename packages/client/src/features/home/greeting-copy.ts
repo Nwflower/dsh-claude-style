@@ -11,14 +11,12 @@ import { pickHeroGreeting, pickStudioGreeting } from './greetings'
  * a different line.
  */
 export function createGreetingCopy() {
-  /** The classic hero's draw, renewed on every return to the hero page. */
   let draw = Math.random()
   let wasHero = false
   /** Each greeting span this copy has written, with the host's own line it replaced. */
   const replaced = new Map<Element, { host: string, written: string }>()
 
   return {
-    /** One pass: the headline reads the greeting the layout and the clock pick. */
     sync(hero: boolean) {
       if (hero && !wasHero) draw = Math.random()
       wasHero = hero

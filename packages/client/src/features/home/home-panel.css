@@ -1,4 +1,3 @@
-/* ---------- home layout: the studio (dashboard) form and its usage panel ---------- */
 /* The hero's own markup is the host's either way; this file only rearranges it and
    draws the panel the dock slot carries. Both are keyed on the attributes
    packages/client/src/features/home/home-layout.ts writes — the layout on <body>, and
@@ -173,7 +172,6 @@ body[data-dsh-claude-style] [data-dsh-claude-home-hero] [data-dsh-claude-part~="
   height: 21px;
 }
 
-/* ---------- the panel ---------- */
 /* The panel draws only inside the studio hero stack. Sending the first message
    takes the stack's hero class away in the host's own render, while
    the component steps away only on the skin's next pass; keyed here, the panel
@@ -292,6 +290,8 @@ body[data-dsh-claude-style] .dsh-claude-home-heat[data-skeleton] .dsh-claude-hom
   animation: dsh-claude-pulse var(--dsh-claude-period-pulse) var(--dsh-claude-ease-in-out) var(--dsh-claude-loop-count, infinite) var(--dsh-claude-loop-play-state, running);
 }
 
+/* Under `reduced`, theme/chrome.css's shared rule limits this pulse to one reduced-duration run; `Always` keeps it running. That rule covers every skin class, so no local rule is needed here. */
+
 /* The numbers landing take over from the placeholders in one motion: each
    placeholder's fill fades while what it stood for comes out of a soft blur,
    on the same clock (transitions.dev's "Skeleton loader and reveal", MIT). The
@@ -321,8 +321,4 @@ body[data-dsh-claude-style] .dsh-claude-home-panel[data-dsh-claude-revealing] .d
   from { opacity: 0; filter: blur(var(--dsh-claude-blur-soft)); }
   to { opacity: 1; filter: blur(0); }
 }
-
-/* The skeleton pulse stands down with the rest of the skin's motion when the
-   animation choice resolves to "reduced" (theme/chrome.css): the shared rule
-   holds it on its first frame, and it covers "Always" as well. */
 

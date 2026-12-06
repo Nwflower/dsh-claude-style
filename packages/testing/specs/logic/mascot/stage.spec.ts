@@ -69,7 +69,6 @@ test('a quiet minute puts it to sleep, work wakes it, and a wake plays once', ()
   expect(decideStage(stage, SLEEP_AFTER_MS, IDLE, around(false)).key).toBe('sleeping')
   expect(decideStage(stage, SLEEP_AFTER_MS + 5, WORKING, around()).key).toBe('typing')
   expect(stage.asleep).toBe(false)
-  // Work restarts the quiet spell.
   expect(stage.quietSince).toBe(SLEEP_AFTER_MS + 5)
   stage.waking = true
   expect(decideStage(stage, SLEEP_AFTER_MS + 10, IDLE, around())).toEqual({ key: 'waking', mode: 'once', priority: 1 })

@@ -37,7 +37,6 @@ export function createNameSwap(opts: NameSwapOptions) {
   let normaliseTimer = 0
   let frame: (() => void) | null = null
 
-  /** Write the two layers and the share of the segment between them. */
   function write(nextBase: number, nextTarget: number, share: number) {
     const q = Math.max(0, Math.min(1, share))
     const steps = opts.steps()
@@ -208,7 +207,6 @@ export function createNameSwap(opts: NameSwapOptions) {
     writeAtRest(opts.selected())
   }
 
-  /** The preview's transition ended: fold it into the value at the same pixels. */
   function onTransitionEnd(event: TransitionEvent) {
     if (!normaliseAtEnd || event.propertyName !== 'opacity' || progress < 1) return
     normalise()

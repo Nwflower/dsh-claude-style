@@ -21,7 +21,6 @@ export type SummaryForm = 'full' | 'compact'
 
 const FIGURES: readonly ProcessFigure[] = ['thinking', 'output', 'tool', 'record']
 
-/** This figure's words, by the key they stand under in the feature's own copy. */
 type CopyText = CopyKey
 
 /** English singular/plural keys mirror the host's message.turnProcess dictionaries. */
@@ -92,14 +91,12 @@ export function countProcessItems(content: Element): ProcessCounts {
   return counts
 }
 
-/** One figure's words in one form, the count standing where `{count}` is. */
 export function figureWords(figure: ProcessFigure, form: SummaryForm, count: number) {
   const words = FIGURE_COPY[figure]
   if (form === 'compact') return copy(words.compact)
   return copy(count === 1 ? words.full.one : words.full.other)
 }
 
-/** The separator between two figures of one form. */
 export function summarySeparator(form: SummaryForm) {
   return form === 'full' ? FULL_SEPARATOR() : COMPACT_SEPARATOR
 }
@@ -112,7 +109,6 @@ export function summaryForm(naturalWidth: number, availableWidth: number): Summa
   return naturalWidth <= availableWidth ? 'full' : 'compact'
 }
 
-/** One figure of the summary: the words around its count. */
 export interface SummaryPart {
   figure: ProcessFigure
   before: string
@@ -134,7 +130,6 @@ export function summaryParts(counts: ProcessCounts, form: SummaryForm): SummaryP
   return parts
 }
 
-/** One form's line of text, for the header's name and the fit measurement. */
 export function summaryText(parts: readonly SummaryPart[], form: SummaryForm) {
   const separator = summarySeparator(form)
   let text = ''
@@ -160,7 +155,6 @@ export function createProcessSummary() {
   let stopSummarySizes: (() => void) | null = null
   /** The digits still leaving, so a teardown or a quick second change can finish them. */
   const leaving = new Map<HTMLElement, number>()
-  /** The groups waiting for the next frame. */
   const pending = new Set<Element>()
   let queued = false
   /** Set by the teardown: nothing more is queued, and the frame in flight is cancelled. */
@@ -190,7 +184,6 @@ export function createProcessSummary() {
   let watchedUnseen: HTMLElement[] = []
   let stopUnseenSizes: (() => void) | null = null
 
-  /** One figure's count, rolled from the one it showed. */
   function setCount(roll: HTMLElement, count: number) {
     const text = String(count)
     const current = roll.querySelector<HTMLElement>(`[${ROLL_ATTR}]:not([${ROLL_ATTR}="exit"])`)
@@ -212,7 +205,6 @@ export function createProcessSummary() {
     roll.appendChild(digit)
   }
 
-  /** The summary span of one header, its hidden measurement standing inside it. */
   function summaryOf(header: HTMLElement) {
     const existing = header.querySelector<HTMLElement>(`:scope > .${PROCESS_SUMMARY_CLASS}`)
     if (existing !== null) return existing
@@ -278,12 +270,10 @@ export function createProcessSummary() {
     return width
   }
 
-  /** The wording a rendered header has room for. */
   function formOf(header: HTMLElement, summary: HTMLElement, sentence: string): SummaryForm {
     return summaryForm(fitWidthOf(fitOf(summary), sentence), availableWidth(header, summary))
   }
 
-  /** What the group holds, or null for a group with nothing counted. */
   function readingOf(group: Element): SummaryReading | null {
     const content = group.querySelector(PROCESS_CONTENT_SELECTOR)
     if (content === null) return null

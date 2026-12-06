@@ -34,13 +34,11 @@ const KEEP = 4
 
 /** Everything one pass places against, in the page's pixels (shared/page-zoom.ts). */
 export interface CaptionInputs {
-  /** The window's width. */
   width: number
   /** The caption row's height. */
   bandHeight: number
   /** The caption buttons' reserve at the right edge. */
   controls: number
-  /** The title row's left edge. */
   rowLeft: number
   /** The shell menu seat's right edge, or null while none is mounted; the seat keeps the row's left end. */
   menuRight: number | null

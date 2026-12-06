@@ -32,19 +32,16 @@ function playable() {
     && SOUND_NAMES.every(name => existsSync(join(DIRECTORY, FILES[name])))
 }
 
-/** The answer to the capability read. */
 export function soundCapability(): HostSoundCapability {
   return playable()
     ? { ok: true, playback: 'system', sounds: [...SOUND_NAMES] }
     : { ok: true, playback: 'browser', sounds: [] }
 }
 
-/** Whether a request names one of the two cues. */
 export function isSoundName(value: unknown): value is SoundName {
   return typeof value === 'string' && (SOUND_NAMES as readonly string[]).includes(value)
 }
 
-/** One request's gain, held to the range the player takes. */
 export function clampSoundVolume(value: unknown) {
   const number = typeof value === 'number' && Number.isFinite(value) ? value : 0
   return Math.min(VOLUME_MAX, Math.max(VOLUME_MIN, number))

@@ -17,7 +17,6 @@ export const controls: SettingsControlsOf<typeof manifest> = {
   'layout-preview': HomeLayoutPicker,
 }
 
-/** Each layout's name, by the value it stores. */
 const NAMES: Record<Prefs['homeLayout'], CopyKey> = {
   [HOME_LAYOUT_OFF]: 'homeOff',
   [HOME_LAYOUT_CLASSIC]: 'homeClassic',

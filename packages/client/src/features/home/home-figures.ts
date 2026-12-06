@@ -6,7 +6,6 @@ import type { UsageDay, UsageModel, UsageReport, UsageTotals } from '@dsh-claude
 import { copy } from './copy'
 import type { CopyKey } from './copy'
 
-/** One cell of the heat grid. */
 export interface HeatCell {
   date: string
   tokens: number
@@ -108,7 +107,6 @@ export function homeShortDateFormat() {
   return new Intl.DateTimeFormat(activeLocale(), { month: 'short', day: 'numeric' })
 }
 
-/** One day key as a short label, through `homeShortDateFormat()`'s formatter. */
 export function homeShortDate(format: Intl.DateTimeFormat, day: string) {
   const parts = day.split('-')
   return format.format(new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])))
@@ -145,7 +143,6 @@ export function homeDayTokens(day: UsageDay | UsageTotals): number {
   return (day.input || 0) + (day.output || 0) + (day.cacheRead || 0) + (day.cacheWrite || 0)
 }
 
-/** One model's bucket sum, for the ranked list's input and output columns. */
 export function homeModelTokens(entry: UsageModel): number {
   if (entry.tokens !== undefined) return Number(entry.tokens) || 0
   return (entry.input || 0) + (entry.output || 0) + (entry.cacheRead || 0) + (entry.cacheWrite || 0)
@@ -398,5 +395,4 @@ export function homePanelData(state: HomeUsageState, listSummary: ListSummary | 
   }
 }
 
-/** Every figure the panel draws (homePanelData). */
 export type HomePanel = ReturnType<typeof homePanelData>

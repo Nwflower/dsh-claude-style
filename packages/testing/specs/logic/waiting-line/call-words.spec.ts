@@ -9,7 +9,6 @@
 import { expect, test } from 'vitest'
 import { callDescription, fileName, fileToolCall, fileToolOperation } from '@dsh-claude-style/client/pure'
 
-/** One running call's block: its phase, its tool name and its argument JSON. */
 function running(name: string, args: unknown, phase = 'start') {
   return { phase, name, argsRaw: JSON.stringify(args) }
 }

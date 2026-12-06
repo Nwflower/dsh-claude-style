@@ -1,8 +1,8 @@
 /**
  * The hero row's two pickers and the host menus their clicks toggle, for the
  * popovers case. They are TWO independent host menus behind one row — the
- * workspace chip and the preset seat in the real page — which is what made
- * crossing from one trigger to the other leave both cards up. The workspace
+ * workspace chip and the preset seat in the real page — so crossing from one
+ * trigger to the other leaves both cards up. The workspace
  * card is the host's search-menu shape (ui-primitives Menu.tsx, since
  * 0.2.3-alpha.1): the card answers data-menu-popup, the role sits on the inner
  * row container, and the search field stands above the rows. The preset card

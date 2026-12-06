@@ -20,7 +20,6 @@ afterEach(() => {
   while (cleanups.length > 0) cleanups.pop()!()
 })
 
-/** A control of two choices, the first one checked, under the shipped sheet. */
 function control() {
   const sheet = document.createElement('style')
   sheet.textContent = SLIDING_PILL_SHEET
@@ -50,7 +49,6 @@ function highlightBox(bar: HTMLElement) {
   return { left: Math.round(left * 100) / 100, width: Math.round(parseFloat(style.width) * 100) / 100 }
 }
 
-/** The checked item's box, in the same terms. */
 function checkedBox(bar: HTMLElement) {
   const item = bar.querySelector('[aria-checked="true"]')!.getBoundingClientRect()
   return { left: Math.round(item.left * 100) / 100, width: Math.round(item.width * 100) / 100 }

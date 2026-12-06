@@ -42,11 +42,9 @@ function quiet(node: HTMLElement) {
 export function install() {
   /** 铃铛的盒子；标题行重建或窄栏时会被摘下来，下一遍再挂回去。 */
   let actions: HTMLElement | null = null
-  /** 铃铛本身。 */
   let trigger: HTMLButtonElement | null = null
   /** 铃铛的宿主提示气泡：换文案与拆掉时一起管。 */
   let tip: HostTooltip | null = null
-  /** 等这一帧写。 */
   let cancelFrame: (() => void) | null = null
 
   /** 铃铛：按下换视图。 */

@@ -1,6 +1,6 @@
 import { FRAME_TOP_CLEARANCE_PROPERTY, FULLSCREEN_ATTRIBUTE, PLATFORM_ATTRIBUTE, WINDOWS_TITLEBAR_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 
-/** Resolve native caption geometry once per platform; computed style resolves Windows' aliased height token. */
+/** Native caption geometry for the desktop band; computed style resolves Windows' aliased height token. */
 
 /** macOS: the clearance the traffic lights need, read off the host's own leading seat. */
 const MAC_TRAFFIC_LIGHTS = 88
@@ -11,7 +11,6 @@ const WIN_CAPTION_CONTROLS = 140
 /** Windows: the strip height the host declares, used when the token is absent. */
 const WIN_BAND_HEIGHT = 40
 
-/** Read the shared host clearance token through computed style to resolve platform aliases. */
 function bandHeight(fallback: number) {
   const declared = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(FRAME_TOP_CLEARANCE_PROPERTY))
   return isFinite(declared) && declared > 0 ? Math.round(declared) : fallback

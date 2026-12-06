@@ -1,4 +1,3 @@
-/* ---------- Claude Code layout: model picker ---------- */
 /* Replaces the host's two-pane model menu: level 1 carries the current
    provider's models, a divider and a More models row while the rest of the
    catalog is behind it; that row opens a level 2 beside this popover. The card
@@ -58,7 +57,6 @@ body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-sub-
   overflow-y: auto;
 }
 
-/* ---------- The search field at the top of level 2 ---------- */
 /* The field clears the way transitions.dev's "Input clear with dissolve" (MIT)
    does: the words leaving fly down through a blur while a streak ignites under
    each of them, and the placeholder falls in from above. The flight is written
@@ -487,7 +485,6 @@ body[data-dsh-claude-style] .dsh-claude-model-cell-chevron {
   color: var(--dsw-alias-label-caption, #b2acad);
 }
 
-/* ---------- The Agent Teams row ---------- */
 /* The host's own menu carries this switch as a slot row; the picker draws it
    after the More-models row with the same row metrics and hover plate. The
    whole row answers a press, and the information button inside it does not. */

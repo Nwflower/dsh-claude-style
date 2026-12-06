@@ -15,7 +15,6 @@ const WIDTH = 422
 const COUNT = 30
 const LABEL = 42
 
-/** Every day's label, all the same width. */
 function widths(count: number, width = LABEL) {
   return Array.from({ length: count }, () => width)
 }

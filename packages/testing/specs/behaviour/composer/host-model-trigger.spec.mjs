@@ -44,7 +44,6 @@ async function setScheme(t, scheme) {
   await t.settle()
 }
 
-/** Read computed typography, geometry, chevron visibility, truncation and hover paint. */
 async function inspectTrigger(t, containerSelector) {
   const triggerSelector = `${containerSelector} ${MODEL_SLOT} > .${HOST_ROOT_CLASS} > .${TRIGGER_CLASS}`
   const locator = t.page.locator(triggerSelector).first()

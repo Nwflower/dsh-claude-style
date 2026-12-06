@@ -110,7 +110,6 @@ export function createAccountDrawer(options: {
     positionAnchoredPopover(accountBtn, accountPopover, { side: 'right', important: true })
   }
 
-  /** The sidebar collapsed into its rail, where a card opens beside the row. */
   function inRail(element: Element) {
     return element.closest('[data-dsh-claude-part~="sidebar-collapsed"]') !== null
   }
@@ -201,7 +200,6 @@ export function createAccountDrawer(options: {
       footArea.appendChild(accountPopover)
     }
 
-    // Built together with the popover above.
     const body = popoverBody!
     if (settingsItem === null || !body.contains(settingsItem)) {
       settingsItem = options.rows.buildSettingsItem()
@@ -211,7 +209,6 @@ export function createAccountDrawer(options: {
     return body
   }
 
-  /** Remove the self-built trigger and popover (the host path's shape). */
   function dropSynthetic() {
     cancelClosePopover()
     removeStrayNodes(document, '.dsh-claude-account-btn, .dsh-claude-account-popover', [])
@@ -224,7 +221,6 @@ export function createAccountDrawer(options: {
   return {
     /** The self-built trigger row, for the pass's measurement and ownership test. */
     btn: () => accountBtn,
-    /** The popover card, for the pass's placement and ownership test. */
     popover: () => accountPopover,
     /** The popover's body, the surface's container on the self-built path. */
     body: () => popoverBody,
@@ -240,7 +236,6 @@ export function createAccountDrawer(options: {
     placeOpen: positionAccountPopover,
     /** Build or reuse the trigger and popover; the pass calls this on the synthetic path. */
     ensure: ensureSynthetic,
-    /** Take the trigger and popover off the page. */
     drop: dropSynthetic,
   }
 }

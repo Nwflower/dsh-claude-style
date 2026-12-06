@@ -34,7 +34,6 @@ export function install() {
     }
   }
 
-  /** The handle under `event`, or null for a pointer that is not on one. */
   function handleOf(event: PointerEvent) {
     const target = event.target instanceof Element ? event.target.closest(WIDTH_HANDLE_SELECTOR) : null
     return target instanceof HTMLElement ? target : null

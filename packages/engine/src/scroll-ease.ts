@@ -90,7 +90,6 @@ export function easeScroll(element: Element, destination: (element: Element, end
   requestFrame({ scroll: stepScrollEase })
 }
 
-/** End this element's ease, leaving the position where it is. */
 export function stopScrollEase(element: Element) {
   scrollEasing.delete(element)
 }
@@ -101,10 +100,6 @@ export function stopAllScrollEases() {
   scrollEaseLastAt = 0
 }
 
-/**
- * Whether this element is being eased right now.
- * @param element - the scroll container.
- */
 export function isScrollEasing(element: Element) {
   return scrollEasing.has(element)
 }
@@ -126,10 +121,6 @@ function writeScrollEase(element: Element, ease: ScrollEase, value: number) {
   return ease.lastWritten
 }
 
-/**
- * One frame of every ease in flight.
- * @param now - this frame's timestamp.
- */
 function stepScrollEase(now: number) {
   scrollEaseFrameQueued = false
   if (scrollEasing.size === 0) return

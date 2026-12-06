@@ -1,4 +1,3 @@
-/* ---------- A line of words that swaps in place ---------- */
 /* Absolutely positioned copies rely on the hidden sizer for stable width and height during swaps.
    The sizer holds every in-flight wording, then returns to the settled wording (shared/swapping-text.ts). */
 

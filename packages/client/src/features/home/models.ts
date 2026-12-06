@@ -107,7 +107,6 @@ export function createHomeModels() {
     return whole > 0 ? `${(Math.round(part / whole * 1000) / 10).toFixed(1)}%` : '—'
   }
 
-  /** The axis top: the peak rounded up to one significant step. */
   function axisMax(peak: number) {
     if (!(peak > 0)) return 0
     const magnitude = Math.pow(10, Math.floor(Math.log(peak) / Math.LN10))
@@ -116,7 +115,6 @@ export function createHomeModels() {
     return step * magnitude
   }
 
-  /** The four buckets' two sides, as the list writes them. */
   function sides(entry: HomeModel) {
     return {
       input: (entry.input || 0) + (entry.cacheRead || 0) + (entry.cacheWrite || 0),

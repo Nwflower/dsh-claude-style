@@ -35,7 +35,6 @@ test('a tail append keeps the index and fades only the characters it added', () 
   const records = recordsOf(() => { container.firstChild!.textContent = 'Hello world' })
   scan(new Set([container]), changesOf(container, records))
   const after = state.textSnapshots.get(container)!
-  // The same index object and the same entries array: nothing walked the answer again.
   expect(after.entries).toBe(before.entries)
   expect(after.length).toBe(11)
   const added = state.liveRuns
@@ -79,7 +78,6 @@ test('the characters fading at once stay bounded in total', () => {
   const records = recordsOf(() => { container.firstChild!.textContent = 'Hello world' })
   scan(new Set([container]), changesOf(container, records))
   expect(state.liveRuns.length).toBe(CHAT_REVEAL_ACTIVE_LIMIT)
-  // The text still reaches its snapshot: it is shown at full strength, not left out.
   expect(state.textSnapshots.get(container)!.length).toBe(11)
 })
 

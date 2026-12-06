@@ -37,7 +37,6 @@ export const PRICES_IDLE_MS = 48 * 60 * 60 * 1000
 /** A source that accepts the connection and says nothing is not worth the wait. */
 const FETCH_TIMEOUT_MS = 10_000
 
-/** What the route answers. */
 export interface PricesPayload {
   document: PriceDocument | null
   fetchedAt?: string
@@ -56,7 +55,6 @@ export interface PriceStore {
   dispose(): void
 }
 
-/** The cache document: the snapshot and when it was fetched. */
 interface CacheDocument {
   fetchedAt?: unknown
   document?: unknown

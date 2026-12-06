@@ -22,7 +22,6 @@ async function lengthen(t) {
   await heroCard(t, { width: 420 })
 }
 
-/** The card's one line of controls: the toolbar's height, and the two clusters' centres. */
 async function line(t) {
   return t.page.evaluate(([cardSelector, toolbarSelector, part, layoutMark]) => {
     const card = document.querySelector(cardSelector)

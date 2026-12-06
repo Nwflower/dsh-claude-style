@@ -262,15 +262,10 @@ export function createModelCards(options: {
   const subIntent = createHoverIntent(openModelSub, closeModelIfAway, POPOVER_OPEN_DELAY, MODEL_CLOSE_DELAY, pointerInPicker)
 
   return {
-    /** Level 1's scrolling body, for the pass that paints the rows. */
     body: () => modelBody,
-    /** Level 1's footer: the divider and the More-models row. */
     footer: () => modelFooter,
-    /** The level-1 card node, for the pass's stray sweep and open test. */
     popover: () => modelPop,
-    /** The level-2 card node, for the pass's stray sweep and open test. */
     subPopover: () => modelSubPop,
-    /** Level 2's content module, or null before its card is built. */
     sub: () => modelSub,
     mainOpen() { return modelPop !== null && modelPop.getAttribute('data-open') === 'true' },
     subOpen() { return modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true' },

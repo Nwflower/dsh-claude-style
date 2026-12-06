@@ -57,10 +57,8 @@ export function createSessionStats(ctx: HostContext, ring: () => MeterRingFace |
   /** Hold across a session switch, then drop stale figures if no reading arrives. */
   const SWITCH_HOLD_MS = 800
 
-  /** The projection keys this page is following, and how to stop. */
   let watch: { sessionId: string, faces: Record<string, HostSnapshotSource<unknown>>, off: (() => void)[] } | null = null
 
-  /** The active conversation's host session id. */
   function shownSessionId() {
     const id = conversationSessionId(findConversationSession())
     return id === null ? '' : id
@@ -541,7 +539,6 @@ export function createSessionStats(ctx: HostContext, ring: () => MeterRingFace |
       }
       if (reason !== 'scroll') inline.refit()
     },
-    /** Drop the appends, the line, the projection subscriptions and the host-node bindings. */
     teardown() {
       numbersStopped = true
       pieRest = null
@@ -561,7 +558,6 @@ export function createSessionStats(ctx: HostContext, ring: () => MeterRingFace |
       estimate.stop()
       releaseCardWatch()
       releaseDialogWatch()
-      // Everything this generation bound on the host's meter, line and panel.
       stopSessionWatch()
       binding.release()
       inline.clear()

@@ -202,7 +202,6 @@ export function createArchivedList(deps: ArchivedListDeps): ArchivedList {
     tips.get(control)?.setLabel(label)
   }
 
-  /** One row's tooltips, taken down with the row. */
   function releaseRow(row: HTMLElement) {
     const taken = rowTips.get(row)
     if (taken === undefined) return

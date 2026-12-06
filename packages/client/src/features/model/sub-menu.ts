@@ -43,9 +43,7 @@ const GLOW_PEAK_AT = 0.15
 const GLOW_STRENGTH_PROPERTY = '--dsh-claude-clear-glow-opacity'
 
 export interface ModelSubMenuOptions {
-  /** The row builders the two levels share. */
   rows: ReturnType<typeof createModelRows>
-  /** The catalog's snapshot, read on every paint. */
   snapshot(): HostModelCatalogSnapshot | null
   /** The model in force, or null while the catalog is still arriving. */
   current(): { group: HostModelGroup, model: HostModelEntry } | null
@@ -102,7 +100,6 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
   let painted = ''
   /** The query the last paint was drawn from, which is what a resize answers. */
   let lastQuery = ''
-  /** The canvas the streak's word widths are measured on, made on the first clear. */
   let measure: CanvasRenderingContext2D | null = null
   /** The frame the clear's next step runs in; null between steps. */
   let frame: (() => void) | null = null
@@ -174,7 +171,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
 
   /**
    * Take the card from the height it had to the height its new list gives it
-   * (shared/card-resize.ts carries transitions.dev's "Card resize" both levels
+   * (features/model/card-resize.ts carries transitions.dev's "Card resize" both levels
    * travel on).
    */
   function resizeThrough(card: HTMLElement, before: number) {

@@ -65,7 +65,6 @@ export default spec({ page: 'chat-fold' }, ({ test }) => {
 
     t.expectThat.equal(await stamped(), true, 'an open panel in the visible session stamps the frame')
 
-    // Switch to Session B: Session A is retained behind `hidden` with its open mark intact.
     await t.page.evaluate(() => {
       document.getElementById('specSessionA').hidden = true
       document.getElementById('specSessionB').hidden = false
@@ -73,7 +72,6 @@ export default spec({ page: 'chat-fold' }, ({ test }) => {
     await t.settle()
     t.expectThat.equal(await stamped(), false, 'hiding the open session clears the stamp even though its retained panel keeps the open mark')
 
-    // Switch back to Session A: its open panel returns to the screen.
     await t.page.evaluate(() => {
       document.getElementById('specSessionB').hidden = true
       document.getElementById('specSessionA').hidden = false

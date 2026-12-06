@@ -39,7 +39,6 @@ export function installChatFoldGlide() {
   let stopSettleWait: (() => void) | null = null
   let stopConfirmWait: (() => void) | null = null
 
-  /** Replace one of the waits above with the next one. */
   function replaceWait(current: (() => void) | null, next: () => void) {
     if (current !== null) current()
     return next
@@ -65,7 +64,6 @@ export function installChatFoldGlide() {
     flushQueued()
   }
 
-  /** Press the click held during a roll, once that roll has let go. */
   function flushQueued() {
     const target = queuedPress
     queuedPress = null
@@ -170,7 +168,6 @@ export function installChatFoldGlide() {
   }
 
   const onClick = (event: MouseEvent) => {
-    // The replay itself goes straight through to React.
     if (glideReplaying) return
     const target = event.target
     if (!(target instanceof Element)) return
@@ -198,7 +195,6 @@ export function installChatFoldGlide() {
       event.preventDefault()
       return
     }
-    // The previous opening direction's wait is void.
     glideIntent = null
     const control = foldControlAt(target)
     if (control === null) return

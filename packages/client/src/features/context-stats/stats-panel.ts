@@ -174,25 +174,21 @@ export function observeDialogs(onChange?: () => void) {
   return observeMatches<HTMLElement>(DIALOG_ROLE_SELECTOR, onChange)
 }
 
-/** The dialogs on the page, the list every read of the panel goes through. */
 function dialogList() {
   dialogs ??= observeDialogs()
   return dialogs
 }
 
-/** Drop the dialog registry; the feature's teardown calls this. */
 export function releaseDialogWatch() {
   dialogs?.release()
   dialogs = null
 }
 
-/** The composer cards on the page, the list every card read goes through. */
 function cardList() {
   cards ??= observeComposerCards()
   return cards
 }
 
-/** Drop the composer card registry; the feature's teardown calls this. */
 export function releaseCardWatch() {
   cards?.release()
   cards = null

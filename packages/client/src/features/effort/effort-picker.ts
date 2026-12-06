@@ -62,30 +62,26 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
   /**
    * The ladder to draw: what the catalog says about the seat. The catalogue
    * answers with the last directory that named it while the host re-enumerates
-   * (features/model/catalog.ts), so the level holds through a selection on its
+   * (shared/model-catalog.ts), so the level holds through a selection on its
    * own, and null means the seat itself names no ladder.
    */
   function effortInfo() {
     return typeof ui.model?.effort === 'function' ? ui.model.effort() : null
   }
 
-  /** The box this level shares with the model's name (owned by the model picker). */
   function seatBox() {
     return typeof ui.model?.seatBox === 'function' ? ui.model.seatBox() : null
   }
 
-  /** This level's own part of that box, the plate its pointer answers. */
   function effortSeat() {
     const part = typeof ui.model?.seatPart === 'function' ? ui.model.seatPart('effort') : null
     return part ?? seatBox()
   }
 
-  /** Whether the level's card stands open right now. */
   function cardOpen() {
     return effortPop !== null && effortPop.getAttribute('data-open') === 'true'
   }
 
-  /** Whether the hover preference covers this picker: the `all` scope alone. */
   function effortHoverOn() {
     return readPrefs().autoPopover === AUTO_POPOVER_ALL
   }
@@ -219,7 +215,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
     return effortBtn
   }
 
-  /** Take the level's button and card down with its seat. */
   function hideEffortTrigger() {
     if (effortBtn !== null) {
       if (effortBtn.parentElement !== null) effortBtn.parentElement.removeChild(effortBtn)
@@ -228,10 +223,8 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
     closeEffortPopover()
   }
 
-  /** Re-point the level's button and the slider at the seat in force (every pass). */
   function syncEffortControl() {
     const box = effortSeat()
-    // No box to sit in: the level comes down (see hideEffortTrigger).
     if (box === null) {
       hideEffortTrigger()
       return

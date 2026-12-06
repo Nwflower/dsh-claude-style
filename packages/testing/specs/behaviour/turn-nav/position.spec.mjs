@@ -164,7 +164,6 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
     t.expectThat.equal(leftTop.cardRightOfRail, true, 'top-left card extends to the right')
     t.expectThat.equal(leftTop.cardRightInline, '', 'top-left card carries no inline right offset')
 
-    // Switch live while the card is open: left-center keeps the left edge and centres vertically.
     await t.prefs({ turnNavPosition: 'left-center' })
     await t.settle()
     t.expectThat.equal(await t.read.attribute('body', positionAttr), 'left-center', 'body mirrors left-center')
@@ -176,7 +175,6 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
     t.expectThat.equal(leftCenter.dashBeforeText, true, 'left-center row keeps dash before text')
     t.expectThat.equal(leftCenter.cardRightInline, '', 'left-center card carries no inline right offset')
 
-    // Switch live to right-center: moves to right edge, flips dashes right and clears inline left.
     await t.prefs({ turnNavPosition: 'right-center' })
     await t.settle()
     t.expectThat.equal(await t.read.attribute('body', positionAttr), 'right-center', 'body mirrors right-center')
@@ -189,7 +187,6 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
     t.expectThat.equal(rightCenter.cardLeftOfRail, true, 'right-center card extends to the left')
     t.expectThat.equal(rightCenter.cardLeftInline, '', 'right-center card clears stale inline left offset')
 
-    // Switch back to left-top: clears inline right and restores left alignment.
     await t.prefs({ turnNavPosition: 'left-top' })
     await t.settle()
     const restored = await readGeometry(t)

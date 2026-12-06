@@ -48,7 +48,6 @@ export interface HostSessionsService<Entry = HostLiveSession | string | HostSess
   list(): readonly Entry[]
 }
 
-/** One stored session as the persistence service's listing reports it. */
 export interface HostStoredSession {
   /** The stored header; a record still being written has none. */
   header?: {
@@ -79,7 +78,6 @@ export interface HostWorkspaceRegistry {
   pinSession?(sessionId: string): Promise<void>
 }
 
-/** One open live session by id from the host's `sessions` service, or null when absent. */
 export function liveSessionOf<Event = unknown>(ctx: DshContext, sessionId: string): HostLiveSession<Event> | null {
   const sessions = ctx.get('sessions') as HostSessionsService<HostLiveSession<Event>> | null | undefined
   const live = sessions?.get?.(sessionId) as HostLiveSession<Event> | null | undefined

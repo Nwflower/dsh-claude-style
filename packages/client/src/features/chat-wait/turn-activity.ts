@@ -11,7 +11,6 @@ import type { HostAssistantStep, HostChatBlock, HostChatSnapshot, HostRunningCal
  * Model-authored text has `key: null`; tool details survive the waiting line's standing lock.
  */
 
-/** One state's words: the key they stand under in the line's copy, or the model's own text. */
 export interface ActivityWords {
   /** The waiting line's own copy key, or null where the model wrote the words itself (then `text`). */
   key: string | null
@@ -25,7 +24,6 @@ export interface ActivityWords {
    * their own to say.
    */
   aboutCall?: 'detail' | 'generic'
-  /** Values for the copy's `{name}` slots. */
   params?: CopyParams
 }
 

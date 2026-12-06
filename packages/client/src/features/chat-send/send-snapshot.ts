@@ -290,5 +290,4 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
   }
 }
 
-/** One reading of the composer card (snapshotComposer). */
 export type ComposerSnapshot = NonNullable<ReturnType<typeof snapshotComposer>>

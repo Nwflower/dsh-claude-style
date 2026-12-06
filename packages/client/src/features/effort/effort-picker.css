@@ -1,4 +1,3 @@
-/* ---------- The effort card (its own popover) ---------- */
 /* Same card language as the model picker — the two panels open over the same
    corner and must read as one design — sized to the slider, which is the only
    thing it holds. The card is the shared popover card (shared/popover.css). */
@@ -9,7 +8,6 @@ body[data-dsh-claude-style] .dsh-claude-effort-popover {
   transform-origin: bottom right;
 }
 
-/* ---------- Reasoning-effort slider (its own card) ---------- */
 /* The effort ladder drawn as a track instead of a second level. The knob
    travels continuously with the pointer and settles on the nearest level at
    the release, so the control never reads as a hard switch between fixed
@@ -303,7 +301,6 @@ body[data-dsh-claude-style] .dsh-claude-effort[data-empty] .dsh-claude-effort-va
   color: var(--dsw-alias-label-caption, #b2acad);
 }
 
-/* ---------- reasoning-effort level ---------- */
 /* The second text of the composer's seat box (features/model/seat-box.ts): one
    hit area of the row's one item, laid out by the row rather than pinned from a
    box the page computes. The box's own rule carries its face, height and border

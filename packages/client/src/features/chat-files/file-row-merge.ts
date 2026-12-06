@@ -12,8 +12,7 @@ import type { FileToolOperation } from '../../shared/file-tool'
  * registers the file it touched, the operation it performed and what its own
  * call changed, and the row the registry names as the group's head draws the
  * whole file's tail, its whole diff card and the operation the file's work last
- * reached. A file touched once is drawn exactly as it was before this module
- * existed.
+ * reached. A file touched once is drawn as one ordinary row.
  *
  * A group is one process group's content layer (D3), so two pieces of work in
  * one turn are never read together, and the head is the group's earliest call
@@ -38,7 +37,6 @@ export interface FileMergeRow {
   operation: FileToolOperation
   hunks: readonly FileHunk[]
   state: FileRowState
-  /** The window it read, for a read call that has one. */
   read: FileReadCard | null
 }
 
@@ -50,7 +48,6 @@ export interface FileMergeView {
   count: number
   /** Every call's hunks, in document order. */
   hunks: FileHunk[]
-  /** Whether any call of the file is still running. */
   running: boolean
   /** The operation the file's work last reached: the row wears its icon and title. */
   operation: FileToolOperation

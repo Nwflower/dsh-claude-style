@@ -1,4 +1,3 @@
-/* ---------- 「工作区」标题行右端的铃铛 ---------- */
 /* packages/client/src/features/active-shelf/active-shelf.ts 把它插在宿主的
    「工作区」标题行右端、它自己的两枚分区动作之前。这里只管形状：
    - 一枚与旁边宿主按钮同尺寸的安静按钮（28px 盒、16px 图标、1px 描边）；
@@ -11,7 +10,6 @@ body[data-dsh-claude-style] .dsh-claude-active-shelf-actions {
   gap: 2px;
 }
 
-/* 铃铛的尺寸。 */
 body[data-dsh-claude-style] .dsh-claude-active-shelf-trigger {
   position: relative;
   display: inline-flex;

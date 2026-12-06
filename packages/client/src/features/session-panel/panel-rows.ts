@@ -10,7 +10,6 @@ export interface PanelDetails {
   lines?: readonly string[]
 }
 
-/** The fold control's state, as `conversation.session.panel.fold` takes it. */
 interface PanelFold {
   expanded: boolean
   label: string
@@ -30,7 +29,6 @@ export interface PanelSlotProps {
   renderFactorySlot?: RenderFactorySlot
 }
 
-/** What an entry's body works from: the session the panel shows and the panel's factories. */
 export interface PanelEntryProps {
   sessionId: string
   factories: RenderFactorySlot
@@ -119,7 +117,6 @@ export function Skeleton({ width }: { width: string }) {
   return h('span', { className: 'dsh-claude-panel-skeleton', style: { width } })
 }
 
-/** One trailing state word. */
 export function Chip({ text }: { text: string }) {
   return h('span', { className: 'dsh-claude-panel-chip' }, text)
 }

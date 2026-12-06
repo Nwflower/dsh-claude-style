@@ -1,4 +1,3 @@
-/* ---------- Custom brand: sidebar mark ---------- */
 /* The reader's own mark over either brand (D97): the host's whale, or the
    Claude mark theme/sidebar.css draws, gives way, and the image is painted in
    its own colours — or, under the image-colour choice, as a shape in the ink
@@ -37,7 +36,6 @@ body[data-dsh-claude-style][data-dsh-claude-custom-mark-none] :is([data-dsh-clau
   display: none;
 }
 
-/* ---------- Custom brand: sidebar wordmark ---------- */
 /* The wordmark image keeps the 18px cap height of the Claude wordmark, its
    width read through the proportions brand.ts measured; with no image, the
    brand name is set in the brand face. The host's word gives way at its slot,
@@ -75,7 +73,6 @@ body[data-dsh-claude-style][data-dsh-claude-custom-word="text"] [data-dsh-claude
   letter-spacing: normal;
 }
 
-/* ---------- Custom brand: hero mark ---------- */
 /* The new-conversation hero takes the same mark at the size the Claude mark
    stands there (theme/hero.css); React keeps owning the hitbox's children,
    which brand-slots.ts takes off the page. The image and tint rules are the
@@ -86,7 +83,6 @@ body[data-dsh-claude-style][data-dsh-claude-custom-mark] [data-dsh-claude-part~=
   height: 42.5px;
 }
 
-/* ---------- Custom brand: the ink the image-colour choice names ---------- */
 /* The reader's images are shapes in the ink the choice names once it names one
    — the accent or the text colour — and keep their own colours otherwise; the
    ink is --dsh-claude-logo-ink, the token the brand's own art takes (brand.ts),

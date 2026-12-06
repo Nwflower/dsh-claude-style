@@ -1,4 +1,3 @@
-/* ---------- chat wait: the live turn's running row ---------- */
 /* The host draws the live turn's row as the flow's LAST row, where every burst
    pushes it down and the follow's glide pulls it back. The row is pinned at the
    place it already comes to rest — composer height, fade band, the host's 16px
@@ -514,7 +513,6 @@ body[data-dsh-claude-style] .dsh-claude-chat-wait [hidden] {
   display: none;
 }
 
-/* ---------- the settings page's paint cards ---------- */
 /* The waiting line's paint as the settings row shows it (chat-wait.settings.ts).
    The card sits in the settings picker grid, whose shell is settings-cards.css;
    this sheet owns the sample, so the card names the picker to outrank that

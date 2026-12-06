@@ -3,7 +3,6 @@ import { hidePointerHint, POINTER_HINT_SHOWN_ATTRIBUTE, showPointerHint } from '
 
 /** Move one heat-grid pill between cells, keeping it inside the grid. */
 
-/** The heat grid's cell whose `data-tip` names the day. */
 export const HEAT_CELL_SELECTOR = '.dsh-claude-home-heat-cell'
 /** The words a cell carries for its own day. */
 export const HEAT_TIP_ATTR = 'data-tip'
@@ -18,7 +17,6 @@ export const HEAT_HINT_SIDE_ATTR = 'data-side'
 /** The air between a cell and the pill that names it. */
 export const HEAT_TIP_GAP = 6
 
-/** Where the pill stands, as lengths of the grid's own box. */
 export interface HeatTipPlacement {
   /** The left edge, from the grid's left edge. */
   left: number
@@ -106,7 +104,6 @@ export function showHeatTip(cell: HTMLElement, grid: HTMLElement) {
   }, HEAT_HINT_SHOWN_ATTR)
 }
 
-/** Take the grid's pill away, the pointer having left the grid. */
 export function hideHeatTip(grid: HTMLElement) {
   hidePointerHint(PILLS.get(grid)?.element ?? null, HEAT_HINT_SHOWN_ATTR)
 }

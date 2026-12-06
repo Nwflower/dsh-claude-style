@@ -3,7 +3,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, parse } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** Locate the package root from a module's `import.meta.url`. */
 export function findPackageRoot(moduleUrl: string, packageName: string) {
   let at = dirname(fileURLToPath(moduleUrl))
   const top = parse(at).root

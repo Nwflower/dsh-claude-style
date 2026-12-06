@@ -27,8 +27,8 @@
  * column's right edge. Each sample reads, frame by frame, every number the pass
  * writes and the boxes those numbers are painted through, and judges whether
  * they settle: a placement that keeps deciding against its own last answer
- * shows up as a value that never stops moving, which is the flicker the issue
- * reported.
+ * shows up as a value that never stops moving, which is the flicker a reader
+ * sees.
  */
 import { surfaceAttribute } from '../surface.mjs'
 
@@ -252,8 +252,8 @@ async function openAt(page, width) {
 /**
  * The first width at which the pass lifts the title while the sidebar's column
  * stands at its open width. The column is opened at each candidate first: the
- * state the issue reports is the two together, and the title's room depends on
- * which column the row starts after.
+ * title lifts with that column open, and its room depends on which column the
+ * row starts after.
  */
 async function findRaisedWidth(page) {
   const probe = []
@@ -591,13 +591,13 @@ function narrowWindowScenario({ check, observe }) {
       notes.framesFolded = shut
       // The third state: the title in the caption row and the sidebar's column
       // open at once, at the first width where the pass really lifts it (see
-      // RAISED_WIDTHS). This is the state the issue's symptom lives in.
+      // RAISED_WIDTHS).
       const raised = await findRaisedWidth(page)
       notes.probe = raised.probe
       notes.raisedWidth = raised.width
       const above = raised.width === null ? [] : await sampleBand(page, SAMPLES)
       notes.framesRaised = above
-      // Back to the window the reported state is measured in, so a reading taken
+      // Back to the window the state is measured in, so a reading taken
       // after this walk sees the size it was taken at.
       await page.setViewportSize({ ...WINDOW })
       await page.waitForTimeout(400)

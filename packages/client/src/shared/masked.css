@@ -1,4 +1,3 @@
-/* ---------- Masked brand marks ---------- */
 /* Host pseudo-elements cannot take these classes and read the same mask variables directly.
    The seating rule owns background-color and geometry (docs/STYLE.md). */
 body[data-dsh-claude-style] {

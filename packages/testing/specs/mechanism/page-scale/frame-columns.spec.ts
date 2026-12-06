@@ -52,7 +52,6 @@ function hostHandle(left: string) {
   return handle
 }
 
-/** Install the rule and register its teardown. */
 function installed() {
   const rule = installFrameColumns({ scale: drawnScale })
   after(rule.stop)

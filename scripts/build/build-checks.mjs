@@ -135,7 +135,7 @@ export function checkContracts(manifests) {
   return table
 }
 
-/** Keep FONT_PRESET_BASE in contracts/typeface.ts identical to theme/tokens.json (D9). */
+/** Keep FONT_PRESET_BASE in packages/contracts/src/typeface.ts identical to theme/tokens.json (D9). */
 function checkFontStackParity() {
   const { FONT_PRESET_BASE, FONT_ROLE_CODE, FONT_ROLE_PROSE, FONT_ROLE_UI } = loadModule('packages/contracts/src/typeface.ts')
   const tokens = JSON.parse(fs.readFileSync(path.join(SRC, 'theme', 'tokens.json'), 'utf8'))

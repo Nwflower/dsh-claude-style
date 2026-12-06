@@ -28,8 +28,8 @@
   if (CASE === 'switches-off') {
     Object.assign(formValue, { permissionsControl: false, workspaceView: false, sidebarSearch: false, viewTabs: false, chatAnimations: false, composerScope: 'off' })
   }
-  // The model-account case has a quick provider chosen, the state in which the
-  // account used to fall behind More models.
+  // The model-account case has a quick provider chosen: the account leads the
+  // first level and stays out of More models.
   if (CASE === 'model-account') formValue.quickProviders = ['zai']
   var notifyForm = function () {
     for (var i = 0; i < formListeners.length; i++) formListeners[i]()

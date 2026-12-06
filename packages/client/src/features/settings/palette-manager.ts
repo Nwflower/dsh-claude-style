@@ -93,12 +93,10 @@ function Manager(props: PaletteManagerOpen & { close(): void }) {
 
 const manager = createModalHost<PaletteManagerOpen>('palette-manager', Manager)
 
-/** Open the manager over the page, replacing one that is already up. */
 export function openPaletteManager(first: PaletteManagerOpen) {
   manager.open(first)
 }
 
-/** Close the manager, if one stands. */
 export function closePaletteManager() {
   manager.close()
 }

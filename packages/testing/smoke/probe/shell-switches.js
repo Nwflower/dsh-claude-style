@@ -34,9 +34,8 @@
       document.body.appendChild(switchHeader)
       var switchMarks = function () {
         return {
-          // The permission control's own two marks. The context statistics took
-          // the same switch over once; they answer to `statsPosition` now, and
-          // their own case drives that choice.
+          // The permission control's own two marks. Context statistics answer
+          // to `statsPosition`, and their own case drives that choice.
           permissionsControl: document.querySelectorAll('.dsh-claude-perm-container').length +
             (document.body.hasAttribute('data-dsh-claude-permissions') ? 1 : 0),
           workspaceView: document.querySelectorAll('.dsh-claude-ws-menu-trigger').length,

@@ -51,7 +51,6 @@ export function readTurnActivity(snapshot: HostChatSnapshot, turn: HostTurn): Tu
   return running === undefined ? null : { kind: 'tools', call: running }
 }
 
-/** What an open turn is doing (readTurnActivity). */
 export type TurnActivity = { kind: 'assistant', assistant: HostAssistantStep, newest: string | null } | { kind: 'tools', call: HostRunningCall }
 
 export function currentPreset(session: HostSession): string | null {

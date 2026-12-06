@@ -19,7 +19,6 @@ adoptSkin(TEST_SKIN)
 const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
 const wanted = () => true
 
-/** Another scroller beside the conversation, which the owner does not govern. */
 function besideBox() {
   const box = document.createElement('div')
   box.style.cssText = 'height:100px;overflow:auto'
@@ -110,13 +109,11 @@ test('a press or a wheel outside the conversation is no hold on it: the follow k
   setMotion(MOTION_FULL)
   join()
   const scroller = scrollBox(CONVERSATION_SCROLL_SELECTOR)
-  // A child transcript open beside the conversation scrolls on its own.
   const beside = besideBox()
   beside.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -120 }))
   beside.firstElementChild!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
   expect(readerHolds(scroller)).toBe(false)
   expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
-  // A scroll key with nothing focused moves the conversation, and is theirs.
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }))
   expect(readerHolds(scroller)).toBe(true)
 })
@@ -136,7 +133,6 @@ test('a hold whose position lands at the end stands until the reader moves towar
   join()
   const scroller = scrollBox(CONVERSATION_SCROLL_SELECTOR)
   holdReader(scroller)
-  // The jump's landing is the end: a position written there is not their move back.
   await holdOutlastsHostWrite(scroller)
 })
 
@@ -285,7 +281,6 @@ test('scrollbar drag upward, upward keys, and content clicks keep the hold acros
   document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
   expect(readerHolds(scroller)).toBe(false)
 
-  // Upward scroll keys at the tail do not release on the first smooth-scroll step.
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
   scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight - 8
   await settledScroll(scroller)

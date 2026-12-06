@@ -18,7 +18,6 @@ export interface PanelReading {
 /** The reading before the first answer. */
 export const EMPTY_READING: PanelReading = { value: null, failed: false }
 
-/** The reading kept with the session that produced it. */
 export interface PanelReadingState {
   session: string
   reading: PanelReading

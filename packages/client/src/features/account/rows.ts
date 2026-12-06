@@ -29,7 +29,6 @@ export function createAccountRows(options: { hostMenu: HostAccountMenu, openBan(
     return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null
   }
 
-  /** Drop the account profile's photo, if one is mounted. */
   function clearAccountPhoto(avatarEl: Element) {
     const photo = avatarEl.querySelector('.dsh-claude-account-photo')
     if (photo === null) return
@@ -170,14 +169,12 @@ export function createAccountRows(options: { hostMenu: HostAccountMenu, openBan(
     }
   }
 
-  /** The container injected at the head of the host's account menu. */
   function buildHostContainer() {
     const container = buildElement('div', 'dsh-claude-account-inject')
     container.appendChild(buildAccountHeader(accountDisplayName(hostMenu.trigger())))
     return container
   }
 
-  /** The settings row, needed on the self-built path only. */
   function buildSettingsItem() {
     const item = document.createElement('button')
     item.type = 'button'

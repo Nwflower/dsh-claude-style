@@ -26,7 +26,6 @@ export interface FooterHandle extends FeatureHandle {
 /** The marker the stylesheet hangs the host account row's Claude shape on. */
 const HOST_ROW_ATTR = ACCOUNT_HOST_ROW_ATTR
 
-/** One host row's four listeners, as bindHostRowHover binds and takeHostRowBindings takes them off. */
 interface HostRowBindings {
   catch: (e: Event) => void
   enter: () => void
@@ -179,12 +178,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     else drawer.close()
   }
 
-  /**
-   * Open the host's account menu for the hover preference. The menu is the
-   * host's, so it is opened by driving its trigger; when it is already up
-   * (the pointer re-entered the row) nothing is pressed, or the host's own
-   * toggle would close it.
-   */
   /** Set from the row's hover or press until the menu closes (constants.ts). */
   function armAccountMenu() {
     if (!document.body.hasAttribute(ACCOUNT_ARMED_ATTR)) document.body.setAttribute(ACCOUNT_ARMED_ATTR, '')
@@ -194,6 +187,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (document.body.hasAttribute(ACCOUNT_ARMED_ATTR)) document.body.removeAttribute(ACCOUNT_ARMED_ATTR)
   }
 
+  /** Open the host's menu through its trigger; pressing an open menu again would toggle it closed. */
   function openHostMenu() {
     if (surface.mode() !== 'host') return
     if (hostMenu.findMenu() !== null) return
@@ -269,7 +263,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   const hostRowBindings = new Map<HTMLElement, HostRowBindings>()
 
-  /** Take one row's four listeners off, and its token with them. */
   function takeHostRowBindings(row: HTMLElement, bindings: HostRowBindings) {
     row.removeEventListener('click', bindings.catch, true)
     row.removeEventListener('mouseenter', bindings.enter)
@@ -286,7 +279,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   let hostMenuBinding: { menu: HTMLElement, enter: () => void, leave: () => void } | null = null
 
-  /** Take the host menu's listeners off, mounted or not. */
   function unbindHostMenu() {
     if (hostMenuBinding === null) return
     hostMenuBinding.menu.removeEventListener('mouseenter', hostMenuBinding.enter)
@@ -379,7 +371,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (mode === 'host') drawer.drop()
   }
 
-  /** The entry row's box and the widths the stylesheet reads (features/account/footer-geometry.ts). */
   const geometry = createFooterGeometry()
 
   /**
@@ -484,7 +475,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   ui.footer = {
     sync: syncAccountFooter,
-    /** The read phase: the entry row's box, so the pass's writes do not force a layout under it. */
     measure: measureAccountFooter,
     // The footer sits in the sidebar, outside the column a streaming batch
     // touches, so such a batch skips this pass (D40).

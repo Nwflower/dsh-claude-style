@@ -119,7 +119,6 @@ export function wordModeOf(images: BrandImages, prefs: Prefs) {
   return images.wordmark !== null ? 'image' : prefs.brandName === '' ? 'brand' : 'name'
 }
 
-/** The word seat's art in its own mode. */
 export function WordArt(props: { images: BrandImages, prefs: Prefs, ink: BrandInk }) {
   return wordModeOf(props.images, props.prefs) === 'name'
     ? React.createElement('span', { className: 'dsh-claude-brand-typed' }, props.prefs.brandName)

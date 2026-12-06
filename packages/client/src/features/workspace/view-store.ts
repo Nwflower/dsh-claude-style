@@ -40,7 +40,7 @@ export function groupOf(snapshot: HostWorkspaceViewSnapshot): HostSessionGroupBy
  * is the reader's and becomes the one a later 已归档 visit puts back.
  *
  * The store is the registration the host keeps under `sidebar.workspaces`
- * (package `@dsh-claude-style/engine/host.ts` `hostWorkspaceView`), the same
+ * (packages/engine/src/host.ts `hostWorkspaceView`), the same
  * instance its own view menu writes; the grouping the reader had before 已归档
  * is put back on the way out, and kept in this browser for a reload spent
  * inside 已归档.

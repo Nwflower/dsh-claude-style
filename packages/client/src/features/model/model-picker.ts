@@ -31,7 +31,6 @@ export interface ModelHandle extends FeatureHandle {
   close(reason?: CloseReason): void
   /** The skin's seat box: the model's text and the effort level's share it (seat-box.ts). */
   seatBox(): HTMLElement | null
-  /** One decision's own part of that box, with its own hover plate. */
   seatPart(part: SeatPart): HTMLElement | null
   /** The skin's model trigger while it is in the document. */
   trigger(): HTMLButtonElement | null
@@ -84,7 +83,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
   })
   let modelBodySig = ''
   /**
-   * The catalog half of the picker (packages/client/src/features/model/catalog.ts):
+   * The catalog half of the picker (packages/client/src/shared/model-catalog.ts):
    * directory, snapshot, warm-up and the provider listeners. `schedule` is
    * the scheduler wake-up the directory's store subscription calls.
    */
@@ -106,7 +105,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     return true
   }
 
-  /** Commit one model seat, then fold both cards. */
   function pickModel(provider: string, modelId: string) {
     if (!commitSelection({ provider, model: modelId })) return
     cards.closeAll()
@@ -458,7 +456,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       const box = labels.seatBox()
       return box === null ? null : ensureSeatPart(box, part)
     },
-    /** The skin's model trigger while it is in the document, else null. */
     trigger: labels.trigger,
     effort() { return modelCatalog.effort(modelCatalog.snapshot()) },
     /**

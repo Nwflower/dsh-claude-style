@@ -24,7 +24,6 @@ export const controls: SettingsControlsOf<typeof manifest> = {
   'status-paint': StatusMotionPicker,
 }
 
-/** The paint the line wears as two preview cards, each painting the words that stand on it. */
 function StatusMotionPicker(props: SettingsRowView) {
   const pickerRef = React.useRef<HTMLDivElement | null>(null)
   /** Which of the two wordings stands; the still page's hand-over follows it. */

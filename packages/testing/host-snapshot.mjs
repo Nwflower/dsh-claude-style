@@ -5,9 +5,10 @@
  * stand-in page (D3, D92).
  *
  * The two behaviour specs of the conversation's width and the composer's bottom
- * gap used to hand-build the host's phase root, conversation body, width handles
- * and input bar, and to write the host's numbers into the spec itself. Those are
- * the host's markup and the host's values: this tool boots a `dsh web` of its own
+ * gap read the host's phase root, conversation body, width handles and input bar
+ * from this snapshot, rather than rebuilding them or spelling the host's numbers
+ * in the spec. That markup and those values are the host's: this tool boots a
+ * `dsh web` of its own
  * (a scratch home under .debug, never an instance the reader is using), sends one
  * scripted turn so the conversation stands in its active phase, runs the
  * screenshot path's privacy replacement and sweep over the page

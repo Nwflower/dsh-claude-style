@@ -18,7 +18,6 @@ const LABEL = surface('model.seat-name')
 const NARROW = surface.attribute('skin.page-under-600')
 const TOOLBAR = '[' + surface.attribute('composer.responsive-toolbar') + ']'
 
-/** What the card does with its two clusters: their rows, their right edges, and the card's own width. */
 async function rows(t) {
   return t.page.evaluate(([card, toolbar, part, labelSelector, narrow]) => {
     const box = (node) => {

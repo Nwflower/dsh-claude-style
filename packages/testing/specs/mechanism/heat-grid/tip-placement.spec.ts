@@ -54,10 +54,8 @@ function mount(options: { short?: boolean } = {}) {
   return { panel, grid, pill, cells: [...grid.children].filter((child) => child.matches(HEAT_CELL_SELECTOR)) as HTMLElement[] }
 }
 
-/** The cell in one row of a column, rows counted from the grid's top. */
 const cellAt = (cells: HTMLElement[], column: number, row: number) => cells[column * ROWS + row]!
 const overflows = (panel: HTMLElement) => panel.scrollWidth > panel.clientWidth
-/** The pill's box in the grid's own coordinates. */
 function pillBox(grid: HTMLElement, pill: HTMLElement) {
   const gridBox = grid.getBoundingClientRect()
   const box = pill.getBoundingClientRect()
@@ -71,7 +69,6 @@ test('the pill names the day under the pointer, in the one element the grid carr
   expect(pill.hasAttribute(HEAT_HINT_SHOWN_ATTR)).toBe(true)
   hideHeatTip(grid)
   expect(pill.hasAttribute(HEAT_HINT_SHOWN_ATTR)).toBe(false)
-  // The same element answered both gestures: no box was built for the day.
   expect(grid.querySelector(`.${HEAT_HINT_CLASS}`)).toBe(pill)
   expect(grid.querySelectorAll(`.${HEAT_HINT_CLASS}`).length).toBe(1)
 })
@@ -91,8 +88,6 @@ test('the pointer crossing the gutter between two days moves the one pill on', a
   expect(pill.hasAttribute(HEAT_HINT_SHOWN_ATTR)).toBe(true)
   expect(pill.textContent).toBe('9月29日 — 4.1B Token')
   showHeatTip(second, grid)
-  // One pill, moved on: what stands over the second day is the box that stood over
-  // the first, centred on the new cell.
   const box = pill.getBoundingClientRect()
   const cellBox = second.getBoundingClientRect()
   expect(Math.abs(box.left + box.width / 2 - (cellBox.left + cellBox.width / 2))).toBeLessThan(1)
@@ -142,7 +137,6 @@ test('hovering any day leaves the panel without a horizontal scrollbar', async (
     expect(bounds.right).toBeLessThanOrEqual(gridWidth + 1)
     expect(overflows(panel)).toBe(false)
   }
-  // A row whose middle columns are named by the centred pill alone.
   expect(centred).toBeGreaterThan(0)
 })
 
@@ -176,7 +170,6 @@ test('the pill\'s box is its own, whatever scale it is drawn at', () => {
   // The pill shows at its own size, so a box measured inside it while it is
   // drawn smaller is brought back to that size before it is written.
   expect(scaled.pill.style.width).toBe(plain.pill.style.width)
-  // Its own height too: the pill hangs from the same edge of the grid in both.
   const lowerEdge = (box: { grid: HTMLElement; pill: HTMLElement }) => box.pill.getBoundingClientRect().bottom - box.grid.getBoundingClientRect().top
   expect(Math.abs(lowerEdge(scaled) - lowerEdge(plain))).toBeLessThan(0.5)
 })

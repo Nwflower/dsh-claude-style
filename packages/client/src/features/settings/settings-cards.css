@@ -1,4 +1,3 @@
-/* ---------- The settings page's pickers: one card per choice ---------- */
 /* This sheet owns the picker grid and the card shell, settings.css owns the row
    shell, and a sample's own paint lives in the sheet of the feature it shows
    (features/caret/caret.css, features/chat-wait/chat-wait.css). Named choices
@@ -339,7 +338,6 @@ body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-ongoing-sample-title
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* ---------- The cards while the animation choice is reduced (D40) ---------- */
 /* The rows whose cards show a motion (`stillWhenReduced`, core/feature.ts) stand
    as stills that keep the two choices apart: the choice stays editable and the
    row says it takes no effect. The cards are dimmed with the row's note, and each

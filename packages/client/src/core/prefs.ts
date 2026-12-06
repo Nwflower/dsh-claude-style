@@ -186,7 +186,7 @@ const MIRROR_ATTRS: readonly string[] = [...MIRRORS.map(mirror => mirror.attr), 
 /** The host-theme subscription of the document element's mirror, opened with the first write (core/root-mirror.ts). */
 let stopDocumentMarks: (() => void) | null = null
 
-/** Update state even while yielded, but write attributes only on our page; notify after mirroring (D74). */
+/** Update state even while yielded, but write attributes only while this theme owns the page; notify after mirroring (D74). */
 export function adoptPrefs(next: Prefs) {
   prefs = next
   if (pageOwner() === null) {

@@ -323,7 +323,6 @@ function toneCell(step) {
   return tableCell(parts.join(' · '))
 }
 
-/** One Markdown row. */
 function row(cells) {
   return `| ${cells.join(' | ')} |`
 }

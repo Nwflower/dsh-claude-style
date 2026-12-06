@@ -12,12 +12,10 @@ export function createHostMenuPlacement(options: { trigger(): HTMLElement | null
   /** Takes down the watch on the open card, while one is up. */
   let stopWatching: (() => void) | null = null
 
-  /** The sidebar collapsed into its rail, where a card opens beside the row. */
   function inRail(element: Element) {
     return element.closest('[data-dsh-claude-part~="sidebar-collapsed"]') !== null
   }
 
-  /** Put the card where the host meant it. */
   function place(menu: HTMLElement) {
     const trigger = options.trigger()
     if (trigger === null || menu.offsetWidth === 0 || menu.offsetHeight === 0) return

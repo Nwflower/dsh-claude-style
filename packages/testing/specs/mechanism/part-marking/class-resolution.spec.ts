@@ -25,14 +25,11 @@ import { PART_ATTR, TEST_PARTS } from '../../fixtures/vocabulary'
 const cleanups = pageCleanups()
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 const ABSENT = 'test-absent'
-/** The part a feature stamps by hand in this spec's vocabulary. */
 const STAMPED = 'row'
 const STAMP_ATTR = 'data-test-stamped-part'
 const VOCABULARY: PartClassVocabulary = { ...TEST_PARTS, absent: ABSENT, stamp: STAMP_ATTR, stamped: [STAMPED] }
 const sidebar = partRegion(SIDEBAR_SLOT_SELECTOR, TEST_PARTS)
-/** The selector a sheet or a feature writes for one part. */
 const written = (part: string) => `[${PART_ATTR}~="${part}"]`
-/** The elements one part selects once resolved. */
 const selected = (part: string) => [...document.querySelectorAll(partSelector(written(part)))]
 
 /** One element carrying a local name under a hash, the way one host module names it. */
@@ -43,7 +40,6 @@ function box(local: string, hash: string, ...children: Node[]) {
   return element
 }
 
-/** Hand the vocabulary over and start the marking pass, which reports the class names it meets. */
 function followPage() {
   adoptPartClasses(VOCABULARY)
   cleanups.push(installParts(TEST_PARTS))

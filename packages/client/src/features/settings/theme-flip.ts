@@ -63,7 +63,6 @@ export function installThemeFlip() {
   const body = document.body
   const root = document.documentElement
   let flipTimer: ReturnType<typeof setTimeout> | null = null
-  /** Cancels the next frame of the transition sweep. */
   let cancelSweep: (() => void) | null = null
 
   // The flag lives on <html> AND <body> so the suppression selector can

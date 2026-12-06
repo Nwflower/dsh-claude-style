@@ -1,4 +1,3 @@
-/* ---------- Surface switch: Chat / Code ---------- */
 /* A surface sheet (D74): scoped to the switch's own body attribute, it stays
    while ds-bot's Bot surface has the page and the theme's sheet is gone. It
    reads the host's tokens alone, so whoever paints them — the theme on the

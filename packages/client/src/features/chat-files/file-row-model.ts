@@ -78,19 +78,16 @@ export function chatFileCallId(block: HostChatBlock) {
   return typeof block.callId === 'string' ? block.callId : ''
 }
 
-/** The row root. */
 export const CHAT_FILE_ROW_CLASS = 'dsh-claude-file-root'
 /** The disclosure row's own element: the hover highlight hangs here. */
 export const CHAT_FILE_ROW_LINE_CLASS = 'dsh-claude-file-row'
 /** The icon slot. */
 export const CHAT_FILE_LEADING_CLASS = 'dsh-claude-file-leading'
-/** The open and close chevron. */
 export const CHAT_FILE_CHEVRON_CLASS = 'dsh-claude-file-chevron'
 /** The title (read, edit or write). */
 export const CHAT_FILE_TITLE_CLASS = 'dsh-claude-file-title'
 /** The dot between the title and the summary. */
 export const CHAT_FILE_SEP_CLASS = 'dsh-claude-file-sep'
-/** The summary text. */
 export const CHAT_FILE_SUMMARY_CLASS = 'dsh-claude-file-summary'
 /** The failure colour on the summary. */
 export const CHAT_FILE_ERROR_CLASS = 'dsh-claude-file-error'
@@ -127,19 +124,15 @@ export const CHAT_FILE_MERGE_MEMBER = 'member'
 export const CHAT_FILE_MERGE_GONE = 'gone'
 /** The merged row's screen-reader sentence: the calls its file's other rows held. */
 export const CHAT_FILE_MERGED_COPY: CopyKey = 'fileRowMergedOperations'
-/** The expanded body. */
 export const CHAT_FILE_BODY_CLASS = 'dsh-claude-file-body'
 /** The diff card inside an expanded body. */
 export const CHAT_FILE_DIFF_CLASS = 'dsh-claude-file-diff'
 /** The IN/OUT card inside an expanded body. */
 export const CHAT_FILE_IO_CLASS = 'dsh-claude-file-io'
-/** One section of the IN/OUT card. */
 export const CHAT_FILE_IO_SECTION_CLASS = 'dsh-claude-file-io-section'
 /** The hairline between IN and OUT. */
 export const CHAT_FILE_IO_DIVIDER_CLASS = 'dsh-claude-file-io-divider'
-/** The IN and OUT side labels. */
 export const CHAT_FILE_IO_LABEL_CLASS = 'dsh-claude-file-io-label'
-/** The IN and OUT bodies. */
 export const CHAT_FILE_IO_TEXT_CLASS = 'dsh-claude-file-io-text'
 /** The trajectory entrance pill. */
 export const CHAT_FILE_INSPECT_CLASS = 'dsh-claude-file-inspect'
@@ -149,7 +142,6 @@ export const CHAT_FILE_OP_CLASS = 'dsh-claude-file-op'
 export const CHAT_FILE_OP_SWAPPING_CLASS = 'dsh-claude-file-op-swapping'
 /** The operation leaving: it holds the block's own cell while the new one rises in. */
 export const CHAT_FILE_OP_OUT_CLASS = 'dsh-claude-file-op-out'
-/** The operation in flow. */
 export const CHAT_FILE_OP_IN_CLASS = 'dsh-claude-file-op-in'
 /** The operation this row wears, for the stylesheet and for tests. */
 export const CHAT_FILE_OP_ATTR = 'data-dsh-claude-file-op'

@@ -138,9 +138,9 @@
     })
     document.body.appendChild(menu)
     // The host places the card from its own geometry when it mounts it, and
-    // re-places it on the frame after its list changes (measured on the real
-    // menu: the skin's container lands a frame after the mount, the card grows,
-    // and the host follows one frame later). The first placement lands with
+    // re-places it on the frame after its list changes: the skin's container
+    // lands a frame after the mount, the card grows, and the host follows one
+    // frame later. The first placement lands with
     // the portal in the document, so the card carries its top from the mount
     // frame. __hostMenuTops records every placement so the probe can tell the
     // frames apart.

@@ -98,9 +98,6 @@ export function foldProcessBody(control: Element) {
   return target instanceof HTMLElement && target.matches(PROCESS_BODY_SELECTOR) ? target : null
 }
 
-/**
- * Whether the reader is at the session's end right now.
- */
 export function foldControlAtBottom(control: Element) {
   const scroller = control.closest(CONVERSATION_SCROLL_SELECTOR)
   // No scroller in reach counts as "not at the bottom".
@@ -114,7 +111,6 @@ export function foldWatchReader(atBottom: boolean) {
   return { atBottom, moved: () => readerMovedSince(since) }
 }
 
-/** One fold's settle credentials (foldWatchReader). */
 export type FoldWatch = ReturnType<typeof foldWatchReader>
 
 /** Hand follow back only when the reader started at the bottom and has not scrolled since. */
@@ -149,9 +145,7 @@ export function foldHoldThroughStalls(roll: Animation) {
   let lastFrameAt = 0
   let lastTime = 0
   let frameInterval = FOLD_NOMINAL_FRAME_MS
-  /** Set by the returned stop: the look in flight does not book another. */
   let stopped = false
-  /** Cancels the frame the next look waits on. */
   let cancelLook: (() => void) | null = null
   const timeOf = () => {
     const time = roll.currentTime
@@ -185,9 +179,7 @@ export function foldHoldThroughStalls(roll: Animation) {
 
 /** fill:forwards pins the final height; wait for React's collapse before cancelling to avoid a full-height jump. */
 export function foldConfirmCollapsed(settled: () => boolean, done: () => void) {
-  /** Set by the returned stop: the frames in flight do not press on. */
   let stopped = false
-  /** Cancels the frame the next look waits on. */
   let cancelLook: (() => void) | null = null
   let tries = 0
   const step = () => {

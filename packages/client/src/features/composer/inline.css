@@ -1,5 +1,4 @@
 /* @composer-gate */
-/* ---------- In-conversation single-line composer ---------- */
 /* In an active conversation, compress composer to a single-line input card,
    render send button as an enter symbol ↵ inside the card on the right,
    and display toolbar controls directly underneath on the canvas. */
@@ -45,7 +44,6 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   height: auto;
   max-height: none;
 }
-/* ---------- the transcript's bottom edge ---------- */
 /* The chat fades into the canvas where the composer begins. The seat paints an
    opaque canvas-coloured BAR across its own box — so the bar's height IS the
    composer's height (card, toolbar row, stats, dock), nothing to keep in sync —
@@ -326,7 +324,6 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   pointer-events: none;
   user-select: none;
 }
-/* Pinned send and stop buttons inside input box */
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] button[data-dsh-claude-control="send"],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] button[data-dsh-claude-control="send"],
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] button[data-dsh-claude-control="stop"],
@@ -392,7 +389,6 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-has-attachments="true"] button[data-dsh-claude-control="send"] {
   color: var(--dsw-alias-label-primary);
 }
-/* Pinned stop button inside input box */
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] button[data-dsh-claude-control="stop"],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] button[data-dsh-claude-control="stop"] {
   /* Claude's stop control is a bare ink circle with a filled square inside; the

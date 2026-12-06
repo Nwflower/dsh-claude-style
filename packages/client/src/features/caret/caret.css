@@ -1,4 +1,3 @@
-/* ---------- caret motion (packages/client/src/features/caret/) ---------- */
 /* Three rules: press the native caret down, lend a parent the positioning
    context the drawn caret is placed against, and draw it. The first two match
    only the marks the script writes, so a script that never ran leaves the
@@ -67,7 +66,6 @@ body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-dsh-claude-c
   animation: none;
 }
 
-/* ---------- the settings page's caret cards ---------- */
 /* The caret's two answers as the settings row shows them (caret.settings.ts).
    The card sits in the settings picker grid, whose shell is
    settings-cards.css; this sheet owns the sample, so the card names the picker

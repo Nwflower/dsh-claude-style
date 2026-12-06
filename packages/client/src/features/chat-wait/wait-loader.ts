@@ -12,10 +12,8 @@ import type { DotSampler, MotionClock, Pose } from './wait-loader-sampler'
  * snaps to the resting frame (D40). Lanes and keyframes live in chat-wait.css.
  */
 
-/** A motion the loader's dots play. */
 export type WaitLoaderMotion = 'bounce' | 'line' | 'orbit' | 'cross'
 
-/** The lane, dot count, and whether its dots reach rest together. */
 const LANES: { motion: WaitLoaderMotion; lane: string; dots: number; sync: boolean; landShare: number }[] = [
   { motion: 'bounce', lane: 'is-bounce', dots: 3, sync: false, landShare: 0 },
   { motion: 'line', lane: 'is-line', dots: 3, sync: false, landShare: 0 },
@@ -23,7 +21,6 @@ const LANES: { motion: WaitLoaderMotion; lane: string; dots: number; sync: boole
   { motion: 'cross', lane: 'is-cross', dots: 3, sync: true, landShare: 0 },
 ]
 
-/** Full circle in radians. */
 const TWO_PI = Math.PI * 2
 /** Preferred counter-clockwise sweep (~207 deg) used to pair swirl arcs cleanly. */
 const TARGET_SWIRL = -Math.PI * 1.15
@@ -39,7 +36,6 @@ const HOLD_STEP_MS = 35
  */
 const STILL_MOTION: WaitLoaderMotion = 'bounce'
 
-/** The lane in play, the one on its way out, and the one out of the page. */
 const ACTIVE = 'is-active'
 const LEAVING = 'is-leaving'
 const RESTING = 'is-resting'
@@ -49,7 +45,6 @@ const HAND_OVER = 'dsh-claude-wait-hand-over'
 
 const DOT = 'dsh-claude-chat-wait-dot'
 
-/** A lane's fade-in and still-frame shares plus its opening fade length. */
 type LaneTiming = {
   arrives: number[]
   leaves: number[]
@@ -83,7 +78,6 @@ function laneOf(loader: HTMLElement, motion: WaitLoaderMotion): Element {
   return lane
 }
 
-/** The dots of one lane. */
 function dotsOf(loader: HTMLElement, motion: WaitLoaderMotion): HTMLElement[] {
   return Array.from(laneOf(loader, motion).querySelectorAll<HTMLElement>(`.${DOT}`))
 }
@@ -98,7 +92,6 @@ function place(loader: HTMLElement, active: WaitLoaderMotion | null, leaving: Wa
   }
 }
 
-/** The shares a lane declares for one of the hand-over's names. */
 function sharesOf(style: CSSStyleDeclaration, name: string): number[] {
   return style.getPropertyValue(name).trim().split(/\s+/).filter((one) => one !== '').map(Number)
 }
@@ -112,7 +105,6 @@ function timingOf(lane: Element): LaneTiming {
   return { arrives: sharesOf(style, '--dsh-claude-dot-arrives'), leaves, fade }
 }
 
-/** Visual centre of the loader box, used as the pole of every swirl arc. */
 function centerOf(loader: HTMLElement): { x: number; y: number } {
   return {
     x: (loader.clientWidth || 18) / 2,
@@ -120,14 +112,12 @@ function centerOf(loader: HTMLElement): { x: number; y: number } {
   }
 }
 
-/** Polar coordinates of a point relative to the loader's centre. */
 function polarOf(point: { x: number; y: number }, center: { x: number; y: number }): { r: number; theta: number } {
   const dx = point.x - center.x
   const dy = point.y - center.y
   return { r: Math.hypot(dx, dy), theta: Math.atan2(dy, dx) }
 }
 
-/** Counter-clockwise angular sweep from one angle to another in screen coordinates. */
 function ccwDelta(fromTheta: number, toTheta: number): number {
   const raw = (((toTheta - fromTheta) % TWO_PI) + TWO_PI) % TWO_PI
   const ccw = raw - TWO_PI
@@ -142,7 +132,6 @@ function swirlCost(from: Pose, to: Pose, center: { x: number; y: number }): numb
   return Math.abs(delta - TARGET_SWIRL) + Math.abs(endPolar.r - startPolar.r) * 0.08
 }
 
-/** World position along a counter-clockwise polar spiral at normalised progress `u`. */
 function swirlAt(
   from: { r: number; theta: number },
   to: { r: number; theta: number },
@@ -221,7 +210,6 @@ function anchor(dots: HTMLElement[], start: number, targetRel?: number, landShar
   })
 }
 
-/** Let go of the animations a hand-over left on the loader. */
 function dropHandOver(loader: HTMLElement) {
   for (const dot of loader.querySelectorAll(`.${DOT}`)) {
     for (const one of dot.getAnimations()) if (one.id === HAND_OVER) one.cancel()
@@ -238,7 +226,6 @@ function handOverAnimation(dot: Element, keyframes: Keyframe[], options: Keyfram
   return animation
 }
 
-/** Show or hide a dot at one frame, held either side of it. */
 function switchDot(dot: Element, shown: boolean, wait: number, start: number): Animation {
   return handOverAnimation(dot, shown ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: 0, delay: wait, fill: 'both' }, start)
 }
@@ -325,7 +312,6 @@ function arrivingSwirlKeyframes(
   return frames
 }
 
-/** Sample a counter-clockwise polar swirl as absolute translate keyframes on a spare leaving dot. */
 function spareSwirlKeyframes(
   fromPos: Pose,
   toPos: Pose,
@@ -495,13 +481,11 @@ function handOver(loader: HTMLElement, state: LoaderState, from: WaitLoaderMotio
   })
 }
 
-/** Pick the motion that follows the one in play: any of the others, at random. */
 function nextMotion(motion: WaitLoaderMotion): WaitLoaderMotion {
   const others = LANES.filter((one) => one.motion !== motion)
   return others[Math.floor(Math.random() * others.length)].motion
 }
 
-/** Drop any frame-queued hand-over on `state`. */
 function cancelPendingHandOver(state: LoaderState) {
   if (state.cancelPending === null) return
   state.cancelPending()
@@ -590,7 +574,6 @@ export function resyncWaitLoader(loader: HTMLElement) {
   place(loader, state.motion, null)
 }
 
-/** Let go of one loader: a row leaving the page takes no hand-over with it. */
 export function releaseWaitLoader(loader: HTMLElement) {
   const state = loaders.get(loader)
   if (state !== undefined) cancelPendingHandOver(state)

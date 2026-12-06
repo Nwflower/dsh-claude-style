@@ -1,4 +1,3 @@
-/* ---------- More: the card ---------- */
 /* Claude's card is as wide as its longest row and stands beside the launcher;
    the host asks 288px under it. The shift is written by more-placement.ts, and
    `translate` composes with whatever transform the opening plays. */
@@ -10,7 +9,6 @@ body[data-dsh-claude-style] [data-dsh-claude-more-menu] {
   transform-origin: top left;
 }
 
-/* ---------- More: the hidden entries and the Edit sidebar row ---------- */
 /* The icon seat of the skin's rows: a copy of the row's own glyph at the menu's
    16px, or nothing, which still keeps the words in line with the rows above. */
 body[data-dsh-claude-style] .dsh-claude-sidebar-entries-icon {
@@ -41,7 +39,6 @@ body[data-dsh-claude-style] .dsh-claude-sidebar-entries-separator {
   margin: 3px 2px;
 }
 
-/* ---------- The Edit sidebar dialog ---------- */
 /* The card is the host's Modal (its title, close button, mask, focus return
    and Esc); the body is one row per panel: checkbox, the row's icon, its name.
    The host rounds the card to --dsw-radius-panel (28px), so the skin states the

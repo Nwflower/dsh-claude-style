@@ -97,17 +97,14 @@ test('applies default fold state, toggles on click and keyboard, and persists ch
   expect(tokens.hasAttribute(FOLDED_ATTR)).toBe(true)
   expect(stats.firstElementChild?.getAttribute('aria-expanded')).toBe('false')
 
-  // Clicking the title toggles fold state and writes storage.
   stats.firstElementChild!.querySelector('h2')!.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
   expect(stats.hasAttribute(FOLDED_ATTR)).toBe(false)
   expect(stats.firstElementChild?.getAttribute('aria-expanded')).toBe('true')
 
-  // Keyboard Enter/Space toggles fold state as well.
   env.firstElementChild!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
   expect(env.hasAttribute(FOLDED_ATTR)).toBe(true)
   expect(env.firstElementChild?.getAttribute('aria-expanded')).toBe('false')
 
-  // Re-installing restores the persisted choices.
   dispose()
   dispose = installSectionFold()
   expect(stats.hasAttribute(FOLDED_ATTR)).toBe(false)
@@ -140,7 +137,6 @@ test('rolls back cleanly when the host introduces native folding or alters secti
   expect(stats.firstElementChild?.hasAttribute(FOLD_HEAD_ATTR)).toBe(false)
   expect(stats.firstElementChild?.hasAttribute('aria-expanded')).toBe(false)
 
-  // Clicks after rollback do not re-apply skin folding.
   stats.firstElementChild!.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
   expect(stats.hasAttribute(FOLDED_ATTR)).toBe(false)
 })

@@ -1,4 +1,3 @@
-/* ---------- the conversation's width handle: the bar waits for the pointer ---------- */
 /* The host states the bar — a 2px rule on the handle's own `::after`, drawn where
    the pointer was last seen during a drag (ui-conversation's
    ConversationRoot.module.css) — and reveals it on `:hover`, so a pointer crossing

@@ -9,7 +9,6 @@
  */
 import { spec } from '../../fixtures/behaviour.mjs'
 
-/** Read a group heading and whether the models it controls are hidden. */
 async function readGroup(t, name) {
   const toggle = t.page.getByRole('button', { name, exact: true })
   const state = await toggle.evaluate((element) => ({

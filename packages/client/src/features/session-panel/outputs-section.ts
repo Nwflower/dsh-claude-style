@@ -8,7 +8,6 @@ import type { PanelOutput } from '@dsh-claude-style/contracts/session-panel'
 
 const h = React.createElement
 
-/** The folder a `/` or `\` separated path lies in; empty for a path of one segment. */
 function parentPath(path: string) {
   const normalized = path.replaceAll('\\', '/').replace(/\/+$/, '')
   const index = normalized.lastIndexOf('/')

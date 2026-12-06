@@ -1,4 +1,3 @@
-/* ---------- Third-party repair: dsh-agy-link run_code fallback card ---------- */
 /* The agy-link bridge replaces the host run_code tool card with its own keyed
    toolview; its non-mirror fallback ships an unstyled header (two bare spans,
    not even a gap) and a bare pre. Give the header the tool-row rhythm, the
@@ -33,7 +32,6 @@ body[data-dsh-claude-style] .agy-tv-pre {
   overflow-x: auto;
 }
 
-/* ---------- Third-party repair: the cost meter's fee cards ---------- */
 /* The fee window (`dialog.cm-stat-dialog`) and the step fee popup
    (`dialog.cm-fee-dialog`) state their size in viewport units, and
    theme/chrome.css caps both with the page's own size, the length a scaled page
@@ -45,7 +43,6 @@ body[data-dsh-claude-style] :is(dialog.cm-stat-dialog, dialog.cm-fee-dialog) :is
   overflow-x: auto;
 }
 
-/* ---------- Third-party repair: the opacity row without a wallpaper ---------- */
 /* The background fill's opacity paints the skin's own canvas, so it has
    something to show only while a wallpaper plugin holds a layer behind the
    shell. The wallpaper plugin marks the body with `data-we-wallpaper` while one
@@ -56,21 +53,19 @@ body[data-dsh-claude-style]:not([data-we-wallpaper]) [data-dsh-claude-settings-r
   display: none;
 }
 
-/* ---------- Third-party repair: dsh-prompt-rewriter's seat nudge ---------- */
 /* The rewrite button leans toward the model label with
    transform: translateX(var(--dsh-pe-seat-nudge, 7px)), a visual nudge tuned for
    the host's 8–12px toolbar gap: it stays inside that gap and never touches the
    neighbour. The skin keeps no column gap in the controls box (inline-bar.css),
    so the same 7px paints the icon into the model seat. The plugin
    exposes the variable for a theme to override; neutralize it where the skin
-   removed the gap, and let the seat's own 4px leading inset (responsive.css)
+   keeps no column gap, and let the seat's own 4px leading inset (responsive.css)
    carry the spacing. The variable belongs to another plugin, so it stays out of
    the host contract table (D3). */
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-controls"] {
   --dsh-pe-seat-nudge: 0;
 }
 
-/* ---------- Third-party repair: dsh-voice-prompt-enhancer's negative margin ---------- */
 /* The enhancer's margin-right:-12px closes its distance from a following voice
    button under the host's toolbar gap. The skin removes that gap (inline-bar.css),
    so an enhancer ending the right slot instead leans 12px into the model seat,
@@ -83,7 +78,6 @@ body[data-dsh-claude-style] [data-slot="conversation.input.right"] > [data-slot-
   margin-right: 0;
 }
 
-/* ---------- Third-party repair: dsh-connect-workbuddy's model label ---------- */
 /* WorkBuddyModelLabel renders an inline-flex row inside the host's block
    triggerLabel and modelName boxes without a width ceiling of its own, so a
    narrow trigger or menu row clips the trailing promotion pill and load icon

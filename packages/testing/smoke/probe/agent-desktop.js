@@ -177,8 +177,8 @@
       r.injectName = injectName ? injectName.textContent : null
       // The hover plate this row paints is its own border box (the stylesheet
       // sizes it `border-box` with a 32px minimum), and the name sits centred
-      // in it. Measured, because `content-box` here added the row's padding to
-      // that minimum: a 36px plate with the name against its top edge.
+      // in it. With `content-box`, the row's padding adds to that minimum and
+      // moves the name against the plate's top edge.
       // The leading semicolon matters: the assignment above ends without one, so
       // the call would otherwise ride on the value that assignment produced.
       ;(function () {

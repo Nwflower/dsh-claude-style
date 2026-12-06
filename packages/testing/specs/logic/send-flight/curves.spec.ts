@@ -14,7 +14,6 @@ import {
   chatSendShadowSpread, chatSendSpringProgress, chatSendStepOpacity, CHAT_FLIGHT_MS, CHAT_LANDING_MS,
 } from '@dsh-claude-style/client/pure'
 
-/** The curve at `count` evenly spaced shares of the flight. */
 const sampled = (curve: (u: number) => number, count = 200) => Array.from({ length: count + 1 }, (_, index) => curve(index / count))
 
 test('a critically damped spring rises from 0 without passing 1', () => {

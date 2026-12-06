@@ -12,7 +12,6 @@
 /** What a chunk's exports are: its body, still to be run against the shared modules. */
 type ChunkBody = (require: (id: string) => unknown) => { install?: unknown }
 
-/** Where a loader's chunks come from. */
 export interface ChunkSource {
   /** The package's own name, as its refusals spell it. */
   packageName: string

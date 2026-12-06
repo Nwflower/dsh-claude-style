@@ -33,7 +33,6 @@ function bad(message) {
   process.exit(2)
 }
 
-/** The command line's shapes, for --help. */
 function usage() {
   process.stdout.write([
     'usage: node packages/testing/behaviour.mjs --list [--feature <dir>[,<dir>…]] [--spec <id or file fragment>[,…]] [--band <name>]',
@@ -243,7 +242,6 @@ function selectsSpec(item, term) {
 /** A directory name for one test's evidence. */
 const slug = (id) => id.replace(/[^\w@.-]+/g, '-').replace(/-+/g, '-').slice(0, 120)
 
-/** Run one test in a context of its own, and answer its result. */
 async function runOne(browser, base, item, runDir) {
   const context = await newStandInContext(browser, { width: item.band.width, height: item.band.height, reducedMotion: 'no-preference' }, { deviceScaleFactor: item.density })
   await context.tracing.start({ screenshots: true, snapshots: true })

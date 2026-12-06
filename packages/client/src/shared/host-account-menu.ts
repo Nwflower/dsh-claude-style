@@ -9,12 +9,9 @@ const MENU_LOOK_TRIES = 20
 /**
  * The host's account trigger, its settings entry, and its open account menu.
  *
- * The account surface (account/surface.ts) injects our rows into the menu while
- * it is open, and the host renders its own rows. This factory therefore keeps
- * only what the remaining callers need — the trigger (which is both the entry
- * on a host that has one and the "is there an account area?" probe), the
- * menu's list element to inject into, and the settings drive that Ctrl+, and
- * the synthetic path's settings row still use.
+ * The account surface (account/surface.ts) injects the skin's rows into the
+ * menu while it is open. The trigger serves as both the entry on a host that
+ * has one and the "is there an account area?" probe.
  */
 export function createHostAccountMenu(options: { close(): void }) {
   /** The wait between two looks for the host's menu, while one is in flight. */
@@ -43,10 +40,10 @@ export function createHostAccountMenu(options: { close(): void }) {
    * where the account row lives — and the document is the fallback for a
    * host that seats it elsewhere.
    *
-   * No structural fallback beyond the mark: "the first non-ours anchor in
-   * the footer" picked the open-in-app menu instead, filling the drawer
-   * with Cursor / VS Code / … Returning null is the honest answer: the
-   * surface self-builds instead.
+   * No structural fallback beyond the mark: "the first anchor in the footer
+   * that the skin does not own" matches the open-in-app menu instead, filling
+   * the drawer with Cursor / VS Code / … Returning null leaves the surface to
+   * build its own rows.
    */
   function hostAccountTrigger() {
     const foot = findFootArea()
@@ -100,9 +97,9 @@ export function createHostAccountMenu(options: { close(): void }) {
   }
 
   /**
-   * The menu's list element — the host's own keyboard walk and our injected
-   * rows both live inside it — or null when the host's list markup differs
-   * from the one this skin was built against.
+   * The menu's list element — the host's own keyboard walk and the skin's
+   * injected rows both live inside it — or null when the host's list markup
+   * differs from the one this skin was built against.
    */
   function menuViewport(menu: Element) {
     return menu.querySelector('[role="presentation"]')

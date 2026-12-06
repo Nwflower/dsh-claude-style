@@ -1,4 +1,4 @@
-/** Track raw host declarations so our rewrites are never mistaken for new host values and teardown can restore them. */
+/** Track raw host declarations so the skin's rewrites are not mistaken for new host values and teardown can restore them. */
 
 interface Held {
   raw: string

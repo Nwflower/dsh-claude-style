@@ -141,7 +141,6 @@ function contributionsOf(event: PanelEvent, message: { content?: unknown, source
   return out
 }
 
-/** Retire every contribution a replacement covers. */
 function retire(state: PanelContextState, startSeq: number, endSeq: number) {
   for (const [seq, node] of state.nodes) {
     if (seq < startSeq || seq > endSeq) continue

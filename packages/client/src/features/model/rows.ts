@@ -57,7 +57,7 @@ function writeGroupExpanded(groupId: string, expanded: boolean): void {
   }
 }
 
-/** Order a provider's rows with the same brand lookup the row painter uses. */
+/** Order rows with the same modelBrand lookup the row painter uses. */
 export function modelComparator() {
   return compareModelOrder(modelBrand)
 }
@@ -128,7 +128,6 @@ export function createModelRows(options: {
     modelId: string
     /** The shell carrying the badge, or null while the row has no meter. */
     anchor: HTMLElement | null
-    /** The badge that shell carries. */
     badge: HTMLElement | null
   }
 
@@ -138,7 +137,6 @@ export function createModelRows(options: {
   let paintedMinute = -1
   /** The rate badge's tooltip anchor in a row: the badge rides inside the host's bubble anchor. */
   const RATE_ANCHOR_ATTRIBUTE = 'data-dsh-claude-rate-badge'
-  /** The standing badges' tooltips, by the anchor that carries them. */
   const rateTips = new Map<HTMLElement, HostTooltip>()
 
   /**
@@ -153,7 +151,6 @@ export function createModelRows(options: {
     return { anchor: tip.node, badge }
   }
 
-  /** Take one row's meter off: shell, tooltip and badge together. */
   function dropRateBadge(row: PaintedRate) {
     const anchor = row.anchor
     if (anchor !== null) {

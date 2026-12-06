@@ -87,8 +87,7 @@
       // the second one a promotion that runs every day, so that row's badge
       // reads the same whatever the clock says when the case runs. The DeepSeek
       // profile keeps a plain weekday clock, which is what gives its rows a
-      // countdown. Every other case leaves the route to the real fetch, exactly
-      // as the pages before this one did.
+      // countdown. Every other case leaves the route to the real fetch.
       if (CASE !== 'model-meter') return realFetch.apply(window, arguments)
       return Promise.resolve(jsonResponse({
         ok: true,

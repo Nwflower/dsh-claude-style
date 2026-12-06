@@ -23,7 +23,6 @@ export function currentSession(ctx: HostContext): HostSession | null {
   return sessionById(ctx, id)
 }
 
-/** The session the host binds to one id, or null while it binds none. */
 export function sessionById(ctx: HostContext, sessionId: string): HostSession | null {
   const sessions = hostSessions(ctx)
   if (sessions === null) return null
@@ -42,18 +41,15 @@ export function findChatTarget(ctx: HostContext, sessionId: string): HostChatTar
   return conversation.binding(sessionId).target('chat') ?? null
 }
 
-/** A source's snapshot, or null while the service or its method is absent. */
 export function hostSnapshot<Snapshot>(source: HostSnapshotSource<Snapshot> | undefined | null): Snapshot | null {
   return typeof source?.getSnapshot === 'function' ? source.getSnapshot() : null
 }
 
-/** The session list, and the binding each session's chat is read through. */
 export function hostSessions(lookup: HostServiceLookup | null | undefined): HostSessionsService | null {
   const sessions = lookup?.get('sessions') as HostSessionsService | undefined
   return sessions ?? null
 }
 
-/** The shown session's own state: which session it is, and how its turn is going. */
 export function hostUiSession(lookup: HostServiceLookup | null | undefined): HostUiSessionService | null {
   const uiSession = lookup?.get('uiSession') as HostUiSessionService | undefined
   return uiSession ?? null
@@ -71,25 +67,21 @@ export function hostSessionStatus(lookup: HostServiceLookup | null | undefined):
   return hostUiSession(lookup)?.sessionStatus ?? null
 }
 
-/** One session's model directory: the catalog, its load and the pick. */
 export function hostModelDirectories(lookup: HostServiceLookup | null | undefined): HostModelDirectoriesService | null {
   const directories = lookup?.get('modelDirectories') as HostModelDirectoriesService | undefined
   return directories ?? null
 }
 
-/** The shell's language, and the namespaces it translates. */
 export function hostLocale(lookup: HostServiceLookup | null | undefined): HostLocaleService | null {
   const locale = lookup?.get('locale') as HostLocaleService | undefined
   return locale ?? null
 }
 
-/** One session's conversation service, the chat target's own reader. */
 export function hostConversation(lookup: HostServiceLookup | null | undefined): HostConversationService | null {
   const conversation = lookup?.get('conversation') as HostConversationService | undefined
   return conversation ?? null
 }
 
-/** The reader's own keyboard shortcuts. */
 export function hostShortcuts(lookup: HostServiceLookup | null | undefined): HostShortcutsService | null {
   const shortcuts = lookup?.get('shortcuts') as HostShortcutsService | undefined
   return shortcuts ?? null
@@ -156,13 +148,11 @@ export function hostRemote(lookup: HostServiceLookup | null | undefined): HostVa
   return lookup?.get('remote')
 }
 
-/** The account service behind the remote. */
 export function hostRemoteAccount(lookup: HostServiceLookup | null | undefined): HostAccountService | null {
   const account = lookup?.get('remote.account') as HostAccountService | undefined
   return account ?? null
 }
 
-/** The session service behind the remote: the list, and the shown session. */
 export function hostRemoteSession(lookup: HostServiceLookup | null | undefined): HostValue {
   return lookup?.get('remote.session')
 }
@@ -174,12 +164,10 @@ export function hostRenameSession(lookup: HostServiceLookup | null | undefined, 
   return session.rename({ sessionId, title }) as Promise<HostSessionRenameAnswer>
 }
 
-/** The permission presets the host serves, behind the remote. */
 export function hostRemotePermissionPresets(lookup: HostServiceLookup | null | undefined): HostValue {
   return lookup?.get('remote.permissionPresets')
 }
 
-/** The workspace list, archived and live. */
 export function hostWorkspaces(lookup: HostServiceLookup | null | undefined): HostWorkspacesService | null {
   const workspaces = lookup?.get('workspaces') as HostWorkspacesService | undefined
   return workspaces ?? null
@@ -261,12 +249,10 @@ export function openHostFile(lookup: HostServiceLookup, sessionId: string, direc
   sidebar.openResource(fileAddressFor(sessionId, directory, path))
 }
 
-/** The shell's plugin page navigation. */
 export function hostPluginNavigation(lookup: HostServiceLookup | null | undefined): HostValue {
   return lookup?.get('pluginNavigation')
 }
 
-/** The shell's panel layout. */
 export function hostLayout(lookup: HostServiceLookup | null | undefined): HostValue {
   return lookup?.get('layout')
 }
@@ -299,7 +285,6 @@ export function profileBundles(lookup: HostServiceLookup | null | undefined): Pr
   })
 }
 
-/** The skill catalog behind the remote. */
 export function hostRemoteSkills(lookup: HostServiceLookup | null | undefined): HostValue {
   return lookup?.get('remote.skills')
 }

@@ -52,7 +52,6 @@ const COMPACT_SKELETON_ITEMS = 4
 export function createStatsBlock(read: () => StatsReading, chatText: () => HostText | null, currency: () => Currency | null) {
   /** The block's last written rows, so an unchanged pass rebuilds nothing. */
   let blockSignature = ''
-  /** The value cells of the block as built, in section order. */
   let blockCells: HTMLElement[] = []
   /** Whether the block is holding the numbers' place, and since when. */
   let skeleton = false
@@ -98,7 +97,6 @@ export function createStatsBlock(read: () => StatsReading, chatText: () => HostT
     writeBlock(panel, whole(reading), chat, !hostStatsDetailed(root))
   }
 
-  /** Give up the numbers' place, if the block is holding it. */
   function stopSkeleton() {
     skeleton = false
     skeletonSince = 0
@@ -172,7 +170,6 @@ export function createStatsBlock(read: () => StatsReading, chatText: () => HostT
     }
   }
 
-  /** A grid of placeholder bars at a row's own size. */
   function skeletonGrid(rows: number) {
     const grid = buildElement('div', 'dsh-claude-context-stats-grid')
     for (let r = 0; r < rows; r++) {
@@ -265,7 +262,6 @@ export function createStatsBlock(read: () => StatsReading, chatText: () => HostT
   return {
     /** Write the numbers into the open panel, or hold their place. */
     render: renderContextStats,
-    /** Give up the numbers' place, if the block is holding it. */
     stopSkeleton,
     /** Stop the count and forget the block (the teardown). */
     stop() {

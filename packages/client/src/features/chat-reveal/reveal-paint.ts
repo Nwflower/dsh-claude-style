@@ -46,7 +46,6 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
     clearHighlights()
   }
 
-  /** Queue the next paint frame. */
   const scheduleFrame = () => {
     state.cancelPaintFrame = requestFrame({
       write(now) {
@@ -123,7 +122,6 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       // lookups a frame, and scanning from the message's start is too slow.
       const end = run.start + run.length
       const firstIndex = revealEntryAt(snapshot.entries, run.start)
-      // The segment is no longer in the DOM.
       const firstEntry = snapshot.entries[firstIndex]
       if (firstEntry === undefined) continue
       if (firstEntry.start >= end) continue

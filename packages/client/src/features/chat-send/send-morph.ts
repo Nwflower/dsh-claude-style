@@ -5,7 +5,6 @@ import { CHAT_SEND_GHOST_ATTR, CHAT_SEND_LINK_ATTR, chatSendGhostHost, chatSendO
 import type { ComposerSnapshot } from './send-snapshot'
 import { inPagePixels } from '../../shared/page-zoom'
 
-/** Where the words sit inside a box: its left, top and right insets and its line height. */
 interface TextInsets {
   left: number
   top: number

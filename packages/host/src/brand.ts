@@ -20,10 +20,8 @@ import { brandingPresetRoutes } from './branding-presets.js'
 import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
 import { fenceRefused, methodRefused, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
 
-/** Each image's route. */
 const IMAGE_PATHS: Record<BrandImageKind, string> = { mark: BRAND_MARK_PATH, wordmark: BRAND_WORDMARK_PATH }
 
-/** One image file found on disk. */
 interface StoredImage {
   path: string
   type: string

@@ -1,4 +1,3 @@
-/* ---------- the usage panel's Models tab ---------- */
 /* Claude Code's own shape: a per-day stacked chart over a ranked list. A model's
    id selects its colour in the chart and legend, so both read from `data-color`. */
 

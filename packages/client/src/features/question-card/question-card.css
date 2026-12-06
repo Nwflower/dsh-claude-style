@@ -1,4 +1,3 @@
-/* ---------- Claude Code layout: the question card and its settled reply ---------- */
 body[data-dsh-claude-style] [data-dsh-claude-question-relocated] {
   display: none;
 }

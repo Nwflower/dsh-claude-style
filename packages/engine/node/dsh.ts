@@ -5,13 +5,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
  * `get` returns undefined for missing services and callers handle that boundary (D12).
  */
 
-/** One host plugin context, as the half reads it. */
 export interface DshContext {
-  /** A service by name; `undefined` when the host does not provide it. */
   get(name: string): any
   /** Wait for services and hand back a scope that declares them. */
   inject?(deps: string[], run: (scope: DshScope) => void): void
-  /** The host's logger, when it has one. */
   logger?: { warn?(message: string): void, info?(message: string): void, error?(message: string): void }
   /** Run a function and drop its disposals with this generation. */
   effect?(run: () => void): void
@@ -21,7 +18,6 @@ export interface DshContext {
   fiber?: { entry?: { id?: unknown, options?: unknown } }
 }
 
-/** The scope `inject` hands back: the base context plus the declared services. */
 export interface DshScope extends DshContext {
   webServer?: DshWebServer
   settings?: DshSettings
@@ -30,12 +26,11 @@ export interface DshScope extends DshContext {
 }
 
 /**
- * Observation leases pin prepared logs until disposal; always release them.
- * `events` is the host's frozen array and must not be mutated.
+ * A lease pins prepared logs until `dispose()`, and it must be released when the
+ * observation ends. `events` is the host's frozen array.
  */
 export interface DshSessionObservation {
   readonly events: readonly unknown[]
-  /** Release the lease (`Symbol.dispose`). */
   dispose(): void
 }
 
@@ -64,8 +59,6 @@ export interface DshRoute {
   handler: (req: DshRequest, res: DshResponse, peer?: DshPeerScope) => void | Promise<void>
 }
 
-/** The request the host's web server hands a route handler: Node's own. */
 export type DshRequest = IncomingMessage
 
-/** The response the host's web server hands a route handler: Node's own. */
 export type DshResponse = ServerResponse

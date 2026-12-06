@@ -37,8 +37,8 @@ export interface FeatureHandle {
   measure?(): void
   /**
    * Whether a batch confined to the conversation column cannot change what this
-   * feature reads: such a batch skips its pass (D40). Leave it out when the
-   * answer is not certain — the pass then runs as it always did.
+   * feature reads: such a batch skips its pass (D40). When the answer is
+   * uncertain, `skipOnContentOnly` is left out, so the pass runs as before.
    */
   skipOnContentOnly?: boolean
   /** Whether the press landed inside the feature's own DOM; a press it does not own closes it through `close('outside')`. */

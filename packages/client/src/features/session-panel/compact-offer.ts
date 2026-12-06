@@ -18,11 +18,9 @@ import type { ContextOverview } from './context-rows'
  */
 export const COMPACT_OFFER_SHARE = 0.2
 
-/** What the section offers: how far the session stands from automatic compaction. */
 export interface CompactOffer {
   /** Tokens left before automatic compaction runs; negative once the session passed it. */
   remaining: number
-  /** The threshold the distance is measured to. */
   threshold: number
 }
 

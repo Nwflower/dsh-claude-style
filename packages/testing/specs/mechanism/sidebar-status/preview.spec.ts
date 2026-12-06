@@ -15,7 +15,6 @@ function preview(look: string) {
   card.className = surfaceClass('settings.ongoing-card')
   const sample = document.createElement('span')
   sample.className = surfaceClass('settings.ongoing-sample')
-  // The sidebar sheet scopes marker paint to this shared preview parent.
   sample.classList.add(surfaceClass('settings.ongoing-preview'))
   sample.setAttribute(LOOK, look)
   const title = document.createElement('span')

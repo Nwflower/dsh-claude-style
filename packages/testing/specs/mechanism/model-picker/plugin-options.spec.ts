@@ -93,11 +93,9 @@ test('forwards host SessionStandardProps (useProjection), host context, inject h
   for (const row of rows) footer.appendChild(row)
   await settle()
 
-  // Bridge renders no DOM inside the overlay slot itself.
   expect(bridge.hostContainer.childNodes.length).toBe(0)
   expect(footer.textContent).toBe('pstack.poteto:label|on|workspace-main|42|host-theme|open')
 
-  // Live projection and inject-hook updates re-render in place.
   host.projectionSource('potetoMode').set({ enabled: false })
   counter.set(99)
   await settle()
@@ -160,7 +158,6 @@ test('isolates failing rows and dynamic slot updates, and ref-counts bridge tear
   cleanups.push(() => firstPicker.dispose())
   cleanups.push(() => secondPicker.dispose())
 
-  // Both pickers share one overlay bridge registration without colliding.
   expect(host.bridgeRegistrations.length).toBe(1)
 
   const beforeSig = firstPicker.signature()

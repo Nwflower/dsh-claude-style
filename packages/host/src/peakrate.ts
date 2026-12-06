@@ -50,7 +50,6 @@ export const PEAKRATE_IDLE_MS = 48 * 60 * 60 * 1000
 /** A source that accepts the connection and then says nothing is not worth the wait. */
 const FETCH_TIMEOUT_MS = 10_000
 
-/** What the route answers. */
 export interface PeakRatePayload {
   profiles: RateProfile[]
   updatedAt?: string
@@ -60,7 +59,6 @@ export interface PeakRatePayload {
   origin: 'remote' | 'bundled'
 }
 
-/** What the store hands the route. */
 export interface PeakRateStore {
   /** Load the shipped copy and the cache on first call, and start the refresh timer. */
   ensure(): void

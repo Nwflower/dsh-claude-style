@@ -8,9 +8,6 @@
   var r = probe.report
 
   probe.step(async function () {
-    // The ported caret motion (packages/client/src/features/caret/): the focused composer
-    // surface gets a drawn caret and the native one gives way; switching the
-    // feature off takes both away and gives the native one back.
     await probe.onlyFor(['caret'], async function () {
       var caretEditor = document.querySelector('[data-composer-input]')
       var caretOf = function () {

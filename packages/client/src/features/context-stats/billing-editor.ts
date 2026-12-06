@@ -9,7 +9,7 @@ import { copy } from './copy'
  * Custom price table modal editor, mounted on `<body>` through the shared modal
  * host so it shares backdrop, focus layer, entrance/exit motion and button/field
  * plates with the colour and brand managers. Rows serialize as
- * `model|input|cacheRead|output` (contracts/billing-table.ts).
+ * `model|input|cacheRead|output` (packages/contracts/src/billing-table.ts).
  */
 
 /** Models the price table could not price, in first-seen order. */

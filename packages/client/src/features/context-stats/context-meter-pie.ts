@@ -19,7 +19,6 @@ const CENTER = PIE_SIZE / 2
 /** The split the radii and the seam are measured against, and the stretch over which the push eases out. */
 const EVEN_SPLIT = 50
 const LIFT_SPREAD = 35
-/** A whole turn, in radians. */
 const FULL_TURN = Math.PI * 2
 /** Path coordinates keep two decimals: more is noise at this size. */
 const PATH_PRECISION = 100

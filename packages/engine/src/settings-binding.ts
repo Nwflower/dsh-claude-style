@@ -21,7 +21,6 @@ export interface SettingsBindingOptions {
   adoptForm(value: Record<string, unknown>): void
 }
 
-/** The served-namespace entry a namespace candidate matched. */
 function servedNamespace<Served extends { ns?: unknown }>(namespaces: Served[] | undefined, candidates: (string | null)[]) {
   if (!namespaces) return null
   for (const candidate of candidates) {

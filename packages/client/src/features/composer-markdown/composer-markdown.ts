@@ -136,7 +136,6 @@ function readDraft(input: HTMLElement): DraftRead {
   return { input, lines, composing: input.hasAttribute(COMPOSER_COMPOSING_ATTRIBUTE), active, font: getComputedStyle(input).font }
 }
 
-/** The selector for one child of one paragraph of this card's input. */
 function childSelector(card: number, paragraph: number, position: number) {
   return `[${COMPOSER_LIVE_ATTR}="${card}"] ${COMPOSER_INPUT_SELECTOR} > :nth-child(${paragraph}) > :nth-child(${position})`
 }

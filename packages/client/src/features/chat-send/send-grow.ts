@@ -17,7 +17,6 @@ export function watchGrowEnter() {
   }
   /** The row hidden while its message waits to grow. */
   let hidden: HTMLElement | null = null
-  /** The row growing into its place right now, or null. */
   let marked: HTMLElement | null = null
   /** The last row standing when the submission was recognised: what makes the row that follows the new one. */
   let previous: HTMLElement | null = null
@@ -27,7 +26,6 @@ export function watchGrowEnter() {
   let growRescue = 0
 
   let stopRowWatch: (() => void) | null = null
-  /** Take the growth's own mark off, whichever way it ends. */
   const unmark = () => {
     window.clearTimeout(growRescue)
     growRescue = 0

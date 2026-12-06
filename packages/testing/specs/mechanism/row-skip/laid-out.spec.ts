@@ -102,7 +102,6 @@ test('a width that animates relays once, when it stands still', async () => {
     scroller.style.width = `${width}px`
     await frames(1)
   }
-  // A width still moving is not the layout the rows will be laid out at.
   await expectRelayWhenSettled(rows)
 })
 

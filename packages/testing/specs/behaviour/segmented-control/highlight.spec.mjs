@@ -28,7 +28,6 @@ function highlightBox(group) {
   })
 }
 
-/** The checked segment's own box. */
 async function checkedBox(page) {
   return boxOf(page.getByRole('radio', { checked: true }))
 }

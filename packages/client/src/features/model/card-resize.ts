@@ -16,7 +16,6 @@ let travelling: HTMLElement | null = null
 let running: Animation | null = null
 let followCard: (() => void) | null = null
 
-/** End the travel (if one runs) and hand the card's height back to its content. */
 export function releaseCardHeight() {
   if (running !== null) {
     // Detach the finish route before cancelling: a finish already queued for

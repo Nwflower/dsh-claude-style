@@ -32,16 +32,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const heroRoot = cacheFirstMatch<HTMLElement>(`[data-dsh-claude-part~="host-root"][${PHASE_ATTRIBUTE}="hero"]`)
 
   let layout = PREF_DEFAULTS.homeLayout
-  /** Whether the last pass saw the new-conversation hero, as of that reading. */
   let lastHero = false
-  /** The hero root carrying HOME_HERO_ATTR right now, or null. */
   let markedRoot: HTMLElement | null = null
   /** Keep the book draw with the shell and renew it on each return to the hero. */
   let bookPick = Math.random()
   /** The hero headline's greeting, renewed on every return to the hero page. */
   const greeting = createGreetingCopy()
   let slotsFiber: HostFiber | null = null
-  /** The cold start screen's panel: `{ stack, element, root }`, or null. */
   let coldSeat: { stack: Element, element: HTMLElement, root: ReactDOM.Root } | null = null
 
   const usage = createHomeUsage(ctx)
@@ -73,7 +70,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     usage.notify()
   }
 
-  /** Re-render on every store change. */
   function useUsage() {
     const pair = React.useState(0)
     const bump = pair[1]
@@ -204,7 +200,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       greeting.sync(lastHero)
       return
     }
-    // Phase flips without a preference change also control panel visibility.
     syncRootMark()
     const hero = heroPhase()
     if (hero !== lastHero) {

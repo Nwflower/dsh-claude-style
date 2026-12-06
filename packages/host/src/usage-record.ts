@@ -28,7 +28,6 @@ import type { Buckets, DayBuckets } from './usage-ledger.js'
 
 /** The version of the document this build writes. */
 const RECORD_VERSION = 1
-/** The record's file name inside the plugin's own directory. */
 const RECORD_FILE = 'usage.json'
 /** The route of the settlements that named no model, which count toward their day alone. */
 const NO_ROUTE = ''

@@ -76,8 +76,6 @@ export function clearCustomTypefaces() {
   for (const name of ALL_FONT_VARS) writeBodyProperty(name, null)
 }
 
-/* ---------- local system font discovery ---------- */
-
 /** Subset of the Local Font Access `FontData` shape this module reads. */
 export interface LocalFontLike {
   readonly family?: unknown

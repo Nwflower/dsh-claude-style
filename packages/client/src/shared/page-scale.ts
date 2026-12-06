@@ -7,7 +7,7 @@ import { PAGE_UNDER_1000_ATTR, PAGE_UNDER_480_ATTR, PAGE_UNDER_600_ATTR, PAGE_UN
 import { subscribePrefs } from '../core/prefs'
 import { pageViewport, pageZoomFactor, projectPageZoomFactor } from './page-zoom'
 
-/** Skin-positioned host nodes carry our attributes too and must stay out of the host floating-layer conversion. */
+/** Skin-positioned host nodes carry the skin's attributes too and must stay out of the host floating-layer conversion. */
 function isSkinNode(node: Element) {
   if (hasSkinClass(node)) return true
   return Array.from(node.attributes).some(attribute => attribute.name.startsWith('data-dsh-claude-'))

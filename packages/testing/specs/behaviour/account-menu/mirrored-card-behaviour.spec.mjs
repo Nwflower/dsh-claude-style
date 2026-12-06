@@ -12,7 +12,6 @@ import { host, spec, surface } from '../../fixtures/behaviour.mjs'
 
 /** The attribute the skin writes its part marks into. */
 const PART = surface.attribute('skin.part')
-/** The live copy the account surface stands in place of a plugin's footer widget. */
 const EMBED = surface('account.embed')
 /** The host's account trigger: the button the host marks as a menu anchor. */
 const ACCOUNT_TRIGGER = host('shell.account-trigger')
@@ -59,7 +58,6 @@ const mountCard = (t) => t.page.evaluate(({ part, stamp }) => {
   window.__debugButton = button
 }, { part: PART, stamp: STAMP })
 
-/** The copy of the card standing in the account surface. */
 const copyOf = (t, selector) => t.page.evaluate(({ embedSelector, stamp }) => {
   const card = Array.from(document.querySelectorAll(embedSelector))
     .find(el => (el.textContent ?? '').includes(stamp))

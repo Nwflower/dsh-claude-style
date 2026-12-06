@@ -14,13 +14,10 @@ export function activateOnCardKey(event: React.KeyboardEvent<HTMLElement>, run: 
   run()
 }
 
-/** One option a preview row offers. */
 export interface PreviewOption<V extends string> {
   /** The value the card stores when it is pressed. */
   value: V
-  /** The card's accessible name. */
   label: string
-  /** What the card paints. */
   content: React.ReactNode
   /** Attributes the card reads its paint off (`data-face`, `data-fade`, the brand's own). */
   attributes?: Record<string, string | undefined>
@@ -39,7 +36,6 @@ export interface PreviewCardsProps<V extends string> {
   pickedBy?(option: PreviewOption<V>): boolean
   /** Whether each card writes its answer above the sample, for a row whose two cards would otherwise differ only in motion. */
   showLabels?: boolean
-  /** The group's accessible name. */
   label?: string
   /** The group element, for a row that writes its samples' own measure on it. */
   element?: React.RefObject<HTMLDivElement | null>

@@ -17,7 +17,6 @@ test('the threshold is the window ratio, or the room left after the reservation 
   expect(compactionThreshold({ contextWindow: 1_000_000, policy: { thresholdRatio: 0.8, headroomTokens: 65_536 } })).toBe(800_000)
   // A 300k window at 80% would be 240k, but the reservation leaves only 201,696.
   expect(compactionThreshold({ contextWindow: 300_000, reservedOutput: 32_768, policy: { thresholdRatio: 0.8, headroomTokens: 65_536 } })).toBe(201_696)
-  // The request's own reservation wins over the policy's default.
   expect(compactionThreshold({ contextWindow: 100_000, reservedOutput: 4_096, policy: { thresholdRatio: 0.9, headroomTokens: 20_000 } })).toBe(75_904)
 })
 

@@ -71,8 +71,6 @@
       window.__pushForm({ messageEnter: 'flight' })
       await probe.settle()
     })
-    // The ported chat-follow feature (packages/client/src/features/chat-follow/):
-    // the capped body's catch-up and the stream slide.
     await probe.onlyFor(['chat-follow'], async function () {
       var followScroller = document.querySelector('[data-conversation-scroll]')
       var followColumn = document.querySelector('[data-chat-flow]')
@@ -222,9 +220,9 @@
         rolling: document.querySelector('[data-dsh-claude-rolling]') !== null,
         followAttr: document.querySelector('[data-chat-following-tail]') !== null,
       }
-      // A burst: one growth past the longest stretch a slide carries is slid
-      // too, from as much of it as a slide carries (chat-follow.ts), where a
-      // growth that size used to read as a replaced column and jumped whole.
+      // A burst: a growth past the longest stretch a slide carries is slid by
+      // that stretch alone (chat-follow.ts); the cap stops the remainder from
+      // reading as a replaced column and jumping whole.
       // The lag recorded is the growth still to be put down: the column's
       // offset while its slide runs, which stepping its clock reads from the
       // whole carried stretch down to rest.

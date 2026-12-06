@@ -32,7 +32,6 @@ const EFFORT_STRENGTH: Readonly<Record<string, number>> = Object.freeze({
   ultra: 8,
 })
 
-/** Whether the level's strength is known. */
 export function isRankedEffort(id: string): boolean {
   return Object.prototype.hasOwnProperty.call(EFFORT_STRENGTH, id)
 }

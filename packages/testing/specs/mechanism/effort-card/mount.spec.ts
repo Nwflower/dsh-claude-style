@@ -67,10 +67,8 @@ test('mounting appends the slider into the card and paints the level the caller 
   expect(slider).not.toBeNull()
   expect(slider?.parentElement).toBe(m.card)
   const track = m.track()
-  // The level name paints from the effective level; the label is the control's own.
   expect(track.getAttribute('aria-valuetext')).toBe('Medium')
   expect(track.getAttribute('aria-label')).toBeTruthy()
-  // The caller's drive handles repaint the slider from a changed read.
   m.setEffective('low')
   m.update()
   expect(track.getAttribute('aria-valuetext')).toBe('Low')
@@ -92,6 +90,5 @@ test('teardown takes the slider out of the card and disposes it', () => {
   m.stop()
   expect(m.card.querySelector(SLIDER)).toBeNull()
   expect(slider?.isConnected).toBe(false)
-  // Idempotent: a second teardown is a no-op, not a double dispose.
   expect(() => m.stop()).not.toThrow()
 })

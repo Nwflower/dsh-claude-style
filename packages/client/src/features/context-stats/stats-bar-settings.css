@@ -1,4 +1,4 @@
-/* ---------- Conversation statistics & context meter settings configurators (D113) ---------- */
+/* The input-area statistics bar keeps its own configuration, independent of the context meter (D113). */
 
 body[data-dsh-claude-style] .dsh-claude-stats-bar-config,
 body[data-dsh-claude-style] .dsh-claude-context-display-config {

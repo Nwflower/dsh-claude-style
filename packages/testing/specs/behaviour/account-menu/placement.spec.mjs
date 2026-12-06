@@ -22,7 +22,6 @@ async function cardBox(t) {
   }, t.surface('account.menu'))
 }
 
-/** The window's own size. */
 async function windowBox(t) {
   return t.page.evaluate(() => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight, width: innerWidth, height: innerHeight }))
 }

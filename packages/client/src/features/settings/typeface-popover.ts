@@ -123,7 +123,6 @@ export function subscribeTypefacePopover(listener: () => void) {
   return () => { listeners.delete(listener) }
 }
 
-/** Close the font picker popover if one stands. */
 export function closeTypefacePopover() {
   if (active === null) return
   const closing = active
@@ -142,7 +141,6 @@ export function closeTypefacePopover() {
   })
 }
 
-/** Toggle the picker for `role` anchored to `anchor`. */
 export function toggleTypefacePopover(role: FontRole, anchor: HTMLElement) {
   if (active !== null && active.role === role && active.anchor === anchor) {
     closeTypefacePopover()

@@ -39,7 +39,6 @@ export function presetLabel(preset: PalettePreset) {
   return copy(PRESET_LABELS[preset])
 }
 
-/** Whether the scheme is a preset's own record rather than one the reader made. */
 export function isPresetScheme(scheme: PaletteScheme) {
   return PRESETS.includes(scheme.id)
 }

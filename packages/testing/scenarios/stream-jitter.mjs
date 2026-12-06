@@ -14,9 +14,8 @@
  * it down.
  *
  * The service hands the answer over a line at a time (`paced`, 160 pieces four
- * short lines each), which is the pace that made the slide restart before it
- * could finish. The scripts the lane had before this one sent a piece every
- * 300ms — after any slide had landed — so the restart never happened there.
+ * short lines each), a pace at which a piece lands before the previous slide
+ * finishes.
  */
 import tokens from '../../client/src/theme/tokens.json' with { type: 'json' }
 import { bound } from '../bounds.mjs'

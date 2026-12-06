@@ -95,7 +95,7 @@ export const POINTER_CLAIM_ATTR = 'data-dsh-claude-pointer-claim'
 /** The waiting line's paint rides this attribute and the stylesheets decide it (features/chat-wait/chat-wait.css): the wording, the swap and the clock stay untouched. */
 export const STATUS_MOTION_ATTR = 'data-dsh-claude-status-motion'
 
-/** The document attributes the choices below resolve onto; the values themselves are in the table (contracts/prefs.ts). */
+/** The document attributes the choices below resolve onto; the values themselves are in the table (packages/contracts/src/prefs.ts). */
 export const PALETTE_ATTR = 'data-dsh-claude-palette'
 /** The colour card the page paints, resolved from `paletteColors` (D97): a palette card id. Following the brand and a custom or edited scheme resolve to the base card, so those tokens stand and the custom blocks layer over them.
  * A picked card stands on its own whatever the brand mark is. */

@@ -11,7 +11,6 @@ import type { PanelReading, PanelReadingState } from './reading-state'
 import type { ContextOccupancy } from './context-rows'
 import type { HostContextPressureProjection, HostSnapshotSource } from '@dsh-claude-style/contracts/services'
 
-/** The reading shape the sections consume; its rules live in reading-state.ts. */
 export type { PanelReading } from './reading-state'
 
 /** How often a mounted section asks the host again; the host keeps its own answer for about a second. */
@@ -75,7 +74,6 @@ export function useLiveOccupancy(sessionId: string, live = true): ContextOccupan
   return live ? (occupancy ?? read()) : null
 }
 
-/** One session's reading, shared by every section of the panel that shows it. */
 interface ReadingSource {
   state: PanelReadingState
   listeners: Set<() => void>
@@ -85,7 +83,6 @@ interface ReadingSource {
 /** The state before a session's first answer. */
 const NO_STATE: PanelReadingState = { session: '', reading: EMPTY_READING }
 
-/** The live sources, one per session that has a mounted section. */
 const sources = new Map<string, ReadingSource>()
 
 /**

@@ -63,7 +63,6 @@ export interface StandingWords {
   until: number
 }
 
-/** What one row holds between passes: the wording standing, the call words waiting for it, and the model's own words to fall back on. */
 export interface RowWords {
   standing: StandingWords
   pending?: string
@@ -75,7 +74,7 @@ export interface RowWords {
 export interface PassReading {
   /** The words the state answers, or null where nothing can be said — the state is the bare thinking one, or no state can be read at all. */
   word: string | null
-  /** The words are the model's own, read out of its reasoning (shared/turn-activity), rather than a state's copy. */
+  /** The words are the model's own, read out of its reasoning (features/chat-wait/turn-activity.ts), rather than a state's copy. */
   own: boolean
   /** The words one call in flight carries of its own — the file it works on, or the description it declares — or null where the running call says none. */
   detail: string | null

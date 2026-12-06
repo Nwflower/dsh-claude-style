@@ -27,8 +27,6 @@ export {
 import { SOUND_LEVELS, SOUND_LEVEL_OFF } from '@dsh-claude-style/contracts/sound'
 import { clampFontStack, FONT_NAME_MAX, FONT_STACK_MAX } from '@dsh-claude-style/contracts/typeface'
 
-/* ---------- the value vocabulary ---------- */
-
 /** The billing choice's off value: no figure is drawn and no settlement is priced. */
 export const BILLING_OFF = 'off'
 /** The billing choices, in the settings' order: the two official tables, or no billing at all. */
@@ -277,8 +275,6 @@ export function rewindStorageLimitBytes(value: string): number {
     default: return 512 * 1024 * 1024
   }
 }
-
-/* ---------- the table ---------- */
 
 interface PrefSpecBase {
   /** Legacy stored values mapped to current meanings; unknown values fall back to the default. Retires at v0.23.0: migrationWriteBack stores the canonical value on the first form read. */

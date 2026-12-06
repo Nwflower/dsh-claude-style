@@ -235,7 +235,6 @@ async function openStandIn(asked, { bad, outDir }) {
   }
 }
 
-/** Standard input as text, for --stdin. */
 async function readStdin() {
   const chunks = []
   for await (const chunk of process.stdin) chunks.push(chunk)
@@ -321,7 +320,6 @@ async function askForPass(asked) {
   return 0
 }
 
-/** End an open session from another command line. */
 async function closeSession(asked) {
   const { status, body } = await callDoor(asked.at, 'close', {})
   if (status !== 200 || body.ok !== true) {

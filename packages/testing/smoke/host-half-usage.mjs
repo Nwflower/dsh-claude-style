@@ -1,6 +1,6 @@
 /**
  * The smoke's usage roll-up, in Node: the cost-meter ledger merged with the
- * fold over the stored logs by date, and the record that outlives them
+ * fold over the stored logs by date, and the record that outlives them.
  */
 import fs from 'fs'
 import path from 'path'
@@ -154,7 +154,7 @@ async function hostUsage({ mod, fakeHost, request, browser, scratchHome, scratch
     JSON.stringify({ first: warm.value?.computedAt, repeat: repeat.value?.computedAt, reads: warmReads }))
   // A session whose log is gone keeps the days the record holds for it: they are
   // the only account of them left, so deleting the conversation no longer takes
-  // its tokens off the panel Nothing is folded again, and the entry loses
+  // its tokens off the panel. Nothing is folded again, and the entry loses
   // the fingerprint that described the log it no longer has.
   fs.rmSync(path.join(scratchCwd, 's1'), { recursive: true, force: true })
   const keptReads = []

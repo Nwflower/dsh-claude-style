@@ -1,4 +1,3 @@
-/* ---------- Claude Code layout: permission segments ---------- */
 /* The shipped access control is one popup-select button; it is replaced by
    a Read | Edit | Auto | Yolo segmented control over presets — for
    as long as the permission control is installed to stand in for it. The
@@ -9,7 +8,6 @@ body[data-dsh-claude-style][data-dsh-claude-composer-active][data-dsh-claude-per
   display: none;
 }
 
-/* ---------- Claude Code layout: in-conversation permission popover ---------- */
 body[data-dsh-claude-style] .dsh-claude-perm-container {
   position: relative;
   display: inline-flex;

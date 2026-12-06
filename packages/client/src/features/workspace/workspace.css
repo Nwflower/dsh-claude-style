@@ -1,8 +1,6 @@
-/* ---------- Workspace section: the 工作区 / 已归档 / 全部 view menu ---------- */
 /* Styles the workspace view trigger and archived row action under the marks
    packages/client/src/features/workspace/workspace-view.ts writes. */
 
-/* ---------- workspace section: the view menu in the heading's place ---------- */
 /* The section label gives way to a view menu trigger (the skin's own markup,
    built by packages/client/src/features/workspace/view-menu.ts); its three
    views are the host's own archived filter, so the tree below the header stays
@@ -86,7 +84,6 @@ body[data-dsh-claude-style] .dsh-claude-ws-menu {
   gap: 3px;
   transform-origin: top left;
 }
-/* ---------- 已归档: the skin's own page of the archive ---------- */
 /* The 已归档 view is the skin's own list (archived-list.ts), not the host's
    tree: the host would mount every archived conversation at once, which is what
    slows the section down once the archive holds hundreds. The rows are seated in

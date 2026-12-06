@@ -64,7 +64,6 @@ function createRevealHighlights(registry: HighlightRegistry, HighlightConstructo
   /** One highlight per step: registered once, its segments swapped every frame. */
   const highlights: (Highlight | null)[] = new Array(CHAT_REVEAL_STEPS).fill(null)
 
-  /** Unregister every step's highlight. */
   const clearHighlights = () => {
     for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) {
       if (highlights[step] === null) continue

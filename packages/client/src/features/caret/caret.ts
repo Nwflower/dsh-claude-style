@@ -75,7 +75,6 @@ export function caretSurfaceOf(element: Element) {
 export function createCaretMotion(read: () => string) {
   /** One drawn state per editable surface; only one surface holds the focus at a time, so this usually holds one. */
   const layers = new Map<HTMLElement, CaretLayer>()
-  /** A sync is already queued for the next frame. */
   let queued = false
   /** Cancels the frame queued; null when there is none, so dispose can cancel it. */
   let cancelFrame: (() => void) | null = null
@@ -145,7 +144,6 @@ export function createCaretMotion(read: () => string) {
     endKeyed = false
   }
 
-  /** Note whether this move was End (with Shift it selects, and there is no caret to draw). */
   const noteKey = (event: KeyboardEvent) => {
     if (event.key === 'Shift' || event.key === 'Control' || event.key === 'Meta' || event.key === 'Alt') return
     endKeyed = event.key === 'End' && !event.shiftKey
@@ -247,7 +245,6 @@ export function createCaretMotion(read: () => string) {
     layer.visible = false
   }
 
-  /** Take a surface's drawn state away whole: the caret, the mark, and any positioning context lent to its parent. */
   const release = (input: HTMLElement, layer: CaretLayer) => {
     layer.caret.remove()
     input.removeAttribute(CARET_ATTR)
@@ -271,7 +268,6 @@ export function createCaretMotion(read: () => string) {
       known.visible = false
       return known
     }
-    // The parent changed: the old state goes whole and is rebuilt on the new parent.
     if (known !== undefined) {
       release(input, known)
       layers.delete(input)
@@ -314,7 +310,6 @@ export function createCaretMotion(read: () => string) {
     return style.caretColor === 'auto' || style.caretColor === 'rgba(0, 0, 0, 0)' ? style.color : style.caretColor
   }
 
-  /** Write the colour the read phase took into the drawn caret. */
   const adoptCaretColour = (colour: string, layer: CaretLayer) => {
     layer.caret.style.setProperty(CARET_COLOR_PROPERTY, colour)
   }

@@ -31,7 +31,6 @@ const PROJECTION_KEYS = ['agentTeam', 'modelSelection'] as const
  */
 export function createTeamMode(options: {
   ctx: HostContext
-  /** The scheduler wake-up a projection frame asks for. */
   schedule(): void
   /** Close the picker's cards before the confirmation dialog opens. */
   dismiss(): void

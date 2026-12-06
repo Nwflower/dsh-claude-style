@@ -5,7 +5,6 @@ import { resolveDisplayName } from '../../shared/identity'
 /** The host row's own label, kept while the skin's name stands in its place. */
 const HOST_ROW_NAME_ATTR = 'data-dsh-claude-account-host-name'
 
-/** The entry row's boxes, as one read took them. */
 interface RowBoxes {
   row: Element
   rowRect: DOMRect
@@ -48,23 +47,18 @@ function readRowBoxes(row: Element, footArea: Element, synthetic: boolean): RowB
  * there yet, so that pass measures it while writing.
  */
 export function createFooterGeometry() {
-  /** The entry row's width, as last written to the stylesheet. */
   let accountWidth = 0
-  /** The footer's content width, as last written: the width mirrored entries were laid out in. */
   let footerWidth = 0
-  /** The self-built drawer's distance from the footer's edges, as last written. */
   let accountInsetLeft = -1
   let accountInsetRight = -1
   /** What the pass's read phase measured; its write consumes it. */
   let measured: RowBoxes | null = null
 
   return {
-    /** The read phase: the entry row's boxes, or nothing while there is no row. */
     measure(row: Element | null, footArea: Element, synthetic: boolean) {
       measured = row === null ? null : readRowBoxes(row, footArea, synthetic)
     },
 
-    /** The write phase: the row's width, the footer's width and the drawer's insets. */
     sync(row: Element | null, footArea: Element, synthetic: boolean) {
       if (row === null) return
       const boxes = measured !== null && measured.row === row ? measured : readRowBoxes(row, footArea, synthetic)
@@ -92,7 +86,6 @@ export function createFooterGeometry() {
       }
     },
 
-    /** Take every property this geometry wrote off the body. */
     clear() {
       measured = null
       if (accountWidth !== 0) {

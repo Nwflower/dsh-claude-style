@@ -64,7 +64,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const TURN_NAV_REPLACED_ATTR = 'data-dsh-claude-turn-nav-replaced'
   /** On the skin's rail while the card is open over it: its marks step back. */
   const TURN_NAV_OPEN_ATTR = 'data-dsh-claude-turn-nav-open'
-  /** The card's name in the popover registry */
   const TURN_NAV_POPOVER = 'turnNav'
   /** One turn's height on the rail and in the card: the two have to match for a row to sit on its mark. */
   const TURN_NAV_PITCH = 24
@@ -109,8 +108,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let passReading: NavigationReading | null = null
   /** Set by the teardown: frames in flight give way. */
   let stopped = false
-
-  /* ---------- the rail ---------- */
 
   /** @returns the skin's rail and track, built the first time. */
   function ensureRail() {
@@ -286,8 +283,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       },
     })
   }
-
-  /* ---------- the card ---------- */
 
   /** The rail and the track its marks ride on, while the rail is built (the card opens from it). */
   function mountedRail() {

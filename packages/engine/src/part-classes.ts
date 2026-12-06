@@ -55,7 +55,6 @@ let sources = new Map<string, PartSource[]>()
 let classes = new Map<string, Set<string>>()
 /** The compounds of each part as last resolved; cleared whenever a class arrives. */
 const resolved = new Map<string, string[]>()
-/** Whether a class name arrived since the listeners last heard. */
 let arrived = false
 /** Called when class names arrived: the sheets finished before have to be finished again. */
 const listeners = new Set<() => void>()

@@ -10,7 +10,6 @@ import { copy } from './copy'
  * over the two projections, with no knowledge of the panel they land in.
  */
 
-/** One row of the block: a label and its figure. */
 interface StatsRow {
   label: string
   value: string

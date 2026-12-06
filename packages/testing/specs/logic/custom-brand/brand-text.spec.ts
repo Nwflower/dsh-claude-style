@@ -50,7 +50,6 @@ test('the ink on an accent fill is whichever canvas colour reads better on it', 
   expect(accentInk('#2b2b80')).toBe(INK_LIGHT)
 })
 
-/** WCAG contrast between two `#rrggbb` colours. */
 function contrast(a: string, b: string) {
   const luminance = (hex: string) => {
     const [r, g, bl] = [1, 3, 5].map((at) => {

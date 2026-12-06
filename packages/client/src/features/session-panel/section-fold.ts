@@ -185,7 +185,6 @@ export function installSectionFold() {
     watchedPanels = []
   }
 
-  /** Skip batches consisting solely of the skin's own `aria-expanded` writes on marked fold headers. */
   function isSelfToggleBatch(records: MutationRecord[]) {
     for (const record of records) {
       if (record.type !== 'attributes' || record.attributeName !== 'aria-expanded') return false

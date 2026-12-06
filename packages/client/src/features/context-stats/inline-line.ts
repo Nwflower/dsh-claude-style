@@ -11,7 +11,6 @@ import type { HostText } from '@dsh-claude-style/engine/host'
 
 /** The mark on the public statistics line. */
 export const INLINE_STATS_ATTR = 'data-dsh-claude-inline-stats'
-/** On the line's out-of-flow measuring twin. */
 export const INLINE_PROBE_ATTR = 'data-dsh-claude-inline-probe'
 /** Which detail step the statistics line is showing: `compact`, `exact`, `directions` or `full`. */
 const FOOTER_DETAIL_ATTR = 'data-dsh-claude-footer-detail'
@@ -32,7 +31,6 @@ interface Segment {
   wrap: HTMLElement
 }
 
-/** Every element of the statistics line, in DOM order. */
 export interface Line {
   root: HTMLElement
   counts: Segment

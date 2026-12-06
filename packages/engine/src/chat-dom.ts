@@ -38,7 +38,6 @@ export function findFollowTailButton() {
   return root.nextElementSibling.querySelector('button')
 }
 
-/** One flow row of a given kind. */
 const flowKind = (kind: string) => `[${FLOW_KIND_ATTRIBUTE}="${kind}"]`
 /** Settled and optimistic echo rows carry marks at different depths and need separate selectors. */
 export const USER_ROW_SELECTOR = flowKind(USER_ROW_KIND)

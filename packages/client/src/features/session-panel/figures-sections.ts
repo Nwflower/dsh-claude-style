@@ -42,7 +42,6 @@ export function useTokenText() {
     : sessionStatsTokens(count, chat, units))
 }
 
-/** One figure of a table: its label and its value as written, or its placeholder. */
 interface Figure {
   key: string
   label: string

@@ -12,7 +12,6 @@ const ASSETS_MANIFEST = 'manifest.json'
 /** How many decompressed assets are held: the sheets a client asks for again, with room for a rebuild's new names without keeping every name a rebuild ever made. */
 const UNPRESSED_LIMIT = 32
 
-/** Create file and manifest-backed asset responders. */
 export function createStaticFiles(ctx: DshContext, packageName: string, assetsDir: string) {
   /** The decompressed payload of each brotli-stored asset served to a client that cannot take it. */
   const unpressed = new Map<string, Buffer>()
@@ -51,8 +50,8 @@ export function createStaticFiles(ctx: DshContext, packageName: string, assetsDi
   }
 
   /**
-   * Read the manifest per request so rebuilds appear without restart.
-   * Only manifest names are reachable; other paths return false.
+   * Read the manifest per request so rebuilds appear without restart. Only
+   * manifest names are reachable; other paths return false.
    */
   function sendAsset(req: DshRequest, res: DshResponse, name: string) {
     const asset = readManifest()?.[name]

@@ -230,7 +230,6 @@ export function observeComposerPlaceholders() {
 
 export const findComposerCard = cacheFirstMatch<HTMLElement>(COMPOSER_CARD_SELECTOR)
 
-/** The model slot inside `scope`: the row a card's own composer render draws. */
 export function findModelSlotIn(scope: ParentNode) {
   return scope.querySelector<HTMLElement>(MODEL_SLOT_SELECTOR)
 }
@@ -249,7 +248,6 @@ export const findPrimaryModelSlot = cachePerBatch<HTMLElement | null>(() => {
   return document.querySelector<HTMLElement>(MODEL_SLOT_SELECTOR)
 })
 
-/** The composer card `node` sits in, or null; `variant` narrows it to one variant. */
 export function closestComposerCard(node: EventTarget | null | undefined, variant?: string) {
   if (variant === undefined) return closestFrom(node, COMPOSER_CARD_SELECTOR)
   return closestFrom(node, `${COMPOSER_CARD_SELECTOR}[${COMPOSER_VARIANT_ATTRIBUTE}="${variant}"]`)
@@ -306,17 +304,14 @@ export const findConversationScroller = cacheFirstMatch<HTMLElement>(CONVERSATIO
 /** The main conversation's phase root, whose own header and content are siblings (D3). */
 export const findMainConversationFrame = cacheFirstMatch<HTMLElement>(`${CONVERSATION_MAIN_SLOT_SELECTOR} > [${PHASE_ATTRIBUTE}]`)
 
-/** The host header around one of its controls (D3). */
 export function closestConversationHeader(node: Element | null) {
   return node?.closest<HTMLElement>(CONVERSATION_HEADER_SELECTOR) ?? null
 }
 
-/** The session's breadcrumb in its header (D3). */
 export function conversationHeaderTitle(header: ParentNode) {
   return header.querySelector<HTMLElement>(HEADER_TITLE_SELECTOR)
 }
 
-/** The right-hand control clusters that share the conversation's title row (D3). */
 export function conversationHeaderTools(row: ParentNode) {
   return {
     utilities: row.querySelector<HTMLElement>(HEADER_UTILITIES_SELECTOR),
@@ -324,7 +319,6 @@ export function conversationHeaderTools(row: ParentNode) {
   }
 }
 
-/** The session menu trigger inside its host utility cluster (D3). */
 export function conversationHeaderMore(utilities: ParentNode | null) {
   return utilities?.querySelector<HTMLButtonElement>(HEADER_MORE_TRIGGER_SELECTOR) ?? null
 }
@@ -351,7 +345,6 @@ export function conversationSessionId(host: Element | null | undefined) {
   return typeof id === 'string' ? id : null
 }
 
-/** The id of the session the page shows, or null while none is chosen (D91). */
 export function conversationSession(): string | null {
   return conversationSessionId(findConversationSession())
 }

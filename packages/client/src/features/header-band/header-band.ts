@@ -54,7 +54,6 @@ import { placeCaptionRow } from './placement'
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** The body marker: which parts of the row the caption row holds, as a token list. */
   const BAND_ATTR = 'data-dsh-header-band'
-  /** The title's stamp. */
   const TITLE_ATTR = 'data-dsh-header-title'
   /**
    * The numbers every piece the caption row holds reads, written on the piece

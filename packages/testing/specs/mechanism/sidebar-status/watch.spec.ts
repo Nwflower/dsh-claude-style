@@ -134,13 +134,11 @@ async function scheduledBy(feature: ReturnType<typeof installed>, change: () => 
   return feature.calls() > before
 }
 
-/** dsh-im taking a title's glyphs over with its own generated title. */
 function takeOver(title: HTMLElement) {
   title.setAttribute(CHANNEL_ATTRIBUTE, 'feishu')
   title.setAttribute(CHANNEL_TEXT_ATTRIBUTE, '配置书')
 }
 
-/** dsh-im handing the title back. */
 function release(title: HTMLElement) {
   title.removeAttribute(CHANNEL_ATTRIBUTE)
   title.removeAttribute(CHANNEL_TEXT_ATTRIBUTE)

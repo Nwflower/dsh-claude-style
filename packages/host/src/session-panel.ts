@@ -61,7 +61,6 @@ interface PanelProjections extends PanelContextProjections {
   workingDirectory?: string | null
 }
 
-/** One session's kept fold. */
 interface Entry {
   value: SessionPanelValue
   at: number

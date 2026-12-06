@@ -1,5 +1,4 @@
 /* @composer-gate */
-/* ---------- Host menu primitive: the hero row's pickers ---------- */
 /* The workspace (directory) chip and the agent-preset seat open the host's
    shared Menu primitive, which portals its card to <body>. The card carries no
    marker of its own, so packages/client/src/features/hero-menu/hero-menu.ts stamps the one that belongs

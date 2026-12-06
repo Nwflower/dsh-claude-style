@@ -20,9 +20,6 @@ import { hostCache } from './host-half-cache.mjs'
 
 import { fakeHost, request } from './host-harness.mjs'
 import { hostRewind } from './host-half-rewind.mjs'
-// ---------------------------------------------------------------------------
-// Host half
-// ---------------------------------------------------------------------------
 
 /**
  * lib/host/index.js applied to a fake cordis context.

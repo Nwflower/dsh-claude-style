@@ -6,9 +6,9 @@
  * features/context-stats/stats-panel.ts contextPanel(). The statistics cases
  * also carry another plugin's popover, portaled to the same <body> before the
  * host's panel is: dsh-better-sidebar's agent node detail. Its wrapper only
- * positions, the card inside paints the surface, and the rows are a `dl` — what
- * a generation before this one took for the host's panel, leaving the block and
- * the panel marks behind when the client hot reloaded it.
+ * positions, the card inside paints the surface, and the rows are a `dl`, so
+ * the skin must not take it for the host's panel and must clear its own stale
+ * marks from it.
  */
 (function () {
   var statsFixtureCase = window.__dshSmokeHost.statsFixtureCase

@@ -43,8 +43,6 @@ const PART_ATTRIBUTE = 'data-dsh-claude-part'
 /** The attribute carrying what an element's subtree holds; a relation the pass answers (D9). */
 const HOLDS_ATTRIBUTE = 'data-dsh-claude-holds'
 
-/* ---------- selectors ---------- */
-
 /** The compound a selector node sits in: its siblings up to the nearest combinators. */
 function compoundOf(node) {
   const nodes = node.parent.nodes
@@ -319,8 +317,6 @@ export function writeLayerTable(stylePath, doc) {
   return writeRegion(stylePath, LAYER_BEGIN, LAYER_END, valueTable(doc.layer))
 }
 
-/* ---------- the stylesheet ---------- */
-
 /**
  * Hold every motion and layer token to a reader (D9): a token nothing
  * reads is a value the token table claims the skin uses and nothing does. The
@@ -386,13 +382,11 @@ function partsVocabulary() {
   return { part: PART_ATTR, regions: { account: ACCOUNT_MENU_ATTR, hero: HERO_MENU_ATTR, more: MORE_MENU_ATTR }, marks: SKIN_PART_MARKS }
 }
 
-/** Every part name the tables define, sorted. */
 function partNames() {
   const { partNames } = loadModule('packages/engine/src/parts-table.ts')
   return partNames(partsVocabulary())
 }
 
-/** Every relation a stylesheet reads. */
 function holdRelations() {
   const { holdRelations } = loadModule('packages/engine/src/parts-table.ts')
   return holdRelations(partsVocabulary())

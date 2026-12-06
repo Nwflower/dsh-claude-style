@@ -52,7 +52,6 @@ export function checkElementCollections() {
   return { total: Object.values(tree).reduce((sum, count) => sum + count, 0), files: Object.keys(tree).length, problems }
 }
 
-/** Write the record from the tree as it stands. */
 export function writeElementCollections() {
   const tree = counted()
   fs.writeFileSync(RECORD, `${JSON.stringify({

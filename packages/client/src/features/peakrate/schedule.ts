@@ -19,7 +19,6 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 interface Moment {
   /** 0 = Sunday. */
   weekday: number
-  /** Minutes since local midnight. */
   minutes: number
   /** `YYYY-MM-DD` in that zone. */
   date: string

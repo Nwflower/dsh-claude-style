@@ -141,11 +141,9 @@ export function createStatsCount(write: (reading: StatsReading) => void) {
   // A reading that stops moving is within half a unit of its target after about
   // three time constants; the token's stretch is that distance.
   const timeConstant = motionMs('--dsh-claude-duration-count') / 3
-  /** The reading the line shows right now. */
   let displayed: StatsReading = { stats: null, usage: null, cost: null, billing: false, costPending: false }
   /** The reading the count is heading for, or null before the first one. */
   let goal: StatsReading | null = null
-  /** The last frame this loop ran, and the canceller of the one in flight. */
   let lastAt = 0
   let cancel: (() => void) | null = null
 
@@ -170,7 +168,6 @@ export function createStatsCount(write: (reading: StatsReading) => void) {
     },
   }
 
-  /** Stop the frame in flight; the figures stay where they are. */
   function stop() {
     if (cancel !== null) cancel()
     cancel = null
@@ -203,7 +200,6 @@ export function createStatsCount(write: (reading: StatsReading) => void) {
 
   return {
     to,
-    /** The reading the line is showing part way through a count. */
     current() {
       return displayed
     },

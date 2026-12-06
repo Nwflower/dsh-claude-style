@@ -10,18 +10,14 @@ import { loadModule } from '../../../../scripts/shared/ts-module.mjs'
 
 const { HOST_DOM } = loadModule('packages/contracts/src/table.ts')
 
-/** The selector of an element the skin draws. */
 function surface(id) {
   return surfaceSelector(id)
 }
 
-/** An attribute the skin writes. */
 surface.attribute = surfaceAttribute
 
-/** A CSS custom property the skin writes, by its surface id. */
 surface.property = surfaceProperty
 
-/** The literal the host writes, by its contract id. */
 function host(id) {
   const entry = HOST_DOM.find((candidate) => candidate.id === id)
   if (entry === undefined) throw new Error(`host: no entry "${id}" in packages/contracts/src/table.ts`)
@@ -79,7 +75,6 @@ function readers(page) {
       }
       return null
     }, selector),
-    /** How many elements match. */
     count: (selector) => page.evaluate((s) => document.querySelectorAll(s).length, selector),
     /**
      * Every animation running on a matching element: play state and one cycle's
@@ -92,16 +87,13 @@ function readers(page) {
         const timing = animation.effect.getComputedTiming()
         return { playState: animation.playState, duration: Number(timing.duration) }
       }), selector),
-    /** The first match's content against its box, both ways. */
     overflow: (selector) => page.evaluate((s) => {
       const element = document.querySelector(s)
       return element === null ? null : { scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }
     }, selector),
     /** An attribute of the first match, or null. */
     attribute: (selector, name) => page.evaluate(([s, n]) => document.querySelector(s)?.getAttribute(n) ?? null, [selector, name]),
-    /** The first match's text as laid out, or null. */
     text: (selector) => page.evaluate((s) => document.querySelector(s)?.innerText ?? null, selector),
-    /** One computed property of the first match, or null. */
     computed: (selector, property, pseudo) => page.evaluate(([s, p, e]) => {
       const element = document.querySelector(s)
       return element === null ? null : getComputedStyle(element, e ?? null).getPropertyValue(p)
@@ -133,15 +125,12 @@ function readers(page) {
 
 /** The predicates a behaviour spec judges with; each throws a PredicateError carrying its evidence. */
 const expectThat = {
-  /** Something is drawn: a box with an area. */
   visible(box, label) {
     if (box === null || box === undefined || !(box.width > 0 && box.height > 0)) throw new PredicateError('visible', label, 'a drawn box', box)
   },
-  /** Nothing is there: null, zero, or an empty list. */
   absent(value, label) {
     if (!(value === null || value === undefined || value === 0 || (Array.isArray(value) && value.length === 0))) throw new PredicateError('absent', label, 'nothing', value)
   },
-  /** Two readings are the same. */
   equal(actual, expected, label) {
     if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new PredicateError('equal', label, expected, actual)
   },
@@ -150,7 +139,6 @@ const expectThat = {
     const inside = inner !== null && outer !== null && inner.left >= outer.left - slack && inner.right <= outer.right + slack && inner.top >= outer.top - slack && inner.bottom <= outer.bottom + slack
     if (!inside) throw new PredicateError('boxWithin', label, { within: outer }, inner)
   },
-  /** Two boxes do not overlap. */
   boxesApart(a, b, label, slack = 0.5) {
     const apart = a !== null && b !== null && (a.right <= b.left + slack || b.right <= a.left + slack || a.bottom <= b.top + slack || b.bottom <= a.top + slack)
     if (!apart) throw new PredicateError('boxesApart', label, 'two boxes that do not overlap', { a, b })

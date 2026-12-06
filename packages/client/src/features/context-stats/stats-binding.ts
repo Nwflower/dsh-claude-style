@@ -400,7 +400,6 @@ export function createContextStatsBinding(ring: () => HTMLElement | null) {
     trigger.click()
   }
 
-  /** Stop watching the open panel's size. */
   function releasePanelSize() {
     if (stopPanelSize !== null) {
       stopPanelSize()
@@ -417,15 +416,11 @@ export function createContextStatsBinding(ring: () => HTMLElement | null) {
     bindLine: bindContextLine,
     /** Write the host panel's open state onto the line. */
     syncLine: syncContextLineState,
-    /** Re-take the alignment reading (the viewport moved). */
     align: alignContextPanel,
-    /** Close the panel the host's trigger opened. */
     close: closeContextStatsPanel,
-    /** Drop the pending hover timers. */
     cancelHover() {
       hoverIntent.cancel()
     },
-    /** Stop watching the panel's size. */
     releaseSize: releasePanelSize,
     /**
      * The page switched sessions (D91): the meter, the line and the panel under

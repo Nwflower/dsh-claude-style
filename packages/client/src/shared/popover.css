@@ -1,4 +1,3 @@
-/* ---------- Popover card: the skin's own floating cards ---------- */
 /* Shared card paint; feature sheets add placement and sizing later in the cascade (docs/STYLE.md).
    Closing splits the dip (`transform`) from the delayed `scale` reset so the next opening starts fully shrunk.
    Host-mounted menus use dsh-claude-dropdown-in instead (D9). */
@@ -45,7 +44,6 @@ body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-popover-card {
   border-color: var(--dsw-alias-border-l1);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
 }
-/* ---------- Host menu cards the skin repaints ---------- */
 /* The host's shared Menu card, wherever a feature stamps it: the account menu
    (features/account) and the sidebar's More menu (features/sidebar-entries) wear
    the skin's card; the hero row's pickers (features/hero-menu) draw their own
@@ -157,7 +155,6 @@ body[data-dsh-claude-style] :is(.dsh-claude-popover-card, [data-dsh-claude-accou
   background: transparent;
 }
 
-/* ---------- Popover rows ---------- */
 body[data-dsh-claude-style] .dsh-claude-popover-item {
   width: 100%;
   min-height: 32px;
@@ -254,12 +251,10 @@ body[data-dsh-claude-style] .dsh-claude-popover-item.dsh-claude-popover-item-sta
   background: transparent !important;
 }
 
-/* Ensure popover items only display inside the popover */
 body[data-dsh-claude-style] [data-dsh-claude-part~="foot-area"] > .dsh-claude-popover-item {
   display: none !important;
 }
 
-/* ---------- A host tooltip over a skin card ---------- */
 /* The host draws its tooltip in a fixed bubble portalled to the body and states
    the bubble's own place in its sheet, below every card this skin floats. A
    bubble opened from a control inside one — the model picker's rate badge is the

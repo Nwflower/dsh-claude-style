@@ -112,7 +112,6 @@ test('a trigger that grew into an already collapsed entry paints whole again', (
   wrapper.append(label)
   slot.append(wrapper)
 
-  // First pass: a plain entry, collapsed and hidden in place.
   mirror.measure(footArea)
   mirror.sync(footArea)
   expect(wrapper.hasAttribute(FOOTER_HIDDEN)).toBe(true)

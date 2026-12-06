@@ -13,7 +13,6 @@ import { levelOneSections } from '@dsh-claude-style/client/pure'
 import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
 import type { HostModelGroup } from '@dsh-claude-style/contracts/services'
 
-/** One provider group with the given id and as many models as asked for. */
 function group(id: string, models = 1): HostModelGroup {
   return {
     id,

@@ -6,7 +6,7 @@ const checkPanelEdge = (r) =>
     r.context.aligned === true && r.context.edgeAligned === true,
     JSON.stringify({ aligned: r.context.aligned, edgeAligned: r.context.edgeAligned }))
 
-/** Another plugin's popover on the page, and the marks a generation before this one left on it. */
+/** Another plugin's popover on the page, and the stale marks left on it. */
 const checkForeignPopover = (r) =>
   check('another plugin\'s popover is not taken for the host\'s panel, and the marks a previous generation left on it are cleared',
     r.context.panelId === 'context-panel' && r.context.strayBlockGone === true && r.context.foreignUnmarked === true,

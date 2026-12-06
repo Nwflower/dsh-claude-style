@@ -1,4 +1,3 @@
-/* ---------- home layout: the settings previews, as miniature real pages ---------- */
 /* The real page's hierarchy is exaggerated for a small settings card: a broad
    content column, a slightly narrower dashboard, readable stats and heat cells.
    The dashboard uses the real panel, stat and heat-cell classes. */
@@ -99,7 +98,6 @@ body[data-dsh-claude-style] .dsh-claude-home-sample[data-layout="studio"] .dsh-c
   width: 86%;
 }
 
-/* The studio dashboard: the real panel's header, six cells and heat grid. */
 body[data-dsh-claude-style] .dsh-claude-home-sample .dsh-claude-home-sample-panel {
   display: flex;
   flex: none;
@@ -161,7 +159,6 @@ body[data-dsh-claude-style] .dsh-claude-home-sample .dsh-claude-home-heat-cell {
   border-radius: 0.45cqw;
 }
 
-/* Context chips and the composer, including the classic card's footer tray. */
 body[data-dsh-claude-style] .dsh-claude-home-sample-context {
   display: flex;
   gap: 1.2cqw;

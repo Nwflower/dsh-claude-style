@@ -1,4 +1,3 @@
-/* ---------- chat follow: the capped process group's body ---------- */
 /* The catch-up in packages/client/src/features/chat-follow/process-follow.ts measures
    scrollHeight minus clientHeight, and the host declares only overflow-y on
    this body. By the CSS Overflow rules a visible axis beside a non-visible one

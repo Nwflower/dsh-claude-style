@@ -5,7 +5,6 @@
    writes their marks (features/context-stats/), so the composer's sheet keeps
    the dock's own sizing and slots (D76). */
 
-/* ---------- session statistics inside the context popover ---------- */
 /* Skin-owned nodes appended to the host's own panel
    (features/context-stats/session-stats.ts): the host's context rows above, the
    session's numbers below, one hairline between them.
@@ -92,7 +91,6 @@ body[data-dsh-claude-style] .dsh-claude-inline-stats:is([data-dsh-claude-footer-
   order: 3;
 }
 
-/* ---------- the colour band a reading takes ---------- */
 /* After dsh-chat-ux's design: one band of seven tones, a reading placed between
    two of them and the browser mixing the two in OKLCH (features/context-stats/
    stats-ramp.ts names the segment and where inside it the reading sits). The
@@ -142,7 +140,6 @@ body[data-dsh-claude-style] [data-dsh-claude-context-meter][data-dsh-claude-ramp
   stroke: var(--dsh-claude-context-graphic);
 }
 
-/* ---------- the meter's pie ---------- */
 /* The reading drawn as a pie (features/context-stats/context-meter-pie.ts): the
    host's ring keeps its cell — the trigger's own layout and the room the row
    keeps for it stay the host's — while the pie is the trigger's background
@@ -152,7 +149,6 @@ body[data-dsh-claude-style] [data-dsh-claude-context-meter][data-dsh-claude-mete
   visibility: hidden;
 }
 
-/* ---------- the block while the numbers are still on their way ---------- */
 /* The two sections at the size the numbers will take, drawn as bars under the
    real headings: a row keeps a real row's 37px (16 + 1 + 20), so the panel
    opens at its final height and nothing grows under the pointer. It shows only
@@ -182,7 +178,6 @@ body[data-dsh-claude-style] .dsh-claude-context-stats-skeleton-value {
   height: 14px !important;
 }
 
-/* ---------- a phone-width composer ---------- */
 /* The card is narrower than the sums the desktop reserves for it. The context
    meter keeps the ring that carries the reading, the number beside it being
    what does not fit — the numbers stand on their own line under the card, so

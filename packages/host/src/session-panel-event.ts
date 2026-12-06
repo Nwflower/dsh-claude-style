@@ -3,7 +3,6 @@
  * the members they read, and the tool-call arguments as the log records them.
  */
 
-/** One model-visible message, including producer attribution. */
 export interface PanelMessage {
   role?: string
   content?: unknown
@@ -11,7 +10,6 @@ export interface PanelMessage {
   isError?: boolean
 }
 
-/** One raw session event, in the members the folds read. */
 export interface PanelEvent {
   type?: string
   seq?: number

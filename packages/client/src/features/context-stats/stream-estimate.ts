@@ -132,7 +132,6 @@ export function createStreamEstimate(onChange: () => void) {
     }
   }
 
-  /** Note the rows `node` carries as belonging to `column`. */
   function noteRows(column: Element | null, node: Element) {
     if (node.matches(CHAT_CALL_SELECTOR)) batchRows.push(node, column)
     for (const row of node.querySelectorAll(CHAT_CALL_SELECTOR)) batchRows.push(row, column)
@@ -277,7 +276,6 @@ export function createStreamEstimate(onChange: () => void) {
     return grown
   }
 
-  /** Forget the estimate, every container and every row. */
   function forget() {
     settled = null
     grown = 0

@@ -1,4 +1,3 @@
-/* ---------- Claude Code layout: hero brand mark ---------- */
 /* The new-conversation hero ships the DeepSeek fish; swap it for the selected
    brand mark. The mark is painted on the hitbox and React keeps owning its own
    node: the slot wrapper the host puts its art behind is taken off the page by

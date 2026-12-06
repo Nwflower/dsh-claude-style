@@ -10,9 +10,6 @@
   var r = probe.report
 
   probe.step(async function () {
-    // The ported file-change row (packages/client/src/features/chat-files/): the two keyed seats
-    // are claimed from the tool view slot, and one row renders its collapsed tail
-    // and its expanded card from the call's own arguments and metadata.
     await probe.onlyFor(['chat-files'], async function () {
       var slotEntries = (window.__slots || []).filter(function (entry) { return entry.key === 'tool.call.toolview' })
       var fileRow = (window.__slotComponents || {}).edit
@@ -62,8 +59,8 @@
               out.hiddenText = Array.isArray(props.children) ? props.children[0] : props.children
             }
             // A tail figure rolls character by character, so its number is the
-            // characters in flow of its own element, read in order The
-            // trees this reads are settled ones, where no digit is leaving.
+            // characters in flow of its own element, read in order. The trees
+            // this reads are settled ones, where no digit is leaving.
             if (props.className.indexOf('dsh-claude-file-stat') >= 0) {
               var figure = ''
               walkTree(props.children, function (inner) {

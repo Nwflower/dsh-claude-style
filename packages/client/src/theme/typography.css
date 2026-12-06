@@ -1,4 +1,3 @@
-/* ---------- webfonts ---------- */
 /* The font addresses are document-relative: the sheet is mounted inline, so they
    resolve against the page's own directory and a prefix-stripping proxy reaches
    the fonts route under the mount (D73). */
@@ -79,7 +78,6 @@
   font-display: swap;
 }
 
-/* ---------- typography: serif display + sans UI + mono code ---------- */
 body[data-dsh-claude-style] {
   font-family: var(--dsw-font-family);
   color: var(--dsw-alias-label-primary);
@@ -109,7 +107,6 @@ body[data-dsh-claude-style] :is(h1, h2, h3, h4, [data-dsh-claude-part~="text-hea
   letter-spacing: normal;
 }
 
-/* ---------- markdown document prose ---------- */
 /* Conversation prose — body and headings alike — takes the serif face and lets
    Chinese fall through to a sans CJK; the display rule above stays for headlines. */
 body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] {
@@ -216,13 +213,11 @@ body[data-dsh-claude-style] :is(pre, code, kbd, samp, [data-dsh-claude-part~="te
   font-family: var(--dsh-claude-font-code);
 }
 
-/* editorial captions */
 body[data-dsh-claude-style] :is([data-dsh-claude-part~="text-caption"], [data-dsh-claude-part~="section-label"]) {
   font-size: 12px;
   font-weight: 500;
 }
 
-/* ---------- editorial markdown ---------- */
 /* The quote keeps the prose face upright on a neutral bar and wash; links, chips
    and file mentions keep their own material inside it — a quote is a container,
    not a link, so it never borrows the link colour. */
@@ -331,12 +326,10 @@ body[data-dsh-claude-style] hr {
 }
 
 
-/* tabs: subtle editorial weighting */
 body[data-dsh-claude-style] [role="tab"] {
   font-weight: 500;
 }
 
-/* technical meta (model selector, triggers) read as mono labels */
 body[data-dsh-claude-style] [data-dsh-claude-part~="trigger-label"],
 body[data-dsh-claude-style] [data-dsh-claude-part~="text-select-label"],
 body[data-dsh-claude-style] [data-dsh-claude-part~="text-mono-label"] {
@@ -345,7 +338,6 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="text-mono-label"] {
   letter-spacing: 0;
 }
 
-/* ---------- the mobile input floor ---------- */
 /* A phone browser zooms the whole page when focus lands in an editable whose
    semantic font size is under 16px, and never zooms back on blur. The floor is
    the semantic size itself: page zoom and the interface scale may paint it

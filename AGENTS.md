@@ -52,12 +52,22 @@ Hard stops: stop the moment one triggers, without first judging whether it is wo
 
 ## Conventions
 
+### Comments
+
+- A comment earns its place when it preserves information the code cannot carry by itself: the reason for a shape, a host or external contract, an ordering or timing constraint, a failure mode, or an invariant a future change must preserve.
+- Delete comments that restate names or control flow, repeat a nearby comment or document, narrate a change, record temporary debugging or one-off measurements, or preserve commented-out code.
+- Keep each comment beside the code it constrains. Combine adjacent comments that state one fact, and use the language and comment syntax already used by the file.
+- Update an attached comment in the same change as its code. Verify a questionable claim against the current implementation, its callers, its tests and the cited ADR; remove a claim that cannot be established.
+- Comments describe the current code. They never address an agent, quote a conversation, preserve a work log, or direct a future cleanup.
+- A `TODO` or `FIXME` stays only while it names a concrete follow-up and the condition that makes it necessary. Remove it once that condition is gone.
+- Preserve machine-readable and legal text exactly: shebangs, license notices, generated markers, tool and suppression directives, schema `$comment` fields, and the command-table markers in this file. Preserve an ADR citation when that decision constrains the code. A generated comment is changed in its generator or source data.
+- Do not add a comment merely to satisfy a style rule. Prefer a clearer name or a smaller function when the code itself can carry the fact.
+
 ### CSS and Host Contracts
 
 - Stylesheets are plain CSS. Dark tokens are the base, light overrides go under `:not([data-ds-dark-theme])`; token values and host aliases live in `packages/client/src/theme/tokens.json`. A time, easing curve and z-index above 9 are read from it (D9).
 - `!important` only over a host `!important`, an inline style or another skin rule; the `importance` scenario checks each one. A feature never borrows another feature's class names; shared looks use the neutral shared classes.
 - Read [docs/STYLE.md](docs/STYLE.md) before changing visuals. Read D3 before adding a host selector: selectors live in `packages/contracts/src/dom.ts` and `table.ts`, and every reading feature claims the entry in its manifest.
-- Comments carry what a reader needs to keep the code correct: why this shape, the host contract, ordering and failure modes. They do not narrate changes or record measurements.
 
 ### Work Orders and Temporary Files
 

@@ -201,7 +201,10 @@ export const MENU_PARTS: PartTable = {
 }
 
 /**
- * Names read on the whole page: the host's own text and badge roles, which its sheets and the skin's both style wherever they stand. Several the host declared once and no longer renders (`mono`, `codeBlock`, `tagSystem`, …) stay here, so a rule is exact today and one line restores it if the host brings the name back.
+ * Names read on the whole page: the host's own text and badge roles, which its
+ * sheets and the skin's both style wherever they stand. The table keeps a name
+ * even when no element carries it, so a rule stays exact regardless of which
+ * names the page mounts.
  */
 export const PAGE_PARTS: PartTable = {
   // The host renders its markdown renderer's own names wherever a transcript,
@@ -257,7 +260,6 @@ export const PAGE_PARTS: PartTable = {
   keyBadge: 'key-badge',
 }
 
-/** One region: the host subtree its parts are read in, and the parts themselves. */
 export interface PartRegion {
   /** The host subtree the region's parts are read in; a host contract (D3). */
   within: string

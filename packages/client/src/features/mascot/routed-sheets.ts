@@ -16,7 +16,7 @@ import { DEPLOY_ROOT, assetUrlUnder } from '@dsh-claude-style/contracts/routes'
  *     state again and plays what it asks for.
  * @returns `{ ready, failed, url, dispose }`.
  */
-export function createRoutedSheets(urls: Record<string, string>, name: string, onReady: (key: string) => void) {  /** Sheet key → 'loading' | 'ready' | 'failed'. */
+export function createRoutedSheets(urls: Record<string, string>, name: string, onReady: (key: string) => void) {
   const sheets = new Map<string, 'loading' | 'ready' | 'failed'>()
   /** False once disposed: a load landing after the character left is dropped. */
   let alive = true
@@ -52,7 +52,6 @@ export function createRoutedSheets(urls: Record<string, string>, name: string, o
     return sheets.get(key) === 'failed'
   }
 
-  /** The address a ready sheet plays from. */
   function url(key: string) {
     return addresses[key]
   }

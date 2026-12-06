@@ -35,7 +35,6 @@ const WIDGET_BOARD_SERVICE = 'widgetBoard'
  */
 const WIDGET_USAGE_WAIT_MS = 12_000
 
-/** One day of the roll-up, as the board's widget copies it out. */
 interface WidgetUsageDay {
   date: string
   input: number
@@ -73,7 +72,6 @@ interface WidgetBoardService {
   registerCapability(registration: unknown): () => void
 }
 
-/** One capability registration, in the shape the board validates. */
 interface WidgetUsageCapability {
   apiVersion: number
   provider: string

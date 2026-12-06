@@ -13,13 +13,11 @@
  * slide carries (script `burst`): the host's follow pins the end in the frame
  * it lands in, and the skin's slide puts the column back down by as much of it
  * as a slide carries and glides to rest (chat-follow.ts). The composer is the
- * scroller's sibling, so none of that may move it. Two defects showed up there
- * once the answer arrived this fast: the slide restarted from the linear share
- * of an animation that paints on an eased curve, so its offset piled up, and a
- * single growth wider than a slide carries was taken for a replaced column and
- * never slid at all. The scenario holds both ends: the composer's box stays
- * where it stood, and no frame leaves the column off the pin by more than one
- * slide covers.
+ * scroller's sibling, so none of that may move it. A slide restarted from the
+ * linear share of an eased animation would pile up its offset, and a growth
+ * wider than a slide carries would be taken for a replaced column and never
+ * slide. The scenario holds both ends: the composer's box stays where it stood,
+ * and no frame leaves the column off the pin by more than one slide covers.
  */
 import { bound } from '../bounds.mjs'
 

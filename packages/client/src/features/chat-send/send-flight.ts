@@ -24,7 +24,6 @@ interface SendOrigin {
   snapshot: ComposerSnapshot
 }
 
-/** One flight in progress. */
 interface Flight {
   morph: NonNullable<ReturnType<typeof startMorph>>
   /** Where the bubble was at take-off, and how far the stand-in has followed it since. */
@@ -91,8 +90,6 @@ export const CHAT_ARRIVED_CEILING_MS = 500
 
 /** Require several stable frames because host layout changes are observed one frame later. */
 export const CHAT_ARRIVED_FRAMES = 8
-
-/** A settled user row. It and the echo row are two faces of one component, a level apart (send-rows.ts). */
 
 /** What the rest of the skin reads off the entrance (ui.chatSend). */
 export interface ChatSendHandle extends FeatureHandle {
@@ -233,7 +230,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     return ended !== null && performance.now() - ended >= CHAT_ARRIVED_CEILING_MS
   }
 
-  /** Land: release the real row first, then drop the stand-in. Reversed, a blank flashes. */
   /** Every stand-in this installer made and every row it hid: one per flight, and none left behind. */
   const ghosts = new Set<HTMLElement>()
   const flyingRows = new Set<HTMLElement>()
@@ -260,6 +256,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const row of flyingRows) row.removeAttribute(CHAT_FLYING_ATTR)
     flyingRows.clear()
     if (activeFlight === null) return
+    // Release the real row before removing the stand-in: reversed, one frame has neither and flashes blank.
     if (activeFlight.hidden !== null) showRow(activeFlight.hidden)
     // Remove before cancelling: cancellation can otherwise paint the compositor's initial halo for one frame.
     activeFlight.morph.wrapper.remove()

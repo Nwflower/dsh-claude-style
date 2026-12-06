@@ -22,7 +22,6 @@ import type { FeatureUi } from '../../core/feature'
 import type manifest from './chat-wait.manifest'
 import { copy, copyState } from './copy'
 
-/** One row's line: its box, the parts every pass writes into it, and the turn it speaks for. */
 interface WaitLine {
   line: HTMLElement
   loader: HTMLElement
@@ -35,7 +34,7 @@ interface WaitLine {
 
 /**
  * The live turn's running row: the turn's activity in the line's own words
- * (shared/turn-activity.ts), the brand's wait word where no state can be read
+ * (features/chat-wait/turn-activity.ts), the brand's wait word where no state can be read
  * (「正在思考」 under Claude, the host's 「深度求索中」 under DeepSeek), the
  * elapsed clock, and 「暂未响应」 past the overtime margin (wait-state.ts).
  * Precise adds a call's file or description and reasoning's clause. A wording
@@ -68,7 +67,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * so the registry's own record asks for the pass that does it.
    */
   const runningRows = observeMatches<HTMLElement>(CHAT_RUNNING_SELECTOR, () => scheduleSync())
-  /** Each running row with the line drawn into it and the parts a pass writes. */
   const lines = new Map<HTMLElement, WaitLine>()
   const hostWords = new Map<HTMLElement, Element>()
   /** When each turn's current wait began, by `session:turn`; absent while the model is at work. */
@@ -80,9 +78,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * at a step boundary, and a rebuilt row picks up the clause and lock it had.
    */
   const wording = new Map<string | HTMLElement, RowWords>()
-  /** Each row's follow of its own session's snapshot, and the session it follows. */
   const follows = new Map<HTMLElement, { sessionId: string, stop: () => void }>()
-  /** Each running row's watch for the marks the hand-over reads (watchOwnership). */
   const ownershipWatches = new Map<HTMLElement, () => void>()
   const composerHeight = createComposerHeightMirror(() => requestTailPass())
   let timer: number | null = null
@@ -401,7 +397,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const precise = prefs.statusDetail === true
     const activity = activityWords(snapshot, turn, precise)
     // One word stands for the model thinking and for a wait nothing can be read
-    // from (shared/turn-activity): the skin's under Claude, the host's under
+    // from (features/chat-wait/turn-activity.ts): the skin's under Claude, the host's under
     // DeepSeek. The thinking state answers no word of its own, so the clause
     // standing from before holds the line instead of falling back and returning.
     const waiting = waitingWord(prefs.brand, hostChatCopy('chat.deepDiving', 'Deep diving', ctx), copy(THINKING_KEY))

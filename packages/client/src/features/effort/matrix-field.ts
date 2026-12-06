@@ -71,7 +71,6 @@ export function cellUnit(r: number, c: number, seed: number) {
   return (h >>> 0) / 4294967296
 }
 
-/** A value eased between two edges, the way the spatial curves of the plume read. */
 function smoothstep(edge0: number, edge1: number, value: number) {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)))
   return t * t * (3 - 2 * t)

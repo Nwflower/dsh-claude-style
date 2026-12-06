@@ -34,7 +34,6 @@ export const CHAT_REVEAL_REWRITE_DIFF_BUDGET = 4096
 /** The most characters a diffed rewrite may add and still animate. */
 export const CHAT_REVEAL_LOCAL_REWRITE_LIMIT = 64
 
-/** One fading stretch of characters. */
 export interface RevealRun {
   /** The streaming container the characters arrived in. */
   container: Element
@@ -81,7 +80,6 @@ export function createRevealState(): RevealState {
 export interface RevealState {
   /** A session switch baselines already mounted streams before new appends fade (D91). */
   baselinePending: boolean
-  /** The segments still fading. */
   liveRuns: RevealRun[]
   /** Streaming containers already on the page when the engine installed: they are history and do not replay. */
   historyContainers: WeakSet<Element>

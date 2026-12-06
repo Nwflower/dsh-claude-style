@@ -1,20 +1,18 @@
 /**
  * Derived caches under `$DSH_HOME/cache/<package name>/`; failures degrade to no cache (D12).
  * Temporary-file rename keeps readers from seeing partial JSON.
- * Files are 0600 and directories 0700, matching the host session store (bounty#1460
- * measured 0700/0600 there). On POSIX the mode bits are the permission boundary; on
- * Windows they are not an ACL boundary (the per-user profile directory is), so the
- * same bits are carried there without effect.
+ * Files are 0600 and directories 0700, matching the host session store. On POSIX
+ * the mode bits are the permission boundary; on Windows they are not an ACL
+ * boundary (the per-user profile directory is), so the same bits are carried
+ * there without effect.
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import type { DshContext } from './dsh'
 import { harnessPath } from './harness-home'
 
-/** The cache files of the plugin named `packageName`. */
 export function createCacheFiles(packageName: string) {
   return {
-    /** One path inside this plugin's cache directory in the harness home. */
     cachePath(ctx: DshContext, ...segments: string[]) {
       return join(harnessPath(ctx, 'cache', packageName), ...segments)
     },

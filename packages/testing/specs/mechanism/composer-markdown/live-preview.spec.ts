@@ -36,7 +36,6 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-/** A text span as Lexical mounts one line of text. */
 function textSpan(text: string) {
   const span = hostElement(COMPOSER_LINE_TEXT_SELECTOR, 'true')
   span.textContent = text

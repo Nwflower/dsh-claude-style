@@ -37,7 +37,6 @@ export interface SegmentOption<V extends string = string> {
   label: string
 }
 
-/** The control builders createSettingsControls returns. */
 export type SettingsControls = ReturnType<typeof createSettingsControls>
 
 /** What a tab's rows are built from on every render of the page (settings.ts). */

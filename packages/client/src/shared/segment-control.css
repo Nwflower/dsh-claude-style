@@ -1,4 +1,3 @@
-/* ---------- Segmented controls: the shared looks ---------- */
 /* Neutral classes and direct-child selectors support host-built items without feature-specific classes.
    Feature sheets position controls; shared/sliding-pill.css owns pill geometry and motion. */
 body[data-dsh-claude-style] .dsh-claude-segments {
@@ -70,7 +69,6 @@ body[data-dsh-claude-style] .dsh-claude-segments[data-dsh-claude-pill] > .dsh-cl
   box-shadow: none;
 }
 
-/* ---------- The small variant: view switchers ---------- */
 body[data-dsh-claude-style] .dsh-claude-view-switch {
   display: inline-flex;
   flex: none;

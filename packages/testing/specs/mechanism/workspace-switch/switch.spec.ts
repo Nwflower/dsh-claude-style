@@ -77,7 +77,6 @@ test('holds the session controls until the switch binds, then hands the navigati
   expect(picked).toHaveBeenCalledTimes(1)
   expect(permissionPicked).toHaveBeenCalledTimes(1)
 
-  // The fake's own action comes back with its original descriptor.
   stops.pop()?.()
   expect(navigation.openWorkspace).toBe(openWorkspace)
 })

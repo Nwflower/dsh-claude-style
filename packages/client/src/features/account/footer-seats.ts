@@ -39,7 +39,6 @@ export function createFooterSeats() {
     return row instanceof HTMLElement ? row : null
   }
 
-  /** The live entries wearing a seat, by seat name. */
   function seatedEntries(footArea: Element) {
     const found = new Map<string, Element>()
     const seated = footArea.querySelectorAll(`[${FOOTER_SEAT_ATTR}]`)
@@ -113,7 +112,6 @@ export function createFooterSeats() {
     node.appendChild(drawn)
   }
 
-  /** Take every copy away, for a teardown or a switch to another footer. */
   function clear() {
     for (const [, copy] of copies) copy.node.remove()
     copies.clear()

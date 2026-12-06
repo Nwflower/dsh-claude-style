@@ -54,11 +54,7 @@ parkForeignSheets()
  */
 const isLive = (feature: Feature) => feature.pref !== undefined || feature.yieldsTo !== undefined
 
-/**
- * The features a test build switches off by name (docs/DEBUGGING.md, 功能二分):
- * the testing prelude sets `window.__dshClaudeOff` before boot, so a run can
- * bisect the page without a rebuild. A page the reader opens never sets it.
- */
+/** The test build's feature list; core/switches.ts holds the rule (docs/DEBUGGING.md). */
 function switchedOffHere(id: string): boolean {
   return switchedOff(id, (window as unknown as { __dshClaudeOff?: unknown }).__dshClaudeOff)
 }

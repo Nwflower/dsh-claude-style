@@ -109,7 +109,6 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
     return known !== undefined && known.label === text ? '' : text
   }
 
-  /** The name a preset reads as: the host's own Chinese name first, then the skin's table, then the host's catalog. */
   function presetLabel(preset: string): string {
     const hostName = hostPresetLabel(preset)
     if (hostName !== '') return hostName
@@ -145,7 +144,6 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
     return option !== null && typeof option.description === 'string' ? option.description : ''
   }
 
-  /** Every preset the control offers, in the order its rows list them. */
   function offeredPresets() {
     let i
     if (catalogOptions === null) return PERMISSION_SHIPPED_PRESETS.slice()
@@ -168,7 +166,6 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
     return ordered
   }
 
-  /** The segments to draw: each slot bound to the first of its presets the host offers. */
   function resolvedSegments() {
     const out = []
     for (let i = 0; i < PERMISSION_SEGMENTS.length; i++) {

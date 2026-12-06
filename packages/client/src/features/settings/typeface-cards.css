@@ -1,4 +1,3 @@
-/* ---------- Typography: three-column preview cards and stack picker ---------- */
 /* Three independent role cards (Prose, Interface, Code) laid out like the home
    layout cards (features/home/home-preview.css). Each card paints a miniature
    live sample in its own font token, shows the primary family with a compact
@@ -184,8 +183,6 @@ body[data-dsh-claude-style] .dsh-claude-typeface-icon-btn:disabled {
   cursor: not-allowed;
 }
 
-/* ---------- Anchored stack picker popover ---------- */
-
 body[data-dsh-claude-style] .dsh-claude-typeface-popover {
   position: fixed;
   width: 296px;
@@ -305,7 +302,6 @@ body[data-dsh-claude-style] .dsh-claude-typeface-pinned-row:is(:hover, :focus-wi
   opacity: 1;
 }
 
-/* Search field */
 body[data-dsh-claude-style] .dsh-claude-typeface-search {
   flex: none;
   display: flex;
@@ -351,7 +347,6 @@ body[data-dsh-claude-style] .dsh-claude-typeface-search-input::placeholder {
   color: var(--dsw-alias-label-caption);
 }
 
-/* Dropdown list */
 body[data-dsh-claude-style] .dsh-claude-typeface-dropdown {
   flex: 1 1 auto;
   min-height: 0;

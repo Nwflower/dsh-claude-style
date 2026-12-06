@@ -4,10 +4,10 @@
  * the real host (D92).
  *
  * The field holds the reader's text as a draft until the edit commits. A save
- * that settled while a composition was open once wrote its older value back into
- * the field; the browser ended the composition there and the input method typed
- * the same pinyin again, which the reader saw as duplicated letters (issue
- * #299). Only a real host renders a live input, so the composition is driven
+ * that settles while a composition is open must not write its older value back
+ * into the field: doing so ends the composition there and the input method types
+ * the same pinyin again, which the reader sees as duplicated letters. Only a
+ * real host renders a live input, so the composition is driven
  * through Chrome's IME entry with the save debounce running underneath it, and
  * the run reads the field, the writes that reached it, and what the store keeps
  * once the page is loaded again. The username it finds is put back before the

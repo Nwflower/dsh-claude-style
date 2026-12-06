@@ -1,4 +1,3 @@
-/* ---------- chat files: the file-operation row ---------- */
 /* The file-operation row belongs to this skin: it takes over the host's three keyed
    seat rows for the read, write and edit tools (chat-files.ts), and what the host's
    own ToolRow.module.css draws for them has build-time hashed names — not
@@ -34,7 +33,7 @@ body[data-dsh-claude-style] .dsh-claude-file-chevron {
 
 /* The operation's label carries the host's own title metrics (its CSS Modules
    `.title`): the head of the row is drawn here, so its type, its colour and its
-   rhythm are restated beside the host module they used to come from. */
+   rhythm are restated beside the host module they come from. */
 body[data-dsh-claude-style] .dsh-claude-file-title {
   flex: none;
   font-size: var(--dsh-content-font-size-secondary, 13px);

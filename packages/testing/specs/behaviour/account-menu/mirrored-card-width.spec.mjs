@@ -17,7 +17,6 @@ import { host, spec, surface } from '../../fixtures/behaviour.mjs'
 
 /** The attribute the skin writes its part marks into. */
 const PART = surface.attribute('skin.part')
-/** The live copy the account surface stands in place of a plugin's footer widget. */
 const EMBED = surface('account.embed')
 /** The card the host portals as the account menu. */
 const MENU = surface('account.menu')

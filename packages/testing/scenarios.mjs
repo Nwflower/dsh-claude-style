@@ -148,15 +148,11 @@ function onRowCheck(shown) {
 /**
  * The frames and the row once the handover has finished.
  *
- * The runner reads the trace the moment the turn settles (e2e.mjs's
- * startTrace), and the stand-in leaves a beat after the handover: on a slow
- * runner that read ends before the real row is shown, so a check reading its
- * last frame called a row that had not appeared yet invisible, and found no
- * frame to say the stand-in had landed on it. The page keeps sampling after
- * that read, so the frames past it are read here, together with the last frame
- * carrying a row, which is the row the reader is left with. What is read here
- * is written back into the run's context: the exported trace has to carry the
- * frames the checks judged, or a failure cannot be read from the artifact.
+ * The runner reads the trace when the turn settles (e2e.mjs's startTrace),
+ * before the stand-in leaves and the real row is shown, so the frames after
+ * that read are read here with the last frame carrying a row, which is the row
+ * the reader is left with. They are written back into the run's context so the
+ * exported trace carries the frames the checks judged.
  */
 async function handoverFrames(context) {
   const { page, trace } = context
@@ -172,7 +168,6 @@ async function handoverFrames(context) {
   return { frames, settled }
 }
 
-/** The scenarios: each boots its own instance, sends its prompt, and asserts. */
 const SCENARIOS = {
   /**
    * 读者消息下面那行控件（features/message-actions）：撤回与编辑插在宿主自己的

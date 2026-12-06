@@ -20,14 +20,11 @@ export interface PanelPollerDeps {
   clearTimeout(id: number): void
   /** One ask's answer, or a failure with no answer. Called only for the ask in flight. */
   answer(answer: PanelCommonAnswer | null, failed: boolean): void
-  /** The pause between asks. */
   pollMs: number
 }
 
-/** The answer shape the loop passes through; the route's own answer. */
 type PanelCommonAnswer = SessionPanelAnswer
 
-/** One poll loop; `wake` asks again now, `stop` ends it for good. */
 export interface PanelPoller {
   start(): void
   wake(): void

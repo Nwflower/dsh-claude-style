@@ -23,7 +23,6 @@ const COMPOSER_HIDDEN_VIEWS: ReadonlySet<string> = new Set([CONVERSATION_VIEW_TR
 export interface ComposerHandle extends FeatureHandle {
   isHero(): boolean
   heroCard(): HTMLElement | null
-  /** Every composer card on the page, the sidebar's own included. */
   cards(): readonly HTMLElement[]
   isActive(): boolean
   isStudioHome(): boolean
@@ -46,13 +45,9 @@ export interface ComposerHandle extends FeatureHandle {
  * here too — they read the same card state this reading produces.
  */
 export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
-  /** Whether the page shows the hero composer, as of the last reading. */
   let hero = false
-  /** Whether the composer restyle applies to the page shown, as of the last reading. */
   let active = false
-  /** Whether the studio home layout owns the hero page, as of the last reading. */
   let studioHome = false
-  /** The hero page's composer card, or null off the hero page, as of the last pass. */
   let heroCard: HTMLElement | null = null
   /** The idle hint's own words, and the synthetic placeholder that carries them. */
   const cards = observeComposerCards()
@@ -288,13 +283,10 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const card of cards) card.toggleAttribute(DRAFT_EMPTY_ATTR, findComposerPlaceholder(card) !== null)
   }
 
-  /** The conversation root carrying COMPOSER_HIDDEN_ATTR right now, or null. */
   let hiddenRoot: Element | null = null
-  /** The conversation root carrying TRANSCRIPT_ATTR right now, or null. */
   let transcriptRoot: Element | null = null
   /** Whether the composer is restyled but the chat tab is not up, as of the last pass. */
   let chatHidden = false
-  /** The cards carrying MOBILE_PORTRAIT_ATTR right now. */
   const portraitCards = new Set<HTMLElement>()
 
   /**
@@ -402,7 +394,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    *
    * The scheduler's pass lands on the frame after the one a batch paints in,
    * and a batch the size of a session switch is dispatched after that frame's
-   * paint (engine/bus.ts): a card left for the pass draws one frame in the
+   * paint (packages/engine/src/bus.ts): a card left for the pass draws one frame in the
    * host's own look — a filled send button and its own edge — and the skin's
    * transition into its own look takes a few hundred milliseconds more.
    *
@@ -468,7 +460,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (distance < 150) writeScroll(scroller, scroller.scrollHeight, 'composer')
   }
 
-  /** Open the focused card's native file picker, or the main card's from outside a composer. */
   function openFilePicker(event: KeyboardEvent) {
     if (event.key.toLowerCase() !== 'u' || event.ctrlKey === event.metaKey || event.altKey || event.shiftKey || event.isComposing) return
     const found = cards.all()
@@ -487,23 +478,16 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   ui.composer = {
     sync: syncComposer,
-    /** Whether the page shows the hero composer, as of this pass. */
     isHero() { return hero },
-    /** The hero page's composer card as of this pass, or null off the hero page. */
     heroCard() { return heroCard },
-    /** Every composer card on the page, the sidebar's own included. */
     cards() { return cards.all() },
-    /** Whether the composer restyle applies to the page shown, as of this pass. */
     isActive() { return active },
-    /** Whether the studio home layout owns the hero page, as of this pass. */
     isStudioHome() { return studioHome },
     /** Whether the composer is restyled but the chat tab is not up, as of this pass. */
     isChatHidden() { return chatHidden },
-    /** A copy source changed, the composer-scope preference among them: read again now. */
     onCopyChange() {
       readState()
     },
-    /** A composer input: refresh the hint. */
     onInput() {
       placeholderCopy.onInput(hero, active)
     },

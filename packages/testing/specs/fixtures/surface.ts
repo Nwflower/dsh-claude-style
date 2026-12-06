@@ -17,7 +17,6 @@ function entry(id: string): SurfaceEntry {
   return found
 }
 
-/** The selector of an element the skin draws. */
 export function surfaceSelector(id: string): string {
   const { selector } = entry(id)
   if (selector === undefined) throw new Error(`surface: "${id}" names an attribute, not an element`)
@@ -31,7 +30,6 @@ export function surfaceClass(id: string): string {
   return selector.slice(1)
 }
 
-/** A CSS custom property the skin writes. */
 export function surfaceProperty(id: string): string {
   const { property } = entry(id)
   if (property === undefined) throw new Error(`surface: "${id}" names no custom property`)

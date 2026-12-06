@@ -65,7 +65,6 @@ test('a running closed workspace takes the mark and gives it back when the sessi
   const dot = seat.querySelector(`.${MARK}`) as HTMLElement
   expect(dot.getAttribute(LOOK)).toBe('breathe')
   expect(dot.getBoundingClientRect().width).toBe(6)
-  // The same cadence and colour the session row's running dot breathes with.
   expect(getComputedStyle(dot).animationDuration).toBe('1.2s')
   expect(getComputedStyle(dot).backgroundColor).toBe('rgb(137, 135, 129)')
   view.mark.update(true, 'ring')

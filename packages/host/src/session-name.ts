@@ -12,12 +12,10 @@
  * changes what it escapes, `deleteSession` in routes.ts looks for a directory
  * the storage never wrote (so a deleted session stays behind), and usage-fold.ts
  * reads usage by a stored name that resolves to a different session id, so the
- * figures count the wrong directories. Compare this file against the host
- * implementation whenever the host package is upgraded, and keep the two in
- * step.
+ * figures count the wrong directories. The two implementations are kept in
+ * step across host upgrades.
  */
 
-/** One escaped code unit: the four uppercase hex digits the storage writes. */
 const ESCAPE = /^[0-9A-F]{4}$/
 
 /**
@@ -28,12 +26,6 @@ const ESCAPE = /^[0-9A-F]{4}$/
  */
 export const SESSION_ID_RE = /^[A-Za-z0-9._\-:@]{1,200}$/
 
-/**
- * The directory name the harness stores one session id under.
- *
- * @param id - the logical id, as the session services name it.
- * @returns the directory name.
- */
 export function sessionDirectoryName(id: string): string {
   if (id === '.') return '~002E'
   if (id === '..') return '~002E~002E'

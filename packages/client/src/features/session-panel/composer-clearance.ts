@@ -47,7 +47,6 @@ export function installComposerClearance() {
     })
   }
 
-  /** The conversations that hold a panel, and the composer cards inside them. */
   function standing() {
     const roots: HTMLElement[] = []
     for (const panel of panels.all()) {
@@ -60,7 +59,6 @@ export function installComposerClearance() {
     }
   }
 
-  /** Hear every box the answer reads; a box that leaves gives its subscription back. */
   function sync() {
     if (stopped) return
     const { roots, cards: standingCards } = standing()

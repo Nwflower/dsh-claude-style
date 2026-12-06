@@ -28,7 +28,6 @@ export default spec({ page: 'chat-fold' }, ({ test }) => {
     await t.page.locator(toggle).click()
     t.expectThat.equal(await folded(), true, 'pressing the waiting control again caps the message')
 
-    // Admission replaces the pending bubble with a fresh durable steering row.
     await t.page.evaluate(([kind, steeringKind, attribute]) => {
       const fixture = window.__messageFoldFixture
       const row = document.createElement('div')
@@ -53,7 +52,6 @@ export default spec({ page: 'chat-fold' }, ({ test }) => {
     await t.page.locator(toggle).click()
     t.expectThat.equal(await folded(), true, 'pressing the admitted control again caps the message')
 
-    // Once row-skip marks the admitted row, it still stays laid out so message-fold readings remain real.
     await t.page.waitForFunction((attribute) => window.__messageFoldFixture.row.hasAttribute(attribute), laidOut, { timeout: 5000 })
     const rowSkipStyle = await t.page.evaluate(() => {
       const style = getComputedStyle(window.__messageFoldFixture.row)

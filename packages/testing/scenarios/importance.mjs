@@ -23,7 +23,6 @@ import { openSkinSettings } from './settings-route.mjs'
 import { readAppearance, compareAppearance, writeAppearance, HOST_DEPENDENT_STATES } from './appearance.mjs'
 import { surfaceAttribute } from '../surface.mjs'
 
-/** A mark the walk sets, read from the surface table rather than spelled here (D92). */
 /** The brand in force: the mark the page carries, set by the walk and read back around it. */
 const BRAND = 'data-dsh-claude-brand'
 
@@ -55,8 +54,6 @@ const EITHER = new Set(UNREACHABLE_FILE.groups.filter((group) => group.either ==
 const LEDGER_FILE = path.join(import.meta.dirname, '..', 'data', 'importance-ledger.json')
 const LEDGER = JSON.parse(fs.readFileSync(LEDGER_FILE, 'utf8'))
 const evidenceKey = (item) => `${item.ruleKey}|${item.prop}`
-/* ---------- the lane's scenario ---------- */
-
 /** The skin's own triggers, each opening the surface its rules paint. */
 const SURFACES = [
   ['model picker', '.dsh-claude-model-btn'],
@@ -128,15 +125,8 @@ function pointAtInPage(selectors) {
 }
 
 /**
- * The lane's `importance` scenario (packages/testing/e2e.mjs): the skin's
- * `!important` declarations audited across the page states the scratch host
- * reaches — the empty page and a conversation, a draft in the composer, the
- * answer streaming, each of the skin's popovers and a host menu open, the dark
- * flip, the DeepSeek brand, the host's palette, the pointer on every element
- * a `:hover` rule waits for, and the settings page with each of its tabs. One
- * the states show to change nothing fails it; so does a selector no state
- * matches an element with. The full verdict is written to
- * importance-verdicts.json.
+ * The lane's `importance` scenario (packages/testing/e2e.mjs); its verdict is
+ * written to importance-verdicts.json.
  *
  * @param lane - the lane's `check`, `sendPrompt`, `waitForTurn` and its table of host marks.
  */

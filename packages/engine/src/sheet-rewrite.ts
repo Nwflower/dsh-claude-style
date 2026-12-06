@@ -20,7 +20,6 @@ export interface SelectorRewrite {
   rewrite(selector: string): { selector: string, captured: Readonly<Record<string, string>> } | null
 }
 
-/** One rule a rewrite changes. */
 export interface RewrittenRule {
   readonly rule: CSSStyleRule
   /** The selector as the sheet held it. */

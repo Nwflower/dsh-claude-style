@@ -15,7 +15,6 @@ export const MESSAGE_FOLD_TOGGLE_CLASS = 'dsh-claude-message-fold-toggle'
 /** What the cap and the fade fall back to when the stylesheet's own values cannot be read. */
 const FALLBACKS = { cap: 320, fade: 40 }
 
-/** What the reader asked for on one message. */
 type FoldChoice = 'collapsed' | 'expanded'
 
 
@@ -41,7 +40,6 @@ export function createMessageFold(requestPass: () => void) {
     }
     if (entries.length > 0) requestPass()
   })
-  /** The reader's own choice per message. */
   const choices = new WeakMap<Element, FoldChoice>()
   /** The toggle standing under each bubble, while it stands. */
   const under = new WeakMap<Element, HTMLElement>()
@@ -143,7 +141,6 @@ export function createMessageFold(requestPass: () => void) {
     return tall
   }
 
-  /** The skin's own toggle under one bubble, built the first time it is needed. */
   function buildToggle(bubble: HTMLElement) {
     const toggle = buildElement('button', MESSAGE_FOLD_TOGGLE_CLASS)
     toggle.type = 'button'
@@ -158,7 +155,6 @@ export function createMessageFold(requestPass: () => void) {
     return toggle
   }
 
-  /** Take one bubble's toggle down. */
   function dropToggle(bubble: Element) {
     const toggle = under.get(bubble)
     if (toggle === undefined) return
@@ -173,7 +169,6 @@ export function createMessageFold(requestPass: () => void) {
     if (toggle.textContent !== text) toggle.textContent = text
   }
 
-  /** Bring one bubble to what its height and the reader's own choice ask for. */
   function apply(bubble: HTMLElement, tall = decided.get(bubble) === true) {
     const collapsed = tall && choices.get(bubble) !== 'expanded'
     if (collapsed) setAttributeIfChanged(bubble, MESSAGE_FOLD_ATTR, 'collapsed')
@@ -250,7 +245,6 @@ export function createMessageFold(requestPass: () => void) {
     touched.clear()
   }
 
-  /** Mark the bubble of one row the batch mounted, or of the row a bubble landed in. */
   function touch(row: Element) {
     const bubble = bubbleOf(row)
     if (bubble !== null) touched.add(bubble)

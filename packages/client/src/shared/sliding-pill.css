@@ -1,4 +1,3 @@
-/* ---------- Sliding pill: the segmented controls' shared highlight ---------- */
 /* The script writes both offset and size so wrapped items keep their own pill geometry.
    Feature sheets position the control; the active item yields its background to the pill.
    This functional slide remains under reduced motion (docs/STYLE.md). */

@@ -322,7 +322,6 @@ export interface HostChatBlock {
   callId?: string
   /** The call a settled node reports: its tool name and the raw arguments. */
   call?: { name: string, argsRaw: string }
-  /** Whether the call failed. */
   isError?: boolean
   /** The host's own error, when the call failed. */
   error?: { code?: string, message?: string, name?: string }

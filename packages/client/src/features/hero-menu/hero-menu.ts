@@ -203,7 +203,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     return card === null ? [] : [card]
   }
 
-  /** The trigger whose picker is open, or null. */
   function openTrigger() {
     const open = openTriggers()
     return open.length === 0 ? null : open[0]

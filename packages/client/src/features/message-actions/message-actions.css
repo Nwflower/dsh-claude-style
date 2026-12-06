@@ -1,4 +1,3 @@
-/* ---------- Message actions (features/message-actions) ---------- */
 /* Claude Code keeps the row under a message — its clock, copy, retract and edit
    — out of the way until the message is pointed at. The host draws that row
    itself and already hides it on a reader's message that has another one after

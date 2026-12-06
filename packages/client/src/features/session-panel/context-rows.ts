@@ -21,7 +21,6 @@ const DISPLAY_LABELS: Record<ContextDisplayKind, CopyKey> = {
   attachment: 'attachmentTokens', injection: 'injectionTokens',
 }
 
-/** One occupancy reading: how much of the session's window stands used. */
 export interface ContextOccupancy {
   used: number
   window: number
@@ -30,7 +29,6 @@ export interface ContextOccupancy {
 /** The overview's two figures, in tokens: what the section states before its parts. */
 export type ContextOverview = ContextOccupancy
 
-/** One context category's share of the window, as the bar and the legend print it. */
 export interface ContextRow {
   kind: ContextDisplayKind
   label: CopyKey

@@ -160,8 +160,10 @@ function collect(project, root, srcDirs) {
   /**
    * An engine that draws its own motion hands no attribute: `null` wherever a
    * name would go is the answer that no sheet carries a rule for it, and the
-   * writer guards the call (shared/motion-engine.ts). A real `setAttribute` takes
-   * a string, so the type system alone keeps this from covering a write.
+   * writer guards the call
+   * (packages/client/src/features/chat-reveal/motion-engine.ts). A real
+   * `setAttribute` takes a string, so the type system alone keeps this from
+   * covering a write.
    */
   const isNoAttribute = (expression) => expression.kind === SyntaxKind.NullKeyword
 

@@ -275,7 +275,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
             column += 1
             continue
           }
-          // Walk towards the larger table value.
           const skipOldRow = lengths[(row + 1) * columns + column] ?? 0
           const skipNewColumn = lengths[row * columns + column + 1] ?? 0
           const advanceOldRow = skipOldRow >= skipNewColumn
@@ -339,7 +338,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
               container,
               start: offset,
               length: character.length,
-              // Placed on the arrival clock once the batch's step is known, below.
               bornAt: now,
               // The element it renders in is remembered as soon as it is
               // queued, so the synchronous paint right after does not read the

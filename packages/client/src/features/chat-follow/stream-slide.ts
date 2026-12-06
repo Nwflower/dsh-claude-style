@@ -32,7 +32,6 @@ export interface StreamSlide {
   release(): void
 }
 
-/** The size reading's own block size. */
 function blockSize(entry: ResizeObserverEntry) {
   const size = entry.borderBoxSize
   return size !== undefined && size.length > 0 ? size[0].blockSize : entry.contentRect.height
@@ -53,7 +52,6 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
   const { foldBusy, submissionHeld, readerAway } = options
   /** The flow column the slide reads growth from. */
   let column: HTMLElement | null = null
-  /** Stops the size subscription on `column`. */
   let stopSize: (() => void) | null = null
   /** Whether the size subscription's first report for the current column has been taken as its baseline. */
   let armed = false

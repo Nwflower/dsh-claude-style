@@ -17,7 +17,6 @@ const SLOT = host('composer.activity-slot')
 
 export default spec({ page: 'composer' }, ({ test }) => {
   test('the entry a plugin mounts in the activity slot is on screen', async (t) => {
-    /** Whether the seat stands, and the width the entry in its slot is drawn at. */
     const seat = () => t.page.evaluate((slotSelector) => {
       const slot = document.querySelector(slotSelector)
       const box = slot === null ? null : slot.parentElement

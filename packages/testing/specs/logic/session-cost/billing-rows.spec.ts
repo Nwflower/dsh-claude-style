@@ -30,11 +30,9 @@ test('a model id answers as the price tables match it: case and a provider prefi
 test('a row lays over the table: the buckets it fills win, the blank ones keep the table\'s rate', () => {
   const rows = parseBillingTable(stored)
   const table = { cacheHit: 0.02, cacheMiss: 1, output: 4 }
-  // A row with every bucket filled replaces all three.
   expect(overlayBilling(rows, 'kmodel', undefined)).toEqual({ cacheHit: 0.2, cacheMiss: 2, output: 8 })
   // A row that fills input and cache read keeps the table's output rate.
   expect(overlayBilling(rows, 'kimi-k3-custom', table)).toEqual({ cacheHit: 1.3, cacheMiss: 0, output: 4 })
-  // A row with nothing filled changes nothing.
   expect(overlayBilling(parseBillingTable(['kmodel|||']), 'kmodel', table)).toEqual(table)
   // A model neither answers: the settlement stays unpriced.
   expect(overlayBilling(rows, 'unknown', undefined)).toBeUndefined()

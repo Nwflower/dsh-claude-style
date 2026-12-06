@@ -518,7 +518,6 @@ test('one batch answers every subscriber with the same additions', async () => {
   root.append(node)
   await settle()
   expect(seen).toHaveLength(2)
-  // The same object, derived once: a feature reading it does not walk the batch.
   expect(seen[0]).toBe(seen[1])
   expect((seen[0] as { added: Element[] }).added).toEqual([node])
 })

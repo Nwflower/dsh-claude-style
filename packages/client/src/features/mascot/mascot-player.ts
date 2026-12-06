@@ -37,7 +37,6 @@ export interface MascotSheets {
  */
 export type MascotName = 'crab' | 'deepy' | 'whalegirl'
 
-/** What one character hands the player (see createMascotPlayer). */
 export interface MascotCharacter {
   name: MascotName
   sheets: Record<string, MascotSheet>
@@ -85,14 +84,12 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
   const GUTTER = character.gutter ?? 0
   /** A marker on the host element the mascot stands on, which makes it the mascot's containing block. */
   const ANCHOR_ATTR = `data-${PREFIX}-anchor` as const
-  /** The stamp carrying the anchor mark across re-renders. */
   const anchorStamp = createStamp(ANCHOR_ATTR)
   /** The composer stack carrying the standing mark, kept so the mark leaves with the mascot. */
   let standingStack: HTMLElement | null = null
   const SHEETS = character.sheets
   const FRAME_MS = character.frameMs
 
-  /** The nodes the mascot is drawn with, built once per generation. */
   let root: HTMLElement | null = null
   let sprite: HTMLElement | null = null
   let strip: HTMLElement | null = null
@@ -117,12 +114,9 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     return sheet.durs === undefined ? sheet.frames * FRAME_MS : sheet.durs.reduce((sum, ms) => sum + ms, 0)
   }
 
-  /** The character's sheet pipeline. */
   const sheets = character.createSheets(onSheetReady)
-  /** The balance bubble, carried inside the pointer window it answers to. */
   const bubble = createMascotBubble(ctx, ui)
 
-  /** A sheet became playable: read the state again and play what it asks for. */
   function onSheetReady() {
     if (root !== null) step()
   }
@@ -218,7 +212,6 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     refresh()
   }
 
-  /** Read the state again and play what it asks for. */
   function refresh() {
     if (signals === null) return
     stage.level = signals.read(stage.sessionId)
@@ -338,7 +331,6 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
         strip.style.transform = frameOffset(SHEETS[stage.current.key], SHEETS[stage.current.key].still)
       } else if (!still() && stage.animation === null) {
         play(strip, stage.current.key, stage.current.mode)
-        // play() put the new animation on the stage.
         const playing = stage.animation as Animation | null
         if (playing !== null && stage.current.mode === 'loop') {
           playing.currentTime = (now - stage.current.start) % playMs(stage.current.key)
@@ -471,7 +463,6 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     standingStack = null
     if (signals !== null) signals.dispose()
     signals = null
-    // One replacement for every field the page owned.
     stage = freshStage(Date.now())
   }
 

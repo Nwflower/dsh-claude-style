@@ -42,7 +42,6 @@ function defaultFamilyLabel(typeface: Prefs['typeface'], role: FontRole): string
   return FONT_PRESET_PRIMARY_LABEL.claude[role]
 }
 
-/** Miniature live visual preview for one typography role. */
 function roleSample(role: FontRole): React.ReactElement {
   return React.createElement(
     'div',

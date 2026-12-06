@@ -1,6 +1,5 @@
 import { skin } from './skin'
 
-/** Build a skin element with optional class and text. */
 export function buildElement<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string | null) {
   const element = document.createElement(tag)
   if (className) element.className = className
@@ -46,7 +45,8 @@ const LOCAL_NAME = /^[a-z][A-Za-z0-9]*$/
 
 /**
  * Extract the stable local segment from `<hash>_<local>` or `_<local>_<hash>_<n>` (D3).
- * camelCase distinguishes overlapping shapes from hash segments; compare names whole, never as substrings.
+ * camelCase distinguishes overlapping shapes from hash segments, so names are
+ * compared whole: a substring test would take a different name.
  */
 export function localClassName(token: string): string | null {
   const parts = token.split('_')

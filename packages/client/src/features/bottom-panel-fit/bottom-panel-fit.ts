@@ -19,7 +19,7 @@ import { panelLength } from '../../shared/panel-length'
  * every value the plugin wrote.
  */
 
-/** The left sidebar column, marked by the parts pass (engine/parts-table.ts). */
+/** The left sidebar column, marked by the parts pass (packages/engine/src/parts-table.ts). */
 const LEFT_COLUMN_SELECTOR = '[data-dsh-claude-part~="sidebar-column"]'
 /** Raised on the body by the plugin while a column is being dragged. */
 const SIDEBAR_DRAGGING_ATTRIBUTE = 'data-dsh-sidebar-dragging'

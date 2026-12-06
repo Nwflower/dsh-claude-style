@@ -247,8 +247,6 @@ async function main() {
   checkMotionSources(sources)
   const sheets = styleFiles(manifests)
 
-  // Nothing is written yet: the plan is read by everything below, and a refusal
-  // anywhere in this build must leave lib/ as it was.
   const cache = openBuildCache(CACHE_DIR)
   const deepy = vectorizeDeepySheets(cache)
   const builtSheets = new Map([...deepy.generated, ...gutterCrabSheets(cache)])
@@ -429,8 +427,9 @@ async function main() {
     throw new Error(`build: generated bundle failed to parse (written to .debug/runs/build/failed-bundle.js): ${error.message}`)
   }
 
-  // Everything is validated before anything is written: a refusal must not leave lib/
-  // holding one half of a new build beside the other half of the previous one.
+  // The shipped build outputs are validated before they are written: a refusal
+  // cannot leave lib/ holding one half of a new build beside the other half of
+  // the previous one.
   const copy = JSON.parse(fs.readFileSync(path.join(DATA, MODEL_COPY), 'utf8'))
   const familyRules = validateModelCopy(copy, combines)
   const copyText = JSON.stringify(copy, null, 2) + '\n'

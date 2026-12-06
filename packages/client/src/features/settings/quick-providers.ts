@@ -10,7 +10,6 @@ import type manifest from './quick-providers.manifest'
 import type { CatalogProvider } from '../../shared/model-catalog'
 import { copy } from './copy'
 
-/** Writes the chosen provider ids back to the preferences. */
 type QuickProvidersWrite = (next: string[]) => void
 
 /** The quick-provider picker's handle: the settings row opens and closes the card through it. */

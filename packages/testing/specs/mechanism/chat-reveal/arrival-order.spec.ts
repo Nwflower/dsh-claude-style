@@ -15,7 +15,6 @@ import { changesOf, recordsOf, scannerFor, streamingContainer } from '../../fixt
 
 pageCleanups()
 
-/** Append `text` to one container and scan that container alone. */
 function append(scan: ReturnType<typeof scannerFor>['scan'], container: Element, text: string) {
   const records = recordsOf(() => { container.firstChild!.textContent = text })
   scan(new Set([container]), changesOf(container, records))
@@ -63,7 +62,6 @@ test('two containers streaming at once queue behind each other', () => {
   const answerBorn = runs.filter((run: RevealRun) => run.container === answer)
   expect(reasoningBorn.length).toBe(200)
   expect(answerBorn.length).toBeGreaterThan(0)
-  // The container that wrote second is the one still faint.
   expect(answerBorn[0]!.bornAt).toBeGreaterThanOrEqual(reasoningBorn[reasoningBorn.length - 1]!.bornAt)
 })
 

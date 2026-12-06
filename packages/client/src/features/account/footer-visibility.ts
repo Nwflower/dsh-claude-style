@@ -72,7 +72,6 @@ function footerEntriesOf(footerActions: Element) {
   return entries
 }
 
-/** The nodes one entry is read through: the entry itself and its whole subtree. */
 function entryNodes(entry: Element) {
   const nodes: Element[] = [entry]
   const all = entry.querySelectorAll('*')
