@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-06",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复 Shift+Enter 分行的多段草稿在末尾空行按一次 Backspace 时真实删除第一段之后内容的问题，隐藏的非首行文本保留在编辑排版中，不再被浏览器的删除操作连带移除",
+  "en": "Fix a Shift+Enter-separated draft losing every line after the first when Backspace is pressed once on its trailing empty line; hidden later-line text now stays in the editing layout instead of being deleted with it"
+}

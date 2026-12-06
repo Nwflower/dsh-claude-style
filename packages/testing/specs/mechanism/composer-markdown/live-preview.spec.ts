@@ -5,6 +5,7 @@
  * @risk Unsafe draft HTML executes, a formula loses its layout, the editor's DOM or text changes, the block under the caret stays rendered, or a rendering outlives its composer.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { COMPOSER_MARKDOWN_SHEET, composerLineAt, installComposerMarkdown, readComposerLines, renderComposerBlock, splitComposerBlocks } from '@dsh-claude-style/client/mechanisms'
 import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_LINE_TEXT_SELECTOR, COMPOSER_SCROLL_SELECTOR, COMPOSER_TEXT_REF_ATTRIBUTE, HOST_MATH_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { adoptSkin } from '@dsh-claude-style/engine/skin'
@@ -134,9 +135,13 @@ test('an unfocused draft renders every block over its source, and the editor kee
   expect(blocks[1]!.querySelector('.katex-display')).not.toBeNull()
   expect(blocks[2]!.querySelector('strong')?.textContent).toBe('bold')
   expect(card.hasAttribute(CARD_MARK)).toBe(true)
-  // The fence's later lines leave the layout; its first line holds the rendering's height.
-  expect(getComputedStyle(lineSpan(input, 2)).display).toBe('none')
-  expect(getComputedStyle(lineSpan(input, 3)).display).toBe('none')
+  // The fence's later lines leave the layout through a zero-sized box; its first line holds the rendering's height.
+  for (const index of [2, 3]) {
+    const hidden = lineSpan(input, index)
+    expect(getComputedStyle(hidden).display).toBe('inline-block')
+    expect(hidden.getBoundingClientRect().width).toBe(0)
+    expect(hidden.getBoundingClientRect().height).toBe(0)
+  }
   await vi.waitFor(() => {
     expect(Math.round(lineSpan(input, 1).getBoundingClientRect().height)).toBe(Math.ceil(blocks[1]!.getBoundingClientRect().height))
     expect(Math.round(blocks[1]!.getBoundingClientRect().top)).toBe(Math.round(lineSpan(input, 1).getBoundingClientRect().top))
@@ -269,7 +274,9 @@ test('blocks bridging a multi-line span and a following line stay grouped, and a
   expect(blocks[0]!.textContent).toContain('para one')
   expect(blocks[0]!.textContent).toContain('para two a')
   expect(blocks[0]!.textContent).toContain('para two b')
-  expect(getComputedStyle(lineSpan(input, 1)).display).toBe('none')
+  expect(getComputedStyle(lineSpan(input, 1)).display).toBe('inline-block')
+  expect(lineSpan(input, 1).getBoundingClientRect().width).toBe(0)
+  expect(lineSpan(input, 1).getBoundingClientRect().height).toBe(0)
   // The span holding the reference definition stays visible in source rather than hiding the definition.
   expect(getComputedStyle(lineSpan(input, 2)).color).not.toBe('rgba(0, 0, 0, 0)')
   expect(blocks[1]!.querySelector('strong')?.textContent).toBe('tail')
@@ -282,4 +289,17 @@ test('blocks bridging a multi-line span and a following line stay grouped, and a
     expect(getComputedStyle(lineSpan(input, 0)).color).not.toBe('rgba(0, 0, 0, 0)')
     expect(getComputedStyle(lineSpan(input, 1)).display).not.toBe('none')
   })
+})
+
+test('a line-broken draft keeps every line when Backspace removes the trailing empty line', async () => {
+  const { card, input } = composer(['alpha alpha alpha', 'beta beta beta', 'gamma gamma gamma', ''])
+  stop = installComposerMarkdown()
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(1))
+  input.focus()
+  const p = input.firstElementChild!
+  caretInto(p, p.childNodes.length)
+  await vi.waitFor(() => expect(getComputedStyle(lineSpan(input, 0)).display).toBe('inline-block'))
+  const before = input.textContent
+  await userEvent.keyboard('{Backspace}')
+  await vi.waitFor(() => expect(input.textContent).toBe(before))
 })
