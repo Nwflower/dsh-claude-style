@@ -95,8 +95,10 @@ interface PlacedBlock {
   anchor: string
   /** The first source line, which keeps its box and carries the anchor. */
   first: string
-  /** The rest of the block's source, taken out of the layout. */
-  hidden: string[]
+  /** Spans of the block's later logical lines, kept in layout at zero size so editing still sees them. */
+  hiddenItems: string[]
+  /** The line breaks between the block's logical lines, taken out of the layout. */
+  hiddenBreaks: string[]
 }
 
 interface CardState {
@@ -149,7 +151,11 @@ function sheetText(states: Iterable<CardState>) {
       // and the click that reveal the source land on it.
       rules.push(`${block.first} { display: inline-block; inline-size: 100%;${height} vertical-align: top; overflow: hidden; color: transparent; anchor-name: ${block.anchor}; }`)
       rules.push(`${block.first}::spelling-error, ${block.first}::grammar-error { text-decoration-line: none; }`)
-      if (block.hidden.length > 0) rules.push(`${block.hidden.join(', ')} { display: none; }`)
+      // A hidden text span stays in the editing layout at zero size: display:none removes it from
+      // the rendered tree, and a Backspace at a later caret position then deletes it along with
+      // the line breaks before it. A hidden line break can leave the layout entirely.
+      if (block.hiddenItems.length > 0) rules.push(`${block.hiddenItems.join(', ')} { display: inline-block; inline-size: 0; block-size: 0; overflow: hidden; color: transparent; }`)
+      if (block.hiddenBreaks.length > 0) rules.push(`${block.hiddenBreaks.join(', ')} { display: none; }`)
     }
   }
   return rules.join('\n')
@@ -323,12 +329,13 @@ export function install() {
       views.set(key, view)
       const anchor = `--dsh-claude-live-${state.id}-${placed.length}`
       view.element.style.setProperty('position-anchor', anchor)
-      const hidden: string[] = []
+      const hiddenItems: string[] = []
+      const hiddenBreaks: string[] = []
       segments.forEach((line, index) => {
-        if (index > 0) for (const item of line.items) hidden.push(childSelector(state.id, line.paragraph, item))
-        if (index < segments.length - 1 && line.terminator !== null) hidden.push(childSelector(state.id, line.paragraph, line.terminator))
+        if (index > 0) for (const item of line.items) hiddenItems.push(childSelector(state.id, line.paragraph, item))
+        if (index < segments.length - 1 && line.terminator !== null) hiddenBreaks.push(childSelector(state.id, line.paragraph, line.terminator))
       })
-      placed.push({ view, anchor, first: childSelector(state.id, head.paragraph, head.items[0]!), hidden })
+      placed.push({ view, anchor, first: childSelector(state.id, head.paragraph, head.items[0]!), hiddenItems, hiddenBreaks })
     }
     for (const view of state.views.values()) dropView(view)
     state.views = views
