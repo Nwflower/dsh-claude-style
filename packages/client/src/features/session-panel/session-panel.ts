@@ -24,6 +24,7 @@ import { OutputsSection } from './outputs-section'
 import { ComputerRow, PresetRow } from './environment-rows'
 import { ContextReading, OutputsReading, StatsReading, TokensReading } from './section-readings'
 import { installSectionFold } from './section-fold'
+import { installComposerClearance } from './composer-clearance'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './session-panel.manifest'
 
@@ -73,6 +74,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   setPanelUi(ui)
   const fiber = registerSlotEntries(ctx, ENTRIES, 'dsh-claude-style: session panel sections')
   const stopFold = installSectionFold()
+  const stopClearance = installComposerClearance()
   // The panel element stands only while the panel shows: the body carries that
   // as the skin's own mark, so the header's preset label and its work chips step
   // aside with one attribute (D113).
@@ -84,6 +86,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   markShown()
   return () => {
     stopFold()
+    stopClearance()
     panels.release()
     document.body.removeAttribute(SESSION_PANEL_ATTR)
     clearPanelContext(ctx)

@@ -51,6 +51,7 @@ import { customBrandScenario } from './scenarios/custom-brand.mjs'
 import { brandingPresetsScenario, brandingPresetUiScenario } from './scenarios/branding-presets.mjs'
 import { dsBotScenario } from './scenarios/ds-bot.mjs'
 import { sessionPanelScenario } from './scenarios/session-panel.mjs'
+import { sessionPanelClearanceScenario } from './scenarios/session-panel-clearance.mjs'
 import { CANVAS } from './shoot.mjs'
 import { sanitizePage } from '../../scripts/shared/privacy.mjs'
 import { bound } from './bounds.mjs'
@@ -635,6 +636,8 @@ const SCENARIOS = {
    * outputs fold, the host toggle, and the view switch on the title's line.
    */
   sessionPanel: sessionPanelScenario({ check }),
+  /** The panel's room beside the composer at a page scale, and its host limit once the card overlaps (session-panel-clearance.mjs, D113). */
+  sessionPanelClearance: sessionPanelClearanceScenario({ check }),
   /** Both palettes captured to the run's out directory and swept for personal data. */
   shots: {
     script: 'greeting',

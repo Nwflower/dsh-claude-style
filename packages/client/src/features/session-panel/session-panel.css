@@ -39,6 +39,16 @@ body[data-dsh-claude-style] [data-session-panel="overlay"] {
   padding-right: 8px;
 }
 
+/* The host ends the panel above the composer seat, whose bar and fade paint
+   across the whole conversation body. A panel the clearance pass found clear of
+   every composer card keeps the host's top and bottom insets and takes the
+   whole body height: its own layer stands above the seat, so the cards and
+   their scrolling stay readable beside the input. The mark is withdrawn while
+   the panel moves and whenever a card reaches into its column. */
+body[data-dsh-claude-style] [data-session-panel][data-dsh-claude-session-panel-clear] {
+  max-height: calc(var(--dsh-conversation-viewport-height, 100dvh) - 24px);
+}
+
 /* Each card wears the hairline the host draws between its sections, on every
    side: the host's own divider still lands on a card's top edge, and there it
    is the card's border rather than a second line. The top inset is the one the

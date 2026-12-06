@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-06",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "会话面板在输入卡片旁留有横向空间时延伸到输入区底部",
+  "en": "Session panel extends to the composer bottom when it clears the input card"
+}

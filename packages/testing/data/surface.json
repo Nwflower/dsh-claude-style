@@ -177,6 +177,7 @@
     { "id": "session-panel.foldable", "attribute": "data-dsh-claude-section-foldable", "feature": "session-panel", "sees": "a host session panel section whose head/body contract passed the probe and carries skin-side folding (D113)" },
     { "id": "session-panel.folded", "attribute": "data-dsh-claude-section-folded", "feature": "session-panel", "sees": "a host session panel section currently folded by the skin (D113)" },
     { "id": "session-panel.fold-head", "attribute": "data-dsh-claude-fold-head", "feature": "session-panel", "sees": "the title row the skin marked as a fold toggle on a host session panel section (D113)" },
+    { "id": "session-panel.composer-clear", "attribute": "data-dsh-claude-session-panel-clear", "feature": "session-panel", "sees": "a host session panel whose conversation's composer cards all end before the panel starts, so the panel runs through the composer seat's height" },
     { "id": "stats.settings-card", "selector": ".dsh-claude-stats-bar-card", "feature": "context-stats", "sees": "one layout preview card in the composer statistics bar configurator, showing either the toolbar seat or the dedicated dock row" },
     { "id": "stats.settings-layout", "attribute": "data-stats-layout", "feature": "context-stats", "sees": "which composer statistics bar placement a preview card illustrates" },
     { "id": "stats.settings-seat", "selector": ".dsh-claude-stats-bar-sample-seat", "feature": "context-stats", "sees": "the toolbar statistics seat inside the toolbar-layout preview card, following the chosen horizontal position" },

@@ -288,5 +288,7 @@ export const WORKSPACE_RUNNING_ATTR = 'data-dsh-claude-workspace-running'
 export const SESSION_PANEL_FOLDABLE_ATTR = 'data-dsh-claude-section-foldable'
 export const SESSION_PANEL_FOLDED_ATTR = 'data-dsh-claude-section-folded'
 export const SESSION_PANEL_FOLD_HEAD_ATTR = 'data-dsh-claude-fold-head'
+/** On a host session panel whose composer cards all end before the panel starts: the panel may run through the composer seat's height (features/session-panel/composer-clearance.ts). */
+export const SESSION_PANEL_CLEAR_ATTR = 'data-dsh-claude-session-panel-clear'
 /** Custom document event dispatched by the active-shelf toggle and heard by date-groups. */
 export const DATE_VIEW_TOGGLE_EVENT = 'dsh-claude-toggle-date-view'
