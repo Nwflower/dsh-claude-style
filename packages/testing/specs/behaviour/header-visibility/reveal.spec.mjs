@@ -21,6 +21,8 @@ const RIGHTBAR_ATTRS = host.attributes('shell.rightbar-column')
 const RIGHTBAR_HANDLE = host('shell.rightbar-handle')
 const RIGHTBAR_HANDLE_ATTRS = host.attributes('shell.rightbar-handle')
 const SESSION_PANEL = host.attributes('conversation.session-panel')
+const UTILITIES_SLOT = host.attributes('header.utilities-outlet')
+const MORE_TRIGGER = host.attribute('header.context-menu-marker')
 const CLASSES = {
   header: partClass(HEADER_PARTS, 'conversation-header'),
   titleRow: partClass(HEADER_PARTS, 'title-row'),
@@ -32,8 +34,8 @@ const CLASSES = {
   corner: partClass(HEADER_PARTS, 'header-corner'),
 }
 
-async function mount(t) {
-  await t.page.evaluate(({ phase, windows, main, headerSlot, content, tablist, classes, rootClass, sidebarSlot, rightbarAttrs, rightbarHandleAttrs, sessionPanel }) => {
+async function mount(t, contributesMenu = false) {
+  await t.page.evaluate(({ phase, windows, main, headerSlot, content, tablist, classes, rootClass, sidebarSlot, rightbarAttrs, rightbarHandleAttrs, sessionPanel, utilitiesSlot, moreTrigger, contributesMenu }) => {
     document.documentElement.setAttribute(windows, '')
     const captionHeight = 40
     const windowButtons = 140
@@ -81,9 +83,14 @@ async function mount(t) {
     const moreViews = box('button', [['class', classes.more], ['aria-label', 'More views'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']], 'width:28px;height:28px;padding:0')
     controls[0].append(viewList, moreViews)
     const utilities = controls[1]
-    const utilitySlot = box('div', [], 'display:contents')
+    const utilitySlot = box('div', utilitiesSlot, 'display:contents')
     utilitySlot.append(utilities.firstElementChild)
-    const sessionMenu = box('button', [['aria-label', 'More actions'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']], 'width:28px;height:28px;padding:0')
+    if (contributesMenu) {
+      const menu = box('button', [['aria-haspopup', 'menu'], ['aria-label', 'Contributed menu']], 'width:28px;height:28px;padding:0')
+      menu.innerHTML = '<svg width="22" height="22"><circle cx="11" cy="11" r="3"/></svg>'
+      utilitySlot.append(menu)
+    }
+    const sessionMenu = box('button', [[moreTrigger, ''], ['aria-label', 'More actions'], ['aria-haspopup', 'menu'], ['aria-expanded', 'false']], 'width:28px;height:28px;padding:0')
     sessionMenu.innerHTML = '<span><svg width="16" height="16"><circle cx="8" cy="8" r="2"/></svg></span>'
     utilities.append(utilitySlot, sessionMenu)
     const chat = box('section', content, 'flex:1;position:relative')
@@ -100,10 +107,25 @@ async function mount(t) {
     outlet.append(frame)
     shell.append(sidebarSlotEl, outlet, rightbar, rightbarHandle)
     document.body.prepend(shell)
-  }, { phase: PHASE, windows: WINDOWS, main: MAIN, headerSlot: HEADER_SLOT, content: CONTENT, tablist: TABLIST, classes: CLASSES, rootClass: localClass('root'), sidebarSlot: SIDEBAR_SLOT, rightbarAttrs: RIGHTBAR_ATTRS, rightbarHandleAttrs: RIGHTBAR_HANDLE_ATTRS, sessionPanel: SESSION_PANEL })
+  }, { phase: PHASE, windows: WINDOWS, main: MAIN, headerSlot: HEADER_SLOT, content: CONTENT, tablist: TABLIST, classes: CLASSES, rootClass: localClass('root'), sidebarSlot: SIDEBAR_SLOT, rightbarAttrs: RIGHTBAR_ATTRS, rightbarHandleAttrs: RIGHTBAR_HANDLE_ATTRS, sessionPanel: SESSION_PANEL, utilitiesSlot: UTILITIES_SLOT, moreTrigger: MORE_TRIGGER, contributesMenu })
 }
 
 export default spec({ page: 'desktop' }, ({ test }) => {
+  test('a contributed utility menu keeps its own position', async (t) => {
+    await mount(t, true)
+    await t.prefs({ hideToolbarOutsideConversation: false })
+    await t.settle()
+    const header = t.page.locator(`[${MARK}]`)
+    const title = header.getByText('Session title', { exact: true })
+    const native = header.getByRole('button', { name: 'More actions' })
+    const contribution = header.getByRole('button', { name: 'Contributed menu' })
+    const [titleBox, nativeBox, contributedBox] = await Promise.all([title, native, contribution].map(node => node.boundingBox()))
+    t.expectThat.equal(await contribution.count(), 1, 'the utilities slot renders one contributed trigger')
+    t.expectThat.equal(Math.abs(nativeBox.x - titleBox.x - titleBox.width) < 1, true, 'the native menu stays beside the title')
+    t.expectThat.equal(contributedBox.x >= nativeBox.x + nativeBox.width, true, 'the contribution stays in the utilities cluster')
+    t.expectThat.equal((await contribution.locator('svg').boundingBox()).width, 22, 'the contribution keeps its own glyph size')
+  })
+
   test('the title and its menu stay visible while the tabs and tools follow the pointer', async (t) => {
     const { page } = t
     await t.prefs({ motion: 'full' })

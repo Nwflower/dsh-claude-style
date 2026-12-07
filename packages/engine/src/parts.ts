@@ -1,9 +1,7 @@
 import { holdRelations, partRegions } from './parts-table'
 import type { HoldRelation, PartsTableVocabulary } from './parts-table'
-import { localClassName } from './dom'
+import { localClassName, setAttributeIfChanged } from './dom'
 import { batchAdditions, subscribeMutations } from './bus'
-import { conversationColumn } from './chat-dom'
-import { requiredAttrsForSubject, splitTopLevelCommas, subjectOfBranch } from './match-plan'
 import { announceClasses, meetClass } from './part-classes'
 
 /**
@@ -82,12 +80,11 @@ let SKIP_SELECTOR = ''
 
 /**
  * Everything the walk decides on an element beyond its class names — an anchor,
- * a skipped subtree's root, the held side of a host-attribute relation — as one
- * selector. Non-slot elements test `NOTABLE_NON_SLOT_SELECTOR`, omitting the
- * universal-subject slot-child hold clauses (`> *`, `> :not(...)`).
+ * a skipped subtree's root, the held side of a non-part relation — as one
+ * selector. A mounted transcript is thousands of elements that are none of the
+ * three, and each of them is turned away by this one test.
  */
 let NOTABLE_SELECTOR = ''
-let NOTABLE_NON_SLOT_SELECTOR = ''
 
 /** The local name of each class token met, so a token is taken apart once however many elements carry it. */
 const LOCAL_NAMES = new Map<string, string | null>()
@@ -101,21 +98,6 @@ function localOf(token: string): string | null {
   const local = localClassName(token)
   LOCAL_NAMES.set(token, local)
   return local
-}
-
-/**
- * Per-batch tracking of whether every `part` or `holds` write stayed inside
- * `[data-chat-flow]` (D40). Active only during a mutation callback; `batchFlow`
- * is cleared in `finally` so no node is retained past the batch.
- */
-let trackingBatch = false
-let batchFlow: HTMLElement | null | undefined = undefined
-let batchContentOnly = true
-
-function recordMarkChange(element: Element) {
-  if (!trackingBatch || !batchContentOnly) return
-  if (batchFlow === undefined) batchFlow = conversationColumn()
-  if (batchFlow === null || !batchFlow.contains(element)) batchContentOnly = false
 }
 
 /**
@@ -161,106 +143,45 @@ function writeParts(element: Element, lookups: readonly RegionLookup[], rootPart
   if (parts === null) {
     if (!element.hasAttribute(attribute)) return 0
     element.removeAttribute(attribute)
-    recordMarkChange(element)
     return MARK_CHANGED
   }
   if (element.getAttribute(attribute) === parts) return MARK_STANDS
   element.setAttribute(attribute, parts)
-  recordMarkChange(element)
   return MARK_CHANGED | MARK_STANDS
 }
 
 /** One relation, with the held nodes the walk has found and the holders marked for each. */
 interface HoldState {
-  index: number
   spec: HoldRelation
   held: Map<Element, Element[]>
 }
 
 let HOLD_STATES: HoldState[] = []
 let HOLD_BY_PART = new Map<string, HoldState[]>()
-let HOLD_BY_ATTR = new Map<string, HoldState[]>()
-let HOLD_CLASS_ENTRIES: [string, HoldState[]][] = []
-let SLOT_CHILD_HOLD_STATES: HoldState[] = []
-let FALLBACK_HOLD_STATES: HoldState[] = []
-
+let OTHER_HOLD_STATES: HoldState[] = []
+let OTHER_HELD_SELECTOR = ''
 let HOLD_ATTRIBUTES = new Set<string>()
 
 const STANDALONE_PART_TOKEN = /^\[\s*([A-Za-z_][\w-]*)\s*~=\s*"([^"\\]+)"\s*\]$/
-const STANDALONE_CLASS = /^\.([A-Za-z_][\w-]*)$/
-const SLOT_CHILD_BRANCH = /^\[\s*data-slot\b[^\]]*\]\s*>\s*(?:\[\s*data-slot-item\s*\]\s*>\s*)?[^>+~\s]+$/
-
-function pushBucket(map: Map<string, HoldState[]>, key: string, state: HoldState) {
-  let bucket = map.get(key)
-  if (bucket === undefined) {
-    bucket = []
-    map.set(key, bucket)
-  }
-  if (!bucket.includes(state)) bucket.push(state)
-}
 
 function buildHoldIndexes(partAttr: string) {
   HOLD_BY_PART = new Map()
-  HOLD_BY_ATTR = new Map()
-  const byClass = new Map<string, HoldState[]>()
-  SLOT_CHILD_HOLD_STATES = []
-  FALLBACK_HOLD_STATES = []
-  const notableHeld: string[] = []
-  const nonSlotHeld: string[] = []
-  for (let i = 0; i < HOLD_STATES.length; i += 1) {
-    const state = HOLD_STATES[i]
-    const branches = splitTopLevelCommas(state.spec.held)
-    if (branches === null || branches.length === 0) {
-      FALLBACK_HOLD_STATES.push(state)
-      notableHeld.push(state.spec.held)
-      nonSlotHeld.push(state.spec.held)
+  OTHER_HOLD_STATES = []
+  const otherSelectors: string[] = []
+  for (const state of HOLD_STATES) {
+    const matches = state.spec.held.split(',').map((raw) => STANDALONE_PART_TOKEN.exec(raw.trim()))
+    if (matches.length > 0 && matches.every((match) => match !== null && match[1] === partAttr)) {
+      for (const match of matches) {
+        const bucket = HOLD_BY_PART.get(match![2]) ?? []
+        if (!bucket.includes(state)) bucket.push(state)
+        HOLD_BY_PART.set(match![2], bucket)
+      }
       continue
     }
-    let allPartOnly = true
-    let allSlotChild = true
-    for (let b = 0; b < branches.length; b += 1) {
-      const branch = branches[b].trim()
-      const partMatch = STANDALONE_PART_TOKEN.exec(branch)
-      if (partMatch !== null && partMatch[1] === partAttr) {
-        pushBucket(HOLD_BY_PART, partMatch[2], state)
-        allSlotChild = false
-        continue
-      }
-      allPartOnly = false
-      const classMatch = STANDALONE_CLASS.exec(branch)
-      if (classMatch !== null) {
-        pushBucket(byClass, classMatch[1], state)
-        allSlotChild = false
-        continue
-      }
-      const subject = subjectOfBranch(branch)
-      const attrs = subject === null ? null : requiredAttrsForSubject(subject)
-      if (attrs !== null && attrs.every(attr => attr !== 'class')) {
-        for (let a = 0; a < attrs.length; a += 1) {
-          pushBucket(HOLD_BY_ATTR, attrs[a], state)
-          const lower = attrs[a].toLowerCase()
-          if (lower !== attrs[a]) pushBucket(HOLD_BY_ATTR, lower, state)
-        }
-        allSlotChild = false
-        continue
-      }
-      if (SLOT_CHILD_BRANCH.test(branch)) {
-        if (!SLOT_CHILD_HOLD_STATES.includes(state)) SLOT_CHILD_HOLD_STATES.push(state)
-        continue
-      }
-      allSlotChild = false
-      if (!FALLBACK_HOLD_STATES.includes(state)) FALLBACK_HOLD_STATES.push(state)
-    }
-    if (!allPartOnly) {
-      notableHeld.push(state.spec.held)
-      if (!allSlotChild) nonSlotHeld.push(state.spec.held)
-    }
+    OTHER_HOLD_STATES.push(state)
+    otherSelectors.push(state.spec.held)
   }
-  HOLD_CLASS_ENTRIES = [...byClass.entries()]
-  return {
-    notableHeld: notableHeld.join(', '),
-    nonSlotHeld: nonSlotHeld.join(', '),
-  }
+  OTHER_HELD_SELECTOR = otherSelectors.join(', ')
 }
 
 /** How many held nodes keep each relation's mark on an element. */
@@ -283,23 +204,17 @@ function countHeld(node: Element, by: 1 | -1) {
 }
 
 /** Write one element's mark from its counts, or take the attribute off when nothing holds. */
-function writeHolds(element: Element): boolean {
+function writeHolds(element: Element) {
   const counts = HOLD_COUNTS.get(element)
   const value = counts === undefined || counts.size === 0 ? '' : [...counts.keys()].sort().join(' ')
-  const attribute = vocabulary().holds
   if (value === '') {
-    if (!element.hasAttribute(attribute)) return false
-    element.removeAttribute(attribute)
-    recordMarkChange(element)
-    return true
+    if (element.hasAttribute(vocabulary().holds)) element.removeAttribute(vocabulary().holds)
+    return
   }
-  if (element.getAttribute(attribute) === value) return false
-  element.setAttribute(attribute, value)
-  recordMarkChange(element)
-  return true
+  setAttributeIfChanged(element, vocabulary().holds, value)
 }
 
-function addMark(element: Element, name: string): boolean {
+function addMark(element: Element, name: string) {
   let counts = HOLD_COUNTS.get(element)
   if (counts === undefined) {
     counts = new Map()
@@ -307,20 +222,20 @@ function addMark(element: Element, name: string): boolean {
   }
   const next = (counts.get(name) ?? 0) + 1
   counts.set(name, next)
-  return next === 1 && writeHolds(element)
+  if (next === 1) writeHolds(element)
 }
 
-function removeMark(element: Element, name: string): boolean {
+function removeMark(element: Element, name: string) {
   const counts = HOLD_COUNTS.get(element)
-  if (counts === undefined) return false
+  if (counts === undefined) return
   const next = (counts.get(name) ?? 0) - 1
   if (next > 0) {
     counts.set(name, next)
-    return false
+    return
   }
   counts.delete(name)
   if (counts.size === 0) HOLD_COUNTS.delete(element)
-  return writeHolds(element)
+  writeHolds(element)
 }
 
 /**
@@ -358,74 +273,36 @@ function remark(state: HoldState, node: Element, next: Element[]): boolean {
   if (before === undefined && next.length > 0) countHeld(node, 1)
   if (before !== undefined && next.length === 0) countHeld(node, -1)
   // Add before removing so holders kept across the transition never churn their attribute.
-  let mutated = false
-  for (const holder of next) if (addMark(holder, state.spec.name)) mutated = true
-  if (before !== undefined) {
-    for (const holder of before) if (removeMark(holder, state.spec.name)) mutated = true
-  }
-  return mutated
+  for (const holder of next) addMark(holder, state.spec.name)
+  if (before !== undefined) for (const holder of before) removeMark(holder, state.spec.name)
+  return true
 }
 
-function applyHolds(node: Element, slotParent?: boolean): boolean {
+/**
+ * Answer the relations for one node the walk visits or a mutation moved: mark
+ * its holders when it arrived, drop the marks when it left, move them when a
+ * change around it took its holders away.
+ */
+function applyHolds(node: Element, mayMatchOther = true): boolean {
   const wasHeld = HELD_IN.size > 0 && HELD_IN.has(node)
+  const partValue = node.getAttribute(vocabulary().part)
+  const matchesOther = mayMatchOther && OTHER_HELD_SELECTOR !== '' && node.matches(OTHER_HELD_SELECTOR)
+  if (!wasHeld && partValue === null && !matchesOther) return false
   let changed = false
-  let seenMask = 0
-  let seenExtra: Set<HoldState> | null = null
-  const run = (state: HoldState) => {
-    if (state.index < 30) {
-      const bit = 1 << state.index
-      if ((seenMask & bit) !== 0) return
-      seenMask |= bit
-    } else {
-      seenExtra ??= new Set()
-      if (seenExtra.has(state)) return
-      seenExtra.add(state)
-    }
-    const was = state.held.has(node)
-    const held = node.matches(state.spec.held)
-    if (!was && !held) return
+  let checked: Set<HoldState> | null = null
+  const run = (state: HoldState, knownHeld?: boolean) => {
+    if (checked?.has(state)) return
+    ;(checked ??= new Set()).add(state)
+    const held = knownHeld ?? node.matches(state.spec.held)
+    if (!held && !state.held.has(node)) return
     if (remark(state, node, held ? holdersOf(state.spec, node) : [])) changed = true
   }
-  const runBucket = (bucket: readonly HoldState[] | undefined) => {
-    if (bucket === undefined) return
-    for (let i = 0; i < bucket.length; i += 1) run(bucket[i])
+  if (partValue !== null) {
+    if (!partValue.includes(' ')) for (const state of HOLD_BY_PART.get(partValue) ?? []) run(state, true)
+    else for (const token of partValue.split(/\s+/)) for (const state of HOLD_BY_PART.get(token) ?? []) run(state, true)
   }
-  const partAttr = vocabulary().part
-  const attrs = node.attributes
-  for (let i = 0; i < attrs.length; i += 1) {
-    const attr = attrs[i]
-    const name = attr.name
-    if (name === partAttr) {
-      const value = attr.value
-      if (value.indexOf(' ') === -1) {
-        runBucket(HOLD_BY_PART.get(value))
-      } else {
-        const tokens = value.split(/\s+/)
-        for (let t = 0; t < tokens.length; t += 1) runBucket(HOLD_BY_PART.get(tokens[t]))
-      }
-      runBucket(HOLD_BY_ATTR.get(name))
-      continue
-    }
-    if (name === 'class') {
-      const value = attr.value
-      for (let c = 0; c < HOLD_CLASS_ENTRIES.length; c += 1) {
-        const [cls, states] = HOLD_CLASS_ENTRIES[c]
-        if (value.includes(cls) && node.classList.contains(cls)) runBucket(states)
-      }
-      continue
-    }
-    runBucket(HOLD_BY_ATTR.get(name))
-  }
-  if (SLOT_CHILD_HOLD_STATES.length > 0 && (slotParent ?? (node.parentElement !== null && isSlotParent(node.parentElement)))) {
-    runBucket(SLOT_CHILD_HOLD_STATES)
-  }
-  if (FALLBACK_HOLD_STATES.length > 0) runBucket(FALLBACK_HOLD_STATES)
-  if (wasHeld) {
-    for (let i = 0; i < HOLD_STATES.length; i += 1) {
-      const state = HOLD_STATES[i]
-      if (state.held.has(node)) run(state)
-    }
-  }
+  if (matchesOther) for (const state of OTHER_HOLD_STATES) run(state)
+  if (wasHeld) for (const state of HOLD_STATES) if (state.held.has(node)) run(state)
   return changed
 }
 
@@ -443,7 +320,8 @@ function dropHolds(node: Element): boolean {
       if (holders === undefined) continue
       state.held.delete(node)
       countHeld(node, -1)
-      for (const holder of holders) if (removeMark(holder, state.spec.name)) changed = true
+      for (const holder of holders) removeMark(holder, state.spec.name)
+      changed = true
     }
   }
   for (let child = node.firstElementChild; child !== null; child = child.nextElementSibling) {
@@ -487,18 +365,20 @@ function adoptHeldInside(element: Element, attribute: string): boolean {
   return changed
 }
 
-function isSlotParent(element: Element): boolean {
-  return element.hasAttribute('data-slot') || element.hasAttribute('data-slot-item')
-}
-
 interface ParentContext {
   lookups: readonly RegionLookup[]
   roots: Map<string, string> | null
-  slotParent: boolean
 }
 
-const EMPTY_CONTEXT: ParentContext = { lookups: [], roots: null, slotParent: false }
+const EMPTY_CONTEXT: ParentContext = { lookups: [], roots: null }
 
+/**
+ * The regions inherited from one element's parent, memoised per parent across
+ * a batch: the walk passes them down, and an element the host mounted on its
+ * own — a menu card portalled to `<body>`, a row React moved — resolves them
+ * off its parent. The root parts are those of a region whose anchor is that
+ * parent, which is the one place the host puts a region's box.
+ */
 function parentContextOf(parent: Element | null, cache?: Map<Node, ParentContext>): ParentContext {
   if (parent === null) return EMPTY_CONTEXT
   const cached = cache?.get(parent)
@@ -511,7 +391,7 @@ function parentContextOf(parent: Element | null, cache?: Map<Node, ParentContext
     if (lookup.skip === null || parent.closest(lookup.skip) === null) lookups.push(lookup)
     if (lookup.rootParts !== null && anchor === parent) roots = lookup.rootParts
   }
-  const context: ParentContext = { lookups, roots, slotParent: isSlotParent(parent) }
+  const context: ParentContext = { lookups, roots }
   cache?.set(parent, context)
   return context
 }
@@ -539,20 +419,22 @@ function lookupsBelow(element: Element, lookups: readonly RegionLookup[]): reado
  * descendant sees its ancestors' updated part marks before its own `applyHolds`
  * runs without a second subtree scan.
  */
-function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<string, string> | null, slotParent: boolean): boolean {
-  if (element.attributes.length === 0 && !slotParent && element.tagName !== 'BODY') {
-    let changed = false
-    for (let child = element.firstElementChild; child !== null; child = child.nextElementSibling) {
-      if (walk(child, inherited, null, false)) changed = true
+function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<string, string> | null): boolean {
+  if (!element.hasAttributes() && element.tagName !== 'BODY') {
+    const parent = element.parentElement
+    // Slot-child hold relations (contracts/table.ts) can match attribute-free direct children of [data-slot] / [data-slot-item].
+    if (parent === null || (!parent.hasAttribute('data-slot') && !parent.hasAttribute('data-slot-item'))) {
+      let changed = false
+      for (let child = element.firstElementChild; child !== null; child = child.nextElementSibling) if (walk(child, inherited, null)) changed = true
+      if (HELD_IN.size > 0 && HELD_IN.has(element) && applyHolds(element, false)) changed = true
+      return changed
     }
-    if (HELD_IN.size > 0 && HELD_IN.has(element) && applyHolds(element, false)) changed = true
-    return changed
   }
   let lookups = inherited
   let childRoots: Map<string, string> | null = null
   // The one test nearly every element fails: it is no anchor, starts no skipped
   // subtree and is no relation's held side, so the three questions below are not asked of it.
-  const notable = element.matches(slotParent ? NOTABLE_SELECTOR : NOTABLE_NON_SLOT_SELECTOR)
+  const notable = element.matches(NOTABLE_SELECTOR)
   if (notable && element.matches(ANCHOR_SELECTOR)) {
     for (const lookup of LOOKUPS) {
       if (!element.matches(lookup.within)) continue
@@ -565,16 +447,15 @@ function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<s
   let child = element.firstElementChild
   if (child !== null) {
     const below = notable ? lookupsBelow(element, lookups) : lookups
-    const childSlotParent = element.attributes.length > 0 && isSlotParent(element)
     // By sibling, not through `children`: that list is built anew for every element asked.
     for (; child !== null; child = child.nextElementSibling) {
-      if (walk(child, below, childRoots, childSlotParent)) changed = true
+      if (walk(child, below, childRoots)) changed = true
     }
   }
   // A held side is named by a host attribute, which the test above read, or by
   // the part mark just written; a node a relation held before may have stopped
   // being one. Any other element has no relation to answer.
-  if ((notable || (wrote & MARK_STANDS) !== 0 || (HELD_IN.size > 0 && HELD_IN.has(element))) && applyHolds(element, slotParent)) changed = true
+  if ((notable || (wrote & MARK_STANDS) !== 0 || (HELD_IN.size > 0 && HELD_IN.has(element))) && applyHolds(element, notable)) changed = true
   return changed
 }
 
@@ -585,8 +466,8 @@ function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<s
  * is a task later than the one that wrote the nodes.
  */
 export function markPartsWithin(root: Element) {
-  const { lookups, roots, slotParent } = parentContextOf(root.parentElement)
-  walk(root, lookups, roots, slotParent)
+  const { lookups, roots } = parentContextOf(root.parentElement)
+  walk(root, lookups, roots)
   announceClasses()
 }
 
@@ -620,21 +501,20 @@ function clearParts(root: ParentNode = document) {
  * @param next - the skin's own attribute vocabulary and menu anchors (D73).
  * @param onMarked - called once per batch that changed a mark.
  */
-export function installParts(next: PartsVocabulary, onMarked?: (options?: { contentOnly?: boolean }) => void) {
+export function installParts(next: PartsVocabulary, onMarked?: () => void) {
   const generation = ++lastPartsGeneration
   adopted = next
   LOOKUPS = buildLookups(next)
   ANCHOR_SELECTOR = partRegions(next).map((region) => region.within).join(', ')
   SKIP_SELECTOR = partRegions(next).flatMap((region) => region.skip === undefined ? [] : [region.skip]).join(', ')
-  HOLD_STATES = holdRelations(next).map((spec, index) => ({ index, spec, held: new Map() }))
+  HOLD_STATES = holdRelations(next).map((spec) => ({ spec, held: new Map() }))
   HELD_IN.clear()
   HOLD_COUNTS.clear()
-  const { notableHeld, nonSlotHeld } = buildHoldIndexes(next.part)
-  NOTABLE_SELECTOR = [ANCHOR_SELECTOR, SKIP_SELECTOR, notableHeld].filter((selector) => selector !== '').join(', ')
-  NOTABLE_NON_SLOT_SELECTOR = [ANCHOR_SELECTOR, SKIP_SELECTOR, nonSlotHeld].filter((selector) => selector !== '').join(', ')
+  buildHoldIndexes(next.part)
+  NOTABLE_SELECTOR = [ANCHOR_SELECTOR, SKIP_SELECTOR, OTHER_HELD_SELECTOR].filter((selector) => selector !== '').join(', ')
   HOLD_ATTRIBUTES = new Set(holdRelations(next).flatMap((relation) => relation.attributes))
-  const settle = (options?: { contentOnly?: boolean }) => { if (onMarked !== undefined) onMarked(options) }
-  const marked = walk(document.body, [], null, false)
+  const settle = () => { if (onMarked !== undefined) onMarked() }
+  const marked = walk(document.body, [], null)
   // Before the marks' own readers hear: a sheet finished with the names this
   // walk met is on the page when a feature measures what it styles (D101).
   announceClasses()
@@ -661,54 +541,45 @@ export function installParts(next: PartsVocabulary, onMarked?: (options?: { cont
   }, (records) => {
     let changed = false
     const parentContexts = new Map<Node, ParentContext>()
-    trackingBatch = onMarked !== undefined
-    batchFlow = undefined
-    batchContentOnly = true
-    try {
-      for (const record of records) {
-        if (record.type === 'attributes') {
-          if (record.target instanceof Element && record.target.isConnected) {
-            const { lookups, roots, slotParent } = parentContextOf(record.target.parentElement, parentContexts)
-            // A stamp — or a class rewrite — can turn the element into a region's
-            // anchor, which is how a menu card portalled to `<body>` becomes one;
-            // the rows under it are read inside that region, so the whole subtree
-            // is walked. A plain class rewrite only moves the element's own parts.
-            if (record.target.matches(ANCHOR_SELECTOR)) {
-              if (walk(record.target, lookups, roots, slotParent)) changed = true
-            } else {
-              if ((writeParts(record.target, lookups, roots) & MARK_CHANGED) !== 0) {
-                changed = true
-                remarkInside(record.target)
-              }
-              if (applyHolds(record.target, slotParent)) changed = true
+    for (const record of records) {
+      if (record.type === 'attributes') {
+        if (record.target instanceof Element && record.target.isConnected) {
+          const { lookups, roots } = parentContextOf(record.target.parentElement, parentContexts)
+          // A stamp — or a class rewrite — can turn the element into a region's
+          // anchor, which is how a menu card portalled to `<body>` becomes one;
+          // the rows under it are read inside that region, so the whole subtree
+          // is walked. A plain class rewrite only moves the element's own parts.
+          if (record.target.matches(ANCHOR_SELECTOR)) {
+            if (walk(record.target, lookups, roots)) changed = true
+          } else {
+            if ((writeParts(record.target, lookups, roots) & MARK_CHANGED) !== 0) {
+              changed = true
+              remarkInside(record.target)
             }
-            // A holder's own attribute — the host's phase mark, the skin's row
-            // mark — can arrive under a held node that is already standing.
-            if (record.attributeName !== null && HOLD_ATTRIBUTES.has(record.attributeName)) {
-              if (adoptHeldInside(record.target, record.attributeName)) changed = true
-              if (remarkInside(record.target)) changed = true
-            }
+            if (applyHolds(record.target)) changed = true
           }
-          continue
+          // A holder's own attribute — the host's phase mark, the skin's row
+          // mark — can arrive under a held node that is already standing.
+          if (record.attributeName !== null && HOLD_ATTRIBUTES.has(record.attributeName)) {
+            if (adoptHeldInside(record.target, record.attributeName)) changed = true
+            if (remarkInside(record.target)) changed = true
+          }
         }
-        for (const node of record.removedNodes) {
-          if (node instanceof Element && dropHolds(node)) changed = true
-        }
+        continue
       }
-      // The additions are gathered once for the batch (D40): walk only top-level
-      // roots so carried children are not walked twice.
-      for (const node of batchAdditions(records).topAdded) {
-        if (!node.isConnected) continue
-        const { lookups, roots, slotParent } = parentContextOf(node.parentElement, parentContexts)
-        if (walk(node, lookups, roots, slotParent)) changed = true
+      for (const node of record.removedNodes) {
+        if (node instanceof Element && dropHolds(node)) changed = true
       }
-    } finally {
-      trackingBatch = false
-      batchFlow = undefined
     }
-    const contentOnly = batchContentOnly
+    // The additions are gathered once for the batch (D40): walk only top-level
+    // roots so carried children are not walked twice.
+    for (const node of batchAdditions(records).topAdded) {
+      if (!node.isConnected) continue
+      const { lookups, roots } = parentContextOf(node.parentElement, parentContexts)
+      if (walk(node, lookups, roots)) changed = true
+    }
     announceClasses()
-    if (changed) settle(contentOnly ? { contentOnly: true } : undefined)
+    if (changed) settle()
   })
   return () => {
     stop()

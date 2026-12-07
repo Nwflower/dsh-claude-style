@@ -53,12 +53,6 @@ export interface RevealTextEntry {
   data: string
 }
 
-export interface RevealSegment {
-  node: Text
-  start: number
-  end: number
-}
-
 /** A streaming container's text length and the nodes it is made of. */
 export interface RevealSnapshot {
   length: number

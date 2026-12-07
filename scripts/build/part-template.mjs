@@ -67,12 +67,13 @@ function expandPartLists(selector, partAttribute) {
     let match = null
     let seen = 0
     copy.walkPseudos((node) => { if (seen === targetIndex) match = node; seen += 1 })
-    const simple = !zero && !branch.nodes.some((node) => node.type === 'combinator' || node.type === 'tag')
+    const simple = !zero && !branch.nodes.some((node) => node.type === 'combinator' || node.type === 'tag' || node.type === 'universal')
     if (simple) {
       for (const child of branch.nodes) match.parent.insertBefore(match, child.clone())
       match.remove()
     } else {
-      match.nodes = [branch.clone()]
+      match.empty()
+      match.append(branch.clone())
     }
     if (compare(selectorSpecificity(copy), totalWeight) !== 0) {
       throw new Error(`build: part list expansion changed specificity of "${selector.toString().trim()}" (D101)`)

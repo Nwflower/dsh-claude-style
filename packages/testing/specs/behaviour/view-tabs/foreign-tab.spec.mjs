@@ -19,17 +19,18 @@ const PART = surface.attribute('skin.part')
 const UNDERLINE = surface.attribute('view-tabs.underline')
 /** The host's own class for a view tab, read from the table the walk reads. */
 const TAB_CLASS = partClass(HEADER_PARTS, 'view-tab')
-const TABLIST_CLASS = partClass(HEADER_PARTS, 'view-tabs-list')
+const STRIP_CLASS = partClass(HEADER_PARTS, 'view-tabs')
+const STRIP = surface.attribute('view-tabs.strip')
 /** The host's own mark on the tablist, as the selector it is. */
 const TABLIST = host('header.conversation-tabs')
 
 /** The host's strip with one of the host's own tabs and one a plugin mounts beside it. */
-const mount = (t) => t.page.evaluate(([header, tabs, tabClass, tablistClass]) => {
+const mount = (t, wrapped = false) => t.page.evaluate(([header, tabs, tabClass, stripClass, wrapped]) => {
   const slot = document.createElement('div')
   for (const [name, value] of header) slot.setAttribute(name, value)
   const row = document.createElement('div')
+  row.className = stripClass
   const list = document.createElement('div')
-  list.className = tablistClass
   for (const [name, value] of tabs) list.setAttribute(name, value)
   list.setAttribute('role', 'tablist')
   for (const [index, label] of ['Chat', 'Trajectory'].entries()) {
@@ -57,10 +58,12 @@ const mount = (t) => t.page.evaluate(([header, tabs, tabClass, tablistClass]) =>
   foreign.className = 'dshp-tab-btn'
   foreign.innerHTML = '<span class="dshp-tab-chip">Purge</span>'
   list.append(foreign)
-  row.append(list)
+  const parent = wrapped ? document.createElement('div') : row
+  parent.append(list)
+  if (wrapped) row.append(parent)
   slot.append(row)
   document.body.prepend(slot)
-}, [HEADER, TABS, TAB_CLASS, TABLIST_CLASS])
+}, [HEADER, TABS, TAB_CLASS, STRIP_CLASS, wrapped])
 
 const read = (t) => t.page.evaluate(([partAttr, tablist]) => {
   const list = document.querySelector(tablist)
@@ -88,6 +91,19 @@ export default spec({ page: 'view-tabs', bands: ['wide'] }, ({ test }) => {
     t.expectThat.equal(strip.foreign, strip.host, 'the plugin and host tab boxes share their height and alignment')
     // The skin states the box only: the plugin's own sheet still paints its label.
     t.expectThat.equal(strip.foreignFont, '12px', 'the plugin\'s own label keeps the type it states')
+  })
+
+  test('an unrecognized wrapper keeps native view placement', async (t) => {
+    await mount(t, true)
+    await t.settle()
+    const list = t.page.locator(TABLIST)
+    t.expectThat.equal(await list.evaluate((element, marks) => ({
+      placed: element.closest(`[${marks.strip}]`) !== null,
+      drawn: element.hasAttribute(marks.underline),
+    }), { strip: STRIP, underline: UNDERLINE }), { placed: false, drawn: false }, 'the skin leaves the unknown wrapper untouched')
+    const trajectory = list.getByRole('tab', { name: 'Trajectory' })
+    await trajectory.click()
+    await list.getByRole('tab', { name: 'Trajectory', selected: true }).waitFor()
   })
 
   test('hover stretches the underline and selecting the preview keeps its animation', async (t) => {

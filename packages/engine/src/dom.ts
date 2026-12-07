@@ -12,47 +12,6 @@ export function setAttributeIfChanged(element: Element, name: string, value: str
   if (element.getAttribute(name) !== value) element.setAttribute(name, value)
 }
 
-function isAsciiSpace(code: number): boolean {
-  return code === 32 || code === 9 || code === 10 || code === 12 || code === 13
-}
-
-/** Zero-allocation match for CSS `[attr~="token"]` over ASCII whitespace-separated tokens. */
-export function hasAttrToken(element: Element, attr: string, token: string): boolean {
-  const value = element.getAttribute(attr)
-  if (value === null || value.length < token.length) return false
-  if (value === token) return true
-  const len = token.length
-  let pos = value.indexOf(token)
-  while (pos !== -1) {
-    const beforeOk = pos === 0 || isAsciiSpace(value.charCodeAt(pos - 1))
-    const after = pos + len
-    const afterOk = after === value.length || isAsciiSpace(value.charCodeAt(after))
-    if (beforeOk && afterOk) return true
-    pos = value.indexOf(token, pos + 1)
-  }
-  return false
-}
-
-const SIMPLE_EQ_ATTR = /^\[([a-zA-Z0-9_-]+)="([^"]+)"\]$/
-const SIMPLE_TOKEN_ATTR = /^\[([a-zA-Z0-9_-]+)~="([^"]+)"\]$/
-
-/** Compile a single-attribute contract selector into a direct attribute check, falling back to `matches`. */
-export function compileAttrMatcher(selector: string): (element: Element) => boolean {
-  const eq = SIMPLE_EQ_ATTR.exec(selector)
-  if (eq !== null) {
-    const attr = eq[1]!
-    const expected = eq[2]!
-    return (element) => element.getAttribute(attr) === expected
-  }
-  const token = SIMPLE_TOKEN_ATTR.exec(selector)
-  if (token !== null) {
-    const attr = token[1]!
-    const expected = token[2]!
-    return (element) => hasAttrToken(element, attr, expected)
-  }
-  return (element) => element.matches(selector)
-}
-
 /**
  * Mutate a lone text node in place for frequent updates. Replacing it through
  * `textContent` changes structure and can trigger document-wide `:has()` recalculation.

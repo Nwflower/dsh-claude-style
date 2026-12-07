@@ -239,11 +239,10 @@ async function main() {
   checkTypes()
   const manifests = readManifests()
   checkManifests(manifests)
-  checkContracts(manifests)
   checkDependencies()
-  // The browser half on its syntax tree, once the type check has passed: the attributes
-  // it writes, its easing curves and stacking levels, the motion tokens it asks for.
+  // Read the browser half's literals after type-checking, for contracts and style checks.
   const sources = readSourceTree(ROOT, [SRC, path.join(ROOT, 'packages', 'engine', 'src')])
+  const contracts = checkContracts(manifests, sources)
   checkMotionSources(sources)
   const sheets = styleFiles(manifests)
 
@@ -308,7 +307,7 @@ async function main() {
   checkPaletteCards(tokenDoc, { presets: CONSTANTS.presets, brands: CONSTANTS.brands, brandDefaults: CONSTANTS.brandDefaults })
   checkPaletteContrast(tokenDoc)
   checkLinkResolution(tokenDoc)
-  const css = buildStylesheet({ sheets, srcDir: SRC, sources, tokenDoc, gates: CONSTANTS.gates, images, featureConstants: CONSTANTS.featureSheets })
+  const css = buildStylesheet({ sheets, srcDir: SRC, sources, tokenDoc, gates: CONSTANTS.gates, images, featureConstants: CONSTANTS.featureSheets, hostAttributes: new Set(contracts.map(({ name }) => name).filter(Boolean)) })
   // The authored sheet, for the live importance walk: it judges the rules the
   // build's own record is keyed by (D9), which the page's finished sheet no
   // longer spells (D101). Kept out of the package, beside the build output the

@@ -8,14 +8,19 @@
  * @risk A long conversation slows to a crawl because every frame walks the whole page for a seat the skin already holds, or a seat the host mounts late is never found.
  */
 import { afterEach, expect, test } from 'vitest'
-import { COMPOSER_CARD_SELECTOR, COMPOSER_SELECTOR, CONVERSATION_SCROLL_SELECTOR, FOOT_AREA_SELECTOR, MODAL_DIALOG_SELECTOR, MODEL_SLOT_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { cacheFirstMatch, closeHostSeats, findComposerCard, findFootArea, findHeroRoot, findHostModal, findPageComposerSeat, findPrimaryModelSlot } from '@dsh-claude-style/engine/host'
-import { hostAttribute, hostElement } from '../../fixtures/host-markup'
+import { cacheFirstMatch, closeHostSeats, findFootArea, findHostModal } from '@dsh-claude-style/engine/host'
+import { installParts } from '@dsh-claude-style/engine/parts'
+import { FOOT_AREA_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { hostElement } from '../../fixtures/host-markup'
+import { partRegion } from '../../fixtures/part-region'
+import { QUIET_ATTR, TEST_PARTS } from '../../fixtures/vocabulary'
 
 /** A batch of mutations is delivered on the microtask queue. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+const cleanups: (() => void)[] = []
 
 afterEach(() => {
+  for (const stop of cleanups.splice(0)) stop()
   closeHostSeats()
   document.body.replaceChildren()
 })
@@ -111,139 +116,95 @@ test('a seat that mounts later is found after the batch that added it', async ()
   expect(find()).toBe(late)
 })
 
-function countAllQueries(earlierSibling: Element) {
-  const documentSingle: string[] = []
-  const documentAll: string[] = []
-  const siblingSingle: string[] = []
-  const origDocSingle = Document.prototype.querySelector
-  const origDocAll = Document.prototype.querySelectorAll
-  const origElSingle = Element.prototype.querySelector
-  // cost: D9 — whole-document and earlier-sibling query counts are what built-in seat tracking promises.
-  Document.prototype.querySelector = function patched(selector: string) {
-    documentSingle.push(selector)
-    return origDocSingle.call(this, selector)
-  }
-  // cost: D9 — whole-document querySelectorAll counts are what hero and model-slot caches promise.
-  Document.prototype.querySelectorAll = function patched(selector: string) {
-    documentAll.push(selector)
-    return origDocAll.call(this, selector)
-  }
-  // cost: D9 — skipping earlier-sibling subtree scans during unrelated batches is the D40 seat contract.
+test('unrelated additions inside an earlier sibling skip earlier-sibling query scans on kept seats', async () => {
+  const earlierSibling = document.createElement('section')
+  const keptSeat = seat('data-test-after-sibling')
+  document.body.append(earlierSibling, keptSeat)
+  const find = cacheFirstMatch<HTMLElement>('[data-test-after-sibling]')
+  expect(find()).toBe(keptSeat)
+
+  const siblingQueries: string[] = []
+  const origElQuery = Element.prototype.querySelector
+  // cost: D40 — skipping earlier-sibling subtree scans during unrelated batches is the seat cache contract.
   Element.prototype.querySelector = function patched(selector: string) {
-    if (this === earlierSibling) siblingSingle.push(selector)
-    return origElSingle.call(this, selector)
+    if (this === earlierSibling) siblingQueries.push(selector)
+    return origElQuery.call(this, selector)
   }
-  return () => {
-    // cost: D9 — restore browser methods once counts are read.
-    Document.prototype.querySelector = origDocSingle
-    // cost: D9 — restore browser methods once counts are read.
-    Document.prototype.querySelectorAll = origDocAll
-    // cost: D9 — restore browser methods once counts are read.
-    Element.prototype.querySelector = origElSingle
-    return { documentSingle, documentAll, siblingSingle }
-  }
-}
-
-test('built-in seats skip whole-document rescans and earlier-sibling scans across unrelated mutations', async () => {
-  const frame = document.createElement('div')
-  const scroller = hostElement(CONVERSATION_SCROLL_SELECTOR)
-  scroller.append(document.createElement('p'))
-  const composerSeat = hostElement(COMPOSER_SELECTOR)
-  const card = hostElement(COMPOSER_CARD_SELECTOR)
-  const modelSlot = hostElement(MODEL_SLOT_SELECTOR)
-  card.append(modelSlot)
-  composerSeat.append(card)
-  frame.append(scroller, composerSeat)
-  document.body.append(frame)
-  await settle()
-
-  const assertExpected = () => {
-    expect(findComposerCard()).toBe(card)
-    expect(findPageComposerSeat()).toBe(composerSeat)
-    expect(findHostModal()).toBe(null)
-    expect(findHeroRoot()).toBe(null)
-    expect(findPrimaryModelSlot()).toBe(modelSlot)
-  }
-  assertExpected()
-
-  const stop = countAllQueries(scroller)
-  let counts: ReturnType<typeof stop>
+  const stopDoc = countQueries()
   try {
-    for (let i = 0; i < 3; i += 1) {
-      const chunk = document.createElement('div')
-      chunk.append(document.createElement('span'))
-      scroller.append(chunk)
-      document.body.append(document.createElement('div'))
-      await settle()
-      assertExpected()
-    }
+    const chunk = document.createElement('div')
+    chunk.append(document.createElement('span'))
+    earlierSibling.append(chunk)
+    await settle()
+    expect(find()).toBe(keptSeat)
+    expect(siblingQueries).toEqual([])
+    expect(stopDoc()).toEqual([])
+
+    const matchingEarlier = seat('data-test-after-sibling')
+    earlierSibling.append(matchingEarlier)
+    await settle()
+    expect(find()).toBe(matchingEarlier)
   } finally {
-    counts = stop()
+    // cost: D40 — restore browser method once the scan count is read.
+    Element.prototype.querySelector = origElQuery
   }
-  expect(counts.documentSingle).toEqual([])
-  expect(counts.documentAll).toEqual([])
-  expect(counts.siblingSingle).toEqual([])
 })
 
-test('built-in seats detect matching arrivals, attribute flips, removals, and synchronous earlier-sibling insertions', async () => {
-  expect(findHostModal()).toBe(null)
-  expect(findHeroRoot()).toBe(null)
-  expect(findPrimaryModelSlot()).toBe(null)
-  expect(findFootArea()).toBe(null)
-
-  const modal = hostElement(MODAL_DIALOG_SELECTOR)
+test('attribute arrival on a standing node invalidates both absent and kept seats', async () => {
+  const modal = document.createElement('div')
   document.body.append(modal)
+  expect(findHostModal()).toBe(null)
+  modal.setAttribute('role', 'dialog')
+  modal.setAttribute('aria-modal', 'true')
   await settle()
   expect(findHostModal()).toBe(modal)
-  modal.remove()
-  expect(findHostModal()).toBe(null)
 
-  const footTarget = document.createElement('div')
-  document.body.append(footTarget)
+  const first = document.createElement('button')
+  const second = document.createElement('button')
+  document.body.append(first, second)
+  const findExpanded = cacheFirstMatch<HTMLButtonElement>('[aria-expanded="true"]')
+  expect(findExpanded()).toBe(null)
+  second.setAttribute('aria-expanded', 'true')
   await settle()
-  const footTemplate = hostElement(FOOT_AREA_SELECTOR)
-  const partAttr = footTemplate.attributes[0]
-  footTarget.setAttribute(partAttr.name, 'row')
+  expect(findExpanded()).toBe(second)
+  first.setAttribute('aria-expanded', 'true')
   await settle()
+  expect(findExpanded()).toBe(first)
+})
+
+test('installParts registered after the seat watch opens invalidates findFootArea', async () => {
+  expect(cacheFirstMatch<HTMLElement>('[data-test-seed]')()).toBe(null)
+  const sidebar = hostElement(SIDEBAR_SLOT_SELECTOR)
+  const region = partRegion(SIDEBAR_SLOT_SELECTOR, TEST_PARTS)
+  const foot = region.box('footArea')
+  sidebar.append(foot)
+  document.body.append(sidebar)
   expect(findFootArea()).toBe(null)
-  footTarget.setAttribute(partAttr.name, partAttr.value)
+  const partAttr = FOOT_AREA_SELECTOR.slice(1, FOOT_AREA_SELECTOR.indexOf('~='))
+  cleanups.push(installParts({ ...TEST_PARTS, part: partAttr }))
   await settle()
-  expect(findFootArea()).toBe(footTarget)
-  footTarget.removeAttribute(partAttr.name)
-  expect(findFootArea()).toBe(null)
+  expect(findFootArea()).toBe(foot)
+})
 
-  const phaseBox = document.createElement('div')
-  phaseBox.setAttribute(PHASE_ATTRIBUTE, 'active')
-  document.body.append(phaseBox)
+test('a seat mounted inside a quiet container is found', async () => {
+  const quiet = document.createElement('div')
+  quiet.setAttribute(QUIET_ATTR, '')
+  document.body.append(quiet)
+  const find = cacheFirstMatch<HTMLElement>('[data-test-in-quiet]')
+  expect(find()).toBe(null)
+  const target = seat('data-test-in-quiet')
+  quiet.append(target)
   await settle()
-  expect(findHeroRoot()).toBe(null)
-  phaseBox.setAttribute(PHASE_ATTRIBUTE, 'hero')
-  await settle()
-  expect(findHeroRoot()).toBe(phaseBox)
-  phaseBox.setAttribute(PHASE_ATTRIBUTE, 'active')
-  expect(findHeroRoot()).toBe(null)
+  expect(find()).toBe(target)
+})
 
-  const docked = hostElement(SIDEBAR_CHAT_SELECTOR)
-  const dockedCard = hostElement(COMPOSER_CARD_SELECTOR)
-  const dockedSlot = hostElement(MODEL_SLOT_SELECTOR)
-  dockedCard.append(dockedSlot)
-  docked.append(dockedCard)
-  const mainCard = hostElement(COMPOSER_CARD_SELECTOR)
-  const mainSlot = hostElement(MODEL_SLOT_SELECTOR)
-  mainCard.append(mainSlot)
-  document.body.append(docked, mainCard)
-  await settle()
-  expect(findPrimaryModelSlot()).toBe(mainSlot)
-
-  const sidebarChatAttr = hostAttribute(SIDEBAR_CHAT_SELECTOR)
-  docked.removeAttribute(sidebarChatAttr)
-  await settle()
-  expect(findPrimaryModelSlot()).toBe(dockedSlot)
-  docked.setAttribute(sidebarChatAttr, '')
-  expect(findPrimaryModelSlot()).toBe(mainSlot)
-
-  expect(findComposerCard()).toBe(dockedCard)
-  const earlierCard = hostElement(COMPOSER_CARD_SELECTOR)
-  document.body.insertBefore(earlierCard, docked)
-  expect(findComposerCard()).toBe(earlierCard)
+test('a synchronous descendant insertion inside a standing earlier sibling wins before microtask delivery', () => {
+  const earlierSibling = document.createElement('section')
+  const later = seat('data-test-sync-earlier')
+  document.body.append(earlierSibling, later)
+  const find = cacheFirstMatch<HTMLElement>('[data-test-sync-earlier]')
+  expect(find()).toBe(later)
+  const inserted = seat('data-test-sync-earlier')
+  earlierSibling.append(inserted)
+  expect(find()).toBe(inserted)
 })

@@ -1,4 +1,4 @@
-import { CONVERSATION_ACTIVE_TAB_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_TAB_SELECTOR, CONVERSATION_TABS_SELECTOR, HEADER_TITLE_ROW_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_ACTIVE_TAB_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_TAB_SELECTOR, CONVERSATION_TABS_SELECTOR, HEADER_TITLE_ROW_SELECTOR, HEADER_VIEW_STRIP_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { createStamp } from '@dsh-claude-style/engine/dom'
 import { cacheFirstMatch, closestConversationHeader, conversationHeaderTools } from '@dsh-claude-style/engine/host'
@@ -43,8 +43,11 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function find() {
     const list = tabs()
     const strip = list?.parentElement ?? null
-    const header = closestConversationHeader(strip) ?? strip?.closest<HTMLElement>(CONVERSATION_HEADER_SLOT_SELECTOR) ?? null
-    return list === null || strip === null || header === null ? null : { list, strip, header }
+    // The native row sizes both the tablist and its overflow button. A new
+    // wrapper is not that row; leave it to the host until its contract is known (D43).
+    if (list === null || strip === null || !strip.matches(HEADER_VIEW_STRIP_SELECTOR)) return null
+    const header = closestConversationHeader(strip) ?? strip.closest<HTMLElement>(CONVERSATION_HEADER_SLOT_SELECTOR)
+    return header === null ? null : { list, strip, header }
   }
 
   function clearInline(header: HTMLElement) {

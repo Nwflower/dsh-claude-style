@@ -4,7 +4,6 @@
 const mountedGenerations = new Map<string, number>()
 /** The last generation handed out, across the sheets. */
 let lastGeneration = 0
-const knownTexts = new WeakMap<Element, string>()
 
 /** One sheet, as the package that owns it mounts it. */
 export interface SheetRequest {
@@ -46,11 +45,7 @@ export function mountStylesheet(request: SheetRequest) {
   sheet.dataset.plugin = packageName
   sheet.dataset.pluginCss = pluginCss
   sheet.dataset.skinChrome = id
-  const known = knownTexts.get(sheet)
-  if (known !== undefined ? known !== text : sheet.textContent !== text) {
-    sheet.textContent = text
-  }
-  knownTexts.set(sheet, text)
+  if (sheet.textContent !== text) sheet.textContent = text
   return () => {
     if (mountedGenerations.get(id) === generation) sheet.remove()
   }
@@ -68,12 +63,7 @@ export function mountStylesheet(request: SheetRequest) {
  */
 export function rewriteStylesheet(id: string, from: string, to: string): boolean {
   const sheet = document.getElementById(id)
-  if (sheet === null) return false
-  const known = knownTexts.get(sheet)
-  if (known !== undefined ? known !== from : sheet.textContent !== from) return false
-  if (from !== to) {
-    sheet.textContent = to
-    knownTexts.set(sheet, to)
-  }
+  if (sheet === null || sheet.textContent !== from) return false
+  if (from !== to) sheet.textContent = to
   return true
 }

@@ -24,103 +24,20 @@ export function revealTextSlice(entries: readonly RevealTextEntry[], from: numbe
   return text
 }
 
-function isTailPath(target: Node, container: Element): boolean {
-  if (!(target instanceof Element) || !target.isConnected) return false
-  let current: Node | null = target
-  while (current !== container) {
-    if (current === null || current.nextSibling !== null) return false
-    current = current.parentNode
-  }
-  return true
-}
-
-function appendNodeText(node: Node, entries: RevealTextEntry[], length: number): number {
-  if (node.nodeType === Node.TEXT_NODE) {
-    const textNode = node as Text
-    const data = textNode.data
-    entries.push({ node: textNode, start: length, data })
-    return length + data.length
-  }
-  if (node.nodeType !== Node.ELEMENT_NODE) return length
-  for (let child = node.firstChild; child !== null; child = child.nextSibling) {
-    length = appendNodeText(child, entries, length)
-  }
-  return length
-}
-
-function insideAddedRoots(addedRoots: readonly Node[], target: Node): boolean {
-  for (let i = 0; i < addedRoots.length; i += 1) {
-    if (addedRoots[i]!.contains(target)) return true
-  }
-  return false
-}
-
 /**
- * Reuse the text index only when every record preserves its prefix and tail-only structure.
- * Supports tail `characterData` appends and strictly tail-appended `childList` nodes; rolls back on failure.
+ * Reuse the text index only when every record preserves its prefix and structure.
+ * The caller consumes the old length before replacing the shared tail entry.
  */
-export function appendRevealSnapshot(
-  previous: RevealSnapshot | undefined,
-  records: readonly MutationRecord[] | undefined,
-  container?: Element,
-): RevealSnapshot | null {
+export function appendRevealSnapshot(previous: RevealSnapshot | undefined, records: readonly MutationRecord[] | undefined): RevealSnapshot | null {
   if (previous === undefined || records === undefined || records.length === 0) return null
-  const entries = previous.entries
-  const savedCount = entries.length
-  const savedTail = savedCount > 0 ? entries[savedCount - 1] : undefined
-  let length = previous.length
-  let addedRoots: Node[] | null = null
-
-  const rollback = () => {
-    entries.length = savedCount
-    if (savedTail !== undefined) entries[savedCount - 1] = savedTail
-    return null
+  const index = previous.entries.length - 1
+  const tail = previous.entries[index]
+  if (tail === undefined) return null
+  for (const record of records) {
+    if (record.type !== 'characterData' || record.target !== tail.node) return null
   }
-
-  for (let i = 0; i < records.length; i += 1) {
-    const record = records[i]!
-    if (addedRoots !== null && insideAddedRoots(addedRoots, record.target)) continue
-
-    if (record.type === 'characterData') {
-      const tailIndex = entries.length - 1
-      const tail = tailIndex >= 0 ? entries[tailIndex] : undefined
-      if (tail === undefined || record.target !== tail.node) return rollback()
-      if (container !== undefined && !tail.node.isConnected) return rollback()
-      const data = tail.node.data
-      if (!data.startsWith(tail.data)) return rollback()
-      if (data !== tail.data) {
-        entries[tailIndex] = { node: tail.node, start: tail.start, data }
-        length = tail.start + data.length
-      }
-      continue
-    }
-
-    if (record.type === 'childList') {
-      if (container === undefined) return rollback()
-      if (record.removedNodes.length > 0 || record.nextSibling !== null) return rollback()
-      const target = record.target
-      if (!isTailPath(target, container)) return rollback()
-      const addedNodes = record.addedNodes
-      if (addedNodes.length === 0) continue
-      const tail = entries.length > 0 ? entries[entries.length - 1] : undefined
-      if (tail !== undefined) {
-        if (!tail.node.isConnected) return rollback()
-        const first = addedNodes[0]!
-        if (first.parentNode !== target || !first.isConnected) return rollback()
-        if ((tail.node.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) return rollback()
-      }
-      for (let j = 0; j < addedNodes.length; j += 1) {
-        const added = addedNodes[j]!
-        if (added.parentNode !== target || !added.isConnected) return rollback()
-        length = appendNodeText(added, entries, length)
-        if (addedRoots === null) addedRoots = [added]
-        else addedRoots.push(added)
-      }
-      continue
-    }
-
-    return rollback()
-  }
-
-  return { length, entries }
+  const data = tail.node.data
+  if (!data.startsWith(tail.data)) return null
+  previous.entries[index] = { node: tail.node, start: tail.start, data }
+  return { length: tail.start + data.length, entries: previous.entries }
 }

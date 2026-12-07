@@ -43,14 +43,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let stopMenuWatch: (() => void) | null = null
   let menuOpen = false
   let markedUtilities: Element[] = []
-  let lastPointerTarget: EventTarget | null = null
-  let lastInside: boolean | null = null
-  let lastShown: boolean | null = null
-
-  function resetPointerCache() {
-    lastPointerTarget = null
-    lastInside = null
-  }
 
   function readRegions() {
     const frame = findMainConversationFrame()
@@ -72,7 +64,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   function measure() {
     reading = readRegions()
-    resetPointerCache()
   }
 
   /** The toolbar stays up over the conversation (including the host's session
@@ -97,17 +88,9 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       || reading?.rightbar?.matches(':hover') === true || reading?.rightbarHandle?.matches(':hover') === true
   }
 
-  function write(inside: boolean, hide = readPrefs().hideToolbarOutsideConversation) {
-    const header = reading?.header ?? null
-    if (header === null) {
-      if (stamp.current() !== null) stamp.mark(null)
-      lastShown = null
-      return
-    }
-    const shown = !hide || inside || menuOpen
-    if (header === stamp.current() && lastShown === shown) return
-    lastShown = shown
-    stamp.mark(header, shown ? 'shown' : 'hidden')
+  function write(inside: boolean) {
+    const shown = !readPrefs().hideToolbarOutsideConversation || inside || menuOpen
+    stamp.mark(reading?.header ?? null, shown ? 'shown' : 'hidden')
   }
 
   function markUtilities(next: Element[]) {
@@ -119,8 +102,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   }
 
   function sync() {
-    resetPointerCache()
-    lastShown = null
     menuStamp.mark(reading?.menu ?? null, reading?.title == null ? '' : 'beside-title')
     titleStamp.mark(reading?.title ?? null)
     markUtilities(reading?.utilityPaint ?? [])
@@ -136,10 +117,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
           () => {
             const wasOpen = menuOpen
             refreshMenuOpen(watchedHeader)
-            if (menuOpen !== wasOpen) {
-              resetPointerCache()
-              write(hovered())
-            }
+            if (menuOpen !== wasOpen) write(hovered())
             schedule()
           },
         )
@@ -150,32 +128,20 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   function onPointer(event: PointerEvent) {
     if (event.pointerType === 'touch') return
-    const hide = readPrefs().hideToolbarOutsideConversation
-    if (!hide || menuOpen) {
-      write(true, hide)
+    if (!readPrefs().hideToolbarOutsideConversation || menuOpen) {
+      write(true)
       return
     }
-    const target = event.target
-    let inside: boolean
-    if (target === lastPointerTarget && lastInside !== null) {
-      inside = lastInside
-    } else {
-      inside = keepsToolbar(target)
-      lastPointerTarget = target
-      lastInside = inside
-    }
-    write(inside, hide)
+    write(keepsToolbar(event.target))
   }
 
   function onPointerOut(event: PointerEvent) {
     if (event.relatedTarget !== null || event.pointerType === 'touch') return
-    resetPointerCache()
     write(false)
   }
 
   function onWindowLeave(event: PointerEvent) {
     if (event.pointerType === 'touch' || event.target !== document.documentElement) return
-    resetPointerCache()
     write(false)
   }
 
@@ -189,8 +155,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   return () => {
     listeners.abort()
     stopMenuWatch?.()
-    resetPointerCache()
-    lastShown = null
     markUtilities([])
     menuStamp.release()
     titleStamp.release()

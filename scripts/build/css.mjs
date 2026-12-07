@@ -359,9 +359,11 @@ function checkTokensRead(doc, sheetText, sources) {
  * @param read - attribute name → where a selector first reads it.
  * @param sources - the browser half on its syntax tree.
  */
-function checkAttributes(read, sources) {
+function checkAttributes(read, sources, hostAttributes) {
   for (const [name, where] of read) {
-    if (!sources.attributes.has(name)) throw new Error(`build: ${where} reads [${name}], which nothing in the browser half's sources writes`)
+    if (!sources.attributes.has(name) && !hostAttributes.has(name)) {
+      throw new Error(`build: ${where} reads [${name}], which neither the browser half nor a host contract declares`)
+    }
   }
 }
 
@@ -418,7 +420,7 @@ function checkHolds(relations) {
 }
 
 /** Run all source checks before minifying and joining the main and surface sheets (D74). */
-export function buildStylesheet({ sheets, srcDir, sources, tokenDoc, gates, images, featureConstants }) {
+export function buildStylesheet({ sheets, srcDir, sources, tokenDoc, gates, images, featureConstants, hostAttributes }) {
   const names = { claude: new Set(), host: new Set() }
   const read = new Map()
   const parts = new Map()
@@ -446,7 +448,7 @@ export function buildStylesheet({ sheets, srcDir, sources, tokenDoc, gates, imag
   for (const name of names.claude) {
     if (!names.host.has(name)) throw new Error(`build: ${name} is defined under the Claude palette or typeface but has no alias under the host's`)
   }
-  checkAttributes(read, sources)
+  checkAttributes(read, sources, hostAttributes)
   checkParts(parts)
   checkHolds(relations)
   checkBuckets(unkeyed, srcDir)

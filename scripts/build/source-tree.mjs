@@ -50,7 +50,10 @@ function collect(project, root, srcDirs) {
   const easings = []
   const stacking = []
   const strings = new Set()
+  const stringsByFile = new Map()
   for (const file of files) {
+    const fileStrings = new Set()
+    stringsByFile.set(path.posix.relative(root, slashes(file.fileName)), fileStrings)
     const visit = (node) => {
       switch (node.kind) {
         case SyntaxKind.CallExpression:
@@ -73,6 +76,7 @@ function collect(project, root, srcDirs) {
         case SyntaxKind.TemplateMiddle:
         case SyntaxKind.TemplateTail:
           strings.add(node.text)
+          fileStrings.add(node.text)
           break
       }
       node.forEachChild(visit)
@@ -228,7 +232,7 @@ function collect(project, root, srcDirs) {
       if (!stackingLevels.has(declaration.value)) stackingLevels.set(declaration.value, `a style string "${text}"`)
     })
   }
-  return { attributes, easings: easingCurves, stacking: stackingLevels, motion, strings }
+  return { attributes, easings: easingCurves, stacking: stackingLevels, motion, strings, stringsByFile }
 }
 
 /** The text a property's name spells, when it is spelt out. */

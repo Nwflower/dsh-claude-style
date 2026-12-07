@@ -52,15 +52,12 @@ body[data-dsh-claude-style] [data-dsh-view-tabs] > * {
   -webkit-app-region: no-drag;
 }
 
-body[data-dsh-claude-style] [data-dsh-view-tabs] [data-dsh-claude-part~="view-tabs-list"] {
+body[data-dsh-claude-style] [data-dsh-view-tabs] [data-conversation-tabs] {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-body[data-dsh-claude-style] [data-dsh-view-tabs] [data-conversation-tabs] {
   position: relative;
 }
 

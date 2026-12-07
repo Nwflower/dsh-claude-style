@@ -10,7 +10,7 @@
  */
 import { expect, test } from 'vitest'
 import { installParts } from '@dsh-claude-style/engine/parts'
-import { CHAT_FLOW_SELECTOR, CONVERSATION_ACTIVITY_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, SHIMMER_DECORATION_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_SCROLL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { partRegion } from '../../fixtures/part-region'
 import { hostElement } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
@@ -43,61 +43,4 @@ test('a transcript mounted one block at a time is marked as it arrives', async (
   scroller.append(block)
   await microtasks()
   expect(block.getAttribute(PART_ATTR)).toBe(conversation.part('activity'))
-})
-
-test('onMarked reports contentOnly only when every mutated part or hold stays inside the chat flow', async () => {
-  const sidebar = partRegion(SIDEBAR_SLOT_SELECTOR, TEST_PARTS)
-  const scroller = hostElement(CONVERSATION_SCROLL_SELECTOR)
-  const flow = hostElement(CHAT_FLOW_SELECTOR)
-  const activitySlot = hostElement(CONVERSATION_ACTIVITY_SLOT_SELECTOR)
-  const seat = conversation.box('activity', activitySlot)
-  scroller.append(flow, seat)
-  const rail = hostElement(SIDEBAR_SLOT_SELECTOR)
-  document.body.append(rail, scroller)
-
-  const calls: ({ contentOnly?: boolean } | undefined)[] = []
-  const take = () => calls.splice(0)
-  cleanups.push(installParts(TEST_PARTS, (options) => { calls.push(options) }))
-  expect(take()).toEqual([undefined])
-
-  const row = conversation.box('row')
-  flow.append(row)
-  await microtasks()
-  expect(take()).toEqual([{ contentOnly: true }])
-
-  const decoration = hostElement(SHIMMER_DECORATION_SELECTOR)
-  row.append(decoration)
-  await microtasks()
-  expect(take()).toEqual([{ contentOnly: true }])
-
-  decoration.remove()
-  await microtasks()
-  expect(take()).toEqual([{ contentOnly: true }])
-
-  scroller.append(conversation.box('composerStack'))
-  await microtasks()
-  expect(take()).toEqual([undefined])
-
-  const button = document.createElement('button')
-  activitySlot.append(button)
-  await microtasks()
-  expect(take()).toEqual([undefined])
-
-  button.remove()
-  await microtasks()
-  expect(take()).toEqual([undefined])
-
-  rail.append(sidebar.box('title'))
-  await microtasks()
-  expect(take()).toEqual([undefined])
-
-  flow.append(conversation.box('row'))
-  rail.append(sidebar.box('title'))
-  await microtasks()
-  expect(take()).toEqual([undefined])
-
-  flow.append(conversation.box('row'))
-  scroller.append(conversation.box('composerSeat'))
-  await microtasks()
-  expect(take()).toEqual([undefined])
 })

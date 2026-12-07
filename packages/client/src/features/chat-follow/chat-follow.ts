@@ -52,7 +52,6 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const readPlacement = () => readFollowTail(cards.all())
   document.body.setAttribute(CHAT_FOLLOW_ATTR, '')
   ui.chatFollow = {
-    skipOnContentOnly: true,
     measure() {
       passPlacement = readPlacement()
     },

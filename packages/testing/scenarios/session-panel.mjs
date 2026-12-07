@@ -11,13 +11,22 @@
  * control, then closes the panel through the host's toggle and opens it again.
  * A second turn replaces the outputs. Around the panel it walks the header the
  * panel shares the conversation with: the view tabs, the toolbar's visibility
- * and the work chips.
+ * and the work chips. It exercises the native controls with pointer and
+ * keyboard input and switches the view styling off and back on through Settings.
  */
 import { SESSION_PANEL_PATH } from '@dsh-claude-style/contracts/routes'
-import { COMPOSER_SELECTOR, CONVERSATION_CONTENT_SELECTOR, CONVERSATION_HEADER_SELECTOR, CONVERSATION_TABS_SELECTOR, HEADER_MORE_TRIGGER_SELECTOR, HEADER_TITLE_SELECTOR, HEADER_UTILITIES_SELECTOR, SESSION_PANEL_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import {
+  COMPOSER_SELECTOR, CONVERSATION_CONTENT_SELECTOR, CONVERSATION_HEADER_SELECTOR, CONVERSATION_TABS_SELECTOR,
+  HEADER_MORE_TRIGGER_SELECTOR, HEADER_TITLE_ROW_SELECTOR, HEADER_TITLE_SELECTOR, HEADER_UTILITIES_SELECTOR,
+  MENU_TRIGGER_SELECTOR, SESSION_PANEL_SELECTOR,
+} from '@dsh-claude-style/contracts/dom'
+import settingsCopy from '../../client/src/features/settings/settings.copy.json' with { type: 'json' }
+import viewTabsCopy from '../../client/src/features/view-tabs/view-tabs.copy.json' with { type: 'json' }
 import { MARKS } from '../lane.mjs'
 import { sendPrompt, waitForTurn } from '../prompt.mjs'
+import { surfaceAttribute } from '../surface.mjs'
 import { sanitizePage } from '../../../scripts/shared/privacy.mjs'
+import { openSkinSettings, SETTINGS_PAGE } from './settings-route.mjs'
 import {
   PART, ROW, SKIN_SECTIONS, FOLDED, FOLD_HEAD, section, capturePanel, words, anyOf, panelShown, showPanel, pressToggle, readPanel,
   readContextBar, readPreset, presetLabelDrawn, readHeaderActions, readOutputFold, readDetailsCard,
@@ -25,6 +34,90 @@ import {
 
 /** The files the first turn writes: seven, so the outputs list folds past the host's five rows. */
 const FIRST_FILES = ['panel-note.md', 'panel-two.md', 'panel-three.md', 'panel four.md', 'panel-five.md', 'panel-six.md', 'panel-seven.md']
+const VIEW_UNDERLINE = `[${surfaceAttribute('view-tabs.underline')}]`
+const VIEW_MORE_TRIGGER = `button${MENU_TRIGGER_SELECTOR}`
+const HEADER_WAIT = { timeout: 15000 }
+
+/** The actual topmost element at the center of a control, including an icon or label child. */
+const centerHit = (control) => control.evaluate(element => {
+  const { x, y, width, height } = element.getBoundingClientRect()
+  return width > 0 && height > 0 && element.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+})
+
+/** Read the independently registered entry-customization action through the host's More views slot. */
+async function readViewsMenu(page, trigger, open) {
+  const menu = page.getByRole('menu')
+  const items = menu.getByRole('menuitem')
+  await open()
+  await trigger.and(page.locator('[aria-expanded="true"]')).waitFor(HEADER_WAIT)
+  await items.first().waitFor(HEADER_WAIT)
+  const contributed = await items.and(page.getByRole('menuitem', { name: /^(Create your plugin|创建你的插件)$/ })).count()
+  await page.keyboard.press('Escape')
+  await trigger.and(page.locator('[aria-expanded="false"]')).waitFor(HEADER_WAIT)
+  await menu.waitFor({ state: 'hidden', ...HEADER_WAIT })
+  await trigger.and(page.locator(':focus')).waitFor(HEADER_WAIT)
+  return contributed
+}
+
+/** Switch the preference through the real host's settings form in the scratch profile. */
+async function setViewTabs(page, enabled, tabs) {
+  await openSkinSettings(page)
+  const settings = page.locator(SETTINGS_PAGE)
+  const names = (copy) => new RegExp(`^(${Object.values(copy).join('|')})$`)
+  await settings.getByRole('tab', { name: names(settingsCopy.tabConversation) }).click(HEADER_WAIT)
+  const toggle = settings.getByRole('switch', { name: names(viewTabsCopy.viewTabsTitle) })
+  await toggle.waitFor(HEADER_WAIT)
+  if (await toggle.getAttribute('aria-checked') !== String(enabled)) await toggle.click(HEADER_WAIT)
+  const refusal = settings.getByText(names(settingsCopy.unavailable))
+  const overlay = `${MARKS.viewTabsStrip} ${CONVERSATION_TABS_SELECTOR}${VIEW_UNDERLINE}`
+  const applied = tabs.and(page.locator(enabled ? overlay : `:not(${MARKS.viewTabsStrip} *, ${VIEW_UNDERLINE})`))
+  await applied.or(refusal).first().waitFor(HEADER_WAIT)
+  if (await refusal.isVisible()) throw new Error(await refusal.innerText())
+  await page.keyboard.press('Escape')
+  await settings.waitFor({ state: 'hidden', ...HEADER_WAIT })
+}
+
+/** Compare live DOM references across the settings writes: a remount cannot preserve identity (D43). */
+async function readViewTabsRestoration(page, { header, tabs, chat, trajectory, moreViews }) {
+  const originals = await page.evaluateHandle(({ list, chat, trajectory, more }) => ({ list, row: list.parentElement, chat, trajectory, more }), {
+    list: await tabs.elementHandle(HEADER_WAIT), chat: await chat.elementHandle(HEADER_WAIT),
+    trajectory: await trajectory.elementHandle(HEADER_WAIT), more: await moreViews.elementHandle(HEADER_WAIT),
+  })
+  const read = async () => await header.evaluate((element, { originals, selectors }) => {
+    const list = element.querySelector(selectors.list)
+    const row = list?.parentElement
+    const titleRow = element.querySelector(selectors.title)?.getBoundingClientRect()
+    const rowBox = row?.getBoundingClientRect()
+    if (rowBox === undefined || titleRow === undefined) return null
+    const center = rowBox.top + rowBox.height / 2
+    return {
+      sameListAndRow: list === originals.list && row === originals.row,
+      sameTabs: list.contains(originals.chat) && list.contains(originals.trajectory),
+      sameTrigger: row.querySelector(selectors.more) === originals.more,
+      selectedChat: originals.chat.getAttribute('aria-selected') === 'true',
+      besideTitle: center >= titleRow.top && center <= titleRow.bottom,
+      belowTitle: rowBox.top >= titleRow.bottom,
+      skinned: row.matches(selectors.strip),
+      nativeUnderline: getComputedStyle(originals.chat, '::after').visibility === 'visible',
+    }
+  }, { originals, selectors: { list: CONVERSATION_TABS_SELECTOR, title: HEADER_TITLE_ROW_SELECTOR, more: VIEW_MORE_TRIGGER, strip: MARKS.viewTabsStrip } })
+  try {
+    await setViewTabs(page, false, tabs)
+    let disabled
+    let disabledContribution
+    try {
+      disabled = await read()
+      disabledContribution = await readViewsMenu(page, moreViews, () => moreViews.click(HEADER_WAIT))
+    } finally {
+      await setViewTabs(page, true, tabs)
+    }
+    const restored = await read()
+    const restoredContribution = await readViewsMenu(page, moreViews, () => moreViews.click(HEADER_WAIT))
+    return { disabled, restored, disabledContribution, restoredContribution }
+  } finally {
+    await originals.dispose()
+  }
+}
 
 /**
  * The scenario.
@@ -48,11 +141,6 @@ export function sessionPanelScenario({ check }) {
     },
     prompt: 'Write the panel notes.',
     delayMs: 60,
-    patch: [
-      '- id: ui-skin-claude-style',
-      '  config:',
-      '    statsFooterTokenFormat: units',
-    ],
     // Wide enough for the host panel to dock beside the transcript.
     viewport: { width: 1440, height: 900 },
 
@@ -178,7 +266,7 @@ export function sessionPanelScenario({ check }) {
       const composer = page.locator(COMPOSER_SELECTOR).first()
       const header = page.locator(CONVERSATION_HEADER_SELECTOR).first()
       const content = page.locator(CONVERSATION_CONTENT_SELECTOR).first()
-      const moreViewsSelector = `${MARKS.viewTabsStrip} button[aria-haspopup="menu"]`
+      const moreViews = tabs.locator('..').locator(VIEW_MORE_TRIGGER)
       const headerPaint = () => header.evaluate(async (element, selectors) => {
         const opacityTransitions = element.getAnimations({ subtree: true }).filter(animation =>
           animation instanceof CSSTransition && animation.transitionProperty === 'opacity')
@@ -198,7 +286,7 @@ export function sessionPanelScenario({ check }) {
           controls: [...selectors.tabs.map(selector => element.querySelector(selector)), ...tools].map(visible),
         }
       }, { title: HEADER_TITLE_SELECTOR, sessionMenu: HEADER_MORE_TRIGGER_SELECTOR, utilities: HEADER_UTILITIES_SELECTOR,
-        tabs: [CONVERSATION_TABS_SELECTOR, moreViewsSelector] })
+        tabs: [CONVERSATION_TABS_SELECTOR, `${MARKS.viewTabsStrip} ${VIEW_MORE_TRIGGER}`] })
       const contentBefore = await content.boundingBox()
       await page.locator(SESSION_PANEL_SELECTOR).first().hover()
       const overPanel = await headerPaint()
@@ -206,6 +294,19 @@ export function sessionPanelScenario({ check }) {
       const overConversation = await headerPaint()
       await header.hover()
       notes.headerVisibility = { overPanel, overConversation, overHeader: await headerPaint(), contentBefore, contentAfter: await content.boundingBox() }
+      const sessionMenu = header.locator(HEADER_MORE_TRIGGER_SELECTOR)
+      notes.centerHits = {
+        sessionMenu: await centerHit(sessionMenu),
+        moreViews: await centerHit(moreViews),
+        trajectory: await centerHit(trajectory),
+      }
+      await sessionMenu.click(HEADER_WAIT)
+      await sessionMenu.and(page.locator('[aria-expanded="true"]')).waitFor(HEADER_WAIT)
+      const actionMenu = page.getByRole('menu')
+      await actionMenu.getByRole('menuitem').first().waitFor(HEADER_WAIT)
+      await page.keyboard.press('Escape')
+      await actionMenu.waitFor({ state: 'hidden', ...HEADER_WAIT })
+      await sessionMenu.and(page.locator(':focus')).waitFor(HEADER_WAIT)
       await trajectory.click()
       await trajectory.and(tabs.getByRole('tab', { selected: true })).waitFor()
       await composer.waitFor({ state: 'hidden' })
@@ -215,12 +316,9 @@ export function sessionPanelScenario({ check }) {
       await composer.waitFor()
       const inChat = await page.locator(MARKS.viewTabsStrip).boundingBox()
       notes.viewSwitch = { inTrajectory, inChat }
-      const moreViews = page.locator(moreViewsSelector)
-      await moreViews.click()
-      await moreViews.and(page.locator('[aria-expanded="true"]')).waitFor()
-      await page.keyboard.press('Escape')
-      await moreViews.and(page.locator('[aria-expanded="false"]')).waitFor()
-      notes.moreViews = await moreViews.evaluate(element => element === document.activeElement)
+      await page.mouse.move(0, 0)
+      notes.menuContribution = await readViewsMenu(page, moreViews, () => moreViews.press('Enter', HEADER_WAIT))
+      notes.viewTabsRestoration = await readViewTabsRestoration(page, { header, tabs, chat, trajectory, moreViews })
       await showPanel(page)
       // The host's toggle closes the panel: the sections unmount, the preset
       // label returns to the header and nothing asks the host any more.
@@ -323,6 +421,8 @@ export function sessionPanelScenario({ check }) {
     async assert({ notes }) {
       const panel = notes.panel ?? {}
       const skinOrder = (order) => (order ?? []).filter((id) => SKIN_SECTIONS.includes(id))
+      const { disabled, restored, disabledContribution, restoredContribution } = notes.viewTabsRestoration ?? {}
+      const keptNativeControls = (state) => state?.sameListAndRow === true && state.sameTabs && state.sameTrigger && state.selectedChat
       return [
         check('the skin\'s sections stand in the host panel after Environment, in their registered order',
           panel.shown === true && panel.order?.[0] === 'environment' &&
@@ -353,7 +453,7 @@ export function sessionPanelScenario({ check }) {
             (notes.contextBar?.reduced?.parts ?? []).length > 0 &&
             JSON.stringify(notes.contextBar?.reduced?.parts) === JSON.stringify(notes.contextBar?.standing?.parts),
           JSON.stringify(notes.contextBar ?? null)),
-        check('the session stats and the token usage carry their figures in the configured token units',
+        check('the session stats and the token usage carry their figures in the default token units',
           (panel.stats ?? []).length >= 8 && anyOf(words('statsModelTime'), (panel.stats ?? []).join('|')) &&
             (panel.stats ?? []).some((row) => /\d(?:\.\d+)?[KMBT]/.test(row)),
           JSON.stringify((panel.stats ?? []).slice(0, 12))),
@@ -397,10 +497,20 @@ export function sessionPanelScenario({ check }) {
             paint?.title === true && paint.menu === true && paint.besideTitle === true && paint.controls.every(value => value === true)) &&
             JSON.stringify(notes.headerVisibility.contentBefore) === JSON.stringify(notes.headerVisibility.contentAfter),
           JSON.stringify(notes.headerVisibility ?? null)),
-        check('the title bar switch stays available in both views and Escape returns focus to More views',
+        check('the centers of the session menu, More views and Trajectory hit their own controls',
+          notes.centerHits?.sessionMenu === true && notes.centerHits.moreViews && notes.centerHits.trajectory,
+          JSON.stringify(notes.centerHits ?? null)),
+        check('the title bar switch stays available in both views',
           notes.viewSwitch?.inTrajectory != null && notes.viewSwitch.inChat !== null &&
-            notes.viewSwitch.inTrajectory.y === notes.viewSwitch.inChat.y && notes.moreViews === true,
-          JSON.stringify({ views: notes.viewSwitch, focus: notes.moreViews })),
+            notes.viewSwitch.inTrajectory.y === notes.viewSwitch.inChat.y,
+          JSON.stringify(notes.viewSwitch ?? null)),
+        check('disabling view styling returns the same native controls to their own row and re-enabling puts them beside the title',
+          keptNativeControls(disabled) && disabled.belowTitle && !disabled.skinned && disabled.nativeUnderline &&
+            keptNativeControls(restored) && restored.besideTitle && restored.skinned && !restored.nativeUnderline,
+          JSON.stringify({ disabled, restored })),
+        check('Enter opens More views, Escape returns focus, and its contributed action appears once before, during and after handback',
+          [notes.menuContribution, disabledContribution, restoredContribution].every(count => count === 1),
+          JSON.stringify({ enabled: notes.menuContribution, disabled: disabledContribution, restored: restoredContribution })),
         check('the selected tab carries its underline in both themes',
           notes.themes?.every(({ tabs }) => tabs.drawn && tabs.nativeHidden && tabs.activeInk === tabs.ink),
           JSON.stringify(notes.themes?.map(theme => ({ theme: theme.theme, tabs: theme.tabs })))),

@@ -1,4 +1,3 @@
-import { observeMatches } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { closestConversationSession, conversationSessionId, findChatTarget, findConversationSession, sessionOutline } from '@dsh-claude-style/engine/host'
 import { hostChatSeat } from '../core/i18n'
@@ -50,10 +49,8 @@ export function createTurnNavHost(ctx: HostContext) {
   /** Frames a jump waits for the rail to agree with the list and render the mark. */
   const MARK_WAIT_FRAMES = 30
 
-  const rails = observeMatches<HTMLElement>(TURN_RAIL_SELECTOR)
   /** The rail last found, kept while it stays the shown conversation's. */
   let rail: HTMLElement | null = null
-  let queriedSession: Element | null = null
   /** What the turns were built from: the two sources' identities, and the result. */
   let sources: { sessionId: string, outline: HostOutlineTurn[] | undefined, loaded: HostLoadedTurn[] } | null = null
   let items: TurnItem[] = []
@@ -65,30 +62,9 @@ export function createTurnNavHost(ctx: HostContext) {
   /** The shown conversation's rail, or null below two turns or away from the chat view. */
   function findRail() {
     const session = findConversationSession()
-    if (session === null) {
-      rail = null
-      queriedSession = null
-      return null
-    }
     if (rail !== null && rail.isConnected && closestConversationSession(rail) === session) return rail
-    const candidates = rails.all()
-    for (let i = 0; i < candidates.length; i += 1) {
-      const candidate = candidates[i]
-      if (closestConversationSession(candidate) === session) {
-        rail = candidate
-        queriedSession = session
-        return rail
-      }
-    }
-    // Fall back once per session so a rail mounted synchronously or in a deferred
-    // large batch is seen immediately without re-walking rail-less transcripts.
-    if (queriedSession !== session) {
-      queriedSession = session
-      rail = session.querySelector<HTMLElement>(TURN_RAIL_SELECTOR)
-      return rail
-    }
-    rail = null
-    return null
+    rail = session === null ? null : session.querySelector<HTMLElement>(TURN_RAIL_SELECTOR)
+    return rail
   }
 
   /** Whether the rail is laid out: the host hides it when the conversation is narrow. */
@@ -280,13 +256,12 @@ export function createTurnNavHost(ctx: HostContext) {
     matchesCurrent,
     jumpToTurn,
     chatText,
+    /** Drop the jump in flight. */
     stop() {
       stopped = true
       if (cancelJumpFrame !== null) cancelJumpFrame()
       cancelJumpFrame = null
-      rails.release()
       rail = null
-      queriedSession = null
     },
   }
 }

@@ -3,15 +3,18 @@
  * @features view-tabs
  * @risk Switching sessions briefly draws left-aligned tabs or forces layout during a large mounting batch.
  */
+import { HEADER_PARTS } from '@dsh-claude-style/engine/parts-table'
 import { spec, host, surface } from '../../fixtures/behaviour.mjs'
+import { partClass } from '../../fixtures/parts.mjs'
 
 const HEADER = host.attributes('shell.header-slot')
 const TABS = host.attributes('header.conversation-tabs')
 const CONTENT = host.attributes('chat.content')
 const STRIP = surface.attribute('view-tabs.strip')
+const STRIP_CLASS = partClass(HEADER_PARTS, 'view-tabs')
 
 function switchSession(t) {
-  return t.page.evaluate(async ([header, tabs, content, stripMark]) => {
+  return t.page.evaluate(async ([header, tabs, content, stripMark, stripClass]) => {
     const settle = () => window.__dshSmokeProbe.settle()
     const applyAttributes = (node, attributes) => {
       for (const [name, value] of attributes) node.setAttribute(name, value)
@@ -22,6 +25,7 @@ function switchSession(t) {
       applyAttributes(slot, header)
       slot.style.width = 'min(400px, 100%)'
       const row = document.createElement('div')
+      row.className = stripClass
       const list = document.createElement('div')
       applyAttributes(list, tabs)
       list.setAttribute('role', 'tablist')
@@ -84,7 +88,7 @@ function switchSession(t) {
       Element.prototype.getBoundingClientRect = originalRect
       next.session.remove()
     }
-  }, [HEADER, TABS, CONTENT, STRIP])
+  }, [HEADER, TABS, CONTENT, STRIP, STRIP_CLASS])
 }
 
 export default spec({ page: 'view-tabs' }, ({ test }) => {

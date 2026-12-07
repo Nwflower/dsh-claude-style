@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "会话头部按宿主标记识别视图标签和底部面板按钮，保留插件提供的菜单和按钮行为",
+  "en": "The conversation header uses explicit markers for view tabs and the bottom-panel button, preserving contributed menu and button behavior"
+}
