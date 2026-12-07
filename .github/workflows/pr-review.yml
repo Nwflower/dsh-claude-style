@@ -6,8 +6,10 @@ name: PR review intake
 # The area is the explicit 类别 / Area tick in the pull request body, so a
 # keyword in the title or diff never misroutes a logic change to the owner.
 
+# pull_request_target keeps fork PR write access for reviewer requests and the
+# routing comment.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, ready_for_review, reopened]
 
 permissions:
