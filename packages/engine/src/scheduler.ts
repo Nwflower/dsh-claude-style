@@ -76,7 +76,7 @@ export interface FeatureHandle {
 /** The two calls on the registry that are no feature's: the entry and the scheduler put them there. */
 export interface SchedulerCalls {
   /** Ask for a pass on the next frame (installScheduler). */
-  schedule?: () => void
+  schedule?: (options?: { contentOnly?: boolean }) => void
   /** Switch one feature off for the rest of this generation. */
   retire: (name: string) => void
 }
@@ -157,7 +157,16 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
 
   /** The reader is at the page: every feature with an `onActivity` hears it. */
   function onGlobalActivity() {
-    dispatch('onActivity')
+    for (let i = 0; i < features.length; i += 1) {
+      const handle = ui[features[i]]
+      if (handle === undefined || typeof handle.onActivity !== 'function') continue
+      // Isolate one feature's activity failure from the rest (D12).
+      try {
+        handle.onActivity()
+      } catch (error) {
+        reportError(error)
+      }
+    }
   }
 
   function onGlobalPointerDown(e: PointerEvent) {
@@ -339,9 +348,18 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   function contentOnly(records: MutationRecord[]) {
     const column = findConversationScroller()
     if (column === null) return false
-    for (const record of records) {
-      if (!column.contains(record.target)) return false
-      for (const added of record.addedNodes) {
+    let lastTarget: Node | null = null
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
+      const target = record.target
+      if (target !== lastTarget) {
+        if (!column.contains(target)) return false
+        lastTarget = target
+      }
+      const addedNodes = record.addedNodes
+      for (let j = 0; j < addedNodes.length; j += 1) {
+        const added = addedNodes[j]
+        if (added.parentNode === target) continue
         if (!column.contains(added)) return false
       }
     }

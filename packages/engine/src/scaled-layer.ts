@@ -53,14 +53,23 @@ export function installScaledLayer(vocabulary: PageScaleVocabulary) {
     return position === 'fixed' || position === 'absolute'
   }
 
+  const releaseChildren = () => {
+    for (const [node, off] of heard) {
+      off()
+      hand(node)
+    }
+    heard.clear()
+    for (const node of [...written]) hand(node)
+  }
+
   /** Bring one body-level node in line: carry it, or hand it back when it stops being a card. */
   const carry = (node: HTMLElement) => {
-    if (!isFloatingCard(node)) {
+    const value = String(counterScale(vocabulary.scale()))
+    if (value === '1') {
       hand(node)
       return
     }
-    const value = String(counterScale(vocabulary.scale()))
-    if (value === '1') {
+    if (!isFloatingCard(node)) {
       hand(node)
       return
     }
@@ -71,6 +80,12 @@ export function installScaledLayer(vocabulary: PageScaleVocabulary) {
 
   /** Hear every body-level node the skin does not own, and drop the ones that left. */
   const sync = () => {
+    // At 100% scale no floating card needs counter-scaling, so skip per-child
+    // style watches and computed-style probes until `settle` runs at a non-unit scale.
+    if (counterScale(vocabulary.scale()) === 1) {
+      if (heard.size > 0 || written.size > 0) releaseChildren()
+      return
+    }
     const present = new Set<HTMLElement>()
     for (const child of document.body.children) {
       if (!(child instanceof HTMLElement) || vocabulary.isOwn(child)) continue
@@ -98,11 +113,7 @@ export function installScaledLayer(vocabulary: PageScaleVocabulary) {
     settle: sync,
     stop() {
       stopWatch()
-      for (const [node, off] of heard) {
-        off()
-        hand(node)
-      }
-      heard.clear()
+      releaseChildren()
       vocabulary.onRelease?.()
     },
   }

@@ -452,18 +452,27 @@ function noteScroll(event: Event) {
 function hasSubmissionNode(nodes: NodeList) {
   for (let i = 0; i < nodes.length; i += 1) {
     const node = nodes[i]
-    if (node instanceof Element && (node.matches(SUBMISSION_ROW_SELECTOR) || node.querySelector(SUBMISSION_ROW_SELECTOR) !== null)) {
-      return true
-    }
+    if (!(node instanceof Element)) continue
+    if (node.matches(SUBMISSION_ROW_SELECTOR)) return true
+    if (node.childElementCount > 0 && node.querySelector(SUBMISSION_ROW_SELECTOR) !== null) return true
   }
   return false
 }
 
 function noteSubmission(records: MutationRecord[]) {
+  let lastTarget: Element | null = null
+  let lastSkipped = false
   for (let i = 0; i < records.length; i += 1) {
     const record = records[i]
     if (record.addedNodes.length === 0 && record.removedNodes.length === 0) continue
-    if (record.target instanceof Element && record.target.closest(NON_SUBMISSION_SUBTREE) !== null) continue
+    const target = record.target
+    if (target instanceof Element) {
+      if (target !== lastTarget) {
+        lastTarget = target
+        lastSkipped = target.closest(NON_SUBMISSION_SUBTREE) !== null
+      }
+      if (lastSkipped) continue
+    }
     if (hasSubmissionNode(record.addedNodes) || hasSubmissionNode(record.removedNodes)) {
       submissionHoldUntil = performance.now() + SUBMISSION_HOLD_MS
       return
@@ -488,7 +497,7 @@ export function joinScrollOwner() {
     stopSessionWatch = observeSession(() => claimConversation())
     for (const type of INTENT_TYPES) document.addEventListener(type, noteIntent, { capture: true, passive: true })
     window.addEventListener('scroll', noteScroll, { capture: true, passive: true })
-    stopSubmissionWatch = subscribeMutations(document.body, { childList: true, subtree: true }, noteBodyChanges)
+    stopSubmissionWatch = subscribeMutations(document.body, { childList: true, subtree: true, skipQuiet: true }, noteBodyChanges)
   }
   let left = false
   return () => {
