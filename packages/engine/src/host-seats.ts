@@ -413,7 +413,7 @@ export const findPageComposerSeat = cacheFirstMatch<HTMLElement>(COMPOSER_SELECT
 /** The session scroller: the element the host hangs its own follow off (D40). */
 export const findConversationScroller = cacheFirstMatch<HTMLElement>(CONVERSATION_SCROLL_SELECTOR)
 
-/** The main conversation's phase root, whose own header and content are siblings (D3). */
+/** The main conversation's phase root directly under its public main slot (D3). */
 export const findMainConversationFrame = cacheFirstMatch<HTMLElement>(`${CONVERSATION_MAIN_SLOT_SELECTOR} > [${PHASE_ATTRIBUTE}]`)
 
 export function closestConversationHeader(node: Element | null) {

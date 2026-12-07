@@ -1,4 +1,5 @@
 import { currentSessionId, hostSessions, hostUiWorkspace, hostWorkspaces, hostWorkspaceView } from '@dsh-claude-style/engine/host'
+import { SIDEBAR_WORKSPACE_HEADER_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import { observeMatches, observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import type { MatchList } from '@dsh-claude-style/engine/bus'
@@ -105,7 +106,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   }
   function sectionRoot(label: Element) {
     const header = label.parentElement
-    return header === null ? null : header.parentElement
+    if (header === null || !header.matches(SIDEBAR_WORKSPACE_HEADER_SELECTOR)) return null
+    return header.parentElement
   }
   /** The section root a label stands in, or null when that root keeps no list area. */
   function sectionOf(label: Element) {

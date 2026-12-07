@@ -1,0 +1,8 @@
+diff --git a/packages/client/src/features/composer/composer.ts b/packages/client/src/features/composer/composer.ts
+--- a/packages/client/src/features/composer/composer.ts
++++ b/packages/client/src/features/composer/composer.ts
+@@ -121,3 +121,3 @@
+   */
+-  const ATTACHMENT_PRESENT = `${COMPOSER_ATTACHMENT_ITEM_SELECTOR}, ${ATTACHMENT_RAIL} img`
++  const ATTACHMENT_PRESENT = `${ATTACHMENT_RAIL} img`
+   /**

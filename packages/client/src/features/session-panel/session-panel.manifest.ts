@@ -4,6 +4,7 @@ export default {
   id: 'sessionPanel',
   order: 267,
   pref: 'sessionPanel',
+  overlay: { surface: 'conversation.session-panel-enhancements', yieldsTo: ['host.native-session-panel'] },
   // The sections live in the host's session panel; the page mark follows that
   // panel, the header's work chips step aside while it shows (D113), and the
   // sections carry skin-side folding while the host's section contract holds (D113).

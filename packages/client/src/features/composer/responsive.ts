@@ -1,8 +1,9 @@
-import { COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_CONTENT_SELECTOR, CONVERSATION_MAIN_SLOT_SELECTOR, MODEL_SLOT_SELECTOR, PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_VARIANT_ATTRIBUTE, MODEL_SLOT_SELECTOR, PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { HOLDS_ATTR } from '../../constants'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { observeSize } from '@dsh-claude-style/engine/bus'
 import { setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
+import { findMainConversationFrame } from '@dsh-claude-style/engine/host'
 
 const TOOLBAR = 'data-dsh-claude-composer-toolbar'
 const LAYOUT = 'data-dsh-claude-composer-layout'
@@ -106,13 +107,8 @@ export function createComposerResponsive() {
   function syncFrames(cards: readonly HTMLElement[], active: boolean) {
     const knownFrames = new Set<HTMLElement>()
     const nextFrames = new Set<HTMLElement>()
-    for (const card of cards) {
-      const content = card.closest<HTMLElement>(CONVERSATION_CONTENT_SELECTOR)
-      if (content === null) continue
-      const frame = content.parentElement
-      if (frame === null) continue
-      const outlet = frame.parentElement
-      if (outlet === null || outlet.matches(CONVERSATION_MAIN_SLOT_SELECTOR) === false) continue
+    const frame = findMainConversationFrame()
+    if (frame !== null && cards.some(card => frame.contains(card))) {
       knownFrames.add(frame)
       const phase = frame.getAttribute(PHASE_ATTRIBUTE)
       if (active && frame.isConnected && (phase === 'hero' || phase === 'settling' || phase === 'active')) nextFrames.add(frame)

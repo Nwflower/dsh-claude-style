@@ -1,0 +1,7 @@
+diff --git a/packages/client/src/features/date-groups/date-groups.ts b/packages/client/src/features/date-groups/date-groups.ts
+--- a/packages/client/src/features/date-groups/date-groups.ts
++++ b/packages/client/src/features/date-groups/date-groups.ts
+@@ -205,2 +205,2 @@
+-      return true
++      return false
+     }

@@ -1,5 +1,5 @@
 import { COMPOSER_ATTR, COMPOSER_HIDDEN_ATTR, HOME_LAYOUT_STUDIO, MOBILE_PORTRAIT_ATTR, PART_ATTR, STAMPED_PART_ATTR, TRANSCRIPT_ATTR } from '../../constants'
-import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_ATTACHMENT_ITEM_SELECTOR, COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { conversationColumn } from '@dsh-claude-style/engine/chat-dom'
@@ -112,41 +112,30 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const [stack, value] of stacks) setAttributeIfChanged(stack, COMPOSER_VARIANT_ATTRIBUTE, value)
   }
 
+  /** The attachment rails inside a card, named centrally by the parts walk (D3). */
+  const ATTACHMENT_RAIL = COMPOSER_ATTACHMENT_RAIL_SELECTOR
   /**
-   * The attachment rails inside a card (ui-attachment): the shell rail and
-   * its scrolling inner rail, both `_rail`, the local name the host's own
-   * stylesheet carries. Nothing in the parts tables names the rail, so the
-   * skin reads it by that local name here (D3).
-   */
-  const ATTACHMENT_RAIL = '[data-dsh-claude-part~="attachment-rail"]'
-  /**
-   * The shell rail as ui-attachment draws it, for a card whose nodes the parts
-   * walk has not carried into a region yet: the element the host mounts after
-   * the restyle was told the card carries no attachment.
-   */
-  const ATTACHMENT_SHELL_RAIL = COMPOSER_ATTACHMENT_RAIL_SELECTOR
-  /**
-   * Anything in a card that means it carries attachments: an image tile
-   * (`_imageItem`, `_thumbnail`), or any item, image or file card
-   * (FileCard's `_card`) on a rail.
-   */
-  const ATTACHMENT_PRESENT = `[data-dsh-claude-part~="attachment-image-item"], [data-dsh-claude-part~="attachment-thumbnail"], ${ATTACHMENT_RAIL} :is([data-dsh-claude-part~="attachment-item"], img, [data-dsh-claude-part~="composer-card-box"]), ${ATTACHMENT_SHELL_RAIL} :is([data-dsh-claude-part~="attachment-item"], [class*="_imageItem"], img, [data-dsh-claude-part~="composer-card-box"], [class*="_card"])`
+   * Anything in a card that means it carries attachments: a named item or an
+   * image inside the named rail. The parts pass marks additions before this
+   * feature's scheduler pass, so no host class fragment is read here (D40).
+  */
+  const ATTACHMENT_PRESENT = `${COMPOSER_ATTACHMENT_ITEM_SELECTOR}, ${ATTACHMENT_RAIL} img`
   /**
    * The attachment tiles the stylesheet reshapes into thumbnails. They are
    * found here once per pass and marked, so the rules read one attribute
-   * instead of re-running this list, with its structural :has(img), on
-   * every DOM change.
+   * instead of re-running this list, with its structural :has(img), on every
+   * DOM change.
    */
   const ATTACHMENT_TILES = `${ATTACHMENT_RAIL} :is([data-dsh-claude-part~="attachment-image-item"], [data-dsh-claude-part~="attachment-thumbnail"], [data-dsh-claude-part~="attachment-item"]:has(img), [data-dsh-claude-part~="composer-card-box"]:has(img))`
   const ATTACHMENT_TILE_ATTR = 'data-dsh-claude-attachment'
   /** The pass's mark on a card holding attachments, which the host submits without any text. */
   const ATTACHED_ATTR = 'data-has-attachments'
   /**
-   * The card's attachment nodes, as the restyle looks for them. A card the host
-   * has rebuilt holds them where neither the parts walk nor a class name says
-   * so yet; the rail from the pass before is what says so then.
+   * The card's attachment nodes, as the restyle looks for them. A node the host
+   * moves during a rebuild keeps its part mark, which lets the previous holder
+   * answer until the rebuilt rail arrives.
    */
-  const ATTACHMENT_ANYWHERE = ':is([data-dsh-claude-part~="attachment-image-item"], [data-dsh-claude-part~="attachment-thumbnail"], [data-dsh-claude-part~="attachment-item"], [data-dsh-claude-part~="composer-card-box"], [class*="_imageItem"], [class*="_thumbnail"], [class*="_card"])'
+  const ATTACHMENT_ANYWHERE = COMPOSER_ATTACHMENT_ITEM_SELECTOR
   /**
    * The card a node was last seen holding attachments in, kept after the node
    * leaves the page: the host unmounts the rail and mounts it again as one

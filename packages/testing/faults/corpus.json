@@ -224,6 +224,48 @@
       "apply": "forward",
       "patch": "patches/intent-host-menu-ignores-trigger-anchor.patch",
       "defect": "The first host menu in the document is returned without checking the anchor pair, so a card mounted earlier for another trigger is taken for the account card or the picker card: the keep-alive measures that one's box, and the hover-opened menu folds as the pointer moves toward its own card."
+    },
+    {
+      "id": "intent-composer-file-attachment",
+      "from": "intent",
+      "apply": "forward",
+      "patch": "patches/intent-composer-file-attachment.patch",
+      "defect": "A draft rail holding only a native file card is treated as empty because attachment detection sees images alone."
+    },
+    {
+      "id": "intent-composer-frame-parent-chain",
+      "from": "intent",
+      "apply": "forward",
+      "patch": "patches/intent-composer-frame-parent-chain.patch",
+      "defect": "A native wrapper between the main phase root and conversation content disables outer-scroll clipping."
+    },
+    {
+      "id": "intent-workspace-unknown-header",
+      "from": "intent",
+      "apply": "forward",
+      "patch": "patches/intent-workspace-unknown-header.patch",
+      "defect": "The workspace trigger remains over a heading whose host identity has disappeared."
+    },
+    {
+      "id": "intent-footer-unknown-container",
+      "from": "intent",
+      "apply": "forward",
+      "patch": "patches/intent-footer-unknown-container.patch",
+      "defect": "An unrecognised footer container is hidden and mirrored as a plugin card when the native action-list anchor is absent."
+    },
+    {
+      "id": "intent-date-groups-missing-store",
+      "from": "intent",
+      "apply": "forward",
+      "patch": "patches/intent-date-groups-missing-store.patch",
+      "defect": "Date headings and row writes remain after the host grouping store loses its contract."
+    },
+    {
+      "id": "intent-bottom-panel-stale-geometry",
+      "from": "intent",
+      "apply": "forward",
+      "patch": "patches/intent-bottom-panel-stale-geometry.patch",
+      "defect": "The bottom panel keeps stale page-scale edges after one of its geometry anchors disappears."
     }
   ]
 }

@@ -197,8 +197,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   function flatten(): boolean {
     const store = viewNow()
-    if (store === null || store === undefined) return false
-    if (typeof store.getSnapshot !== 'function' || typeof store.actions?.setGroupBy !== 'function') return false
+    if (store === null || store === undefined || typeof store.getSnapshot !== 'function' || typeof store.actions?.setGroupBy !== 'function') {
+      // The enhancement cannot preserve or restore the host grouping without
+      // this contract. Return the whole view instead of arranging under a mode
+      // whose owner has disappeared (D43).
+      disable()
+      return true
+    }
     const group = store.getSnapshot().groupBy
     if (group === 'flat') {
       flattening = true
