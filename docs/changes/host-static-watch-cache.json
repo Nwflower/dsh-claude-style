@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "improvements",
+  "order": 3,
+  "external": true,
+  "zh": "宿主静态资源服务改用目录监听缓存替代逐请求文件系统检查，并发更新与异常回退期间保持内容新鲜且无句柄残留",
+  "en": "Cache host static assets with directory watchers instead of per-request filesystem checks while keeping updates fresh and handle-free on teardown"
+}

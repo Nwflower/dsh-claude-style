@@ -224,7 +224,6 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
   /** Where a user's own faces live; resolved per request, so a file added while the host runs is served. */
   const userFontsDir = () => pluginPath(ctx, 'fonts')
   const assetsDir = join(root, 'lib', 'assets')
-  const { sendFile, sendAsset } = createStaticFiles(ctx, PACKAGE_NAME, assetsDir)
 
   scope.effect(() => {
     const disposers: (() => void)[] = []
@@ -250,6 +249,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     const sessionCost = createSessionCost(ctx, prices)
     const sessionPanel = createSessionPanel(ctx)
     const sessionRewind = new SessionRewind(ctx, config)
+    const staticFiles = createStaticFiles(ctx, PACKAGE_NAME, assetsDir)
     // The listener is what makes a total O(1) after the first read; the
     // snapshot loads on the first ask, so a reader who never opens the figures
     // never reaches the repository.
@@ -324,7 +324,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
       /* v8 ignore next -- node:http always sets url on server requests. */
       const sub = new URL(req.url ?? '/', 'http://x').pathname.slice(ROUTE_PREFIX.length)
       if (sub === `/${COPY_FILE}`) {
-        sendFile(res, req.method ?? 'GET', file, {
+        staticFiles.sendFile(res, req.method ?? 'GET', file, {
           'content-type': 'application/json; charset=utf-8',
           'cache-control': 'no-cache',
         })
@@ -347,7 +347,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         const dropped = join(userFontsDir(), name)
         // The filename changes with the package, so a long cache is safe
         // and keeps the code face off the network after first paint.
-        sendFile(res, req.method ?? 'GET', existsSync(dropped) ? dropped : join(fontsDir, name), {
+        staticFiles.sendFile(res, req.method ?? 'GET', existsSync(dropped) ? dropped : join(fontsDir, name), {
           'content-type': font,
           'cache-control': 'public, max-age=86400',
         })
@@ -355,7 +355,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
       }
       const sheet = sub.startsWith('/assets/') ? sub.slice('/assets/'.length) : ''
       if (sheet !== '' && !sheet.includes('/')) {
-        if (!sendAsset(req, res, sheet)) {
+        if (!staticFiles.sendAsset(req, res, sheet)) {
           res.writeHead(404)
           res.end()
         }
@@ -517,6 +517,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         ['session search', () => sessionSearch.dispose()],
         ['session panel', () => sessionPanel.dispose()],
         ['session rewind', () => sessionRewind.dispose()],
+        ['static files', () => staticFiles.dispose()],
       ]
       // Isolate every service and route disposer so one failure never leaves
       // remaining services or HTTP routes registered (D12).

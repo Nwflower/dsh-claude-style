@@ -1,6 +1,6 @@
 /**
  * Static file and manifest-cached asset serving (packages/engine/node/static-files.ts):
- * stat-validated manifest reloads, raw/decompressed cache invalidation on rebuild,
+ * watch-invalidated manifest reloads, raw/decompressed cache invalidation on rebuild,
  * brotli and plain GET/HEAD responses, missing/corrupt manifest degradation (D12),
  * and live-edited direct sendFile reads (D75).
  */
@@ -51,8 +51,10 @@ export async function hostStaticFiles() {
     get: () => undefined,
     logger: { warn: (message) => warnings.push(message) },
   }
-  const { sendFile, sendAsset } = createStaticFiles(ctx, 'dsh-claude-style', assetsDir)
+  const { sendFile, sendAsset, dispose } = createStaticFiles(ctx, 'dsh-claude-style', assetsDir)
   const manifestPath = path.join(assetsDir, 'manifest.json')
+  // In-process synchronous writes precede the libuv fs.watch callback; yield once so the OS notification lands.
+  const waitForWatch = () => new Promise((resolve) => setTimeout(resolve, 50))
 
   const ask = (name, { method = 'GET', headers = {} } = {}) => {
     const res = captureResponse()
@@ -66,6 +68,7 @@ export async function hostStaticFiles() {
     JSON.stringify({ handled: missingManifest.handled, warnings }))
 
   fs.writeFileSync(manifestPath, '{broken')
+  await waitForWatch()
   const brokenManifest = ask('plain-v1.png')
   check('an unreadable manifest degrades to unhandled and warns once without throwing',
     brokenManifest.handled === false && warnings.length === 1,
@@ -79,11 +82,12 @@ export async function hostStaticFiles() {
   fs.writeFileSync(path.join(assetsDir, 'plain-v1.png'), plainV1)
   fs.writeFileSync(path.join(assetsDir, 'vec-v1.svg.br'), svgV1Br)
   fs.writeFileSync(path.join(assetsDir, 'shared.svg.br'), sharedV1Br)
-  const writeManifest = (assets, mtimeSec) => {
+  const writeManifest = async (assets, mtimeSec) => {
     fs.writeFileSync(manifestPath, JSON.stringify({ version: 1, assets }, null, 2))
     if (mtimeSec !== undefined) fs.utimesSync(manifestPath, mtimeSec, mtimeSec)
+    await waitForWatch()
   }
-  writeManifest({
+  await writeManifest({
     'plain-v1.png': { type: 'image/png', encoding: null, bytes: plainV1.byteLength },
     'vec-v1.svg': { type: 'image/svg+xml', encoding: 'br', bytes: svgV1.byteLength },
     'shared.svg': { type: 'image/svg+xml', encoding: 'br', bytes: sharedV1.byteLength },
@@ -147,7 +151,7 @@ export async function hostStaticFiles() {
   fs.rmSync(path.join(assetsDir, 'plain-v1.png'))
   fs.writeFileSync(path.join(assetsDir, 'plain-v2.png'), plainV2)
   fs.writeFileSync(path.join(assetsDir, 'shared.svg.br'), sharedV2Br)
-  writeManifest({
+  await writeManifest({
     'plain-v2.png': { type: 'image/png', encoding: null, bytes: plainV2.byteLength },
     'shared.svg': { type: 'image/svg+xml', encoding: 'br', bytes: sharedV2.byteLength },
   }, 1700000010)
@@ -165,24 +169,153 @@ export async function hostStaticFiles() {
 
   const warningsBeforeRemove = warnings.length
   fs.rmSync(manifestPath)
+  await waitForWatch()
   const afterRemove = ask('plain-v2.png')
   check('removing manifest.json clears cached state silently on ENOENT',
     afterRemove.handled === false && warnings.length === warningsBeforeRemove,
     JSON.stringify({ handled: afterRemove.handled, addedWarnings: warnings.length - warningsBeforeRemove }))
 
-  writeManifest({ 'plain-v2.png': { type: 'image/png', encoding: null, bytes: plainV2.byteLength } }, 1700000020)
+  await writeManifest({ 'plain-v2.png': { type: 'image/png', encoding: null, bytes: plainV2.byteLength } }, 1700000020)
   const restored = ask('plain-v2.png')
   const warningsBeforeCorrupt = warnings.length
   fs.writeFileSync(manifestPath, '{truncated')
   fs.utimesSync(manifestPath, 1700000030, 1700000030)
+  await waitForWatch()
   const corrupted = ask('plain-v2.png')
-  writeManifest({ 'plain-v2.png': { type: 'image/png', encoding: null, bytes: plainV2.byteLength } }, 1700000040)
+  await writeManifest({ 'plain-v2.png': { type: 'image/png', encoding: null, bytes: plainV2.byteLength } }, 1700000040)
   const recovered = ask('plain-v2.png')
   check('corrupting a cached manifest warns and invalidates it, then recovers on a valid write',
     restored.handled && restored.status === 200
       && corrupted.handled === false && warnings.length === warningsBeforeCorrupt + 1
       && recovered.handled && recovered.status === 200 && Buffer.compare(recovered.raw, plainV2) === 0,
     JSON.stringify({ restored: restored.status, corrupted: corrupted.handled, recovered: recovered.status }))
+
+  const plainV3 = Buffer.from('png-bytes-v3-inplace')
+  const sharedV3 = Buffer.from('<svg>shared-v3-inplace</svg>')
+  const sharedV3Br = brotliCompressSync(sharedV3)
+  const plainV4 = Buffer.from('png-bytes-v4-recreated')
+  await writeManifest({
+    'plain-v2.png': { type: 'image/png', encoding: null, bytes: plainV2.byteLength },
+    'shared.svg': { type: 'image/svg+xml', encoding: 'br', bytes: sharedV2.byteLength },
+  }, 1700000050)
+  ask('plain-v2.png')
+  ask('shared.svg', { headers: { 'accept-encoding': 'br' } })
+  ask('shared.svg')
+  fs.writeFileSync(path.join(assetsDir, 'plain-v2.png'), plainV3)
+  fs.writeFileSync(path.join(assetsDir, 'shared.svg.br'), sharedV3Br)
+  await waitForWatch()
+  const editedPlain = ask('plain-v2.png')
+  const editedBr = ask('shared.svg', { headers: { 'accept-encoding': 'br' } })
+  const editedUnpressed = ask('shared.svg')
+  fs.rmSync(path.join(assetsDir, 'plain-v2.png'))
+  await waitForWatch()
+  const deletedPlain = ask('plain-v2.png')
+  fs.writeFileSync(path.join(assetsDir, 'plain-v2.png'), plainV4)
+  await waitForWatch()
+  const recreatedPlain = ask('plain-v2.png')
+  check('in-place edit, delete, and recreate of plain and brotli assets invalidate caches without touching manifest.json',
+    editedPlain.handled && editedPlain.status === 200 && Buffer.compare(editedPlain.raw, plainV3) === 0
+      && editedBr.handled && editedBr.status === 200 && Buffer.compare(editedBr.raw, sharedV3Br) === 0
+      && editedUnpressed.handled && editedUnpressed.status === 200 && Buffer.compare(editedUnpressed.raw, sharedV3) === 0
+      && deletedPlain.handled && deletedPlain.status === 404
+      && recreatedPlain.handled && recreatedPlain.status === 200 && Buffer.compare(recreatedPlain.raw, plainV4) === 0,
+    JSON.stringify({ edited: editedPlain.status, br: editedBr.status, unpressed: editedUnpressed.status, deleted: deletedPlain.status, recreated: recreatedPlain.status }))
+
+  const swappedV1 = Buffer.from('png-swapped-v1')
+  const swappedV2 = Buffer.from('png-swapped-v2')
+  const oldAssetsDir = path.join(root, 'assets-old')
+  fs.renameSync(assetsDir, oldAssetsDir)
+  fs.mkdirSync(assetsDir, { recursive: true })
+  fs.writeFileSync(path.join(assetsDir, 'swapped.png'), swappedV1)
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    version: 1,
+    assets: { 'swapped.png': { type: 'image/png', encoding: null, bytes: swappedV1.byteLength } },
+  }, null, 2))
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  const staleAfterSwap = ask('plain-v2.png')
+  const freshAfterSwap = ask('swapped.png')
+  fs.writeFileSync(path.join(assetsDir, 'swapped.png'), swappedV2)
+  await waitForWatch()
+  const liveAfterSwap = ask('swapped.png')
+  check('atomic assets directory rename and recreate serves new manifest and re-attaches live watching',
+    staleAfterSwap.handled === false
+      && freshAfterSwap.handled && freshAfterSwap.status === 200 && Buffer.compare(freshAfterSwap.raw, swappedV1) === 0
+      && liveAfterSwap.handled && liveAfterSwap.status === 200 && Buffer.compare(liveAfterSwap.raw, swappedV2) === 0,
+    JSON.stringify({ stale: staleAfterSwap.handled, fresh: freshAfterSwap.status, live: liveAfterSwap.status }))
+
+  let sameTickStale = 0
+  for (let round = 0; round < 15; round++) {
+    const tagA = `tick-a-${String(round).padStart(2, '0')}.png`
+    const tagB = `tick-b-${String(round).padStart(2, '0')}.png`
+    const bytesA = Buffer.from(`bytes-${tagA}`)
+    const bytesB = Buffer.from(`bytes-${tagB}`)
+    fs.writeFileSync(path.join(assetsDir, tagA), bytesA)
+    fs.writeFileSync(path.join(assetsDir, tagB), bytesB)
+    const tickDir = createStaticFiles(ctx, 'dsh-claude-style', assetsDir)
+    const askTick = (name) => {
+      const res = captureResponse()
+      const handled = tickDir.sendAsset({ method: 'GET', headers: {} }, res, name)
+      return { handled, ...res }
+    }
+    fs.writeFileSync(manifestPath, JSON.stringify({
+      version: 1,
+      assets: { [tagA]: { type: 'image/png', encoding: null, bytes: bytesA.byteLength } },
+    }))
+    askTick(tagA)
+    fs.writeFileSync(manifestPath, JSON.stringify({
+      version: 1,
+      assets: { [tagB]: { type: 'image/png', encoding: null, bytes: bytesB.byteLength } },
+    }))
+    await waitForWatch()
+    const staleA = askTick(tagA)
+    const freshB = askTick(tagB)
+    tickDir.dispose()
+    if (staleA.handled !== false || !freshB.handled || freshB.status !== 200 || Buffer.compare(freshB.raw, bytesB) !== 0) {
+      sameTickStale += 1
+    }
+  }
+  check('back-to-back equal-size manifest overwrites within one clock tick never serve stale manifests',
+    sameTickStale === 0,
+    JSON.stringify({ sameTickStale }))
+
+  const rebornV1 = Buffer.from('png-reborn-v1')
+  const rebornV2 = Buffer.from('png-reborn-v2')
+  const warningsBeforeDirDelete = warnings.length
+  fs.rmSync(assetsDir, { recursive: true, force: true })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  const whileDeleted = ask('swapped.png')
+  fs.mkdirSync(assetsDir, { recursive: true })
+  fs.writeFileSync(path.join(assetsDir, 'reborn.png'), rebornV1)
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    version: 1,
+    assets: { 'reborn.png': { type: 'image/png', encoding: null, bytes: rebornV1.byteLength } },
+  }, null, 2))
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  const rebornFirst = ask('reborn.png')
+  fs.writeFileSync(path.join(assetsDir, 'reborn.png'), rebornV2)
+  await waitForWatch()
+  const rebornLive = ask('reborn.png')
+  check('deleting and recreating the assets directory degrades silently and re-attaches live watching',
+    whileDeleted.handled === false && warnings.length === warningsBeforeDirDelete
+      && rebornFirst.handled && rebornFirst.status === 200 && Buffer.compare(rebornFirst.raw, rebornV1) === 0
+      && rebornLive.handled && rebornLive.status === 200 && Buffer.compare(rebornLive.raw, rebornV2) === 0,
+    JSON.stringify({ deleted: whileDeleted.handled, warningsAdded: warnings.length - warningsBeforeDirDelete, first: rebornFirst.status, live: rebornLive.status }))
+
+  const validSvg = Buffer.from('<svg>recovered</svg>')
+  const validSvgBr = brotliCompressSync(validSvg)
+  fs.writeFileSync(path.join(assetsDir, 'corrupt.svg.br'), Buffer.from('not-brotli'))
+  await writeManifest({
+    'corrupt.svg': { type: 'image/svg+xml', encoding: 'br', bytes: validSvg.byteLength },
+  })
+  const warningsBeforeCorruptBr = warnings.length
+  const corruptUnpressed = ask('corrupt.svg')
+  fs.writeFileSync(path.join(assetsDir, 'corrupt.svg.br'), validSvgBr)
+  await waitForWatch()
+  const recoveredUnpressed = ask('corrupt.svg')
+  check('a corrupt brotli asset warns and answers 404 without throwing, then recovers after rewrite',
+    corruptUnpressed.handled && corruptUnpressed.status === 404 && warnings.length === warningsBeforeCorruptBr + 1
+      && recoveredUnpressed.handled && recoveredUnpressed.status === 200 && Buffer.compare(recoveredUnpressed.raw, validSvg) === 0,
+    JSON.stringify({ corrupt: corruptUnpressed.status, warningsAdded: warnings.length - warningsBeforeCorruptBr, recovered: recoveredUnpressed.status }))
 
   const livePath = path.join(root, 'live-font.ttf')
   const readDirect = (method = 'GET') => {
@@ -206,5 +339,11 @@ export async function hostStaticFiles() {
       && liveDeleted.status === 404,
     JSON.stringify([liveMissing.status, liveV1.status, liveHead.status, liveV2.status, liveDeleted.status]))
 
+  dispose()
+  dispose()
+  const afterDispose = ask('corrupt.svg')
+  check('sendAsset after idempotent dispose returns unhandled without repopulating caches',
+    afterDispose.handled === false && afterDispose.status === 0,
+    JSON.stringify({ handled: afterDispose.handled, status: afterDispose.status }))
   fs.rmSync(root, { recursive: true, force: true })
 }
