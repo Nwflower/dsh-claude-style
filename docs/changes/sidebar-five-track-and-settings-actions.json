@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "fixes",
+  "order": 2,
+  "external": true,
+  "zh": "修复 DSH 0.2.2-rc.5 侧栏 5 轨栅格下面板列表塌陷重叠以及侧栏设置操作按钮遮挡账号行的问题",
+  "en": "Fix sidebar panel rows collapsing onto the session list on DSH 0.2.2-rc.5's 5-track scroll grid and keep sidebar settings action buttons clear of the account row"
+}

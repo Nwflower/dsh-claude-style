@@ -173,15 +173,17 @@ body[data-dsh-claude-style] button[data-dsh-claude-part~="new-session"]::before 
 body[data-dsh-claude-style] nav[data-dsh-claude-part~="panel-list"] {
   gap: 0;
 }
-/* The host's scroll viewport keeps an empty 8px grid row above the panel list.
-   Collapse that row on the viewport itself and take the scroll region's own 4px
-   top margin out, so the plate's 6px foot alone sets the first row's distance.
-   Moving the list with a negative margin leaves the grid's own track in place. */
+/* The host's scroll viewport keeps an empty 8px first grid row above the panel
+   list, and host versions differ on total track count (4-track vs 5-track with
+   explicit grid-row/grid-area on panel-list and region-area). Clearing explicit
+   row templates with max-content auto-rows collapses the empty ::before spacer
+   while preserving every content track regardless of track count. */
 body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"]:not([data-sidebar-collapsed]) [data-dsh-claude-part~="sidebar-scroll-region"] {
   margin-top: 0;
 }
 body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"]:not([data-sidebar-collapsed]) [data-dsh-claude-part~="sidebar-scroll-area"] {
-  grid-template-rows: 0 max-content 2px max-content;
+  grid-template-rows: none;
+  grid-auto-rows: max-content;
 }
 /* The expanded list's first row stands 6px under the New session plate. */
 body[data-dsh-claude-style] [data-dsh-claude-part~="layout-frame"]:not([data-sidebar-collapsed]) > [data-dsh-claude-part~="sidebar-column"] button[data-dsh-claude-part~="new-session"] {

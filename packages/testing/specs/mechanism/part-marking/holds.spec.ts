@@ -11,7 +11,7 @@
 import { expect, test } from 'vitest'
 import { installParts } from '@dsh-claude-style/engine/parts'
 import { holdRelations } from '@dsh-claude-style/engine/parts-table'
-import { ACTION_ONGOING_ATTRIBUTE, ACTION_ONGOING_SELECTOR, COMPOSER_CARD_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_INPUT_RIGHT_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, PHASE_ATTRIBUTE, ROOT_SLOT_SELECTOR, SESSION_PANEL_ENVIRONMENT_ATTRIBUTE, SESSION_PANEL_SECTION_SELECTOR, SESSION_PHASE_ATTRIBUTE, SESSION_STATUS_OUTLET_SELECTOR, SIDEBAR_SLOT_SELECTOR, SLOT_ITEM_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
+import { ACTION_ONGOING_ATTRIBUTE, ACTION_ONGOING_SELECTOR, COMPOSER_CARD_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_INPUT_RIGHT_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, PHASE_ATTRIBUTE, ROOT_SLOT_SELECTOR, SESSION_PANEL_ENVIRONMENT_ATTRIBUTE, SESSION_PANEL_SECTION_SELECTOR, SESSION_PHASE_ATTRIBUTE, SESSION_STATUS_OUTLET_SELECTOR, SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE, SIDEBAR_SLOT_SELECTOR, SLOT_ITEM_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { partRegion } from '../../fixtures/part-region'
 import { hostElement } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
@@ -123,6 +123,23 @@ test('the foot area marks its boxes around the host row, and nothing above the s
   row.remove()
   await settle()
   expect(holds(marked(sidebar.part('triggerRow')))).toBeNull()
+})
+
+test('the settings area marks when the host mounts sidebar settings actions', async () => {
+  const sidebar = region(SIDEBAR_SLOT_SELECTOR)
+  const actions = document.createElement('div')
+  actions.setAttribute(SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE, '')
+  const button = document.createElement('button')
+  const area = sidebar.box('settingsArea', actions)
+  mount(slot(SIDEBAR_SLOT_SELECTOR, sidebar.box('root', sidebar.box('footArea', area))))
+  install()
+  expect(holds(marked(sidebar.part('settingsArea')))).toBeNull()
+  actions.append(button)
+  await settle()
+  expect(holds(marked(sidebar.part('settingsArea')))).toBe(hold('settings-actions'))
+  button.remove()
+  await settle()
+  expect(holds(marked(sidebar.part('settingsArea')))).toBeNull()
 })
 
 test('the settings dialog marks its section rail outside the conversation box', () => {
