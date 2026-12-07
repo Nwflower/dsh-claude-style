@@ -10,10 +10,14 @@
  */
 import postcss from 'postcss'
 import selectorParser from 'postcss-selector-parser'
+import { compare, selectorSpecificity } from '@csstools/selector-specificity'
 
 /** Characters no stylesheet text holds, standing where a cut is made. */
 const RULE_CUT = '\u0001'
 const PART_CUT = '\u0002'
+const ROLE_REQUIRED = 0
+const ROLE_KEYING = 1
+const ROLE_OPTIONAL = 2
 
 /** The index a selector's last compound starts at. */
 function lastCompoundStart(selector) {
@@ -22,12 +26,62 @@ function lastCompoundStart(selector) {
   return start
 }
 
-/**
- * One selector as pieces: text, and `[part, keys]` for each part read. The
- * first part standing in the last compound itself keys the selector, and the
- * page writes it out as one selector per class; a part read anywhere else — an
- * earlier compound, inside `:not()` or a list — stays one compound in place.
- */
+function isRequired(target, root) {
+  for (let node = target.parent; node !== root; node = node.parent.parent) {
+    const host = node.parent
+    if (host === undefined || host.type !== 'pseudo') return false
+    const pseudo = host.value.toLowerCase()
+    if ((pseudo !== ':is' && pseudo !== ':where' && pseudo !== ':has') || host.nodes.length !== 1) return false
+  }
+  return true
+}
+
+function hasRequiredPart(branch, partAttribute) {
+  let found = false
+  branch.walkAttributes((attribute) => {
+    if (attribute.attribute === partAttribute && isRequired(attribute, branch)) found = true
+  })
+  return found
+}
+
+function expandPartLists(selector, partAttribute) {
+  let target = null
+  selector.walkPseudos((pseudo) => {
+    if (target !== null || pseudo.nodes.length < 2 || !isRequired(pseudo, selector)) return
+    const name = pseudo.value.toLowerCase()
+    if (name !== ':is' && name !== ':where') return
+    if (!pseudo.nodes.every((branch) => hasRequiredPart(branch, partAttribute))) return
+    const weight = selectorSpecificity(pseudo)
+    if (name === ':is' && !pseudo.nodes.every((branch) => compare(selectorSpecificity(branch), weight) === 0)) return
+    target = pseudo
+  })
+  if (target === null) return [selector]
+  const totalWeight = selectorSpecificity(selector)
+  const zero = target.value.toLowerCase() === ':where'
+  let targetIndex = 0
+  let index = 0
+  selector.walkPseudos((node) => { if (node === target) targetIndex = index; index += 1 })
+  const out = []
+  for (const branch of target.nodes) {
+    const copy = selector.clone()
+    let match = null
+    let seen = 0
+    copy.walkPseudos((node) => { if (seen === targetIndex) match = node; seen += 1 })
+    const simple = !zero && !branch.nodes.some((node) => node.type === 'combinator' || node.type === 'tag')
+    if (simple) {
+      for (const child of branch.nodes) match.parent.insertBefore(match, child.clone())
+      match.remove()
+    } else {
+      match.nodes = [branch.clone()]
+    }
+    if (compare(selectorSpecificity(copy), totalWeight) !== 0) {
+      throw new Error(`build: part list expansion changed specificity of "${selector.toString().trim()}" (D101)`)
+    }
+    out.push(...expandPartLists(copy, partAttribute))
+  }
+  return out
+}
+
 function selectorPieces(selector, partAttribute, where) {
   const reads = []
   const start = lastCompoundStart(selector)
@@ -39,7 +93,8 @@ function selectorPieces(selector, partAttribute, where) {
     }
     const keys = !keyed && attribute.parent === selector && selector.index(attribute) >= start
     if (keys) keyed = true
-    reads.push([attribute.value, keys ? 1 : 0])
+    const role = keys ? ROLE_KEYING : isRequired(attribute, selector) ? ROLE_REQUIRED : ROLE_OPTIONAL
+    reads.push([attribute.value, role])
     attribute.replaceWith(selectorParser.string({ value: PART_CUT }))
   })
   const text = selector.toString().trim().split(PART_CUT)
@@ -61,7 +116,10 @@ export function sheetTemplate(text, partAttribute) {
     if (rule.parent.type === 'atrule' && /keyframes$/i.test(rule.parent.name)) return
     if (!rule.selector.includes(partAttribute)) return
     const selectors = selectorParser().astSync(rule.selector)
-    rules.push(selectors.nodes.map((selector) => selectorPieces(selector, partAttribute, `"${rule.selector.slice(0, 90)}"`)))
+    const where = `"${rule.selector.slice(0, 90)}"`
+    rules.push(selectors.nodes
+      .flatMap((selector) => expandPartLists(selector, partAttribute))
+      .map((selector) => selectorPieces(selector, partAttribute, where)))
     rule.selector = RULE_CUT
   })
   const pieces = root.toString().split(RULE_CUT)

@@ -120,9 +120,11 @@ export function apply(ctx: HostContext) {
    * has to look the handle up, and a page whose scheduler never installed asks
    * for nothing.
    */
-  function wake() {
-    if (typeof ui.schedule === 'function') ui.schedule()
+  function wake(options?: { contentOnly?: boolean }) {
+    if (typeof ui.schedule === 'function') ui.schedule(options)
   }
+
+  const standInPass = () => wake()
 
   /**
    * Whether a feature should be standing on the page now: this generation is
@@ -224,7 +226,7 @@ export function apply(ctx: HostContext) {
       stopConfigForms = null
     }
     const standIn = window as unknown as { __dshClaudePass?: () => void }
-    if (standIn.__dshClaudePass === wake) delete standIn.__dshClaudePass
+    if (standIn.__dshClaudePass === standInPass) delete standIn.__dshClaudePass
     // The seats' shared body watch and service subscriptions belong to this
     // generation: a page handed back keeps no subscription, and a later
     // generation opens its own.
@@ -467,7 +469,7 @@ export function apply(ctx: HostContext) {
     // the smoke prelude sets the marker before the bundle boots, and a page the
     // reader opens never carries it.
     if ((window as unknown as { __dshStandIn?: unknown }).__dshStandIn === true) {
-      (window as unknown as { __dshClaudePass?: () => void }).__dshClaudePass = wake
+      (window as unknown as { __dshClaudePass?: () => void }).__dshClaudePass = standInPass
     }
   }
 

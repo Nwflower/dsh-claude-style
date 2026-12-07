@@ -13,7 +13,7 @@
  */
 import { expect, test } from 'vitest'
 import { installParts } from '@dsh-claude-style/engine/parts'
-import { adoptPartClasses, finishSheet, onPartClasses, partSelector } from '@dsh-claude-style/engine/part-classes'
+import { adoptPartClasses, announceClasses, finishSheet, meetClass, onPartClasses, partSelector } from '@dsh-claude-style/engine/part-classes'
 import type { PartClassVocabulary } from '@dsh-claude-style/engine/part-classes'
 import { partNames, partRegions } from '@dsh-claude-style/engine/parts-table'
 import { SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
@@ -118,6 +118,43 @@ test('a part the page shows no class for matches nothing, and its rule keeps its
   expect(finishSheet(template)).toBe(`a{order:1}.${ABSENT}{order:2}b{order:3}`)
 })
 
+test('a required earlier part with no class collapses its rule to the absent class without combinators', async () => {
+  const anchor = hostElement(SIDEBAR_SLOT_SELECTOR)
+  document.body.append(anchor)
+  followPage()
+  const template = { text: ['', '{order:1}'], rules: [[['body ', [sidebar.part('title'), 0] as const, ' > * + *']]] }
+  expect(finishSheet(template)).toBe(`.${ABSENT}{order:1}`)
+  const first = document.createElement('span')
+  const second = document.createElement('span')
+  const group = box('title', 'ab', first, second)
+  anchor.append(group)
+  await settle()
+  const finished = finishSheet(template)
+  expect(finished).toContain(`.${group.className}`)
+  const sheet = document.createElement('style')
+  sheet.textContent = finished
+  document.head.append(sheet)
+  cleanups.push(() => sheet.remove())
+  expect(getComputedStyle(first).order).toBe('0')
+  expect(getComputedStyle(second).order).toBe('1')
+})
+
+test('an optional absent part inside :not() or a list stays inline so live branches still match', () => {
+  followPage()
+  const link = document.createElement('a')
+  document.body.append(link)
+  const finished = finishSheet({
+    text: ['', '{order:7}'],
+    rules: [[['a:not(', [sidebar.part('title'), 2] as const, ')']]],
+  })
+  expect(finished).toBe(`a:not(.${ABSENT}){order:7}`)
+  const sheet = document.createElement('style')
+  sheet.textContent = finished
+  document.head.append(sheet)
+  cleanups.push(() => sheet.remove())
+  expect(getComputedStyle(link).order).toBe('7')
+})
+
 test('a class name first met on a later element joins its part in the task that reads it, and is announced once', async () => {
   const anchor = hostElement(SIDEBAR_SLOT_SELECTOR)
   const early = box('title', 'ab')
@@ -161,4 +198,59 @@ test('a part a feature stamps by hand is read from the stamp, and the marking pa
   expect(selected(STAMPED)).toEqual([stamped])
   expect(selected(sidebar.part('title'))).toHaveLength(0)
   expect(finishSheet({ text: ['', '{order:1}'], rules: [[['', [STAMPED, 1] as const, '']]] })).not.toContain(PART_ATTR)
+})
+
+test('incremental finishSheet stays consistent across direct meetClass, unrelated classes, multi-part rules and re-adoption', () => {
+  adoptPartClasses(VOCABULARY)
+  const hashed = (local: string, hash: string) => `_${local}_${hash}`
+  const titlePart = sidebar.part('title')
+  const activePart = sidebar.part('active')
+  const sheetA = {
+    text: ['', '{order:1}', '{order:2}'],
+    rules: [
+      [['', [titlePart, 1] as const, '']],
+      [['', [activePart, 1] as const, '']],
+    ],
+  }
+  const sheetB = {
+    text: ['', '{order:3}'],
+    rules: [[['', [titlePart, 0] as const, ' ', [activePart, 1] as const, '']]],
+  }
+  let announced = 0
+  cleanups.push(onPartClasses(() => { announced += 1 }))
+
+  expect(finishSheet(sheetA)).toBe(`.${ABSENT}{order:1}.${ABSENT}{order:2}`)
+  expect(finishSheet(sheetB)).toBe(`.${ABSENT}{order:3}`)
+
+  const titleClass = hashed('title', 'aa')
+  meetClass('title', titleClass)
+  const afterDirectMeet = finishSheet(sheetA)
+  expect(afterDirectMeet).toContain(`.${titleClass}`)
+  expect(afterDirectMeet).toContain(`{order:1}.${ABSENT}{order:2}`)
+  expect(partSelector(written(titlePart))).toContain(`.${titleClass}`)
+
+  announceClasses()
+  expect(announced).toBe(1)
+  expect(finishSheet(sheetA)).toBe(afterDirectMeet)
+  expect(finishSheet(sheetB)).toBe(`.${ABSENT}{order:3}`)
+
+  meetClass('panelGlyph', hashed('panelGlyph', 'bb'))
+  announceClasses()
+  expect(announced).toBe(2)
+  expect(finishSheet(sheetA)).toBe(afterDirectMeet)
+  expect(finishSheet(sheetB)).toBe(`.${ABSENT}{order:3}`)
+
+  const activeClass = hashed('active', 'cc')
+  meetClass('active', activeClass)
+  announceClasses()
+  expect(announced).toBe(3)
+  expect(finishSheet(sheetA)).toContain(`.${titleClass}`)
+  expect(finishSheet(sheetA)).toContain(`.${activeClass}`)
+  expect(finishSheet(sheetB)).toContain(`.${titleClass}`)
+  expect(finishSheet(sheetB)).toContain(`.${activeClass}`)
+
+  const nextAbsent = 'test-other-absent'
+  adoptPartClasses({ ...VOCABULARY, absent: nextAbsent })
+  expect(finishSheet(sheetA)).toBe(`.${nextAbsent}{order:1}.${nextAbsent}{order:2}`)
+  expect(finishSheet(sheetB)).toBe(`.${nextAbsent}{order:3}`)
 })

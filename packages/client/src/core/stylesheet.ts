@@ -41,6 +41,7 @@ let stopClasses: (() => void) | null = null
 function refinish() {
   for (const [id, standing] of templates) {
     const text = finishSheet(standing.template)
+    if (text === standing.text) continue
     if (rewriteStylesheet(id, standing.text, text)) standing.text = text
   }
 }

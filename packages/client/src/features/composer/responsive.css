@@ -143,7 +143,7 @@ body[data-dsh-claude-style] [data-dsh-claude-composer-toolbar] :is(.dsh-claude-m
 }
 /* The cluster's leading seat takes the line, and the controls after it stand
    at the right edge, including on the second row a narrow hero takes. */
-body[data-dsh-claude-style] [data-dsh-claude-composer-toolbar] [data-dsh-claude-part~="trailing"] > :first-child + * {
+body[data-dsh-claude-style] [data-dsh-claude-composer-toolbar] [data-dsh-claude-part~="trailing"] > :nth-child(2) {
   margin-inline-start: auto;
 }
 /* The new-conversation card keeps its right-hand cluster on one line while the
