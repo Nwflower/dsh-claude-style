@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "fixes",
+  "order": 0,
+  "external": false,
+  "zh": "修复粘贴图片后输入框的占位提示压在图片上的问题，输入框已有文字时不再显示占位提示",
+  "en": "Fix the composer's hint lying across an attached image, and stop drawing that hint over words the reader has typed"
+}

@@ -113,6 +113,12 @@ export const COMPOSER_LINE_TEXT_SELECTOR = '[data-lexical-text]'
 /** A host text reference (`@file`, `/command`) the editor styles as a widget; its text is not Markdown. */
 export const COMPOSER_TEXT_REF_ATTRIBUTE = 'data-composer-text-ref'
 /**
+ * A host widget inside a draft line: a reference chip, a command chip, a text
+ * reference or a quoted selection. Each is a word of the draft in the host's
+ * own count, so a field holding only one of them is not empty.
+ */
+export const COMPOSER_WIDGET_SELECTOR = '[data-composer-chip], [data-composer-text-ref], [data-composer-quote], [data-composer-command]'
+/**
  * KaTeX output. The host's web frontend loads the KaTeX stylesheet and fonts
  * for every page, for the formulas in messages; the composer's formulas are
  * drawn against that sheet, so the plugin ships KaTeX's script at the host's

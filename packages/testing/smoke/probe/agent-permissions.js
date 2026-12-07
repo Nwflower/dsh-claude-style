@@ -94,11 +94,13 @@
         return hint
       }
       // The attachment form: the rail stands in the card and the host's own hint
-      // is gone. The host leaves the field's own text in place when a file is
-      // attached, so the card is what says the draft is empty.
+      // is gone. The host draws its hint over an empty draft, so the field is
+      // emptied here as well: the card is what says the draft holds nothing
+      // but the attachment.
       function attachmentForm() {
         card.querySelector(`[data-composer-placeholder]:not([${'data-dsh-synthetic-placeholder'}])`)?.remove()
         card.appendChild(mountRail())
+        editor.textContent = ''
         editor.setAttribute('data-placeholder', '发消息或创建任务, / 调用指令, @ 文件或对话')
         card.appendChild(document.createElement('i'))
       }
