@@ -16,6 +16,7 @@ import { installParts } from '@dsh-claude-style/engine/parts'
 import { adoptPartClasses, announceClasses, finishSheet, meetClass, onPartClasses, partSelector } from '@dsh-claude-style/engine/part-classes'
 import type { PartClassVocabulary } from '@dsh-claude-style/engine/part-classes'
 import { partNames, partRegions } from '@dsh-claude-style/engine/parts-table'
+import { mountStylesheet, rewriteStylesheet } from '@dsh-claude-style/engine/stylesheet'
 import { SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { hostElement } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
@@ -253,4 +254,37 @@ test('incremental finishSheet stays consistent across direct meetClass, unrelate
   adoptPartClasses({ ...VOCABULARY, absent: nextAbsent })
   expect(finishSheet(sheetA)).toBe(`.${nextAbsent}{order:1}.${nextAbsent}{order:2}`)
   expect(finishSheet(sheetB)).toBe(`.${nextAbsent}{order:3}`)
+})
+
+test('rewriteStylesheet returns false and preserves externally modified style text', () => {
+  const id = 'test-rewrite-external-guard'
+  const initial = '.a{order:1}'
+  const external = '.b{order:2}'
+  const next = '.c{order:3}'
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const sheet = document.getElementById(id) as HTMLStyleElement
+  expect(sheet.textContent).toBe(initial)
+  sheet.textContent = external
+  expect(rewriteStylesheet(id, initial, next)).toBe(false)
+  expect(sheet.textContent).toBe(external)
+  expect(rewriteStylesheet(id, external, next)).toBe(true)
+  expect(sheet.textContent).toBe(next)
+})
+
+test('universal part branch kept inside :is() finishes into a valid CSS rule', () => {
+  adoptPartClasses(VOCABULARY)
+  meetClass('title', ['_title', 'aa'].join('_'))
+  meetClass('active', ['_active', 'bb'].join('_'))
+  const finished = finishSheet({
+    text: ['', '{order:1}'],
+    rules: [[
+      ['div:is(*', [sidebar.part('title'), 0] as const, ')'],
+      ['div', [sidebar.part('active'), 1] as const, ''],
+    ]],
+  })
+  const sheet = document.createElement('style')
+  sheet.textContent = finished
+  document.head.append(sheet)
+  cleanups.push(() => sheet.remove())
+  expect(sheet.sheet?.cssRules.length).toBe(1)
 })

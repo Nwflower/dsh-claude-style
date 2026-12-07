@@ -55,33 +55,21 @@ function shapeOf(records: MutationRecord[]): BatchShape {
   let attrByName: Map<string, MutationRecord[]> | null = null
   for (let i = 0; i < records.length; i += 1) {
     const record = records[i]
-    if (record.type === 'childList') {
-      childList.push(record)
-    } else if (record.type === 'characterData') {
-      characterData.push(record)
-    } else {
+    if (record.type === 'childList') childList.push(record)
+    else if (record.type === 'characterData') characterData.push(record)
+    else {
       attributes.push(record)
       const name = record.attributeName ?? ''
-      attrByName ??= new Map()
-      let list = attrByName.get(name)
-      if (list === undefined) {
-        list = []
-        attrByName.set(name, list)
-      }
-      list.push(record)
+      const list = (attrByName ??= new Map()).get(name)
+      if (list === undefined) attrByName.set(name, [record])
+      else list.push(record)
     }
   }
   const shape: BatchShape = {
-    childList,
-    characterData,
-    attributes,
-    attrByName,
+    childList, characterData, attributes, attrByName,
     hasChildList: childList.length > 0,
     hasCharacterData: characterData.length > 0,
-    quietTargets: new Map(),
-    quietRecords: new Map(),
-    containment: new Map(),
-    bodySelections: new Map(),
+    quietTargets: new Map(), quietRecords: new Map(), containment: new Map(), bodySelections: new Map(),
   }
   batchShapes.set(records, shape)
   return shape
@@ -102,15 +90,9 @@ function isInsideQuiet(shape: BatchShape, target: Element, quietAttr: string): b
   let inside = false
   for (let cur: Element | null = target; cur !== null; cur = cur.parentElement) {
     const cached = shape.quietTargets.get(cur)
-    if (cached !== undefined) {
-      inside = cached
-      break
-    }
+    if (cached !== undefined) { inside = cached; break }
     visited.push(cur)
-    if (cur.hasAttribute(quietAttr)) {
-      inside = true
-      break
-    }
+    if (cur.hasAttribute(quietAttr)) { inside = true; break }
   }
   for (let i = 0; i < visited.length; i += 1) shape.quietTargets.set(visited[i], inside)
   return inside
@@ -123,10 +105,9 @@ function isQuietRecord(shape: BatchShape, record: MutationRecord): boolean {
   if (record.type !== 'childList') return false
   const known = shape.quietRecords.get(record)
   if (known !== undefined) return known
-  const hasNodes = record.addedNodes.length > 0 || record.removedNodes.length > 0
-  const quiet = hasNodes &&
-    allNodesHaveAttr(record.addedNodes, quietAttr) &&
-    allNodesHaveAttr(record.removedNodes, quietAttr)
+  const quiet = (record.addedNodes.length > 0 || record.removedNodes.length > 0)
+    && allNodesHaveAttr(record.addedNodes, quietAttr)
+    && allNodesHaveAttr(record.removedNodes, quietAttr)
   shape.quietRecords.set(record, quiet)
   return quiet
 }
@@ -136,6 +117,19 @@ function pageWide(target: Node) {
   return target === document || target === document.documentElement || target === document.body
 }
 
+/** Return the lone matching attribute bucket, `true` when multiple filter names hit, or `null` when none hit. */
+function matchFilter(filter: readonly string[] | undefined, attrByName: Map<string, MutationRecord[]> | null): MutationRecord[] | true | null {
+  if (filter === undefined || attrByName === null) return null
+  let single: MutationRecord[] | null = null
+  for (let i = 0; i < filter.length; i += 1) {
+    const list = attrByName.get(filter[i])
+    if (list === undefined) continue
+    if (single === null) single = list
+    else if (single !== list) return true
+  }
+  return single
+}
+
 export function selectBatchRecords(subscription: MutationSubscription, records: MutationRecord[]): MutationRecord[] {
   const shape = shapeOf(records)
   const options = subscription.options
@@ -143,98 +137,43 @@ export function selectBatchRecords(subscription: MutationSubscription, records: 
   const wantCharData = shape.hasCharacterData && options.characterData === true
   const filter = options.attributeFilter
   const wantAllAttrs = shape.attributes.length > 0 && options.attributes === true && filter === undefined
-  let singleAttrList: MutationRecord[] | null = null
-  let matchedAttrCount = 0
-  if (!wantAllAttrs && filter !== undefined && shape.attrByName !== null) {
-    if (filter.length === 1) {
-      const list = shape.attrByName.get(filter[0])
-      if (list !== undefined) {
-        singleAttrList = list
-        matchedAttrCount = 1
-      }
-    } else if (filter.length > 1) {
-      for (let i = 0; i < filter.length; i += 1) {
-        const list = shape.attrByName.get(filter[i])
-        if (list === undefined) continue
-        if (singleAttrList === null) {
-          singleAttrList = list
-          matchedAttrCount = 1
-        } else if (singleAttrList !== list) {
-          matchedAttrCount = 2
-          break
-        }
-      }
-    }
-  }
-  const wantAttrs = wantAllAttrs || matchedAttrCount > 0
+  const attrMatch = wantAllAttrs ? null : matchFilter(filter, shape.attrByName)
+  const wantAttrs = wantAllAttrs || attrMatch !== null
   if (!wantChildList && !wantCharData && !wantAttrs) return []
 
   const target = subscription.target
   const subtree = options.subtree === true
   const skipQuiet = options.skipQuiet === true
-  const bodyKey = target === document.body && subtree && matchedAttrCount === 0
-    ? `${wantChildList ? '1' : '0'}${wantCharData ? '1' : '0'}${wantAllAttrs ? '1' : '0'}${skipQuiet ? '1' : '0'}`
+  const bodyKey = target === document.body && subtree && attrMatch === null
+    ? `${Number(wantChildList)}${Number(wantCharData)}${Number(wantAllAttrs)}${Number(skipQuiet)}`
     : null
   if (bodyKey !== null) {
     const cached = shape.bodySelections.get(bodyKey)
     if (cached !== undefined) return cached
   }
 
+  const kinds = Number(wantChildList) + Number(wantCharData) + Number(wantAttrs)
+  const source = kinds > 1 ? records
+    : wantChildList ? shape.childList
+      : wantCharData ? shape.characterData
+        : Array.isArray(attrMatch) ? attrMatch : shape.attributes
+  const checkKind = kinds > 1
+  const checkFilter = attrMatch === true || (checkKind && attrMatch !== null)
   const isPageWide = pageWide(target)
-  let subCache: Map<Node, boolean> | undefined
-  if (subtree) {
-    subCache = shape.containment.get(target)
-    if (subCache === undefined) {
-      subCache = new Map()
-      shape.containment.set(target, subCache)
-    }
-  }
-
-  let source: MutationRecord[]
-  let checkKind = false
-  let checkFilter = false
-  if (wantChildList && !wantCharData && !wantAttrs) {
-    source = shape.childList
-  } else if (!wantChildList && wantCharData && !wantAttrs) {
-    source = shape.characterData
-  } else if (!wantChildList && !wantCharData && wantAllAttrs) {
-    source = shape.attributes
-  } else if (!wantChildList && !wantCharData && matchedAttrCount === 1) {
-    source = singleAttrList!
-  } else if (!wantChildList && !wantCharData && matchedAttrCount > 1) {
-    source = shape.attributes
-    checkFilter = true
-  } else {
-    source = records
-    checkKind = true
-    checkFilter = matchedAttrCount > 0
-  }
+  let subCache = subtree ? shape.containment.get(target) : undefined
+  if (subtree && subCache === undefined) shape.containment.set(target, subCache = new Map())
 
   const selected: MutationRecord[] = []
   for (let i = 0; i < source.length; i += 1) {
     const record = source[i]
-    if (checkKind) {
-      const type = record.type
-      if (type === 'childList') {
-        if (!wantChildList) continue
-      } else if (type === 'characterData') {
-        if (!wantCharData) continue
-      } else {
-        if (!wantAttrs) continue
-        if (checkFilter && !filter!.includes(record.attributeName ?? '')) continue
-      }
-    } else if (checkFilter) {
-      if (!filter!.includes(record.attributeName ?? '')) continue
-    }
+    if (checkKind && (record.type === 'childList' ? !wantChildList : record.type === 'characterData' ? !wantCharData : !wantAttrs)) continue
+    if (checkFilter && record.type === 'attributes' && !filter!.includes(record.attributeName ?? '')) continue
     const recordTarget = record.target
     if (recordTarget !== target) {
       if (!subtree) continue
       if (!(isPageWide && !recordTarget.isConnected)) {
         let inside = subCache!.get(recordTarget)
-        if (inside === undefined) {
-          inside = target.contains(recordTarget)
-          subCache!.set(recordTarget, inside)
-        }
+        if (inside === undefined) subCache!.set(recordTarget, inside = target.contains(recordTarget))
         if (!inside) continue
       }
     }

@@ -34,6 +34,40 @@ interface DeferredBatch {
 
 const deferredBatches: DeferredBatch[] = []
 let dispatchTimer: ReturnType<typeof setTimeout> | null = null
+const queuedBatches: { records: MutationRecord[], audience: MutationSubscription[] }[] = []
+let queuedFlushScheduled = false
+let flushingQueuedBatches = false
+let routingRecords: MutationRecord[] | null = null
+
+function snapshotRegistryAudiences(records: MutationRecord[]) {
+  if (!matchAudienceByBatch.has(records)) matchAudienceByBatch.set(records, [...matchRegistries.values()])
+  if (!markerAudienceByBatch.has(records)) markerAudienceByBatch.set(records, [...markerRegistries.values()])
+}
+
+function flushQueuedBatches() {
+  if (flushingQueuedBatches) return
+  queuedFlushScheduled = false
+  flushingQueuedBatches = true
+  try {
+    while (queuedBatches.length > 0) {
+      const next = queuedBatches.shift()!
+      routeRecords(next.records, next.audience)
+    }
+  } finally {
+    flushingQueuedBatches = false
+  }
+}
+
+function queuePending(pending: MutationRecord[], joining?: MutationSubscription) {
+  if (pending.length === 0) return
+  snapshotRegistryAudiences(pending)
+  const audience = joining === undefined ? mutationSubscriptions.slice() : mutationSubscriptions.filter(s => s !== joining)
+  queuedBatches.push({ records: pending, audience })
+  if (!queuedFlushScheduled) {
+    queuedFlushScheduled = true
+    queueMicrotask(flushQueuedBatches)
+  }
+}
 
 function batchWeight(records: MutationRecord[]) {
   let weight = 0
@@ -56,12 +90,12 @@ function selectedRecords(subscription: MutationSubscription, records: MutationRe
   const selected = selectBatchRecords(subscription, records)
   // One batch answers every subscriber with the same additions, so a feature
   // reading them (batchAdditions) does not walk the records a second time.
-  if (selected.length > 0 && !additionsByBatch.has(selected)) {
-    additionsByBatch.set(selected, additionsOf(records))
+  if (selected.length > 0) {
+    if (!additionsByBatch.has(selected)) additionsByBatch.set(selected, additionsOf(records))
     const matchAudience = matchAudienceByBatch.get(records)
-    if (matchAudience !== undefined) matchAudienceByBatch.set(selected, matchAudience)
+    if (matchAudience !== undefined && !matchAudienceByBatch.has(selected)) matchAudienceByBatch.set(selected, matchAudience)
     const markerAudience = markerAudienceByBatch.get(records)
-    if (markerAudience !== undefined) markerAudienceByBatch.set(selected, markerAudience)
+    if (markerAudience !== undefined && !markerAudienceByBatch.has(selected)) markerAudienceByBatch.set(selected, markerAudience)
   }
   return selected
 }
@@ -101,28 +135,35 @@ function deliver(subscription: MutationSubscription, records: MutationRecord[]) 
 }
 
 function routeRecords(records: MutationRecord[], audience: MutationSubscription[] = mutationSubscriptions.slice()) {
-  // A batch a session switch mounts is scanned after the paint: its callbacks
-  // are idempotent passes, and nothing the reader is looking at in that frame
-  // is drawn by them. A subscription whose writes the paint reads asks for
-  // `beforePaint` and runs now (D40's consequence names both timings).
-  if (batchWeight(records) > SYNC_BATCH_WEIGHT) {
-    const deferred: MutationSubscription[] = []
+  const previous = routingRecords
+  routingRecords = records
+  try {
+    // A batch a session switch mounts is scanned after the paint: its callbacks
+    // are idempotent passes, and nothing the reader is looking at in that frame
+    // is drawn by them. A subscription whose writes the paint reads asks for
+    // `beforePaint` and runs now (D40's consequence names both timings).
+    if (batchWeight(records) > SYNC_BATCH_WEIGHT) {
+      snapshotRegistryAudiences(records)
+      const deferred: MutationSubscription[] = []
+      for (const subscription of audience) {
+        // A subscription an earlier callback in this batch removed hears nothing more.
+        if (!mutationSubscriptionSet.has(subscription)) continue
+        if (subscription.options.beforePaint === true) deliver(subscription, records)
+        else deferred.push(subscription)
+      }
+      if (deferred.length > 0) {
+        deferredBatches.push({ records, audience: deferred, cursor: 0 })
+        scheduleDispatch()
+      }
+      return
+    }
     for (const subscription of audience) {
       // A subscription an earlier callback in this batch removed hears nothing more.
       if (!mutationSubscriptionSet.has(subscription)) continue
-      if (subscription.options.beforePaint === true) deliver(subscription, records)
-      else deferred.push(subscription)
+      deliver(subscription, records)
     }
-    if (deferred.length > 0) {
-      deferredBatches.push({ records, audience: deferred, cursor: 0 })
-      scheduleDispatch()
-    }
-    return
-  }
-  for (const subscription of audience) {
-    // A subscription an earlier callback in this batch removed hears nothing more.
-    if (!mutationSubscriptionSet.has(subscription)) continue
-    deliver(subscription, records)
+  } finally {
+    routingRecords = previous
   }
 }
 
@@ -163,6 +204,7 @@ function refreshMutationObserver(joining?: MutationSubscription) {
   if (mutationSubscriptions.length === 0) {
     mutationObserver = null
     observedInits.clear()
+    queuedBatches.length = 0
     // Nothing is left to hear the queued batches: drop them rather than scan a
     // page no feature is watching any more.
     deferredBatches.length = 0
@@ -171,32 +213,56 @@ function refreshMutationObserver(joining?: MutationSubscription) {
       dispatchTimer = null
     }
   } else {
-    if (mutationObserver === null) mutationObserver = new MutationObserver(records => routeRecords(records))
+    if (mutationObserver === null) mutationObserver = new MutationObserver(records => { flushQueuedBatches(); routeRecords(records) })
     if (!unchanged) {
       for (const [target, init] of merged) mutationObserver.observe(target, init)
       observedInits = new Map([...merged].map(([target, init]) => [target, JSON.stringify(init)]))
     }
-  }
-  // Records the old attachment had gathered still belong to their subscribers,
-  // and only to those: a subscription made after the change hears none of it.
-  if (pending.length > 0) {
-    const audience = mutationSubscriptions.filter(subscription => subscription !== joining)
-    queueMicrotask(() => routeRecords(pending, audience))
+    // Records the old attachment had gathered still belong to their subscribers,
+    // and only to those: a subscription made after the change hears none of it.
+    if (pending.length > 0) queuePending(pending, joining)
   }
 }
 
-export function subscribeMutations(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void) {
-  const subscription = { target, options, callback }
+function addSubscription(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void, excludeFromPending = true) {
+  const subscription: MutationSubscription = { target, options, callback }
   mutationSubscriptions.push(subscription)
   mutationSubscriptionSet.add(subscription)
-  refreshMutationObserver(subscription)
-  return () => {
-    const at = mutationSubscriptions.indexOf(subscription)
-    if (at === -1) return
-    mutationSubscriptions.splice(at, 1)
-    mutationSubscriptionSet.delete(subscription)
-    refreshMutationObserver()
+  refreshMutationObserver(excludeFromPending ? subscription : undefined)
+  return subscription
+}
+
+function removeSubscription(subscription: MutationSubscription) {
+  const at = mutationSubscriptions.indexOf(subscription)
+  if (at === -1) return
+  mutationSubscriptions.splice(at, 1)
+  mutationSubscriptionSet.delete(subscription)
+  refreshMutationObserver()
+}
+
+export function subscribeMutations(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void) {
+  const subscription = addSubscription(target, options, callback)
+  return () => removeSubscription(subscription)
+}
+
+export function subscribeDynamicMutations(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void) {
+  const subscription = addSubscription(target, options, callback)
+  return {
+    updateFilter(filter: string[]) {
+      if (!mutationSubscriptionSet.has(subscription)) return
+      subscription.options.attributeFilter = filter
+      refreshMutationObserver()
+    },
+    stop: () => removeSubscription(subscription),
   }
+}
+
+export function takePendingMutations(): MutationRecord[] | null {
+  if (mutationObserver === null) return null
+  const pending = mutationObserver.takeRecords()
+  if (pending.length === 0) return null
+  queuePending(pending)
+  return pending
 }
 
 /** Reference-counted live selector registry; query on creation/arrival, not every pass (D40). */
@@ -318,14 +384,6 @@ export function batchAdditions(records: MutationRecord[]): BatchAdditions {
   return additionsOf(records)
 }
 
-function drainPendingFor<T>(audienceMap: WeakMap<MutationRecord[], T[]>, current: Iterable<T>) {
-  const pending = mutationObserver?.takeRecords() ?? []
-  if (pending.length === 0) return
-  audienceMap.set(pending, [...current])
-  const audience = mutationSubscriptions.slice()
-  queueMicrotask(() => routeRecords(pending, audience))
-}
-
 function prunePlanRemoved(summary: BatchAdditions, registries: readonly MatchTarget[], changed: Set<MatchTarget>) {
   if (!summary.removed) return
   const removed = removedNodesOf(summary)
@@ -411,7 +469,8 @@ function registryFor(selector: string): MatchRegistry {
     return kept
   }
   const initial = document.querySelectorAll(selector)
-  if (matchWatcherStop !== null) drainPendingFor(matchAudienceByBatch, matchRegistries.values())
+  if (routingRecords !== null) snapshotRegistryAudiences(routingRecords)
+  if (matchWatcherStop !== null && mutationObserver !== null) queuePending(mutationObserver.takeRecords())
   const registry: MatchRegistry = {
     selector,
     items: new Set(initial),
@@ -534,22 +593,12 @@ function syncMarkerWatcher(joining = false) {
     if (markerSubscription === null) return
     const subscription = markerSubscription
     markerSubscription = null
-    const at = mutationSubscriptions.indexOf(subscription)
-    if (at !== -1) mutationSubscriptions.splice(at, 1)
-    mutationSubscriptionSet.delete(subscription)
-    refreshMutationObserver()
+    removeSubscription(subscription)
     return
   }
   const attributeFilter = activeMarkerFilter()
   if (markerSubscription === null) {
-    markerSubscription = {
-      target: document.body,
-      options: { childList: true, subtree: true, attributes: true, attributeFilter },
-      callback: onMarkerBatch,
-    }
-    mutationSubscriptions.push(markerSubscription)
-    mutationSubscriptionSet.add(markerSubscription)
-    refreshMutationObserver(joining ? markerSubscription : undefined)
+    markerSubscription = addSubscription(document.body, { childList: true, subtree: true, attributes: true, attributeFilter }, onMarkerBatch, joining)
     return
   }
   markerSubscription.options.attributeFilter = attributeFilter
@@ -616,7 +665,8 @@ function markerRegistryFor(selector: string): MarkerRegistry {
   }
   const attributes = markerAttributes(selector)
   const initial = document.querySelectorAll(selector)
-  if (markerSubscription !== null) drainPendingFor(markerAudienceByBatch, markerRegistries.values())
+  if (routingRecords !== null) snapshotRegistryAudiences(routingRecords)
+  if (markerSubscription !== null && mutationObserver !== null) queuePending(mutationObserver.takeRecords())
   const registry: MarkerRegistry = {
     selector,
     attributes,
