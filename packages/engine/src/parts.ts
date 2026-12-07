@@ -1,3 +1,4 @@
+import { SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { holdRelations, partRegions } from './parts-table'
 import type { HoldRelation, PartsTableVocabulary } from './parts-table'
 import { localClassName, setAttributeIfChanged } from './dom'
@@ -422,8 +423,8 @@ function lookupsBelow(element: Element, lookups: readonly RegionLookup[]): reado
 function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<string, string> | null): boolean {
   if (!element.hasAttributes() && element.tagName !== 'BODY') {
     const parent = element.parentElement
-    // Slot-child hold relations (contracts/table.ts) can match attribute-free direct children of [data-slot] / [data-slot-item].
-    if (parent === null || (!parent.hasAttribute('data-slot') && !parent.hasAttribute('data-slot-item'))) {
+    // Slot-child hold relations (contracts/table.ts) can match attribute-free direct children of [data-slot] / [data-slot-item] / [data-dsh-sidebar-settings-actions].
+    if (parent === null || (!parent.hasAttribute('data-slot') && !parent.hasAttribute('data-slot-item') && !parent.hasAttribute(SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE))) {
       let changed = false
       for (let child = element.firstElementChild; child !== null; child = child.nextElementSibling) if (walk(child, inherited, null)) changed = true
       if (HELD_IN.size > 0 && HELD_IN.has(element) && applyHolds(element, false)) changed = true

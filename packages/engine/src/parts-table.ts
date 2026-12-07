@@ -19,7 +19,7 @@ export interface PartsTableVocabulary {
 /**
  * The host class names the skin reads, as data (D3): host CSS-module local name → the skin's own part name. The host hashes its class names, so a stylesheet cannot name one at build time and a substring match takes whatever else holds the fragment. A sheet names the part instead: packages/engine/src/parts.ts walks these tables, reports each hashed name it meets and writes the part names onto the elements for the browser half's queries and the hold relations, and packages/engine/src/part-classes.ts finishes the sheet on the page with the names reported (D101). This file is data only, so the build reads it directly (scripts/build/css.mjs, the part gate); a host rename is one line here.
  */
-import { COMPOSER_CARD_SELECTOR, COMPOSER_OVERLAY_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, ROOT_SLOT_SELECTOR, SESSION_PANEL_ENVIRONMENT_ATTRIBUTE, SESSION_PANEL_ENVIRONMENT_SELECTOR, SESSION_PANEL_SECTION_SELECTOR, SHIMMER_DECORATION_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_OVERLAY_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, ROOT_SLOT_SELECTOR, SESSION_PANEL_ENVIRONMENT_ATTRIBUTE, SESSION_PANEL_ENVIRONMENT_SELECTOR, SESSION_PANEL_SECTION_SELECTOR, SHIMMER_DECORATION_SELECTOR, SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE, SIDEBAR_SETTINGS_ACTIONS_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 
 /** Host CSS-module local name → the skin's part name. */
 export type PartTable = Record<string, string>
@@ -416,6 +416,15 @@ export function holdRelations(vocabulary: PartsTableVocabulary): HoldRelation[] 
     held: `[${vocabulary.marks.accountHostRow}]`,
     scope: part('foot-area'),
     attributes: [vocabulary.marks.accountHostRow],
+  },
+  // features/account/footer-takeover.css: hosts that render `sidebar.settings.action`
+  // inside `settingsArea` (DSH 0.2.2-rc.5) need `settingsArea` to keep its box so
+  // the action bar stacks above the account row rather than overflowing onto it.
+  {
+    name: 'settings-actions',
+    holder: part('settings-area'),
+    held: `${SIDEBAR_SETTINGS_ACTIONS_SELECTOR} :is(button, [role="button"], a)`,
+    attributes: [SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE, 'role'],
   },
   // features/account/footer-takeover.css: only the footer's action box that holds a
   // plugin's block keeps its size; the takeover zeroes it for the entries it

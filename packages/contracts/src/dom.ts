@@ -370,6 +370,9 @@ export const SIGN_OUT_GLYPH_SELECTOR = 'svg[viewBox="0 0 13.664 13.571"]'
 export const SETTINGS_BUTTON_SELECTOR = '[data-dsh-claude-part~="settings-area"] button[aria-haspopup]'
 /** The sidebar's action list, whose entries the skin mirrors into its drawer. */
 export const FOOTER_ACTIONS_SELECTOR = '[data-dsh-claude-part~="footer-actions"]'
+/** The host's `sidebar.settings.action` controls inside `settingsArea` (DSH 0.2.2-rc.5). */
+export const SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE = 'data-dsh-sidebar-settings-actions'
+export const SIDEBAR_SETTINGS_ACTIONS_SELECTOR = `[${SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE}]`
 /** A slot anchor; its children are the host's real entries. */
 export const SLOT_ANCHOR_SELECTOR = '[data-slot]'
 /**

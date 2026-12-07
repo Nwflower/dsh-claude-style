@@ -55,6 +55,25 @@ body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-pa
   width: 100%;
   height: auto;
 }
+/* A settingsArea carrying the host's `sidebar.settings.action` bar (DSH
+   0.2.2-rc.5) keeps its box in the wide sidebar and stacks that action bar
+   above the account row so the buttons never overflow onto it. */
+body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="sidebar-root"]:not([data-dsh-claude-part~="sidebar-collapsed"]) [data-dsh-claude-part~="foot-area"] > [data-dsh-claude-part~="settings-area"][data-dsh-claude-holds~="settings-actions"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+}
+body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="sidebar-root"]:not([data-dsh-claude-part~="sidebar-collapsed"]) [data-dsh-claude-part~="foot-area"] > [data-dsh-claude-part~="settings-area"][data-dsh-claude-holds~="settings-actions"]:not([data-dsh-claude-holds~="account-row"]) {
+  margin-bottom: 4px;
+}
+body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="sidebar-root"]:not([data-dsh-claude-part~="sidebar-collapsed"]) [data-dsh-claude-part~="foot-area"] > [data-dsh-claude-part~="settings-area"][data-dsh-claude-holds~="settings-actions"] [data-dsh-sidebar-settings-actions] {
+  order: -1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="foot-area"] > [data-dsh-claude-part~="footer-actions"] {
   position: static;
   width: 0;
@@ -277,7 +296,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="sidebar-root"][data-dsh-clau
    in the rail. Reachability is unaffected — the popover's settings item opens
    the real trigger programmatically (`realTrigger.click()`), which
    display:none does not block. */
-body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="sidebar-root"][data-dsh-claude-part~="sidebar-collapsed"] [data-dsh-claude-part~="foot-area"] [data-dsh-claude-part~="settings-area"] :is(button, [data-dsh-claude-part~="settings-trigger"]):not([data-dsh-claude-account-host-row]):not([data-dsh-claude-holds~="account-row"]) {
+body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="sidebar-root"][data-dsh-claude-part~="sidebar-collapsed"] [data-dsh-claude-part~="foot-area"] [data-dsh-claude-part~="settings-area"] :is(button, [data-dsh-claude-part~="settings-trigger"], [data-dsh-sidebar-settings-actions]):not([data-dsh-claude-account-host-row]):not([data-dsh-claude-holds~="account-row"]) {
   display: none;
 }
 /* The rail's host account row is a 36px square with neither label nor chevron,
