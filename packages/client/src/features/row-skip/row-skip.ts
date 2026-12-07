@@ -1,6 +1,7 @@
 import { FLOW_KIND_ATTRIBUTE, STREAMING_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { batchAdditions, observeMatches, observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, forEachAddedMatch, observeMarker, observeMatches, observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { conversationScroller } from '@dsh-claude-style/engine/chat-dom'
+import { rendered } from '@dsh-claude-style/engine/dom'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { INTERFACE_FONT_SIZE_ATTR } from '../../constants'
 import { createRowHeightCache, rowHeightKey } from './row-heights'
@@ -48,6 +49,7 @@ export const WIDTH_SETTLE_MS = 140
 
 export function install() {
   const rows = observeMatches<HTMLElement>(ROW_SELECTOR)
+  const streaming = observeMarker<Element>(STREAMING_SELECTOR)
   /** Rows that have not yet been through a layout without the mark. */
   let waiting = new Set<HTMLElement>()
   let cancelFrame: (() => void) | null = null
@@ -79,12 +81,15 @@ export function install() {
     if (row instanceof HTMLElement) row.style.removeProperty('contain-intrinsic-size')
   }
 
+  /** A row nested inside another flow row (such as a process group member) relies on its outer row for skipping; skipping it independently changes its BFC margin-collapse height on reveal. */
+  const isNested = (row: Element) => (row.parentElement?.closest(ROW_SELECTOR) ?? null) !== null
+
   /**
    * Mark a row the cache already holds the height of, before its first layout.
    * @returns whether the row was marked.
    */
   const applyCached = (row: HTMLElement) => {
-    if (row.hasAttribute(LAID_OUT_ATTR)) return false
+    if (row.hasAttribute(LAID_OUT_ATTR) || isNested(row)) return false
     const key = rowHeightKey(row)
     if (key === null) return false
     const height = heights.get(key)
@@ -112,17 +117,22 @@ export function install() {
         const laidOutHeights = new Map<HTMLElement, number>()
         cancelFrame = requestFrame({
           read() {
-            // A row under a hidden element waits for the flip that shows it.
-            laidOut = [...queued].filter(row => row.isConnected && row.checkVisibility())
-            for (const row of laidOut) laidOutHeights.set(row, row.getBoundingClientRect().height)
+            // A row under a hidden element or skipped ancestor waits until rendered.
+            for (const row of queued) {
+              if (!row.isConnected || isNested(row) || !rendered(row)) continue
+              laidOut.push(row)
+              if (rowHeightKey(row) !== null) laidOutHeights.set(row, row.getBoundingClientRect().height)
+            }
           },
           write() {
             cancelFrame = null
             for (const row of laidOut) row.setAttribute(LAID_OUT_ATTR, '')
+            const liveStreaming = streaming.all()
+            const hasStreaming = liveStreaming.length > 0
             for (const [row, height] of laidOutHeights) {
               // A row still receiving characters keeps no height: the next mount
               // would stand at the size it had mid-answer.
-              if (row.querySelector(STREAMING_SELECTOR) !== null) continue
+              if (hasStreaming && liveStreaming.some(el => el !== row && row.contains(el))) continue
               const key = rowHeightKey(row)
               if (key !== null) heights.set(key, height)
             }
@@ -137,9 +147,21 @@ export function install() {
   const onHiddenFlip = (records: MutationRecord[]) => {
     for (const record of records) {
       const target = record.target
-      if (!(target instanceof HTMLElement)) continue
-      const under = target.matches(ROW_SELECTOR) ? [target, ...target.querySelectorAll<HTMLElement>(ROW_SELECTOR)] : target.querySelectorAll<HTMLElement>(ROW_SELECTOR)
+      if (!(target instanceof Element)) continue
+      let ancestor = target.parentElement?.closest<HTMLElement>(ROW_SELECTOR) ?? null
+      while (ancestor !== null && isNested(ancestor)) {
+        ancestor = ancestor.parentElement?.closest<HTMLElement>(ROW_SELECTOR) ?? null
+      }
+      if (ancestor !== null) {
+        unmark(ancestor)
+        waiting.add(ancestor)
+        continue
+      }
+      const under = target instanceof HTMLElement && target.matches(ROW_SELECTOR)
+        ? [target, ...target.querySelectorAll<HTMLElement>(ROW_SELECTOR)]
+        : target.querySelectorAll<HTMLElement>(ROW_SELECTOR)
       for (const row of under) {
+        if (isNested(row)) continue
         unmark(row)
         waiting.add(row)
       }
@@ -151,7 +173,7 @@ export function install() {
   const relayAll = () => {
     for (const row of rows.all()) {
       unmark(row)
-      waiting.add(row)
+      if (!isNested(row)) waiting.add(row)
     }
     heights.clear()
     schedule()
@@ -209,6 +231,10 @@ export function install() {
     followWidth()
     syncSignature()
     for (const row of rows.all()) {
+      if (isNested(row)) {
+        unmark(row)
+        continue
+      }
       if (applyCached(row)) continue
       if (!row.hasAttribute(LAID_OUT_ATTR)) waiting.add(row)
     }
@@ -223,16 +249,15 @@ export function install() {
    */
   const onArrivals = (records: MutationRecord[]) => {
     let added = false
-    for (const node of batchAdditions(records).added) {
-      if (node.matches(ROW_SELECTOR)) {
-        waiting.add(node as HTMLElement)
-        added = true
+    forEachAddedMatch(batchAdditions(records), ROW_SELECTOR, row => {
+      if (isNested(row)) {
+        unmark(row)
+        return
       }
-      for (const row of node.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
-        waiting.add(row)
-        added = true
-      }
-    }
+      if (row.hasAttribute(LAID_OUT_ATTR)) return
+      waiting.add(row as HTMLElement)
+      added = true
+    })
     followWidth()
     if (added) schedule()
   }
@@ -246,10 +271,13 @@ export function install() {
   const onCachedArrivals = (records: MutationRecord[]) => {
     if (heights.size === 0) return
     syncSignature()
-    for (const node of batchAdditions(records).added) {
-      if (node.matches(ROW_SELECTOR)) applyCached(node as HTMLElement)
-      for (const row of node.querySelectorAll<HTMLElement>(ROW_SELECTOR)) applyCached(row)
-    }
+    forEachAddedMatch(batchAdditions(records), ROW_SELECTOR, row => {
+      if (isNested(row)) {
+        unmark(row)
+        return
+      }
+      applyCached(row as HTMLElement)
+    })
   }
 
   const stopHidden = subscribeMutations(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] }, onHiddenFlip)
@@ -265,6 +293,7 @@ export function install() {
     if (settleTimer !== null) window.clearTimeout(settleTimer)
     if (cancelFrame !== null) cancelFrame()
     for (const row of rows.all()) unmark(row)
+    streaming.release()
     rows.release()
   }
 }

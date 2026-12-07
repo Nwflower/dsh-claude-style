@@ -71,6 +71,7 @@ const THEME_SHEETS = [
   { file: 'shared/pointer-hint.css', rank: 47 },
   { file: 'shared/modal-host.css', rank: 48 },
   { file: 'theme/chrome.css', rank: 50 },
+  { file: 'theme/table-scroll-shadow.css', rank: 56 },
   { file: 'theme/hero.css', rank: 70 },
   { file: 'theme/sidebar.css', rank: 110 },
   { file: 'theme/third-party.css', rank: 300 },
