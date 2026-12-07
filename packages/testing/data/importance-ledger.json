@@ -949,11 +949,6 @@
       "prop": "transform-origin",
       "verdict": "unmatched"
     },
-    "html[data-dsh-theme-transitioning] body[data-dsh-claude-style][data-dsh-theme-transitioning] *|transition": {
-      "selector": "html[data-dsh-theme-transitioning] body[data-dsh-claude-style][data-dsh-theme-transitioning] *",
-      "prop": "transition",
-      "verdict": "transient state"
-    },
     "body[data-dsh-claude-style][data-dsh-claude-page-under-768] :is([data-sidebar-collapsed],[data-sidebar-drawer])[data-dsh-claude-part~=layout-frame][data-rightbar-collapsed]|grid-template-columns": {
       "selector": "body[data-dsh-claude-style][data-dsh-claude-page-under-768] :is([data-sidebar-collapsed],[data-sidebar-drawer])[data-dsh-claude-part~=layout-frame][data-rightbar-collapsed]",
       "prop": "grid-template-columns",

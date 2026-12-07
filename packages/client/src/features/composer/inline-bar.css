@@ -160,7 +160,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="trailing"] .dsh-claude-model
 
 /* Only the buttons keep transparent innards; the box carries the plate. The
    release tag is the one child with a face of its own (model-picker.css). */
-body[data-dsh-claude-style] [data-dsh-claude-part~="trailing"] .dsh-claude-model-btn > :not(.dsh-claude-model-tag) {
+body[data-dsh-claude-style] [data-dsh-claude-part~="trailing"] .dsh-claude-model-btn > :is(span, svg):not(.dsh-claude-model-tag) {
   background: transparent;
 }
 body[data-dsh-claude-style] [data-dsh-claude-part~="trailing"] .dsh-claude-model-btn-label {

@@ -1,7 +1,8 @@
 import { DARK_THEME_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
-import { STYLE_STAMP_ATTR } from '../../constants'
+import { mountStylesheet } from '@dsh-claude-style/engine/stylesheet'
+import { PACKAGE_NAME, STYLE_STAMP_ATTR, THEME_FLIP_PLUGIN_CSS, THEME_FLIP_STYLE_ID } from '../../constants'
 import { motionMs } from '../../shared/motion'
 
 /**
@@ -12,8 +13,8 @@ import { motionMs } from '../../shared/motion'
  * behind it — the staged "colours first, styles later" beat. Two layers
  * make the swap land in one frame:
  *
- * 1. An attribute on <html> and <body> suppresses every transition the
- *    suppression rule can out-specify (see theme-flip.css).
+ * 1. An attribute on <html> and <body> plus a transient stylesheet mounted only
+ *    during the flip window suppresses every transition the rule can out-specify.
  * 2. A forced style flush inside the flip's microtask, then cancelling
  *    every running paint transition: the flush makes the transitions the
  *    flip would start NOW (before any paint), and cancel() snaps
@@ -38,6 +39,8 @@ import { motionMs } from '../../shared/motion'
  */
 export const THEME_FLIP_ATTR = 'data-dsh-theme-transitioning'
 export const THEME_FLIP_MS = motionMs('--dsh-claude-duration-fade')
+/** Mounted only for THEME_FLIP_MS during a flip so the universal selector never sits in the permanent stylesheet. */
+const THEME_FLIP_SHEET = `html[${THEME_FLIP_ATTR}] body[${STYLE_STAMP_ATTR}][${THEME_FLIP_ATTR}] *{transition:none!important}`
 // Paint properties a theme flip changes; cancelling their transitions
 // snaps them to the new theme's values in one frame.
 export const THEME_FLIP_PROPS: Record<string, boolean> = {
@@ -64,10 +67,24 @@ export function installThemeFlip() {
   const root = document.documentElement
   let flipTimer: ReturnType<typeof setTimeout> | null = null
   let cancelSweep: (() => void) | null = null
+  let stopFlipSheet: (() => void) | null = null
 
   // The flag lives on <html> AND <body> so the suppression selector can
   // out-specify the gated composer rules it can (html[flag] body[skin][flag] *).
   function setFlag(on: boolean) {
+    if (on) {
+      if (stopFlipSheet === null) {
+        stopFlipSheet = mountStylesheet({
+          id: THEME_FLIP_STYLE_ID,
+          text: THEME_FLIP_SHEET,
+          packageName: PACKAGE_NAME,
+          pluginCss: THEME_FLIP_PLUGIN_CSS,
+        })
+      }
+    } else if (stopFlipSheet !== null) {
+      stopFlipSheet()
+      stopFlipSheet = null
+    }
     root.toggleAttribute(THEME_FLIP_ATTR, on)
     body.toggleAttribute(THEME_FLIP_ATTR, on)
   }

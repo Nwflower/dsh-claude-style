@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "improvements",
+  "order": 1,
+  "external": true,
+  "zh": "改用单表 CSSOM 规则原地更新并收敛高成本无键选择器，减少主题切换与新组件出现时的样式重算与字体失效",
+  "en": "Patch dynamic part selectors in place through CSSOM and narrow unkeyed selectors to avoid full stylesheet reparses and font invalidations"
+}

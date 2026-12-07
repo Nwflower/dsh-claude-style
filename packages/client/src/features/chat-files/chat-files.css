@@ -62,7 +62,7 @@ body[data-dsh-claude-style] .dsh-claude-file-op {
   justify-items: start;
 }
 
-body[data-dsh-claude-style] .dsh-claude-file-op > * {
+body[data-dsh-claude-style] .dsh-claude-file-op > :is(span, svg) {
   grid-area: op;
 }
 

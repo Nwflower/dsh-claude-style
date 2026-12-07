@@ -176,7 +176,7 @@ body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-pa
      keeps every press outside the pill. */
   pointer-events: none;
 }
-body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="foot-area"] .dsh-claude-footer-seat-copy > * {
+body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="foot-area"] .dsh-claude-footer-seat-copy > :is(button, a, div, span) {
   display: inline-flex;
   align-items: center;
   pointer-events: auto;
@@ -188,7 +188,7 @@ body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-pa
   right: 12px;
   bottom: 44px;
 }
-body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="sidebar-root"][data-dsh-claude-part~="sidebar-collapsed"] .dsh-claude-footer-seat-copy > * {
+body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="sidebar-root"][data-dsh-claude-part~="sidebar-collapsed"] .dsh-claude-footer-seat-copy > :is(button, a, div, span) {
   width: 32px;
   min-width: 32px;
   height: 32px;
@@ -210,7 +210,7 @@ body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-pa
 /* The copy keeps the plugin's words and mark and draws them as the skin's
    pill: the accent surface, the smallest type. The properties are stated
    without `!important`, since the copy carries the plugin's markup. */
-body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="foot-area"] .dsh-claude-footer-seat-copy > * {
+body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~="foot-area"] .dsh-claude-footer-seat-copy > :is(button, a, div, span) {
   height: 22px;
   min-height: 0;
   margin: 0;

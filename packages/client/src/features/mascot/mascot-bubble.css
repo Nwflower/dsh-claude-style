@@ -70,6 +70,6 @@ body[data-dsh-claude-style] .dsh-claude-mascot-bubble-figure {
   text-align: right;
 }
 
-body[data-dsh-claude-style] .dsh-claude-mascot-bubble-row[data-row="session"] > * {
+body[data-dsh-claude-style] .dsh-claude-mascot-bubble-row[data-row="session"] > :is(.dsh-claude-mascot-bubble-label, .dsh-claude-mascot-bubble-figure) {
   color: var(--dsw-alias-label-tertiary, #91888a);
 }

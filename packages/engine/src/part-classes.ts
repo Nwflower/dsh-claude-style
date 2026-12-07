@@ -34,6 +34,10 @@ export type SelectorPiece = string | readonly [part: string, keys: typeof ROLE_R
 export interface SheetTemplate {
   readonly text: readonly string[]
   readonly rules: readonly (readonly (readonly SelectorPiece[])[])[]
+  /** 0-based depth-first ordinal of each dynamic rule among non-keyframe CSSStyleRules. */
+  readonly ordinals?: readonly number[]
+  /** Total non-keyframe CSSStyleRule count in the sheet, used to verify 1:1 CSSOM binding. */
+  readonly styleRuleCount?: number
 }
 
 /** What the skin hands over: its vocabulary and the names no element carries (D73). */
@@ -55,13 +59,18 @@ interface PartSource {
 let adopted: PartClassVocabulary | null = null
 /** Part name → where it is read from. */
 let sources = new Map<string, PartSource[]>()
+/** Local name → parts whose tables read it; allows per-part invalidation on arrival. */
+let partsByLocal = new Map<string, string[]>()
 /** Local name → the hashed class names met on the page for it; a key for every local name a table reads. */
 let classes = new Map<string, Set<string>>()
-/** The compounds of each part as last resolved; cleared whenever a class arrives. */
+/** The compounds of each part as last resolved; invalidated per affected part on arrival. */
 const resolved = new Map<string, string[]>()
+/** Parts whose resolved compounds changed since the last announcement. */
+let dirtyParts = new Set<string>()
+let adoptionEpoch = 0
 let arrived = false
-/** Called when class names arrived: the sheets finished before have to be finished again. */
-const listeners = new Set<() => void>()
+/** Called when class names arrived, with the set of affected part names. */
+const listeners = new Set<(changed: ReadonlySet<string>) => void>()
 
 function vocabulary(): PartClassVocabulary {
   if (adopted === null) throw new Error('dsh-claude-style engine: part classes were asked for before the skin handed its vocabulary over')
@@ -76,11 +85,18 @@ function vocabulary(): PartClassVocabulary {
 export function adoptPartClasses(next: PartClassVocabulary) {
   adopted = next
   const built = new Map<string, PartSource[]>()
+  const byLocal = new Map<string, Set<string>>()
   const met = new Map<string, Set<string>>()
   const add = (table: Record<string, string>, condition: string) => {
     const byPart = new Map<string, string[]>()
     for (const [local, part] of Object.entries(table)) {
       if (!met.has(local)) met.set(local, new Set())
+      let localParts = byLocal.get(local)
+      if (localParts === undefined) {
+        localParts = new Set()
+        byLocal.set(local, localParts)
+      }
+      localParts.add(part)
       byPart.set(part, [...byPart.get(part) ?? [], local])
     }
     for (const [part, names] of byPart) built.set(part, [...built.get(part) ?? [], { locals: names, condition }])
@@ -94,9 +110,17 @@ export function adoptPartClasses(next: PartClassVocabulary) {
     if (region.rootParts !== undefined) add(region.rootParts, `:where(:is(${region.within}) > *)`)
   }
   sources = built
+  partsByLocal = new Map([...byLocal].map(([local, parts]) => [local, [...parts]]))
   classes = met
+  adoptionEpoch += 1
   arrived = false
+  dirtyParts.clear()
   resolved.clear()
+}
+
+/** Current vocabulary adoption epoch; sheets re-check every dynamic rule when this advances. */
+export function partClassEpoch(): number {
+  return adoptionEpoch
 }
 
 /**
@@ -109,7 +133,10 @@ export function meetClass(local: string, name: string) {
   const names = classes.get(local)
   if (names === undefined || names.has(name)) return
   names.add(name)
-  resolved.clear()
+  for (const part of partsByLocal.get(local) ?? []) {
+    resolved.delete(part)
+    dirtyParts.add(part)
+  }
   arrived = true
 }
 
@@ -121,10 +148,11 @@ export function meetClass(local: string, name: string) {
 export function announceClasses() {
   if (!arrived) return
   arrived = false
-  resolved.clear()
+  const changed = dirtyParts
+  dirtyParts = new Set()
   for (const listener of [...listeners]) {
     try {
-      listener()
+      listener(changed)
     } catch (error) {
       reportError(error)
     }
@@ -132,7 +160,7 @@ export function announceClasses() {
 }
 
 /** Hear when class names arrived. @returns the function that stops listening. */
-export function onPartClasses(listener: () => void) {
+export function onPartClasses(listener: (changed: ReadonlySet<string>) => void) {
   listeners.add(listener)
   return () => { listeners.delete(listener) }
 }
@@ -185,18 +213,41 @@ function finishSelector(pieces: readonly SelectorPiece[]): string[] {
   return compounds((pieces[key] as Exclude<SelectorPiece, string>)[0]).map((compound) => `${before}${compound}${after}`)
 }
 
+export function finishRule(selectors: readonly (readonly SelectorPiece[])[]): string {
+  const finished = selectors.flatMap(finishSelector)
+  return finished.length === 0 ? `.${vocabulary().absent}` : finished.join(',')
+}
+
+export function joinSheet(text: readonly string[], selectors: readonly string[]): string {
+  let out = text[0]
+  for (let at = 0; at < selectors.length; at += 1) out += selectors[at] + text[at + 1]
+  return out
+}
+
+export function indexTemplateParts(template: SheetTemplate): Map<string, number[]> {
+  const byPart = new Map<string, number[]>()
+  for (let ruleIndex = 0; ruleIndex < template.rules.length; ruleIndex += 1) {
+    const seen = new Set<string>()
+    for (const pieces of template.rules[ruleIndex]) {
+      for (const piece of pieces) {
+        if (typeof piece === 'string' || seen.has(piece[0])) continue
+        seen.add(piece[0])
+        const list = byPart.get(piece[0])
+        if (list === undefined) byPart.set(piece[0], [ruleIndex])
+        else list.push(ruleIndex)
+      }
+    }
+  }
+  return byPart
+}
+
 /**
  * The sheet's text for the page as it stands (D101). A rule none of whose
  * selectors names a class here keeps its place in the sheet under the class
  * nothing carries, so the rules around it keep their order.
  */
 export function finishSheet(template: SheetTemplate): string {
-  let text = template.text[0]
-  template.rules.forEach((selectors, at) => {
-    const finished = selectors.flatMap(finishSelector)
-    text += (finished.length === 0 ? `.${vocabulary().absent}` : finished.join(',')) + template.text[at + 1]
-  })
-  return text
+  return joinSheet(template.text, template.rules.map(finishRule))
 }
 
 /**
