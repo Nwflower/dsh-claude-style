@@ -9,6 +9,7 @@
  * @risk A reader on a Chinese interface types into a field hinted in English, or a card the host leaves without a hint stands without one at all.
  */
 import { spec, host, surface } from '../../fixtures/behaviour.mjs'
+import { openAttachmentForm } from '../../fixtures/attachment-form.mjs'
 
 const CARD = host('composer.card')
 const FIELD = host('composer.input')
@@ -31,25 +32,6 @@ function readHint(t) {
       standIns: [...element.querySelectorAll(`[${standIn}]`)].map((node) => node.textContent),
     }
   }, [CARD, FIELD, HINT, LABEL, STAND_IN])
-}
-
-/**
- * The attachment form of the host's card, as the host renders it: the page's
- * rail moves to the card's head, its own hint leaves the page, and the field is
- * emptied with the card's own sentence for that form written into it.
- */
-async function openAttachmentForm(t) {
-  await t.page.evaluate(([card, field, hint, label, standIn]) => {
-    const element = document.querySelector(card)
-    element.querySelector(`${hint}:not([${standIn}])`)?.remove()
-    element.prepend(element.querySelector('[class*="_rail"]'))
-    const input = element.querySelector(field)
-    input.focus()
-    document.execCommand('selectAll')
-    document.execCommand('delete')
-    input.setAttribute(label, 'Message or run a task, / commands, @ files or sessions')
-  }, [CARD, FIELD, HINT, LABEL, STAND_IN])
-  await t.settle()
 }
 
 export default spec({ page: 'composer' }, ({ test }) => {

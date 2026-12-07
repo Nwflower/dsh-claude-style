@@ -1,4 +1,5 @@
 import type { MatchList } from '@dsh-claude-style/engine/bus'
+import { COMPOSER_INPUT_SELECTOR, COMPOSER_WIDGET_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { activeLocale, copyIn, COPY_FALLBACK_LOCALE } from '../../core/i18n'
 import type { CopyEntries } from '../../core/i18n'
 import COPY from './composer.copy.json'
@@ -7,13 +8,40 @@ import COPY from './composer.copy.json'
 const ENTRIES: CopyEntries = COPY
 
 /** The mark that tells the skin's own placeholder from the host's (its teardown swears by it). */
-const SYNTHETIC_ATTR = 'data-dsh-synthetic-placeholder'
+export const SYNTHETIC_ATTR = 'data-dsh-synthetic-placeholder'
 /** The host's hint as the composer card carries it, the skin's stand-in among them. */
 const HINT_ATTRIBUTE = '[data-composer-placeholder]'
 /** The composer pass's mark on a card holding attachments, which is when the host draws no hint. */
 const ATTACHED_ATTR = 'data-has-attachments'
 /** The pass that drew a stand-in, so the pass right after it leaves the stand-in standing. */
 const DRAWN_ATTR = 'data-dsh-claude-drawn'
+
+/**
+ * Whether the card's field holds nothing the reader typed.
+ *
+ * The host draws its own hint exactly while the draft is empty and nothing is
+ * attached (`draft === '' && attachments.length === 0`, the host's InputBar).
+ * The skin's stand-in answers for that same emptiness, so it reads the draft
+ * the same way.
+ *
+ * The draft is read off the field's own DOM rather than off the host's
+ * conversation service: the service holds one draft per session, and a page
+ * can show several fields at once — the page's own card and a docked
+ * conversation's card beside it. The field on the card is the one the reader
+ * is typing in.
+ *
+ * The field holds the draft's words and nothing else: the host draws its own
+ * hint beside the field, not inside it, so the field's text is the draft's
+ * text. A host widget inside the field — a reference chip, a command chip, a
+ * quoted selection — is a word of the draft in the host's own count, and it
+ * is read on its own mark, since the words it shows are drawn into it.
+ */
+function draftIsEmpty(card: HTMLElement): boolean {
+  const input = card.querySelector<HTMLElement>(COMPOSER_INPUT_SELECTOR)
+  if (input === null) return false
+  if (input.querySelector(COMPOSER_WIDGET_SELECTOR) !== null) return false
+  return (input.textContent ?? '') === ''
+}
 
 /**
  * Replace a host hint's words without taking the host's own nodes with them.
@@ -213,11 +241,14 @@ export function createPlaceholderCopy(cards: MatchList<HTMLElement>, placeholder
   /**
    * Whether the card wants the skin's words where the host draws none: the
    * attachment form, where the host keeps the field's own text and drops its
-   * hint. A card that holds a shipped hint of the host's keeps that hint.
+   * hint. A card that holds a shipped hint of the host's keeps that hint, and
+   * a field the reader has typed in keeps no stand-in either — the host draws
+   * no hint over words, and neither does the skin.
    */
   function wantsStandIn(card: HTMLElement) {
     if (card.querySelector(`${HINT_ATTRIBUTE}:not([${SYNTHETIC_ATTR}])`) !== null) return false
-    return card.hasAttribute(ATTACHED_ATTR)
+    if (!card.hasAttribute(ATTACHED_ATTR)) return false
+    return draftIsEmpty(card)
   }
 
   /**
@@ -271,12 +302,20 @@ export function createPlaceholderCopy(cards: MatchList<HTMLElement>, placeholder
         continue
       }
       if (held !== null) held.remove()
+      // The stand-in stands where the host's own hint stands: inside the
+      // field's wrapper, beside the field. The card is the wrong seat for it —
+      // the card's top is the card's own top, and an attachment rail stands
+      // between the card's top and the field, so a hint placed against the card
+      // lands on the rail instead of on the field's line.
+      const field = card.querySelector<HTMLElement>(COMPOSER_INPUT_SELECTOR)
+      const seat = field?.parentElement ?? null
+      if (field === null || seat === null) continue
       const standIn = document.createElement('div')
       standIn.setAttribute('data-composer-placeholder', '')
       standIn.setAttribute(SYNTHETIC_ATTR, 'true')
       standIn.setAttribute(DRAWN_ATTR, String(pass))
       standIn.textContent = target
-      card.appendChild(standIn)
+      seat.appendChild(standIn)
     }
   }
   return {

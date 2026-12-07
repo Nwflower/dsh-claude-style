@@ -38,9 +38,9 @@ body[data-dsh-claude-style] [data-composer-input] {
 /* The hint the skin supplies for the attachment form, where the host draws none.
    The host renders its own placeholder only while the draft is empty AND
    nothing is attached, so attaching an image with no text leaves the card
-   without a hint of the host's. The stand-in hangs from the card, as the
-   host draws its own hint among the card's, and sits on the line the field
-   draws its own first line on: the field's inset, read from the card's top. */
+   without a hint of the host's. The stand-in stands in the field's own
+   wrapper, where the host draws its hint, and takes the host's inset there:
+   the field's first line, at the field's own left and right insets. */
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="hero"] [data-dsh-synthetic-placeholder] {
   position: absolute !important;
   top: 4px !important;
@@ -54,22 +54,6 @@ body[data-dsh-claude-style] [data-composer-card][data-composer-variant="hero"] [
   user-select: none !important;
 }
 
-/* The same stand-in in the inline card. The attachment rail stands above the
-   field there, so the hint is placed against the field's own band under that
-   rail rather than at the card's top, and is no wider than the field. */
-body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"][data-has-attachments="true"] [data-dsh-synthetic-placeholder],
-body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-has-attachments="true"] [data-dsh-synthetic-placeholder] {
-  position: absolute;
-  top: 163px;
-  left: 14px;
-  right: 52px;
-  color: var(--dsw-alias-label-caption);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  pointer-events: none;
-  user-select: none;
-}
 
 /* Tight bottom padding below the button controls row. The part names the host's
    own `row` and nothing else: the shipped input growth wrapper is `grow`, a

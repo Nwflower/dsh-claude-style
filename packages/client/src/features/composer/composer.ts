@@ -1,9 +1,9 @@
 import { COMPOSER_ATTR, COMPOSER_HIDDEN_ATTR, HOME_LAYOUT_STUDIO, MOBILE_PORTRAIT_ATTR, PART_ATTR, STAMPED_PART_ATTR, TRANSCRIPT_ATTR } from '../../constants'
-import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { conversationColumn } from '@dsh-claude-style/engine/chat-dom'
-import { COMPOSER_STACK, closestComposerCard, conversationSessionId, conversationViewPreference, findAccessTrigger, findComposerPlaceholder, findComposerRowIn, findPageComposerSeat, findConversationScroller, findConversationSession, findHeroRoot, observeComposerCards, observeComposerPlaceholders } from '@dsh-claude-style/engine/host'
+import { COMPOSER_STACK, closestComposerCard, conversationSessionId, conversationViewPreference, findAccessTrigger, findComposerRowIn, findPageComposerSeat, findConversationScroller, findConversationSession, findHeroRoot, observeComposerCards, observeComposerPlaceholders } from '@dsh-claude-style/engine/host'
 import { composerRestyleRetired, readPrefs } from '../../core/prefs'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureHandle, RepositionReason } from '@dsh-claude-style/engine/scheduler'
@@ -12,7 +12,7 @@ import type manifest from './composer.manifest'
 import { closestFrom, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { writeScroll } from '@dsh-claude-style/engine/scroll-owner'
 import { captureComposerCaret, composerComposing, focusKeepingComposerCaret } from '../../shared/composer-caret'
-import { createPlaceholderCopy } from './placeholder-copy'
+import { createPlaceholderCopy, SYNTHETIC_ATTR } from './placeholder-copy'
 import { createComposerResponsive } from './responsive'
 import { createComposerViewportFollow } from './visual-viewport'
 
@@ -278,9 +278,17 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * stylesheet test (`card:has(placeholder) button`) it made every DOM
    * change re-match the whole document. The placeholder comes and goes as a
    * DOM change, so the pass that follows it moves the mark in the same frame.
+   *
+   * The host's own placeholder is what this mark follows, and the skin's
+   * stand-in is not the host's: the stand-in stands where the host draws no
+   * hint of its own, on a card that holds an attachment. Counting it would
+   * mark a card whose reader has typed a draft as empty.
    */
   function syncDraftState(cards: readonly HTMLElement[]) {
-    for (const card of cards) card.toggleAttribute(DRAFT_EMPTY_ATTR, findComposerPlaceholder(card) !== null)
+    for (const card of cards) {
+      const hostHint = card.querySelector<HTMLElement>(`${COMPOSER_PLACEHOLDER_SELECTOR}:not([${SYNTHETIC_ATTR}])`)
+      card.toggleAttribute(DRAFT_EMPTY_ATTR, hostHint !== null)
+    }
   }
 
   let hiddenRoot: Element | null = null
@@ -348,8 +356,8 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     document.body.toggleAttribute(COMPOSER_ATTR, active)
     syncMobilePortrait(found)
     syncAttachments(found)
-    // Before the draft mark: the hint the skin adds is part of what "empty"
-    // means to the stylesheet's `card:has(placeholder)` rules.
+    // Before the draft mark: the draft mark reads the host's own hint, and
+    // the skin's stand-in must have left the card before that reading.
     placeholderCopy.sync(hero, active)
     syncDraftState(found)
     syncControls(found)
