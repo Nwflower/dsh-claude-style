@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "fixes",
+  "order": 0,
+  "external": false,
+  "zh": "修复真实宿主测试在切换工作区后把下一次场景的写入留在旧工作区，导致会话面板输出区为空的端到端失败",
+  "en": "Fix the real-host lane writing a later scenario files into the previous scenario workspace, which left the session panel outputs empty"
+}
