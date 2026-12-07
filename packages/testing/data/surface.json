@@ -213,6 +213,10 @@
     { "id": "turn-nav.row", "selector": ".dsh-claude-turn-nav-row", "feature": "turn-nav", "sees": "one turn row inside the turn navigator card" },
     { "id": "turn-nav.dash", "selector": ".dsh-claude-turn-nav-dash", "feature": "turn-nav", "sees": "the dash mark inside a turn row, aligned over its rail mark" },
     { "id": "turn-nav.text", "selector": ".dsh-claude-turn-nav-text", "feature": "turn-nav", "sees": "the turn prompt label beside the dash inside a turn row" },
-    { "id": "turn-nav.current", "attribute": "data-current", "feature": "turn-nav", "sees": "the active mark and row matching the current reading position" }
+    { "id": "turn-nav.current", "attribute": "data-current", "feature": "turn-nav", "sees": "the active mark and row matching the current reading position" },
+    { "id": "table-scroll-shadow.overlay", "selector": ".dsh-claude-table-shadow", "feature": "table-scroll-shadow", "sees": "the edge-shadow overlay standing beside a wide table wrapper" },
+    { "id": "table-scroll-shadow.left", "attribute": "data-left", "feature": "table-scroll-shadow", "sees": "present on a table overlay while horizontal scroll content lies to the left" },
+    { "id": "table-scroll-shadow.right", "attribute": "data-right", "feature": "table-scroll-shadow", "sees": "present on a table overlay while horizontal scroll content lies to the right" },
+    { "id": "table-scroll-shadow.empty", "attribute": "data-empty", "feature": "table-scroll-shadow", "sees": "present on a table overlay while the table fits without horizontal overflow" }
   ]
 }
