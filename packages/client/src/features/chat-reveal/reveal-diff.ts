@@ -16,6 +16,7 @@ import type { RevealRun, RevealSnapshot, RevealState, RevealTextEntry } from './
 /** What a scan needs from the rest of the engine: the colour it publishes and the repaint it forces. */
 interface RevealScanHooks {
   publishRunColor: (element: HTMLElement | null) => void
+  publishRunColors?: (elements: Iterable<HTMLElement>) => void
   paint: (now: number, fromFrame: boolean) => void
   accepts?: (container: Element) => boolean
 }
@@ -100,7 +101,7 @@ function commonSuffix(previous: RevealSnapshot | undefined, entries: readonly Re
  * @returns scan.
  */
 export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) {
-  const { paint, publishRunColor } = hooks
+  const { paint, publishRunColor, publishRunColors } = hooks
 
   /**
    * Compare the streaming containers against their last snapshots and queue
@@ -152,11 +153,12 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
     const yielding = now < state.yieldUntil
     /** The segments this scan created, grouped so the stagger can be handed out per batch. */
     const createdRuns: RevealRun[] = []
+    const touchedElements = new Set<HTMLElement>()
     for (const container of containers) {
       const batchStart = createdRuns.length
       const previous = state.textSnapshots.get(container)
       const beforeLength = previous?.length ?? 0
-      const appended = appendRevealSnapshot(previous, changes?.get(container))
+      const appended = appendRevealSnapshot(previous, changes?.get(container), container)
       const entries: RevealTextEntry[] = appended?.entries ?? []
       let length = appended?.length ?? 0
       if (appended === null) {
@@ -313,7 +315,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
       // line lights up at once" is exactly what the stagger spreads out.
       // Iteration is by code point, so a surrogate pair is one segment;
       // whitespace takes no segment of its own but still advances the offset.
-      const touchedElements = new Set<Element>()
       for (const range of addedRanges) {
         for (let index = revealEntryAt(entries, range.start); index < entries.length; index += 1) {
           const entry = entries[index]!
@@ -321,18 +322,16 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
           const begin = Math.max(range.start, entry.start)
           const end = Math.min(range.end, entry.start + entry.node.data.length)
           const element = entry.node.parentElement
+          let entryTouched = false
           let offset = begin
           for (const character of entry.node.data.slice(begin - entry.start, end - entry.start)) {
             if (character.trim().length === 0) {
               offset += character.length
               continue
             }
-            // One style read per element per scan: a batch of text usually
-            // lands in one or two nodes, so even a whole paragraph arriving
-            // at once costs a few reads.
-            if (element !== null && !touchedElements.has(element)) {
+            if (element !== null && !entryTouched) {
               touchedElements.add(element)
-              publishRunColor(element)
+              entryTouched = true
             }
             const run: RevealRun = {
               container,
@@ -388,6 +387,10 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
       state.cursor = Math.min(start, latest)
     }
     if (createdRuns.length === 0) return
+    if (touchedElements.size > 0) {
+      if (publishRunColors !== undefined) publishRunColors(touchedElements)
+      else for (const element of touchedElements) publishRunColor(element)
+    }
     // A new character has to carry the faintest step within the same frame.
     // Scheduling a paint waits for the next rendering step, and this scan can
     // run right after this step's rAF phase — the character would then be

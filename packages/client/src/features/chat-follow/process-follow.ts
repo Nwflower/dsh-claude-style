@@ -1,4 +1,4 @@
-import { observeMatches, observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { observeMatches, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { PROCESS_BODY_SELECTOR, PROCESS_CONTENT_SELECTOR, PROCESS_EXPANDED_MODE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { easeScrollToEndFor, joinScrollOwner, readerHolds, releaseReader, stopScrollFor } from '@dsh-claude-style/engine/scroll-owner'
 
@@ -13,10 +13,7 @@ export const CATCH_UP_GAP_PX = 40
 /** Watch every process body and catch up the ones that fall behind. */
 export function createChatProcessFollow() {
   const leaveOwner = joinScrollOwner()
-  /** Every body on the page; taken before the mutation watch below, so the bus delivers a batch to it first. */
-  const bodies = observeMatches(PROCESS_BODY_SELECTOR)
-  /** The bodies watched, each with the content layer it currently has and what stops watching the two. */
-  const watched = new Map<Element, { content: Element | null, stopBody: () => void, stopContent: (() => void) | null }>()
+  const watched = new Map<Element, Element | null>()
   /** Set by the teardown, so an ease in flight stops with the feature. */
   let stopped = false
 
@@ -45,14 +42,18 @@ export function createChatProcessFollow() {
   // Every content change is judged once. Watching the body itself matters
   // too: a window resize changes which cap applies.
   const onResize = (entries: ResizeObserverEntry[]) => {
-    for (const entry of entries) {
-      const target = entry.target
+    let lastBody: Element | null = null
+    for (let i = 0; i < entries.length; i += 1) {
+      const target = entries[i].target
       if (!(target instanceof HTMLElement)) continue
       const body = target.closest(PROCESS_BODY_SELECTOR)
-      if (body === null) continue
+      if (body === null || body === lastBody) continue
+      lastBody = body
       catchUp(body)
     }
   }
+
+  const sizeGroup = observeSizeGroup(onResize)
 
   /**
    * Re-observe one body's content layer, whose size changes while the capped
@@ -60,16 +61,17 @@ export function createChatProcessFollow() {
    */
   const syncBody = (body: Element) => {
     const content = body.querySelector(PROCESS_CONTENT_SELECTOR)
-    let entry = watched.get(body)
-    if (entry === undefined) {
-      entry = { content: null, stopBody: observeSize(body, onResize), stopContent: null }
-      watched.set(body, entry)
-    } else if (entry.content === content) {
+    if (!watched.has(body)) {
+      watched.set(body, content)
+      sizeGroup.add(body)
+      if (content !== null) sizeGroup.add(content)
       return
     }
-    if (entry.stopContent !== null) entry.stopContent()
-    entry.content = content
-    entry.stopContent = content === null ? null : observeSize(content, onResize)
+    const previous = watched.get(body) ?? null
+    if (previous === content) return
+    if (previous !== null) sizeGroup.delete(previous)
+    watched.set(body, content)
+    if (content !== null) sizeGroup.add(content)
   }
 
   /**
@@ -81,7 +83,7 @@ export function createChatProcessFollow() {
   const sync = () => {
     const present = new Set(bodies.all())
     for (const body of present) syncBody(body)
-    for (const [body, entry] of [...watched]) {
+    for (const [body, content] of [...watched]) {
       if (present.has(body)) {
         // A body that was folded and is open again should not carry the last hold over.
         if (body.hasAttribute('hidden')) releaseReader(body)
@@ -89,39 +91,28 @@ export function createChatProcessFollow() {
       }
       watched.delete(body)
       releaseReader(body)
-      entry.stopBody()
-      if (entry.stopContent !== null) entry.stopContent()
+      sizeGroup.delete(body)
+      if (content !== null) sizeGroup.delete(content)
       // A body leaving the page takes its ease with it; the loop would drop
       // it anyway (it is no longer connected), and this is the tidier exit.
       stopScrollFor(body, 'process')
     }
   }
 
-  /** Re-sync when a batch adds, removes or touches a body; sizes have their own watchers (D40). */
-  const stopWatch = subscribeMutations(document.body, { childList: true, subtree: true }, records => {
-    for (const record of records) {
-      const target = record.target instanceof Element ? record.target : record.target.parentElement
-      if (target !== null) {
-        const body = target.closest(PROCESS_BODY_SELECTOR)
-        if (body !== null) {
-          syncBody(body)
-          continue
-        }
-      }
-      for (const node of record.addedNodes) {
-        if (!(node instanceof Element)) continue
-        if (node.matches(PROCESS_BODY_SELECTOR)) syncBody(node)
-        for (const found of node.querySelectorAll(PROCESS_BODY_SELECTOR)) syncBody(found)
-      }
-      for (const node of record.removedNodes) {
-        if (!(node instanceof Element)) continue
-        for (const body of watched.keys()) {
-          if (body === node || node.contains(body)) {
-            sync()
-            return
-          }
-        }
-      }
+  /** Every body on the page; registered before stopWatch so arrivals and removals run first (D40). */
+  const bodies = observeMatches(PROCESS_BODY_SELECTOR, sync)
+
+  /** Re-sync a watched body when React swaps its inner content layer (D40). */
+  const stopWatch = subscribeMutations(document.body, { childList: true, subtree: true, skipQuiet: true }, records => {
+    if (watched.size === 0) return
+    let lastTarget: Element | null = null
+    for (let i = 0; i < records.length; i += 1) {
+      const target = records[i].target
+      const element = target instanceof Element ? target : target.parentElement
+      if (element === null || element === lastTarget) continue
+      lastTarget = element
+      const body = element.closest(PROCESS_BODY_SELECTOR)
+      if (body !== null && watched.has(body)) syncBody(body)
     }
   })
   sync()
@@ -130,11 +121,8 @@ export function createChatProcessFollow() {
     stopped = true
     stopWatch()
     bodies.release()
-    for (const [body, entry] of watched) {
-      entry.stopBody()
-      if (entry.stopContent !== null) entry.stopContent()
-      stopScrollFor(body, 'process')
-    }
+    sizeGroup.stop()
+    for (const body of watched.keys()) stopScrollFor(body, 'process')
     watched.clear()
     leaveOwner()
   }

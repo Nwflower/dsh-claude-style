@@ -10,14 +10,16 @@ import {
   CHAT_REVEAL_STEPS,
   CHAT_REVEAL_YIELD_MS,
 } from './reveal-params'
-import type { RevealState } from './reveal-params'
+import type { RevealSegment, RevealSnapshot, RevealState } from './reveal-params'
 
 /** What the paint loop needs from the rest of the engine: the step table and the colour publisher. */
 interface RevealPaintHooks {
   clearHighlights: () => void
-  showStep: (step: number, ranges: StaticRange[]) => void
-  publishRunColor: (element: HTMLElement | null) => void
+  showStep: (step: number, segments: readonly RevealSegment[]) => void
+  publishRunColors: (elements: Iterable<HTMLElement>) => void
 }
+
+const EMPTY_SEGMENTS: readonly RevealSegment[] = []
 
 /**
  * The frame loop, with the engine's timestamps in `state`.
@@ -27,7 +29,9 @@ interface RevealPaintHooks {
  * @returns paint.
  */
 export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks) {
-  const { clearHighlights, publishRunColor, showStep } = hooks
+  const { clearHighlights, publishRunColors, showStep } = hooks
+  const drawn: (RevealSegment | null)[] = new Array(CHAT_REVEAL_STEPS).fill(null)
+  const buckets: RevealSegment[][] = Array.from({ length: CHAT_REVEAL_STEPS }, () => [])
 
   /**
    * The main thread is full: the segments in hand are settled, and new
@@ -95,12 +99,16 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
         run.bornAt = startedAt <= previousFrameAt ? startedAt + unspent : Math.max(startedAt, now)
       }
     }
-    /** The segment each step has already drawn this frame; a following segment that touches it is merged in. */
-    const drawn: ({ node: Text, start: number, end: number } | null)[] = new Array(CHAT_REVEAL_STEPS).fill(null)
-    const buckets: { node: Text, start: number, end: number }[][] = []
-    for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) buckets.push([])
+    for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) {
+      drawn[step] = null
+      buckets[step]!.length = 0
+    }
     /** Live segments are compacted in place: splice would move every later element, and a batch of thousands is quadratic. */
     let kept = 0
+    let lastContainer: Element | null = null
+    let lastSnapshot: RevealSnapshot | undefined = undefined
+    let entryIndex = 0
+    let changedElements: HTMLElement[] | null = null
     for (let index = 0; index < state.liveRuns.length; index += 1) {
       const run = state.liveRuns[index]
       if (run === undefined) continue
@@ -109,27 +117,37 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       if (age >= CHAT_REVEAL_MS) continue
       state.liveRuns[kept] = run
       kept += 1
+      if (run.container !== lastContainer) {
+        lastContainer = run.container
+        lastSnapshot = state.textSnapshots.get(run.container)
+        entryIndex = 0
+      }
       // The scans that queued these segments built the snapshots on their
       // way, and every mutation after that goes through a fresh scan before
       // this frame, so the cache holds what is on screen. Walking the
       // container again here would put an O(whole message) TreeWalker into
       // every frame.
-      const snapshot = state.textSnapshots.get(run.container)
+      const snapshot = lastSnapshot
       if (snapshot === undefined) continue
 
-      // The first text node that can hold this segment, found by binary
-      // search over the snapshot: character-by-character segments mean many
-      // lookups a frame, and scanning from the message's start is too slow.
+      const entries = snapshot.entries
       const end = run.start + run.length
-      const firstIndex = revealEntryAt(snapshot.entries, run.start)
-      const firstEntry = snapshot.entries[firstIndex]
+      if (entryIndex >= entries.length || entries[entryIndex]!.start > run.start) {
+        entryIndex = revealEntryAt(entries, run.start)
+      } else {
+        while (entryIndex < entries.length && entries[entryIndex]!.start + entries[entryIndex]!.data.length <= run.start) {
+          entryIndex += 1
+        }
+      }
+      const firstIndex = entryIndex
+      const firstEntry = entries[firstIndex]
       if (firstEntry === undefined) continue
       if (firstEntry.start >= end) continue
       const start = Math.max(0, run.start - firstEntry.start)
       let lastNode = firstEntry.node
       let lastEnd = Math.min(firstEntry.node.data.length, end - firstEntry.start)
-      for (let next = firstIndex + 1; next < snapshot.entries.length; next += 1) {
-        const entry = snapshot.entries[next]
+      for (let next = firstIndex + 1; next < entries.length; next += 1) {
+        const entry = entries[next]
         if (entry === undefined) break
         if (entry.start >= end) break
         lastNode = entry.node
@@ -141,16 +159,13 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       // lived in is replaced, the colour written on the old one paints nothing
       // and the new one falls back to the page's default — a flash of body
       // colour instead of a fade.
-      //
-      // But the colour is read only when the element really changed:
-      // publishRunColor's first step is getComputedStyle, a forced style
-      // resolution, and a few hundred segments a frame each reading it would
-      // drag the page's whole style recalc into rAF. The frames where nothing
-      // changed (nearly all of them) need one comparison.
       const element = firstEntry.node.parentElement
       if (element !== run.colorElement) {
-        publishRunColor(element)
         run.colorElement = element
+        if (element !== null) {
+          if (changedElements === null) changedElements = [element]
+          else changedElements.push(element)
+        }
       }
 
       // The step: 0 is faintest, the last is the element's own colour; the
@@ -166,23 +181,15 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
         previous.end = lastEnd
         continue
       }
-      const segment = { node: firstEntry.node, start, end: lastEnd }
+      const segment: RevealSegment = { node: firstEntry.node, start, end: lastEnd }
       drawn[step] = segment
       bucket.push(segment)
     }
     state.liveRuns.length = kept
+    if (changedElements !== null) publishRunColors(changedElements)
     for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) {
-      const list = buckets[step] ?? []
-      // A StaticRange does not track DOM changes, and every frame builds them
-      // from the fresh snapshot, so tracking is not needed; a live Range would
-      // have the page fix its boundaries on every DOM change until collected.
-      const ranges = list.map(segment => new StaticRange({
-        startContainer: segment.node,
-        startOffset: segment.start,
-        endContainer: segment.node,
-        endOffset: segment.end,
-      }))
-      showStep(step, ranges)
+      const list = buckets[step]
+      showStep(step, list === undefined || list.length === 0 ? EMPTY_SEGMENTS : list)
     }
     if (state.liveRuns.length > 0) scheduleFrame()
     else clearHighlights()

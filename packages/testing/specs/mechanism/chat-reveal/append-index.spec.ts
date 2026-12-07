@@ -97,3 +97,98 @@ test('one index answers an offset and a slice by binary search', () => {
   expect(revealTextSlice(entries, 1, 3)).toBe('bc')
   expect(revealTextSlice(entries, 0, 4)).toBe('abcd')
 })
+
+test('tail element and inline code childList appends reuse the index at exact offsets', () => {
+  const state = freshState()
+  const { scan } = scannerFor(state)
+  const container = streamingContainer('')
+  const first = document.createElement('p')
+  first.textContent = 'Hello'
+  container.append(first)
+  scan(null)
+  const before = state.textSnapshots.get(container)!
+  expect(before.length).toBe(5)
+  state.liveRuns.length = 0
+
+  const records = recordsOf(() => {
+    const code = document.createElement('code')
+    code.textContent = 'fn'
+    first.append(document.createTextNode(' '), code)
+  })
+  scan(new Set([container]), changesOf(container, records))
+  const afterInline = state.textSnapshots.get(container)!
+  expect(afterInline.entries).toBe(before.entries)
+  expect(afterInline.length).toBe(8)
+  expect(state.liveRuns.map((run: RevealRun) => run.start)).toEqual([6, 7])
+
+  state.liveRuns.length = 0
+  const blockRecords = recordsOf(() => {
+    const second = document.createElement('p')
+    second.textContent = 'Next'
+    container.append(second)
+  })
+  scan(new Set([container]), changesOf(container, blockRecords))
+  const afterBlock = state.textSnapshots.get(container)!
+  expect(afterBlock.entries).toBe(before.entries)
+  expect(afterBlock.length).toBe(12)
+  expect(state.liveRuns.map((run: RevealRun) => run.start)).toEqual([8, 9, 10, 11])
+})
+
+test('a mixed characterData tail append and tail childList append in one batch reuses the index', () => {
+  const state = freshState()
+  const { scan } = scannerFor(state)
+  const container = streamingContainer('')
+  const first = document.createElement('p')
+  first.textContent = 'Hi'
+  container.append(first)
+  scan(null)
+  const before = state.textSnapshots.get(container)!
+  state.liveRuns.length = 0
+
+  const records = recordsOf(() => {
+    (first.firstChild as Text).data = 'Hi!'
+    const second = document.createElement('p')
+    second.textContent = 'Go'
+    container.append(second)
+  })
+  scan(new Set([container]), changesOf(container, records))
+  const after = state.textSnapshots.get(container)!
+  expect(after.entries).toBe(before.entries)
+  expect(after.length).toBe(5)
+  expect(state.liveRuns.map((run: RevealRun) => run.start)).toEqual([2, 3, 4])
+})
+
+test('non-tail insertions and removals return null without corrupting previous entries', () => {
+  const container = streamingContainer('')
+  const first = document.createElement('p')
+  first.textContent = 'ab'
+  const second = document.createElement('p')
+  second.textContent = 'cd'
+  container.append(first, second)
+  const snapshot: RevealSnapshot = {
+    length: 4,
+    entries: [
+      { node: first.firstChild as Text, start: 0, data: 'ab' },
+      { node: second.firstChild as Text, start: 2, data: 'cd' },
+    ],
+  }
+
+  const insertRecords = recordsOf(() => {
+    const inserted = document.createElement('p')
+    inserted.textContent = 'xy'
+    container.insertBefore(inserted, second)
+  })
+  expect(appendRevealSnapshot(snapshot, insertRecords, container)).toBeNull()
+  expect(snapshot.entries.length).toBe(2)
+  expect(snapshot.entries[1]!.data).toBe('cd')
+
+  const removeRecords = recordsOf(() => {
+    const tail = document.createElement('p')
+    tail.textContent = 'ef'
+    container.append(tail)
+    first.remove()
+  })
+  expect(appendRevealSnapshot(snapshot, removeRecords, container)).toBeNull()
+  expect(snapshot.entries.length).toBe(2)
+  expect(snapshot.entries[1]!.data).toBe('cd')
+})

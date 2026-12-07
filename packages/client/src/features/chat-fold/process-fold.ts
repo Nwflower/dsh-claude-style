@@ -1,4 +1,4 @@
-import { subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, forEachAddedMatch, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { createProcessTurnReader } from '@dsh-claude-style/engine/host'
 import { writeScroll } from '@dsh-claude-style/engine/scroll-owner'
 import { captureComposerCaret, focusKeepingComposerCaret } from '../../shared/composer-caret'
@@ -68,30 +68,39 @@ export function createProcessFold() {
     childList: true,
     attributes: true,
     attributeFilter: [SHIMMER_ATTRIBUTE, 'hidden', PROCESS_EXPANDED_MODE_ATTRIBUTE, STREAMING_ATTRIBUTE, TURN_PROCESS_MEMBER_ATTRIBUTE],
+    skipQuiet: true,
   }, records => {
     // Per mutation batch: each flow is indexed once for all affected turns.
     const turns = createProcessTurnReader()
+    const settledTurns = new WeakMap<Element, Set<string>>()
     const settleTurnOf = (node: Element) => {
       const flow = node.closest(CHAT_FLOW_SELECTOR)
       const turn = node.closest(`[${CHAT_TURN_ATTRIBUTE}]`)?.getAttribute(CHAT_TURN_ATTRIBUTE)
       if (flow === null || turn == null) return
+      let seen = settledTurns.get(flow)
+      if (seen === undefined) {
+        seen = new Set()
+        settledTurns.set(flow, seen)
+      }
+      if (seen.has(turn)) return
+      seen.add(turn)
       for (const group of turns(flow).groups.get(turn) ?? []) scheduler.add(group)
     }
     collectFoldRows(records, PROCESS_GROUP_SELECTOR, scheduler.add, group => {
       scheduler.add(group)
       settleTurnOf(group)
     })
-    for (const record of records) {
-      if (record.type === 'attributes' && record.target instanceof Element) {
+    let hasChildList = false
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
+      if (record.type === 'childList') {
+        hasChildList = true
+      } else if (record.type === 'attributes' && record.target instanceof Element) {
         if (record.attributeName === STREAMING_ATTRIBUTE && !record.target.hasAttribute(STREAMING_ATTRIBUTE)) settleTurnOf(record.target)
         if (record.attributeName === TURN_PROCESS_MEMBER_ATTRIBUTE && record.target.matches(TURN_PROCESS_ANSWER_SELECTOR)) settleTurnOf(record.target)
       }
-      for (const node of record.addedNodes) {
-        if (!(node instanceof Element)) continue
-        const answer = node.matches(TURN_PROCESS_ANSWER_SELECTOR) ? node : node.querySelector(TURN_PROCESS_ANSWER_SELECTOR)
-        if (answer !== null) settleTurnOf(answer)
-      }
     }
+    if (hasChildList) forEachAddedMatch(batchAdditions(records), TURN_PROCESS_ANSWER_SELECTOR, settleTurnOf)
     scheduler.schedule()
   })
   scheduler.refresh()

@@ -1,6 +1,6 @@
 import { COMPOSER_ATTR, COMPOSER_HIDDEN_ATTR, HOME_LAYOUT_STUDIO, MOBILE_PORTRAIT_ATTR, PART_ATTR, STAMPED_PART_ATTR, TRANSCRIPT_ATTR } from '../../constants'
-import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { CHAT_FLOW_SELECTOR, COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_SLOT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { batchAdditions, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { conversationColumn } from '@dsh-claude-style/engine/chat-dom'
 import { COMPOSER_STACK, closestComposerCard, conversationSessionId, conversationViewPreference, findAccessTrigger, findComposerPlaceholder, findComposerRowIn, findPageComposerSeat, findConversationScroller, findConversationSession, findHeroRoot, observeComposerCards, observeComposerPlaceholders } from '@dsh-claude-style/engine/host'
@@ -49,8 +49,14 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let active = false
   let studioHome = false
   let heroCard: HTMLElement | null = null
+  let cardsDirty = true
+  let lastCards: readonly HTMLElement[] | null = null
+  let lastPlaceholders: readonly HTMLElement[] | null = null
+  let lastActive = false
+  let lastHero = false
+  let lastStudioHome = false
   /** The idle hint's own words, and the synthetic placeholder that carries them. */
-  const cards = observeComposerCards()
+  const cards = observeComposerCards(() => { cardsDirty = true })
   const placeholders = observeComposerPlaceholders()
   const placeholderCopy = createPlaceholderCopy(cards, placeholders, composerComposing)
   const responsive = createComposerResponsive()
@@ -67,6 +73,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * the settle waits for the frame after it.
    */
   const onCompositionEnd = () => {
+    cardsDirty = true
     requestFrame({ write() { placeholderCopy.settle(hero, active) } })
   }
   document.addEventListener('compositionend', onCompositionEnd, true)
@@ -169,7 +176,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     passCount += 1
     const tiles = new Set<Element>()
     for (const card of cards) {
-      const held = [...heldNodes.keys()].some(node => lastHolder.get(node) === card)
+      const held = heldNodes.size > 0 && [...heldNodes.keys()].some(node => lastHolder.get(node) === card)
       const carries = active && (card.querySelector(ATTACHMENT_PRESENT) !== null || held)
       if (carries) {
         setAttributeIfChanged(card, ATTACHED_ATTR, 'true')
@@ -215,6 +222,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   const TRAILING_SELECTOR = '[data-dsh-claude-part~="trailing"]'
   const PRIMARY_SELECTOR = `${TRAILING_SELECTOR} button[data-dsh-claude-part~="composer-primary"]`
+  const CARD_SCOPE_SELECTOR = `${COMPOSER_CARD_SELECTOR}, ${PERMISSION_SLOT_SELECTOR}`
 
   /**
    * Mark each host control on the composer with what it is, so the
@@ -333,6 +341,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   function syncMobilePortrait(found: readonly HTMLElement[]) {
     const portrait = active && document.body.matches(MOBILE_PORTRAIT_SELECTOR)
+    if (!portrait && portraitCards.size === 0) return
     const next = new Set(portrait ? found : [])
     for (const card of portraitCards) if (!next.has(card)) card.removeAttribute(MOBILE_PORTRAIT_ATTR)
     for (const card of next) card.toggleAttribute(MOBILE_PORTRAIT_ATTR, true)
@@ -340,19 +349,38 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const card of next) portraitCards.add(card)
   }
 
+  function variantDrifted(found: readonly HTMLElement[]) {
+    for (let i = 0; i < found.length; i += 1) {
+      const variant = found[i].getAttribute(COMPOSER_VARIANT_ATTRIBUTE)
+      if (variant !== 'hero' && variant !== 'inline') return true
+    }
+    return false
+  }
+
   function syncComposer() {
     readState()
     const found = cards.all()
+    const currentPlaceholders = placeholders.all()
+    const stateChanged = active !== lastActive || hero !== lastHero || studioHome !== lastStudioHome
+    const needsCardSync = cardsDirty || stateChanged || found !== lastCards || currentPlaceholders !== lastPlaceholders || heldNodes.size > 0 || variantDrifted(found)
     heroCard = hero ? found.find(card => card.closest(SIDEBAR_CHAT_SELECTOR) === null) ?? null : null
-    syncVariant(found)
+    if (needsCardSync) syncVariant(found)
     document.body.toggleAttribute(COMPOSER_ATTR, active)
     syncMobilePortrait(found)
-    syncAttachments(found)
+    if (needsCardSync) syncAttachments(found)
     // Before the draft mark: the hint the skin adds is part of what "empty"
     // means to the stylesheet's `card:has(placeholder)` rules.
     placeholderCopy.sync(hero, active)
-    syncDraftState(found)
-    syncControls(found)
+    if (needsCardSync) {
+      syncDraftState(found)
+      syncControls(found)
+      cardsDirty = false
+      lastCards = found
+      lastPlaceholders = currentPlaceholders
+      lastActive = active
+      lastHero = hero
+      lastStudioHome = studioHome
+    }
     responsive.sync(found, active)
     syncRootMarks()
   }
@@ -376,17 +404,41 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * cards inside an added node. The batch's own records name them, so the
    * document is never walked for them (D9).
    */
-  function addedCards(records: readonly MutationRecord[]) {
-    const cards = new Set<HTMLElement>()
-    for (const record of records) {
-      for (const node of record.addedNodes) {
-        if (!(node instanceof Element)) continue
-        const owner = node.closest<HTMLElement>(COMPOSER_CARD_SELECTOR)
-        if (owner !== null) cards.add(owner)
-        for (const card of node.querySelectorAll<HTMLElement>(COMPOSER_CARD_SELECTOR)) cards.add(card)
+  function addedCards(records: MutationRecord[]) {
+    const topAdded = batchAdditions(records).topAdded
+    if (topAdded.length === 0) return []
+    const added = new Set<HTMLElement>()
+    let lastParent: Element | null | undefined = undefined
+    let parentOwner: HTMLElement | null = null
+    let inChatFlow = false
+    for (let i = 0; i < topAdded.length; i += 1) {
+      const node = topAdded[i]
+      const parent = node.parentElement
+      if (parent !== lastParent) {
+        lastParent = parent
+        // A composer card never mounts inside the message column; skip transcript subtrees.
+        inChatFlow = parent !== null && parent.closest(CHAT_FLOW_SELECTOR) !== null
+        parentOwner = inChatFlow || parent === null ? null : parent.closest<HTMLElement>(COMPOSER_CARD_SELECTOR)
+      }
+      if (inChatFlow || node.matches(CHAT_FLOW_SELECTOR)) continue
+      if (parentOwner !== null) {
+        added.add(parentOwner)
+        cardsDirty = true
+      } else if (node.matches(COMPOSER_CARD_SELECTOR)) {
+        added.add(node as HTMLElement)
+        cardsDirty = true
+      }
+      if (!cardsDirty && (node.matches(PERMISSION_SLOT_SELECTOR) || (node.childElementCount > 0 && node.querySelector(PERMISSION_SLOT_SELECTOR) !== null))) {
+        cardsDirty = true
+      }
+      if (node.childElementCount > 0) {
+        for (const card of node.querySelectorAll<HTMLElement>(COMPOSER_CARD_SELECTOR)) {
+          added.add(card)
+          cardsDirty = true
+        }
       }
     }
-    return [...cards]
+    return [...added]
   }
 
   /**
@@ -408,12 +460,43 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // A third-party control can change its content width without moving the
     // card or the row, so their ResizeObserver alone cannot see it. Text nodes
     // have no parentElement on EventTarget, hence the explicit parent read.
-    const controlsChanged = records.some(record => {
+    let controlsChanged = false
+    let hasChildList = false
+    let lastElement: Element | null | undefined = undefined
+    let lastInFlow = false
+    let lastInTrailing = false
+    let lastInCardScope = false
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
+      if (record.type === 'childList') hasChildList = true
       const target = record.target
       const element = target instanceof Element ? target : target.parentElement
-      return element !== null && element.closest(TRAILING_SELECTOR) !== null
-    })
+      if (element !== lastElement) {
+        lastElement = element
+        lastInFlow = element !== null && element.closest(CHAT_FLOW_SELECTOR) !== null
+        if (lastInFlow) {
+          lastInTrailing = false
+          lastInCardScope = false
+        } else {
+          lastInTrailing = element !== null && element.closest(TRAILING_SELECTOR) !== null
+          lastInCardScope = element !== null && element.closest(CARD_SCOPE_SELECTOR) !== null
+        }
+      }
+      if (lastInTrailing) controlsChanged = true
+      if (lastInCardScope) cardsDirty = true
+      if (!cardsDirty && record.type === 'childList' && !lastInFlow && record.removedNodes.length > 0) {
+        for (let j = 0; j < record.removedNodes.length; j += 1) {
+          const removed = record.removedNodes[j]
+          if (!(removed instanceof Element)) continue
+          if (removed.matches(CARD_SCOPE_SELECTOR) || (removed.childElementCount > 0 && removed.querySelector(CARD_SCOPE_SELECTOR) !== null)) {
+            cardsDirty = true
+            break
+          }
+        }
+      }
+    }
     if (controlsChanged) responsive.measure()
+    if (!hasChildList) return
     const pending = addedCards(records).filter(card => !markedForPaint(card))
     if (pending.length === 0) return
     readState()
@@ -486,9 +569,11 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     /** Whether the composer is restyled but the chat tab is not up, as of this pass. */
     isChatHidden() { return chatHidden },
     onCopyChange() {
+      cardsDirty = true
       readState()
     },
     onInput() {
+      cardsDirty = true
       placeholderCopy.onInput(hero, active)
     },
     onPointerDown: focusEditorOnPress,

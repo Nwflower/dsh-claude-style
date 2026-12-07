@@ -1,6 +1,6 @@
 import { conversationScroller, findFollowTailButton } from '@dsh-claude-style/engine/chat-dom'
 import { createStamp } from '@dsh-claude-style/engine/dom'
-import { inPageBox, pageViewport } from '../../shared/page-zoom'
+import { pageZoomFactor } from '../../shared/page-zoom'
 
 /** How far above the composer's top edge the host's back-to-end button floats. */
 const FOLLOW_TAIL_AIR_PX = 12
@@ -15,15 +15,11 @@ const FOLLOW_TAIL_BOTTOM = '--dsh-claude-follow-tail-bottom'
  * @param cards - the composer cards, kept current by the bus (D40).
  */
 function conversationComposerCard(cards: readonly HTMLElement[]) {
-  let found: HTMLElement | null = null
-  let lowest = -Infinity
+  let found: { card: HTMLElement, box: DOMRect } | null = null
   for (const card of cards) {
     const box = card.getBoundingClientRect()
     if (box.width === 0 && box.height === 0) continue
-    if (box.top > lowest) {
-      lowest = box.top
-      found = card
-    }
+    if (found === null || box.top > found.box.top) found = { card, box }
   }
   return found
 }
@@ -51,18 +47,19 @@ export interface FollowTailPlacement {
 export function readFollowTail(cards: readonly HTMLElement[]): FollowTailPlacement | null {
   const button = findFollowTailButton()
   if (button === null) return null
-  const card = conversationComposerCard(cards)
   const scroller = conversationScroller()
-  if (card === null || scroller === null) return null
+  if (scroller === null) return null
+  const card = conversationComposerCard(cards)
+  if (card === null) return null
   // The boxes are measured in the viewport's pixels and the two properties are
   // read in the page's own, which the reader's page zoom scales
   // (shared/page-zoom.ts).
-  const cardBox = inPageBox(card.getBoundingClientRect())
-  const scrollBox = inPageBox(scroller.getBoundingClientRect())
+  const zoom = pageZoomFactor()
+  const scrollBox = scroller.getBoundingClientRect()
   return {
     button,
-    left: `${Math.round(scrollBox.left + scrollBox.width / 2)}px`,
-    bottom: `${Math.round(pageViewport().height - cardBox.top + FOLLOW_TAIL_AIR_PX)}px`,
+    left: `${Math.round(scrollBox.left / zoom + (scrollBox.width / zoom) / 2)}px`,
+    bottom: `${Math.round(window.innerHeight / zoom - card.box.top / zoom + FOLLOW_TAIL_AIR_PX)}px`,
   }
 }
 
