@@ -634,3 +634,62 @@ test('forEachAddedMatch and hasAddedMatch agree across replaceChildren, partial 
   expect(collected[2]).toEqual([])
   expect(foundFlags[2]).toBe(false)
 })
+
+test('cross-watcher drains from observeMarker and subscribeMutations do not prune a newly subscribed match registry', async () => {
+  const root = host()
+  const activeMatches = observeMatches<HTMLElement>('[data-test-existing-match]')
+  const activeMarker = observeMarker<HTMLElement>('[data-test-existing-marker]')
+  cleanups.push(() => activeMatches.release(), () => activeMarker.release())
+
+  const viaMarker = document.createElement('div')
+  viaMarker.setAttribute('data-test-drain-marker', '')
+  const viaSub = document.createElement('div')
+  viaSub.setAttribute('data-test-drain-sub', '')
+  root.append(viaMarker, viaSub)
+  await settle()
+
+  viaMarker.remove()
+  const joinedMarker = observeMarker<HTMLElement>('[data-test-joined-marker]')
+  cleanups.push(() => joinedMarker.release())
+  root.append(viaMarker)
+  const matchesAfterMarker = observeMatches<HTMLElement>('[data-test-drain-marker]')
+  cleanups.push(() => matchesAfterMarker.release())
+
+  viaSub.remove()
+  cleanups.push(subscribeMutations(document.body, { attributeFilter: ['data-test-drain-trigger'] }, () => {}))
+  root.append(viaSub)
+  const matchesAfterSub = observeMatches<HTMLElement>('[data-test-drain-sub]')
+  cleanups.push(() => matchesAfterSub.release())
+
+  await settle()
+  expect(matchesAfterMarker.all()).toEqual([viaMarker])
+  expect(matchesAfterSub.all()).toEqual([viaSub])
+})
+
+test('a deferred large batch does not prune a match registry subscribed inside a beforePaint callback', async () => {
+  const root = host()
+  const activeMatches = observeMatches<HTMLElement>('[data-test-existing-match]')
+  cleanups.push(() => activeMatches.release())
+  const target = document.createElement('div')
+  target.setAttribute('data-test-deferred-keep', '')
+  root.append(target)
+  await settle()
+
+  let joined: ReturnType<typeof observeMatches<HTMLElement>> | null = null
+  cleanups.push(subscribeMutations(document.body, { childList: true, subtree: true, beforePaint: true }, () => {
+    if (joined !== null) return
+    root.append(target)
+    joined = observeMatches<HTMLElement>('[data-test-deferred-keep]')
+    cleanups.push(() => joined!.release())
+  }))
+
+  target.remove()
+  const carrier = document.createElement('section')
+  for (let i = 0; i < 150; i += 1) carrier.append(document.createElement('div'))
+  root.append(carrier)
+
+  await settle()
+  await settle()
+  expect(joined).not.toBeNull()
+  expect(joined!.all()).toEqual([target])
+})

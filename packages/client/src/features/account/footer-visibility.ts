@@ -1,9 +1,6 @@
 import { FOOTER_ACTIONS_SELECTOR, MENU_TRIGGER_SELECTOR, SIGN_OUT_GLYPH_SELECTOR, SLOT_ERROR_ATTRIBUTE, SLOT_ITEM_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
-import { compileAttrMatcher, hasAttrToken, hasSkinClass, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
-import { FOOTER_BLOCK_ATTR, FOOTER_MENU_ATTR, FOOTER_SEAT_ATTR, FOOTER_SEATS, PART_ATTR } from '../../constants'
-
-const isFooterActions = compileAttrMatcher(FOOTER_ACTIONS_SELECTOR)
-const EMPTY_ELEMENTS: readonly Element[] = []
+import { hasSkinClass, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
+import { FOOTER_BLOCK_ATTR, FOOTER_MENU_ATTR, FOOTER_SEAT_ATTR, FOOTER_SEATS } from '../../constants'
 
 /**
  * What the sidebar footer holds and how the takeover leaves each entry: the
@@ -27,12 +24,14 @@ const EMPTY_ELEMENTS: readonly Element[] = []
  */
 export function footerEntriesIn(footArea: Element) {
   const entries: Element[] = []
-  for (let kid = footArea.firstElementChild; kid !== null; kid = kid.nextElementSibling) {
-    if (isFooterActions(kid)) {
+  const kids = footArea.children
+  for (let i = 0; i < kids.length; i++) {
+    const kid = kids[i]
+    if (kid.matches(FOOTER_ACTIONS_SELECTOR)) {
       entries.push(...footerEntriesOf(kid))
       continue
     }
-    if (hasAttrToken(kid, PART_ATTR, 'settings-area')) continue
+    if (kid.matches('[data-dsh-claude-part~="settings-area"]')) continue
     if (hasSkinClass(kid)) continue
     entries.push(kid)
   }
@@ -73,17 +72,10 @@ function footerEntriesOf(footerActions: Element) {
   return entries
 }
 
-function collectDescendants(root: Element, out: Element[]) {
-  for (let child = root.firstElementChild; child !== null; child = child.nextElementSibling) {
-    out.push(child)
-    if (child.childElementCount > 0) collectDescendants(child, out)
-  }
-}
-
-function entryDescendants(entry: Element): readonly Element[] {
-  if (entry.childElementCount === 0) return EMPTY_ELEMENTS
-  const nodes: Element[] = []
-  collectDescendants(entry, nodes)
+function entryNodes(entry: Element) {
+  const nodes: Element[] = [entry]
+  const all = entry.querySelectorAll('*')
+  for (let i = 0; i < all.length; i++) nodes.push(all[i])
   return nodes
 }
 
@@ -170,34 +162,25 @@ export function createFooterVisibility() {
    * that read and the sync is measured on its own rather than collapsed as an
    * ordinary entry (the Remote page's backdrop).
    */
-  let fixedRead: {
-    footArea: Element
-    fixed: Set<Element>
-    measured: Set<Element>
-    descendants: WeakMap<Element, readonly Element[]>
-  } | null = null
+  let fixedRead: { footArea: Element, fixed: Set<Element>, measured: Set<Element> } | null = null
 
   function measure(footArea: Element) {
     const fixed = new Set<Element>()
     const measured = new Set<Element>()
-    const descendants = new WeakMap<Element, readonly Element[]>()
     for (const entry of footerEntriesIn(footArea)) {
-      measured.add(entry)
-      // A node already carrying the overlay mark is read like any other: the
-      // mark is this function's own earlier answer, and skipping it leaves
-      // `sync` with no reading for a panel it had marked. The node then falls
-      // back to the entry's first control, which takes the panel's box away
-      // with `display: contents` (the Remote page's own backdrop is the case).
-      if (!isOverlay(entry) && isFixedPanel(entry)) fixed.add(entry)
-      const nodes = entryDescendants(entry)
-      descendants.set(entry, nodes)
+      const nodes = entryNodes(entry)
       for (let i = 0; i < nodes.length; i++) {
-        const el = nodes[i]!
+        const el = nodes[i]
         measured.add(el)
+        // A node already carrying the overlay mark is read like any other: the
+        // mark is this function's own earlier answer, and skipping it leaves
+        // `sync` with no reading for a panel it had marked. The node then falls
+        // back to the entry's first control, which takes the panel's box away
+        // with `display: contents` (the Remote page's own backdrop is the case).
         if (!isOverlay(el) && isFixedPanel(el)) fixed.add(el)
       }
     }
-    fixedRead = { footArea, fixed, measured, descendants }
+    fixedRead = { footArea, fixed, measured }
   }
 
   /**
@@ -306,28 +289,14 @@ export function createFooterVisibility() {
       }
       entry.removeAttribute(FOOTER_BLOCK_ATTR)
       setAttributeIfChanged(entry, 'data-dsh-claude-footer-entry', '')
-      const cached = read?.descendants.get(entry)
-      const all = cached !== undefined && (cached.length > 0 || entry.childElementCount === 0)
-        ? cached
-        : entryDescendants(entry)
-      let hasOverlay = false
+      const all = entry.querySelectorAll('*')
       for (let j = 0; j < all.length; j++) {
-        const el = all[j]!
-        if (el.hasAttribute('data-dsh-claude-footer-overlay')) {
-          hasOverlay = true
-          continue
-        }
+        const el = all[j]
+        if (el.hasAttribute('data-dsh-claude-footer-overlay')) continue
         const overlay = isOverlay(el) || isFixedPanelForSync(el, read)
-        if (overlay) {
-          setAttributeIfChanged(el, 'data-dsh-claude-footer-overlay', '')
-          hasOverlay = true
-        }
+        if (overlay) setAttributeIfChanged(el, 'data-dsh-claude-footer-overlay', '')
       }
-      if (!hasOverlay && !entry.hasAttribute('data-dsh-claude-footer-overlay')) {
-        setAttributeIfChanged(entry, 'data-dsh-claude-footer-hidden', '')
-      } else {
-        markFooterHiddenBranches(entry)
-      }
+      markFooterHiddenBranches(entry)
     }
     return entries
   }

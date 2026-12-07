@@ -159,9 +159,8 @@ export function createProcessSummary() {
   /** Each summarised header: the name written there, and the summary element it carries. */
   const named = new Map<HTMLElement, { name: string, summary: HTMLElement }>()
   const summaryWidths = new WeakMap<HTMLElement, number>()
-  const renderedStates = new WeakMap<HTMLElement, { epoch: number, name: string, form: SummaryForm, running: boolean }>()
+  const renderedStates = new WeakMap<HTMLElement, { epoch: number, name: string, form: SummaryForm, running: boolean, children: number }>()
   let readings = new WeakMap<Element, SummaryReading | null>()
-  const cleanHeaders = new WeakSet<HTMLElement>()
   /** The digits still leaving, so a teardown or a quick second change can finish them. */
   const leaving = new Map<HTMLElement, number>()
   const pending = new Set<Element>()
@@ -250,7 +249,10 @@ export function createProcessSummary() {
 
   function summaryOf(header: HTMLElement, initialFit?: string) {
     const existing = directChildByClass(header, PROCESS_SUMMARY_CLASS)
-    if (existing !== null) return existing
+    if (existing !== null) {
+      if (directChildByClass(existing, FIT_CLASS) === null) existing.prepend(buildElement('span', FIT_CLASS, initialFit))
+      return existing
+    }
     const summary = buildElement('span', PROCESS_SUMMARY_CLASS)
     summary.setAttribute(QUIET_ATTR, '')
     summary.setAttribute('aria-hidden', 'true')
@@ -261,7 +263,7 @@ export function createProcessSummary() {
 
   /** The hidden span holding the sentence, laid out without taking room. */
   function fitOf(summary: HTMLElement) {
-    return summary.firstElementChild as HTMLElement
+    return directChildByClass(summary, FIT_CLASS) ?? summary.firstElementChild as HTMLElement
   }
 
   /** Measure against the containing block: the content-sized header would otherwise validate its current wording. */
@@ -461,7 +463,6 @@ export function createProcessSummary() {
     }
     if (kept !== undefined && header.getAttribute('aria-label') === kept.name) header.removeAttribute('aria-label')
     named.delete(header)
-    cleanHeaders.delete(header)
     clearUnseen(header)
     header.closest(PROCESS_GROUP_SELECTOR)?.removeAttribute(PROCESS_SUMMARY_ATTR)
   }
@@ -484,9 +485,12 @@ export function createProcessSummary() {
       if (!group.isConnected || !header.isConnected) continue
       const running = header.querySelector(SHIMMER_SELECTOR) !== null
       const previous = renderedStates.get(summary)
-      if (previous === undefined || previous.epoch !== copyEpoch || previous.name !== reading.name || previous.form !== form || previous.running !== running) {
+      const stale = previous === undefined || previous.epoch !== copyEpoch || previous.name !== reading.name
+        || previous.form !== form || previous.running !== running || summary.childElementCount !== previous.children
+        || summary.getAttribute(PROCESS_SUMMARY_FORM_ATTR) !== form || summary.hasAttribute(PROCESS_SUMMARY_RUNNING_ATTR) !== running
+      if (stale) {
         render(summary, form === 'full' ? reading.full : reading.compact, form, running)
-        renderedStates.set(summary, { epoch: copyEpoch, name: reading.name, form, running })
+        renderedStates.set(summary, { epoch: copyEpoch, name: reading.name, form, running, children: summary.childElementCount })
       }
       if (header.getAttribute('aria-label') !== reading.name) header.setAttribute('aria-label', reading.name)
       const known = named.get(header)
@@ -505,14 +509,14 @@ export function createProcessSummary() {
         known.summary = summary
       }
       if (!group.hasAttribute(PROCESS_SUMMARY_ATTR)) group.setAttribute(PROCESS_SUMMARY_ATTR, '')
-      if (!cleanHeaders.has(header)) {
-        // The host can place a tool status beside the count sentence. Hide every
-        // non-flow header copy; flow rows and extension slots keep their own content visible.
-        for (const label of header.querySelectorAll(PROCESS_HEADER_LABEL_SELECTOR)) {
-          if (label.hasAttribute(FLOW_KIND_ATTRIBUTE) || label.hasAttribute('data-slot')) label.removeAttribute(PROCESS_SUMMARY_REPLACED_ATTR)
-          else label.setAttribute(PROCESS_SUMMARY_REPLACED_ATTR, '')
+      // The host can place a tool status beside the count sentence. Hide every
+      // non-flow header copy; flow rows and extension slots keep their own content visible.
+      for (const label of header.querySelectorAll(PROCESS_HEADER_LABEL_SELECTOR)) {
+        if (label.hasAttribute(FLOW_KIND_ATTRIBUTE) || label.hasAttribute('data-slot')) {
+          if (label.hasAttribute(PROCESS_SUMMARY_REPLACED_ATTR)) label.removeAttribute(PROCESS_SUMMARY_REPLACED_ATTR)
+        } else if (!label.hasAttribute(PROCESS_SUMMARY_REPLACED_ATTR)) {
+          label.setAttribute(PROCESS_SUMMARY_REPLACED_ATTR, '')
         }
-        cleanHeaders.add(header)
       }
     }
     // A header the host replaced or unmounted takes nothing more from this module.
@@ -554,7 +558,7 @@ export function createProcessSummary() {
       }
       const sentence = reading.name
       const summary = directChildByClass(header, PROCESS_SUMMARY_CLASS)
-      if (summary === null) {
+      if (summary === null || directChildByClass(summary, FIT_CLASS) === null) {
         deferred.set(candidate, { header, sentence })
         continue
       }
@@ -618,13 +622,7 @@ export function createProcessSummary() {
     attributeFilter: [SHIMMER_ATTRIBUTE],
     skipQuiet: true,
   }, records => {
-    let hasChildList = false
-    for (let i = 0; i < records.length; i += 1) {
-      const record = records[i]
-      if (record.type !== 'childList') continue
-      hasChildList = true
-      if (record.target instanceof HTMLElement) cleanHeaders.delete(record.target)
-    }
+    const hasChildList = records.some(record => record.type === 'childList')
     collectFoldRows(records, PROCESS_GROUP_SELECTOR, group => {
       readings.delete(group)
       queue(group)
