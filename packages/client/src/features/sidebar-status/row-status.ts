@@ -1,16 +1,7 @@
-import { PART_ATTR, SIDEBAR_RUNNING_TITLE_ATTR, SIDEBAR_STATUS_ATTR } from '../../constants'
+import { SIDEBAR_RUNNING_TITLE_ATTR, SIDEBAR_STATUS_ATTR } from '../../constants'
 import { observeSize } from '@dsh-claude-style/engine/bus'
 import { SESSION_PHASE_ATTRIBUTE, SESSION_STATUS_OUTLET_SELECTOR, SLOT_ERROR_ATTRIBUTE, SLOT_ITEM_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
-import { compileAttrMatcher, hasAttrToken, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
-
-const isStatusOutlet = compileAttrMatcher(SESSION_STATUS_OUTLET_SELECTOR)
-
-function firstPartChild(parent: Element, token: string): Element | null {
-  for (let child = parent.firstElementChild; child !== null; child = child.nextElementSibling) {
-    if (hasAttrToken(child, PART_ATTR, token)) return child
-  }
-  return null
-}
+import { setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 
 /**
  * Whether a list-slot outlet renders any visible content. List slots wrap each
@@ -19,9 +10,9 @@ function firstPartChild(parent: Element, token: string): Element | null {
  * no leading decoration.
  */
 function outletHasContent(outlet: Element): boolean {
-  for (let node = outlet.firstChild; node !== null; node = node.nextSibling) {
+  for (const node of outlet.childNodes) {
     if (node instanceof Text) {
-      if (node.data.trim().length > 0) return true
+      if ((node.textContent ?? '').trim().length > 0) return true
       continue
     }
     if (node instanceof Element) {
@@ -54,33 +45,27 @@ export class RightSessionStatus {
   }
 
   measure() {
-    const slot = firstPartChild(this.row, 'row-slot')
+    const slot = this.row.querySelector(':scope > [data-dsh-claude-part~="row-slot"]')
     let state: 'active' | 'idle' | 'foreign' = 'idle'
     let running = false
-    if (slot !== null) {
-      let dot: Element | null = null
-      let outlet: Element | null = null
-      for (let child = slot.firstElementChild; child !== null; child = child.nextElementSibling) {
-        if (dot === null && child.hasAttribute(SESSION_PHASE_ATTRIBUTE)) dot = child
-        if (outlet === null && isStatusOutlet(child)) outlet = child
-        if (dot !== null && outlet !== null) break
-      }
-      const phase = dot === null ? null : dot.getAttribute(SESSION_PHASE_ATTRIBUTE)
-      running = phase === 'ongoing'
-      if (outlet !== null && outletHasContent(outlet)) state = 'foreign'
-      else if (dot !== null && phase === 'idle') state = 'idle'
-      else if (dot !== null) state = 'active'
+    if (slot) {
+      const dot = slot.querySelector(`:scope > [${SESSION_PHASE_ATTRIBUTE}]`)
+      running = dot?.getAttribute(SESSION_PHASE_ATTRIBUTE) === 'ongoing'
+      const outlet = [...slot.children].find(child => child.matches(SESSION_STATUS_OUTLET_SELECTOR))
+      if (outlet && outletHasContent(outlet)) state = 'foreign'
+      else if (dot && dot.getAttribute(SESSION_PHASE_ATTRIBUTE) === 'idle') state = 'idle'
+      else if (dot) state = 'active'
       else {
         // An empty native outlet occupies no content; another plugin's leading decoration stays leading.
-        for (let node = slot.firstChild; node !== null; node = node.nextSibling) {
-          if (node instanceof Element && isStatusOutlet(node) && !outletHasContent(node)) continue
-          if (node instanceof Text && node.data.trim().length === 0) continue
+        for (const node of slot.childNodes) {
+          if (node instanceof Element && node.matches(SESSION_STATUS_OUTLET_SELECTOR) && !outletHasContent(node)) continue
+          if (node instanceof Text && node.textContent?.trim().length === 0) continue
           state = 'foreign'
           break
         }
       }
     }
-    const candidate = state === 'active' && running ? firstPartChild(this.row, 'row-title') : null
+    const candidate = state === 'active' && running ? this.row.querySelector(':scope > [data-dsh-claude-part~="row-title"]') : null
     const title = candidate instanceof HTMLElement ? candidate : null
     this.measured = { state, title, applicable: title !== null && this.titleApplicable(title) }
   }

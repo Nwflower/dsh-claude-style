@@ -85,37 +85,3 @@ test('pointer moves over a collapsed sidebar read the trigger it may rest on', a
 
   expect(toggleReads).toHaveBeenCalled()
 })
-
-test('repeated pointer moves over a collapsed sidebar reuse cached boxes until layout changes', async () => {
-  const { box, toggle } = frame()
-  box.setAttribute(SIDEBAR_COLLAPSED_ATTRIBUTE, '')
-  box.setAttribute(SIDEBAR_DRAWER_ATTRIBUTE, '')
-  await installed()
-  // cost: D40 — collapsed pointer moves reuse the cached frame and toggle boxes instead of forcing layout per pixel.
-  const frameReads = vi.spyOn(box, 'getBoundingClientRect')
-  // cost: D40 — the toggle box is cached across pointer moves and invalidated on style or resize changes.
-  const toggleReads = vi.spyOn(toggle, 'getBoundingClientRect')
-
-  for (let y = 10; y < 400; y += 20) move(400, y)
-  expect(frameReads).toHaveBeenCalledTimes(1)
-  expect(toggleReads).toHaveBeenCalledTimes(1)
-
-  toggle.style.marginLeft = '12px'
-  await new Promise(resolve => setTimeout(resolve, 0))
-  move(400, 200)
-  expect(frameReads).toHaveBeenCalledTimes(2)
-  expect(toggleReads).toHaveBeenCalledTimes(2)
-})
-
-test('pointer moves directly over the collapsed toggle trigger without measuring its box', async () => {
-  const { box, toggle } = frame()
-  box.setAttribute(SIDEBAR_COLLAPSED_ATTRIBUTE, '')
-  box.setAttribute(SIDEBAR_DRAWER_ATTRIBUTE, '')
-  await installed()
-  // cost: D40 — hovering the toggle node itself answers via containment before measuring its box.
-  const toggleReads = vi.spyOn(toggle, 'getBoundingClientRect')
-
-  toggle.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 4, clientY: 4, pointerType: 'mouse' }))
-
-  expect(toggleReads).not.toHaveBeenCalled()
-})

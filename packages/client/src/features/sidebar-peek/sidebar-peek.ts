@@ -1,5 +1,5 @@
 import { RIGHTBAR_COLLAPSED_ATTRIBUTE, SIDEBAR_BESIDE_RIGHTBAR_MIN_PX, SIDEBAR_COLLAPSED_ATTRIBUTE, SIDEBAR_DRAWER_ATTRIBUTE, WINDOWS_MENU_START_PROPERTY } from '@dsh-claude-style/contracts/dom'
-import { observeMatches, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { findForeground, findSidebarRoot, findSidebarToggle, hostLayout } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import { MOTION_ATTR, MOTION_REDUCED, POINTER_CLAIM_ATTR, SIDEBAR_PEEK_ATTR, SIDEBAR_PEEK_CLOSING, SIDEBAR_PEEK_COLUMNS_PROPERTY, SIDEBAR_PEEK_OPEN, SIDEBAR_PEEK_RAIL_PROPERTY, SIDEBAR_PEEK_WIDTH_PROPERTY } from '../../constants'
@@ -42,8 +42,6 @@ const NAVIGATION_SELECTOR = ':is([data-dsh-claude-part~="session-row"], [data-ds
 const ROW_ACTIONS_SELECTOR = '[data-dsh-claude-part~="row-actions"]'
 const COLUMN_SELECTOR = ':scope > [data-dsh-claude-part~="sidebar-column"]'
 const CENTER_SELECTOR = ':scope > [data-dsh-claude-part~="center-column"]'
-const BOX_RECT_ATTRS = ['style', 'class', SIDEBAR_COLLAPSED_ATTRIBUTE, SIDEBAR_DRAWER_ATTRIBUTE, SIDEBAR_PEEK_ATTR]
-const TOGGLE_RECT_ATTRS = ['style', 'class']
 
 type Phase = 'idle' | 'waiting' | 'open' | 'closing'
 
@@ -85,47 +83,6 @@ export function install(ctx: HostContext) {
   const collapsed = (box: HTMLElement) => box.hasAttribute(SIDEBAR_COLLAPSED_ATTRIBUTE)
   const column = () => frame?.querySelector<HTMLElement>(COLUMN_SELECTOR) ?? null
 
-  function invalidateRects() {
-    boxRect.clear()
-    toggleRect.clear()
-  }
-
-  const rectSizes = observeSizeGroup(invalidateRects)
-
-  function watchRect(attributeFilter: string[]) {
-    let element: HTMLElement | null = null
-    let rect: DOMRect | null = null
-    let offMutations: (() => void) | null = null
-    return {
-      read(target: HTMLElement): DOMRect {
-        if (element !== target) {
-          if (element !== null) rectSizes.delete(element)
-          offMutations?.()
-          element = target
-          rect = null
-          rectSizes.add(target)
-          offMutations = subscribeMutations(target, { attributes: true, attributeFilter }, invalidateRects)
-        }
-        if (rect === null) rect = target.getBoundingClientRect()
-        return rect
-      },
-      clear() {
-        rect = null
-      },
-      stop() {
-        if (element === null) return
-        rectSizes.delete(element)
-        offMutations?.()
-        offMutations = null
-        element = null
-        rect = null
-      },
-    }
-  }
-
-  const boxRect = watchRect(BOX_RECT_ATTRS)
-  const toggleRect = watchRect(TOGGLE_RECT_ATTRS)
-
   /**
    * Whether the frame's own flow still holds the collapsed column: a drawer
    * stands out of it. The host states the drawer in a mark of its own, so the
@@ -143,7 +100,7 @@ export function install(ctx: HostContext) {
   /** Whether opening the sidebar here leaves the page as it stands: collapsed, in the frame's flow, and with any right panel kept beside it. */
   function canOpen(box: HTMLElement) {
     if (!collapsed(box) || !inFlow(box)) return false
-    return box.hasAttribute(RIGHTBAR_COLLAPSED_ATTRIBUTE) || boxRect.read(box).width >= SIDEBAR_BESIDE_RIGHTBAR_MIN_PX
+    return box.hasAttribute(RIGHTBAR_COLLAPSED_ATTRIBUTE) || box.getBoundingClientRect().width >= SIDEBAR_BESIDE_RIGHTBAR_MIN_PX
   }
 
   /**
@@ -156,13 +113,8 @@ export function install(ctx: HostContext) {
    */
   function triggered(box: HTMLElement, point: Point) {
     const toggle = findSidebarToggle()
-    if (toggle !== null) {
-      if (point.target instanceof Node && toggle.contains(point.target)) return true
-      if (within(toggleRect.read(toggle), point)) return true
-    } else {
-      toggleRect.stop()
-    }
-    const bounds = boxRect.read(box)
+    if (toggle !== null && within(toggle.getBoundingClientRect(), point)) return true
+    const bounds = box.getBoundingClientRect()
     if (point.x < bounds.left || point.x > bounds.left + EDGE_PX || point.y < bounds.top || point.y >= bounds.bottom) return false
     return !(point.target instanceof Element && point.target.closest(CLAIM_SELECTOR) !== null)
   }
@@ -239,7 +191,6 @@ export function install(ctx: HostContext) {
     frame = null
     opened = false
     phase = 'idle'
-    invalidateRects()
   }
 
   /**
@@ -303,7 +254,6 @@ export function install(ctx: HostContext) {
     if (columns !== '') box.style.setProperty(SIDEBAR_PEEK_COLUMNS_PROPERTY, columns)
     box.style.setProperty(SIDEBAR_PEEK_RAIL_PROPERTY, `${center.offsetLeft}px`)
     box.setAttribute(SIDEBAR_PEEK_ATTR, SIDEBAR_PEEK_OPEN)
-    invalidateRects()
     offFrame = subscribeMutations(box, { attributes: true, attributeFilter: [SIDEBAR_COLLAPSED_ATTRIBUTE] }, onFrameChange)
     hostLayout(ctx).toggleSidebar()
   }
@@ -423,8 +373,6 @@ export function install(ctx: HostContext) {
     close()
   }
 
-  window.addEventListener('resize', invalidateRects)
-  window.addEventListener('scroll', invalidateRects, { capture: true, passive: true })
   document.addEventListener('pointerover', onPointerOver, true)
   document.addEventListener('pointerout', onPointerOut, true)
   document.addEventListener('pointermove', onPointerMove, { capture: true, passive: true })
@@ -432,8 +380,6 @@ export function install(ctx: HostContext) {
   document.addEventListener('click', onClick)
 
   return () => {
-    window.removeEventListener('resize', invalidateRects)
-    window.removeEventListener('scroll', invalidateRects, { capture: true })
     document.removeEventListener('pointerover', onPointerOver, true)
     document.removeEventListener('pointerout', onPointerOut, true)
     document.removeEventListener('pointermove', onPointerMove, { capture: true })
@@ -443,9 +389,6 @@ export function install(ctx: HostContext) {
     // the way it came, so the page is left as the reader had it.
     if ((phase === 'open' || phase === 'closing') && frame !== null && !collapsed(frame)) hostLayout(ctx).toggleSidebar()
     finish()
-    boxRect.stop()
-    toggleRect.stop()
-    rectSizes.stop()
     frames.release()
   }
 }

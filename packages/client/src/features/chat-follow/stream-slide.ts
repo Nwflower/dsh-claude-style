@@ -84,23 +84,20 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
   const openThinkRows = observeMarker<HTMLElement>(`${THINK_ROW_SELECTOR}[${EXPANDED_ATTRIBUTE}]`)
   /**
    * Whether content is arriving right now: the mark the host writes while it
-   * streams. The bus's live marker registry answers first without walking DOM
-   * blocks; the newest three blocks act only as a fallback before a deferred
-   * large batch reaches the registry (D40).
+   * streams. It rides the newest block — the answer the flow is writing — so
+   * the query starts from the end of the column; a mark standing anywhere else
+   * is read off the bus's registry, which hears the attribute arrive, so the
+   * transcript is never walked for it.
    */
   const runningMarks = observeMarker<HTMLElement>(FOLLOW_RUNNING_SELECTOR)
   const streaming = () => {
     const flow = conversationColumn()
     if (flow === null) return false
-    const marks = runningMarks.all()
-    for (let i = 0; i < marks.length; i += 1) {
-      if (flow.contains(marks[i])) return true
-    }
     let block = flow.lastElementChild
     for (let at = 0; at < 3 && block !== null; at += 1, block = block.previousElementSibling) {
       if (block.querySelector(FOLLOW_RUNNING_SELECTOR) !== null) return true
     }
-    return false
+    return runningMarks.all().some((mark) => flow.contains(mark))
   }
 
   /** Whether this growth is slid: the streaming mark is the gate. */
