@@ -352,6 +352,9 @@ export function savePrefs(patch: Partial<Prefs>): Promise<Prefs | null> {
   return Promise.all([overlayWrite, formWrite]).then(([overlaySaved, accepted]) => {
     if (overlaySaved !== null) syncOverlayPrefs()
     else loadPrefs()
-    return accepted === null || accepted === false ? null : prefs
+    // A form that carries no values yet has not answered: the change stays on
+    // the page and the next read brings the host's value. Only a refusal is a
+    // failure to report (D75).
+    return accepted === false ? null : prefs
   })
 }

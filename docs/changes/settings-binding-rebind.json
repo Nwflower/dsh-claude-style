@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "fixes",
+  "order": 1,
+  "external": true,
+  "zh": "修复宿主在页面存活期间重建设置命名空间之后，设置写入被当成拒绝、设置页持续显示保存失败的问题：绑定改为持续跟随宿主实际提供的命名空间，命名空间重建时重新连接，表单尚未带到值的写入不再报告为保存失败",
+  "en": "Fix settings writes reading as refusals after the host rebuilds a settings namespace under a live page, which left the settings page reporting a save failure: the binding now follows the namespace the host actually serves, reconnects when that namespace is rebuilt, and a write made before the form carries values is no longer reported as a failure"
+}

@@ -26,22 +26,36 @@ function hostForm(values: Record<string, unknown>) {
     for (const listener of [...listeners]) listener()
   }
 
-  const form = {
-    getSnapshot: () => ({ status: 'ready', value: held, revision }),
-    subscribe(listener: () => void) {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
-    set(name: string, value: unknown) {
-      // set() throws for a field path this Config does not carry, before anything crosses the wire.
-      if (refusedByConfig.has(name)) throw new Error(`Config field "${name}" is not volatile`)
-      return new Promise<boolean>(resolve => { queued.push({ name, value, resolve }) })
-    },
+  /** The form the host serves now: a rebuild mints a new one and leaves the earlier one serving nobody. */
+  let minted = 0
+  function makeForm() {
+    const mine = ++minted
+    return {
+      getSnapshot: () => minted === mine
+        ? { status: 'ready', value: held, revision }
+        : { status: 'unavailable', value: undefined, revision },
+      subscribe(listener: () => void) {
+        listeners.add(listener)
+        return () => { listeners.delete(listener) }
+      },
+      set(name: string, value: unknown) {
+        // set() throws for a field path this Config does not carry, before anything crosses the wire.
+        if (refusedByConfig.has(name)) throw new Error(`Config field "${name}" is not volatile`)
+        return new Promise<boolean>(resolve => { queued.push({ name, value, resolve }) })
+      },
+    }
   }
+  let form = makeForm()
+  let directory: { ns: string }[] = [{ ns: 'ui-skin-test' }]
+  const directoryListeners = new Set<() => void>()
+  function serveDirectory() { for (const listener of [...directoryListeners]) listener() }
   const forms = {
     describe: () => ({
-      getSnapshot: () => ({ status: 'ready', view: { namespaces: [{ ns: 'ui-skin-test' }] } }),
-      subscribe: () => () => {},
+      getSnapshot: () => ({ status: 'ready', view: { namespaces: directory } }),
+      subscribe(listener: () => void) {
+        directoryListeners.add(listener)
+        return () => { directoryListeners.delete(listener) }
+      },
       ensure: () => {},
     }),
     get: () => form,
@@ -73,6 +87,20 @@ function hostForm(values: Record<string, unknown>) {
     },
     refuseByConfig(name: string) {
       refusedByConfig.add(name)
+    },
+    /**
+     * The host rebuilds the namespace under the live page: the directory empties,
+     * then serves the same name over a new controller, whose document carries the
+     * other value. Nothing republishes into the old controller.
+     */
+    rebuild() {
+      directory = []
+      serveDirectory()
+      form = makeForm()
+      held = { ...held, headerBand: !held.headerBand }
+      revision += 1
+      directory = [{ ns: 'ui-skin-test' }]
+      serveDirectory()
     },
   }
 }
@@ -170,4 +198,16 @@ test('a write with no form bound holds nothing', async () => {
   expect(binding.adopt(host.ctx)).toBe(true)
   host.change('viewTabs', false)
   expect(adopted.slice(-1)[0]).toEqual({ headerBand: true, viewTabs: false })
+})
+
+test('a namespace the host rebuilds is bound again', async () => {
+  const { host, binding, seen } = boundHost({ headerBand: true })
+  host.rebuild()
+  // The controller the page held serves nobody now; the namespace the host
+  // serves carries the rebuilt document.
+  expect(seen()).toEqual({ headerBand: false })
+  const saving = binding.save({ headerBand: true })
+  await sent()
+  host.settle(true)
+  expect(await saving).toBe(true)
 })
