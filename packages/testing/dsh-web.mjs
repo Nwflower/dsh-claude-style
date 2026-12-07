@@ -381,10 +381,6 @@ async function dismissOverlays(page, options = {}) {
   // plus its settle pass costs more, so the ceiling leaves room for the whole
   // chain instead of cutting a notice still up at eight seconds.
   const settleMs = options.settleMs ?? 15000
-  // The host's own drawer sidebar is a dialog it mounts whether it stands open
-  // or not, so it is left out of both the read and the verdict.
-  const byText = () => page.locator('[role="dialog"]:not([data-shortcut-modal="sidebar"]):visible')
-  const roots = () => page.locator('[role="presentation"]:visible')
   /** How many buttons of each dialog were already pressed, keyed by its text. */
   const pressed = new Map()
   // The host keeps one `[role="presentation"]` in the document at all times — the
@@ -395,6 +391,8 @@ async function dismissOverlays(page, options = {}) {
   // window on a loaded runner while a notice still stands. What counts as open is
   // a visible overlay, or the app root the onboarding modal holds inert — the two
   // signals the shell gives while it is still asking for the first run.
+  // The host's own drawer sidebar is a dialog it mounts whether it stands open
+  // or not, so it is left out of both the read and the verdict.
   const overlayOpen = () => page.evaluate(() => {
     const shown = (element) => element.checkVisibility() && element.getBoundingClientRect().width > 0
     const visible = Array.from(document.querySelectorAll('[role="dialog"]:not([data-shortcut-modal="sidebar"]), [role="presentation"]')).some(shown)
@@ -410,6 +408,7 @@ async function dismissOverlays(page, options = {}) {
       if (hit.pressed !== 'none') {
         if (hit.pressed === 'dialog') pressed.set(hit.text, hit.at + 1)
         answered += 1
+        quietSince = null
         if (hit.pressed === 'escape') await page.keyboard.press('Escape')
         await page.waitForTimeout(500)
         continue
@@ -419,11 +418,11 @@ async function dismissOverlays(page, options = {}) {
     if (await overlayOpen()) quietSince = null
     else {
       quietSince = quietSince ?? now
-      if (now - quietSince >= quietMs) break
+      if (now - quietSince >= quietMs) return true
     }
     await page.waitForTimeout(150)
   }
-  return (await byText().count()) === 0 && (await roots().count()) === 0
+  return !(await overlayOpen())
 }
 
 /**
