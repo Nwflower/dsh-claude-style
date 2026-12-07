@@ -53,12 +53,13 @@ function writeLaneNote(directory) {
  * registry (a lane run before, a reader's own) keeps it.
  *
  * @param home - the scratch `$DSH_HOME`.
+ * @param reset - write the lane's workspace registry even when one exists.
  */
-function ensureWorkspace(home) {
+function ensureWorkspace(home, reset = false) {
   const storages = path.join(home, 'storages')
   const file = path.join(storages, 'workspace.json')
   const directory = path.join(home, 'workspace')
-  if (fs.existsSync(file)) {
+  if (fs.existsSync(file) && !reset) {
     // A home a run before this one made keeps its registry and its workspace:
     // the note goes back, so the `@` menu has a candidate on this run too.
     if (fs.existsSync(directory)) writeLaneNote(directory)
@@ -135,10 +136,10 @@ function provisionHome(home) {
  *     first, so a lane that asserts on what the page shows starts from an empty
  *     conversation list, and put the profile's settings layer back to the copy
  *     kept beside it, so the preferences a run's own settings page turned on do
- *     not carry into the next one. The profile stays — it holds the plugin link
- *     and the onboarding steps already answered — and so does the workspace
- *     registry, without which the shell asks for a workspace instead of starting
- *     a turn.
+ *     not carry into the next one. The profile stays; it holds the plugin link
+ *     and the onboarding steps already answered. The workspace registry goes back
+ *     to the lane's own workspace, so a scenario that selected another workspace
+ *     does not carry that selection into the next scenario.
  * @param options.timeoutMs - how long to wait for the printed URL.
  * @returns `{ url, home, stop() }`; `stop` ends the host and everything it spawned.
  */
@@ -176,7 +177,7 @@ async function start(options = {}) {
       else fs.copyFileSync(layer, pristine)
     }
   }
-  ensureWorkspace(home)
+  ensureWorkspace(home, options.resetState === true)
   // Idempotent: the profile is initialized and the checkout linked into it on
   // the first run, and pnpm reports "already up to date" afterwards.
   run(`dsh plugin --profile ${profile} add "${ROOT}"`, { env: { ...process.env, DSH_HOME: home } })

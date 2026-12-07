@@ -77,6 +77,8 @@ export function sessionPanelClearanceScenario({ check }) {
       await showPanel(page)
       await page.waitForFunction((selector) => /clearance-12\.md/.test(document.querySelector(selector)?.textContent ?? ''), section('claude-style-outputs'), { timeout: 30000 })
       await page.locator(`${section('claude-style-outputs')} [data-session-panel-row="fold"] button`).click()
+      await page.waitForFunction((selector) => /clearance-01\.md/.test(document.querySelector(selector)?.textContent ?? ''), section('claude-style-outputs'), { timeout: 10000 })
+      context.notes.outputTitles = await page.evaluate((selector) => [...document.querySelectorAll(`${selector} .dsh-claude-panel-title`)].map((node) => (node.textContent ?? '').trim()), section('claude-style-outputs'))
       await page.waitForFunction((attribute) => document.querySelector('[data-session-panel]')?.hasAttribute(attribute), CLEAR, { timeout: 10000 })
       context.notes.clear = await read(page)
       if (out !== undefined) {
@@ -99,6 +101,7 @@ export function sessionPanelClearanceScenario({ check }) {
     async assert({ notes, session }) {
       const clear = notes.clear ?? {}
       const overlap = notes.overlap ?? {}
+      const titles = (notes.outputTitles ?? []).filter(name => FILES.includes(name))
       return [
         check('a panel clear of the composer card runs through the composer seat and takes the press there',
           clear.clear === true && clear.scrollable === true && clear.panel?.bottom > clear.seat?.top && clear.hitInPanel === true,
@@ -106,6 +109,9 @@ export function sessionPanelClearanceScenario({ check }) {
         check('a composer card reaching into the panel column gives the host its own limit back',
           overlap.clear === false && overlap.card?.right > overlap.panel?.left && overlap.panel?.bottom <= overlap.seat?.top && overlap.hitInPanel === false,
           JSON.stringify(overlap)),
+        check('every file the turn wrote stands as its own output row',
+          FILES.every(name => titles.includes(name)) && new Set(titles).size === FILES.length,
+          JSON.stringify(titles)),
         check('控制台没有异常', session.problems.length === 0, session.problems.slice(0, 3).join(' | ')),
       ]
     },

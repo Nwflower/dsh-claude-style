@@ -339,8 +339,9 @@ const pauseFor = (reply, delayMs) => pause(reply.pieceDelayMs ?? delayMs)
  * @param reply - one script reply (SCRIPTS).
  * @param delayMs - the pause between pieces.
  * @param vars - the values a script's `{{name}}` slots are filled from.
+ * @param callId - the id this reply's tool call carries, unique across the scripted walk.
  */
-async function streamReply(res, reply, delayMs, vars) {
+async function streamReply(res, reply, delayMs, vars, callId) {
   // A reply that hesitates keeps the model silent before its first event, the
   // stretch the host shows as waiting for the model.
   if (reply.holdMs !== undefined) await pause(reply.holdMs)
@@ -387,7 +388,7 @@ async function streamReply(res, reply, delayMs, vars) {
     index += 1
   }
   if (reply.tool !== undefined) {
-    const id = `toolu_mock_${index}`
+    const id = callId
     send(res, { type: 'content_block_start', index, content_block: { type: 'tool_use', id, name: reply.tool.name, input: {} } })
     await pauseFor(reply, delayMs)
     // The real API opens a call with empty input and streams the arguments as JSON text.
@@ -446,6 +447,7 @@ async function startMockLlm(options = {}) {
   const requests = []
   const state = { conversation: 0 }
   let counter = 0
+  let toolCalls = 0
   const server = http.createServer((req, res) => {
     const chunks = []
     req.on('data', (part) => chunks.push(part))
@@ -461,7 +463,7 @@ async function startMockLlm(options = {}) {
         return
       }
       const request = JSON.parse(body)
-      streamReply(res, replyFor(script, request, state), delayMs, vars).catch((error) => {
+      streamReply(res, replyFor(script, request, state), delayMs, vars, `toolu_mock_${++toolCalls}`).catch((error) => {
         res.destroy(error)
       })
     })
