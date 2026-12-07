@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "improvements",
+  "order": 4,
+  "external": true,
+  "zh": "页面变动监听按最右选择器分桶并对整父节点批次合并扫描，降低长对话切换时的选择器匹配次数",
+  "en": "Index mutation observers by rightmost selector buckets and collapse whole-parent additions to cut selector matching during long-session switches"
+}

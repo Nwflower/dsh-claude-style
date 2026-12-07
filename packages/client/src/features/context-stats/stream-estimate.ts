@@ -1,6 +1,7 @@
 import { CHAT_CALL_ID_ATTRIBUTE, CHAT_CALL_SELECTOR, CHAT_CALL_TOOL_ATTRIBUTE, CHAT_CALL_TOOL_SELECTOR, CONVERSATION_SCROLL_SELECTOR, CURRENT_SUBCALL_SELECTOR, PROGRAM_CALL_ATTRIBUTE, PROGRAM_CALL_SELECTOR, STREAMING_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { textTokens } from '@dsh-claude-style/contracts/tokens'
-import { batchAdditions, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { addedGroupsOf, batchAdditions, forEachAddedMatch, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import type { BatchAdditions } from '@dsh-claude-style/engine/bus'
 import { findConversationScroller } from '@dsh-claude-style/engine/host'
 import { callTokens } from './call-tokens'
 import { estimateScale, recordSettlement, STREAM_UNDERESTIMATE } from './estimate-scale'
@@ -57,10 +58,8 @@ export function createStreamEstimate(onChange: () => void) {
   const holds = new Set<string>()
   /** Whether the next reading takes the rows already on the page as history (a session switch). */
   let rebase = false
-  /** The rows this reading has to count, with the column each was met in. */
-  let batchRows: (Element | null)[] = []
-  /** The batch's nodes the page did not hold, asked for their column at the reading. */
-  let batchNodes: Element[] = []
+  /** The call rows this reading has to count. */
+  let batchRows: Element[] = []
   /** How many structure batches have come, so a reading knows when to look again. */
   let batches = 0
   let readBatches = 0
@@ -122,41 +121,53 @@ export function createStreamEstimate(onChange: () => void) {
     rebase = false
   }
 
-  /** Note the streaming container the batch's nodes brought, if the settlement has met none yet. */
-  function markStreaming(nodes: Iterable<Node>) {
+  /** Note the streaming container the current scan found, if the settlement has met none yet. */
+  function markStreaming(containers: readonly Element[]) {
     if (streamingSeen !== null) return
-    for (const node of nodes) {
-      if (!(node instanceof Element) || node.matches(CONVERSATION_SCROLL_SELECTOR)) continue
-      streamingSeen = node.matches(STREAMING_SELECTOR) ? node : node.querySelector(STREAMING_SELECTOR)
-      if (streamingSeen !== null) return
-    }
-  }
-
-  function noteRows(column: Element | null, node: Element) {
-    if (node.matches(CHAT_CALL_SELECTOR)) batchRows.push(node, column)
-    for (const row of node.querySelectorAll(CHAT_CALL_SELECTOR)) batchRows.push(row, column)
-  }
-
-  /**
-   * Take the nodes one structure batch brought in, without reading the
-   * conversation: a node put into a column holds that column's rows, one inside a
-   * column holds the record target's rows, and one the page does not hold yet is
-   * asked for its column at the reading. An addition carrying no call row —
-   * streamed text, the composer — is left after one scoped query.
-   *
-   * @param records - this batch's records.
-   */
-  function noteStructure(records: MutationRecord[]) {
-    for (const node of batchAdditions(records).added) {
-      const carries = node.matches(CHAT_CALL_SELECTOR) || node.querySelector(CHAT_CALL_SELECTOR) !== null
-      if (!carries) continue
-      if (node.matches(CONVERSATION_SCROLL_SELECTOR)) noteRows(node, node)
-      else {
-        const column = conversationOf(node)
-        if (column !== null) noteRows(column, node)
-        else batchNodes.push(node)
+    for (let i = 0; i < containers.length; i += 1) {
+      if (!containers[i].matches(CONVERSATION_SCROLL_SELECTOR)) {
+        streamingSeen = containers[i]
+        return
       }
     }
+  }
+
+  function markStreamingBatch(summary: BatchAdditions) {
+    if (streamingSeen !== null || summary.topAdded.length === 0) return
+    const { wholeParents, remaining } = addedGroupsOf(summary)
+    for (let i = 0; i < wholeParents.length; i += 1) {
+      const parent = wholeParents[i]
+      if (!parent.isConnected) continue
+      const found = parent.querySelector(STREAMING_SELECTOR)
+      if (found === null) continue
+      const scrollHost = found.closest(CONVERSATION_SCROLL_SELECTOR)
+      if (scrollHost === null || !summary.addedAt.has(scrollHost)) {
+        streamingSeen = found
+        return
+      }
+      for (const candidate of parent.querySelectorAll(STREAMING_SELECTOR)) {
+        const host = candidate.closest(CONVERSATION_SCROLL_SELECTOR)
+        if (host === null || !summary.addedAt.has(host)) {
+          streamingSeen = candidate
+          return
+        }
+      }
+    }
+    for (let i = 0; i < remaining.length; i += 1) {
+      const node = remaining[i]
+      if (node.matches(CONVERSATION_SCROLL_SELECTOR)) continue
+      const found = node.matches(STREAMING_SELECTOR)
+        ? node
+        : node.childElementCount > 0 ? node.querySelector(STREAMING_SELECTOR) : null
+      if (found !== null) {
+        streamingSeen = found
+        return
+      }
+    }
+  }
+
+  function noteStructure(summary: BatchAdditions) {
+    forEachAddedMatch(summary, CHAT_CALL_SELECTOR, row => batchRows.push(row))
   }
 
   /** The tokens one container's text is worth, its runs read across the nodes. */
@@ -188,7 +199,7 @@ export function createStreamEstimate(onChange: () => void) {
     // only when one brought a call row; a batch of streamed text leaves nothing.
     if (now - readAt < SCAN_MS) {
       if (readBatches === batches) return grown * scale
-      if (batchRows.length === 0 && batchNodes.length === 0) {
+      if (batchRows.length === 0) {
         readBatches = batches
         return grown * scale
       }
@@ -254,12 +265,9 @@ export function createStreamEstimate(onChange: () => void) {
     if (readBatches === batches) return grown
     readBatches = batches
     const streaming = streamingSeen !== null
-    const nodes = batchNodes
-    batchNodes = []
-    for (const node of nodes) if (node.isConnected) noteRows(conversationOf(node), node)
     const rows = batchRows.splice(0)
-    for (let index = 0; index < rows.length; index += 2) {
-      const row = rows[index] as Element
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index]
       const key = callIdentity(row)
       if (!row.isConnected || holds.has(key)) continue
       const price = callTokens(toolOf(row))
@@ -285,7 +293,6 @@ export function createStreamEstimate(onChange: () => void) {
     streamingSeen = null
     holds.clear()
     batchRows = []
-    batchNodes = []
     readBatches = batches
   }
 
@@ -313,7 +320,6 @@ export function createStreamEstimate(onChange: () => void) {
       // What arrived before this settlement is the settled step's: the batch
       // still waiting for a reading is dropped with it.
       batchRows = []
-      batchNodes = []
     },
     /** The estimate, reading the page again if the last reading is old enough. */
     tokens,
@@ -329,15 +335,32 @@ export function createStreamEstimate(onChange: () => void) {
       watching = subscribeMutations(document.body, { childList: true, characterData: true, subtree: true }, (records) => {
         if (token !== watchingToken) return
         const scroller = findConversationScroller()
-        const inside = (node: Node) => scroller !== null && (node === scroller || scroller.contains(node))
-        const relevant = records.some((record) => inside(record.target) || [...record.addedNodes].some(inside))
+        if (scroller === null) return
+        let relevant = false
+        for (let i = 0; i < records.length; i += 1) {
+          const record = records[i]
+          if (record.target === scroller || scroller.contains(record.target)) {
+            relevant = true
+            break
+          }
+          const addedNodes = record.addedNodes
+          for (let j = 0; j < addedNodes.length; j += 1) {
+            const node = addedNodes[j]
+            if (node === scroller || scroller.contains(node)) {
+              relevant = true
+              break
+            }
+          }
+          if (relevant) break
+        }
         // A caret, mascot or settings edit outside this conversation has no
         // reading to wake. Streaming work coalesces into one numbers frame.
         if (!relevant) return
         onChange()
         batches += 1
-        markStreaming(batchAdditions(records).added)
-        noteStructure(records)
+        const summary = batchAdditions(records)
+        markStreamingBatch(summary)
+        noteStructure(summary)
       })
     },
     /** Forget the estimate, every container and every row, and take the new session's rows as history. */

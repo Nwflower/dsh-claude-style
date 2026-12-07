@@ -1,7 +1,7 @@
 import { SESSION_ONGOING_SELECTOR, SESSION_PHASE_ATTRIBUTE, SESSION_ROW_KEY_ATTRIBUTE, SESSION_ROW_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
-import { hostSnapshot, hostWorkspaceView, hostWorkspaces } from '@dsh-claude-style/engine/host'
+import { findConversationScroller, hostSnapshot, hostWorkspaceView, hostWorkspaces } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { HostWorkspaceListSnapshot } from '@dsh-claude-style/contracts/services'
 import { PART_ATTR } from '../../constants'
@@ -14,6 +14,20 @@ const DATE_MODE = 'data-dsh-claude-date-groups'
 const ACTIVE_LIST = 'data-dsh-claude-active-first'
 const ORDER = '--dsh-claude-active-first-order'
 const SEAT = 'data-dsh-claude-active-first-seat'
+
+function isList(el: Element): boolean {
+  const part = el.getAttribute(PART_ATTR)
+  if (part === null) return false
+  if (part === 'list' || part === 'group-section') return true
+  return part.split(/[ \t\n\r\f]+/).some(token => token === 'list' || token === 'group-section')
+}
+
+function inSessionRow(el: Element): boolean {
+  for (let cur: Element | null = el; cur !== null; cur = cur.parentElement) {
+    if (cur.getAttribute(SESSION_ROW_KEY_ATTRIBUTE)?.startsWith('session:')) return true
+  }
+  return false
+}
 
 /** The host owns every seat. Only a shown workspace list supports this layout (D3, D43). */
 function visualOrder(list: HTMLElement, seats: Map<Element, HTMLElement>, pins: ReadonlySet<string>) {
@@ -124,10 +138,30 @@ export function install(ctx: HostContext) {
   const stopRows = subscribeMutations(document.body, {
     childList: true, subtree: true, attributeFilter: [SESSION_PHASE_ATTRIBUTE, SESSION_ROW_KEY_ATTRIBUTE, PART_ATTR],
   }, records => {
-    for (const { target, type, attributeName } of records) {
+    if (cancelFrame !== null) return
+    const scroller = findConversationScroller()
+    let lastChecked: HTMLElement | null = null
+    let lastInRow = false
+    for (let i = 0; i < records.length; i += 1) {
+      const { target, type, attributeName } = records[i]
       if (!(target instanceof HTMLElement)) continue
-      if (attributeName === PART_ATTR ? target.matches(LIST) || applied.has(target) :
-        target.closest(SESSION_ROW_SELECTOR) || type === 'childList' && target.matches(LIST)) {
+      if (scroller !== null && (target === scroller || scroller.contains(target))) continue
+      if (attributeName === PART_ATTR) {
+        if (applied.has(target) || isList(target)) {
+          schedule()
+          return
+        }
+        continue
+      }
+      if (type === 'childList' && isList(target)) {
+        schedule()
+        return
+      }
+      if (target !== lastChecked) {
+        lastChecked = target
+        lastInRow = inSessionRow(target)
+      }
+      if (lastInRow) {
         schedule()
         return
       }

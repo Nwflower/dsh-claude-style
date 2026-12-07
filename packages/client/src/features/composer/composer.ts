@@ -1,6 +1,6 @@
 import { COMPOSER_ATTR, COMPOSER_HIDDEN_ATTR, HOME_LAYOUT_STUDIO, MOBILE_PORTRAIT_ATTR, PART_ATTR, STAMPED_PART_ATTR, TRANSCRIPT_ATTR } from '../../constants'
 import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, forEachAddedMatch, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { conversationColumn } from '@dsh-claude-style/engine/chat-dom'
 import { COMPOSER_STACK, closestComposerCard, conversationSessionId, conversationViewPreference, findAccessTrigger, findComposerRowIn, findPageComposerSeat, findConversationScroller, findConversationSession, findHeroRoot, observeComposerCards, observeComposerPlaceholders } from '@dsh-claude-style/engine/host'
@@ -384,17 +384,24 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * cards inside an added node. The batch's own records name them, so the
    * document is never walked for them (D9).
    */
-  function addedCards(records: readonly MutationRecord[]) {
-    const cards = new Set<HTMLElement>()
-    for (const record of records) {
-      for (const node of record.addedNodes) {
-        if (!(node instanceof Element)) continue
-        const owner = node.closest<HTMLElement>(COMPOSER_CARD_SELECTOR)
-        if (owner !== null) cards.add(owner)
-        for (const card of node.querySelectorAll<HTMLElement>(COMPOSER_CARD_SELECTOR)) cards.add(card)
+  function addedCards(records: MutationRecord[]) {
+    const found = new Set<HTMLElement>()
+    let lastTarget: Element | null = null
+    let hasAdded = false
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
+      if (record.type !== 'childList' || record.addedNodes.length === 0) continue
+      hasAdded = true
+      const target = record.target
+      if (target instanceof Element && target !== lastTarget) {
+        lastTarget = target
+        const owner = target.closest<HTMLElement>(COMPOSER_CARD_SELECTOR)
+        if (owner !== null) found.add(owner)
       }
     }
-    return [...cards]
+    if (!hasAdded) return []
+    forEachAddedMatch(batchAdditions(records), COMPOSER_CARD_SELECTOR, card => found.add(card as HTMLElement))
+    return [...found]
   }
 
   /**
@@ -416,11 +423,18 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // A third-party control can change its content width without moving the
     // card or the row, so their ResizeObserver alone cannot see it. Text nodes
     // have no parentElement on EventTarget, hence the explicit parent read.
-    const controlsChanged = records.some(record => {
-      const target = record.target
+    let controlsChanged = false
+    let lastTrailingTarget: Element | null = null
+    for (let i = 0; i < records.length; i += 1) {
+      const target = records[i].target
       const element = target instanceof Element ? target : target.parentElement
-      return element !== null && element.closest(TRAILING_SELECTOR) !== null
-    })
+      if (element === null || element === lastTrailingTarget) continue
+      lastTrailingTarget = element
+      if (element.closest(TRAILING_SELECTOR) !== null) {
+        controlsChanged = true
+        break
+      }
+    }
     if (controlsChanged) responsive.measure()
     const pending = addedCards(records).filter(card => !markedForPaint(card))
     if (pending.length === 0) return

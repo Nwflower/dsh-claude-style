@@ -1,4 +1,4 @@
-import { subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, hasAddedMatch, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { inCurrentConversation, observeSession } from '@dsh-claude-style/engine/host'
 import { isChatFoldToggle } from '../../shared/fold-toggle'
@@ -210,38 +210,54 @@ export function createChatRevealEngine() {
   // that one. A full look is left to a container appearing, disappearing, or
   // gaining or losing data-streaming.
   const onRecords = (records: MutationRecord[]) => {
-    let everything = false
-    const touched = new Set<Element>()
-    const changes = new Map<Element, MutationRecord[]>()
-    for (const record of records) {
+    let hasChildList = false
+    const hasLive = state.liveContainers.length > 0
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
       // data-streaming is watched too: a streaming container is not always "a
       // newly inserted node" — when React adds the attribute to a div already
       // on the page it is one attribute change, and missing it would miss the
       // whole start of that answer.
       if (record.type === 'attributes') {
-        everything = true
-        continue
+        scan(null)
+        return
       }
-      const target = record.target
-      const element = target instanceof Element ? target : target.parentElement
-      const container = element?.closest(STREAMING_SELECTOR) ?? null
-      if (container !== null) {
-        touched.add(container)
-        const batch = changes.get(container) ?? []
-        batch.push(record)
-        changes.set(container, batch)
-      }
-      if (record.type !== 'childList' || everything) continue
-      for (const added of record.addedNodes) {
-        if (!(added instanceof Element)) continue
-        if (added.matches(STREAMING_SELECTOR) || added.querySelector(STREAMING_SELECTOR) !== null) everything = true
-      }
-      for (const removed of record.removedNodes) {
-        if (state.liveContainers.some(live => live === removed || removed.contains(live))) everything = true
+      if (record.type !== 'childList') continue
+      hasChildList = true
+      if (!hasLive) continue
+      const removedNodes = record.removedNodes
+      for (let j = 0; j < removedNodes.length; j += 1) {
+        const removed = removedNodes[j]
+        if (state.liveContainers.some(live => live === removed || removed.contains(live))) {
+          scan(null)
+          return
+        }
       }
     }
-    if (everything) scan(null)
-    else if (touched.size > 0) scan(touched, changes)
+    if (hasChildList && hasAddedMatch(batchAdditions(records), STREAMING_SELECTOR)) {
+      scan(null)
+      return
+    }
+    const touched = new Set<Element>()
+    const changes = new Map<Element, MutationRecord[]>()
+    let lastElement: Element | null = null
+    let lastContainer: Element | null = null
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
+      const target = record.target
+      const element = target instanceof Element ? target : target.parentElement
+      if (element === null) continue
+      if (element !== lastElement) {
+        lastElement = element
+        lastContainer = element.closest(STREAMING_SELECTOR)
+      }
+      if (lastContainer === null) continue
+      touched.add(lastContainer)
+      const batch = changes.get(lastContainer) ?? []
+      batch.push(record)
+      changes.set(lastContainer, batch)
+    }
+    if (touched.size > 0) scan(touched, changes)
   }
   const stopMutations = subscribeMutations(document.body, {
     subtree: true,

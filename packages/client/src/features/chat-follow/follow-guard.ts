@@ -1,6 +1,6 @@
 import { READER_HOLD_ATTR } from '../../constants'
 import { CHAT_RUNNING_SELECTOR, ROW_PHASE_ATTRIBUTE, RUNNING_STATE, THINK_ROW_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { conversationScroller } from '@dsh-claude-style/engine/chat-dom'
 import { joinScrollOwner, readerHolds } from '@dsh-claude-style/engine/scroll-owner'
 import { createStreamSlide } from './stream-slide'
@@ -33,8 +33,22 @@ export function createChatFollowGuard(options: { foldBusy: () => boolean, submis
   /** The stream slide, its size subscription and the door's hold mark (stream-slide.ts, D95). */
   const slide = createStreamSlide({ foldBusy, submissionHeld, readerAway })
 
+  let liveRunning: readonly HTMLElement[] = []
+  const checkRunningRemoved = () => {
+    if (liveRunning.length > 0 && liveRunning.some(row => !row.isConnected)) {
+      // The live row leaving is the stream's structural boundary. Its last
+      // growth offset ends in this mutation batch, ahead of the next paint.
+      slide.stop()
+    }
+    liveRunning = runningRows.all()
+  }
+  const runningRows = observeMatches<HTMLElement>(CHAT_RUNNING_SELECTOR, checkRunningRemoved)
+  liveRunning = runningRows.all()
+
   const onRecords = (records: MutationRecord[]) => {
-    for (const record of records) {
+    let hasNonAttr = false
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
       if (record.type === 'attributes') {
         // The reader took the conversation over: a slide still carrying an
         // offset would leave what he scrolls to off its place.
@@ -53,17 +67,10 @@ export function createChatFollowGuard(options: { foldBusy: () => boolean, submis
         }
         continue
       }
-      for (const node of record.removedNodes) {
-        if (!(node instanceof Element)) continue
-        if (node.matches(CHAT_RUNNING_SELECTOR) || node.querySelector(CHAT_RUNNING_SELECTOR) !== null) {
-          // The live row leaving is the stream's structural boundary. Its last
-          // growth offset ends in this mutation batch, ahead of the next paint.
-          slide.stop()
-          break
-        }
-      }
+      hasNonAttr = true
     }
-    if (records.some(record => record.type !== 'attributes')) {
+    if (hasNonAttr) {
+      if (liveRunning.length > 0 && liveRunning.some(row => !row.isConnected)) checkRunningRemoved()
       slide.sync()
       slide.holdCheck()
     }
@@ -80,6 +87,8 @@ export function createChatFollowGuard(options: { foldBusy: () => boolean, submis
 
   return () => {
     stopMutations()
+    runningRows.release()
+    liveRunning = []
     slide.release()
     leaveOwner()
   }
