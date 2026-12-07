@@ -1,3 +1,4 @@
+import { batchAdditions, forEachAddedMatch } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { composerComposing } from '../../shared/composer-caret'
 import { isChatFoldToggle, pressChatFoldToggle, subscribeFoldReaderEvents } from '../../shared/fold-toggle'
@@ -108,15 +109,18 @@ export function createFoldScheduler(options: FoldSchedule) {
   }
 }
 
-export function collectFoldRows(records: readonly MutationRecord[], selector: string, add: (row: Element) => void, added = add) {
-  for (const record of records) {
+export function collectFoldRows(records: MutationRecord[], selector: string, add: (row: Element) => void, added = add) {
+  let lastElement: Element | null = null
+  let hasChildList = false
+  for (let i = 0; i < records.length; i += 1) {
+    const record = records[i]
+    if (record.type === 'childList') hasChildList = true
     const element = record.target instanceof Element ? record.target : record.target.parentElement
-    const row = element?.closest(selector)
-    if (row != null) add(row)
-    for (const node of record.addedNodes) {
-      if (!(node instanceof Element)) continue
-      if (node.matches(selector)) added(node)
-      for (const child of node.querySelectorAll(selector)) added(child)
-    }
+    if (element === null || element === lastElement) continue
+    lastElement = element
+    const row = element.closest(selector)
+    if (row !== null) add(row)
   }
+  if (!hasChildList) return
+  forEachAddedMatch(batchAdditions(records), selector, added)
 }

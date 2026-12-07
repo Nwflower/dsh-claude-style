@@ -47,8 +47,8 @@
     {
       "reason": "宿主的盒子：子元素没有可读的名字，规则落在全部子元素或按位置取的子元素上",
       "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-chat-flow] :is([data-disclosure-row], [data-disclosure-header]) ~ :where(:is([data-disclosure-row], [data-disclosure-header]) ~ *):not([data-turn-process-member] *, [data-turn-trigger] *):is([data-disclosure-row] ~ *, [data-disclosure-header] ~ * *)",
-        "body[data-dsh-claude-style][data-dsh-claude-motion=\"reduced\"] [data-chat-flow] :is([data-disclosure-row], [data-disclosure-header]) ~ :where(:is([data-disclosure-row], [data-disclosure-header]) ~ *):not([data-turn-process-member] *, [data-turn-trigger] *):is([data-disclosure-row] ~ *, [data-disclosure-header] ~ * *)",
+        "body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-chat-flow] :is([data-disclosure-header], :not([data-disclosure-header]) > [data-disclosure-row]) + *:not([data-turn-process-member] *, [data-turn-trigger] *)",
+        "body[data-dsh-claude-style][data-dsh-claude-motion=\"reduced\"] [data-chat-flow] :is([data-disclosure-header], :not([data-disclosure-header]) > [data-disclosure-row]) + *:not([data-turn-process-member] *, [data-turn-trigger] *)",
         "body[data-dsh-claude-style][data-dsh-claude-home-layout=\"studio\"] [data-dsh-claude-part~=\"composer-hero\"] :is([data-slot=\"conversation.input.dock\"] > :not([data-slot-item]), [data-slot=\"conversation.input.dock\"] > [data-slot-item] > *, .dsh-claude-home-seat > *, .dsh-claude-home-panel)",
         "body[data-dsh-claude-style][data-dsh-claude-page-under-768][data-dsh-claude-home-layout=\"studio\"] [data-dsh-claude-part~=\"composer-hero\"] :is([data-slot=\"conversation.input.dock\"] > :not([data-slot-item]), [data-slot=\"conversation.input.dock\"] > [data-slot-item] > *, .dsh-claude-home-seat > *, .dsh-claude-home-panel)",
         "body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] :is([data-disclosure-header], [data-disclosure-row]) + *",
@@ -79,7 +79,7 @@
         "body[data-dsh-claude-style] svg[data-state=\"ongoing\"] *",
         "body[data-dsh-claude-style] [data-dsh-claude-part~=\"table-scroll\"] tr > :first-child",
         "body[data-dsh-claude-style] [data-dsh-claude-part~=\"table-scroll\"] tr > :last-child",
-        "body[data-dsh-claude-style] [data-dsh-claude-composer-toolbar] [data-dsh-claude-part~=\"trailing\"] > :first-child + *"
+        "body[data-dsh-claude-style] [data-dsh-claude-composer-toolbar] [data-dsh-claude-part~=\"trailing\"] > :nth-child(2)"
       ]
     }
   ]

@@ -122,12 +122,37 @@ export function install(ctx: HostContext) {
   const rows = observeMatches<HTMLElement>(SESSION_ROW_SELECTOR, schedule)
   const stopDate = subscribeMutations(document.body, { attributeFilter: [DATE_MODE] }, schedule)
   const stopRows = subscribeMutations(document.body, {
-    childList: true, subtree: true, attributeFilter: [SESSION_PHASE_ATTRIBUTE, SESSION_ROW_KEY_ATTRIBUTE, PART_ATTR],
+    childList: true, subtree: true, attributeFilter: [SESSION_PHASE_ATTRIBUTE, SESSION_ROW_KEY_ATTRIBUTE, PART_ATTR], skipQuiet: true,
   }, records => {
-    for (const { target, type, attributeName } of records) {
+    let lastChildList: HTMLElement | null = null
+    let lastAttrTarget: HTMLElement | null = null
+    for (let i = 0; i < records.length; i += 1) {
+      const { target, type, attributeName } = records[i]
       if (!(target instanceof HTMLElement)) continue
-      if (attributeName === PART_ATTR ? target.matches(LIST) || applied.has(target) :
-        target.closest(SESSION_ROW_SELECTOR) || type === 'childList' && target.matches(LIST)) {
+      if (attributeName === PART_ATTR) {
+        if (applied.has(target)) {
+          schedule()
+          return
+        }
+        const value = target.getAttribute(PART_ATTR)
+        if (value !== null && (value.includes('list') || value.includes('group-section')) && target.matches(LIST)) {
+          schedule()
+          return
+        }
+        continue
+      }
+      if (type === 'childList') {
+        if (target === lastChildList) continue
+        lastChildList = target
+        if (target.closest(SESSION_ROW_SELECTOR) !== null || target.matches(LIST)) {
+          schedule()
+          return
+        }
+        continue
+      }
+      if (target === lastAttrTarget) continue
+      lastAttrTarget = target
+      if (target.closest(SESSION_ROW_SELECTOR) !== null) {
         schedule()
         return
       }

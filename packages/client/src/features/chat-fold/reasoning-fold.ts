@@ -53,6 +53,7 @@ export function createReasoningFold(onRows?: (rows: readonly Element[]) => void)
     childList: true,
     attributes: true,
     attributeFilter: [ROW_PHASE_ATTRIBUTE, EXPANDED_ATTRIBUTE],
+    skipQuiet: true,
   }, records => {
     collectFoldRows(records, THINK_ROW_SELECTOR, scheduler.add)
     scheduler.schedule()

@@ -29,7 +29,7 @@ body[data-dsh-claude-style] .dsh-claude-process-sample[data-layout="column"] .ds
   padding-inline: 12px;
 }
 
-body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] > [data-chat-flow-kind] + [data-chat-flow-kind],
+body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] > [data-chat-flow-kind]:not(:first-child),
 body[data-dsh-claude-style] .dsh-claude-process-sample[data-layout="column"] .dsh-claude-process-sample-row + .dsh-claude-process-sample-row {
   border-top: 0.5px solid var(--dsh-claude-divider);
 }

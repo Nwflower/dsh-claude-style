@@ -11,7 +11,7 @@
  * @risk A feature misses the host's change and the page stops following the conversation, or reacts to its own writes in a loop that never lets the page idle.
  */
 import { afterEach, expect, test } from 'vitest'
-import { batchAdditions, observeMarker, observeMatches, observeSize, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, forEachAddedMatch, hasAddedMatch, observeMarker, observeMatches, observeSize, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { QUIET_ATTR } from '../../fixtures/vocabulary'
 
 /** The attribute these specs match on; the registry is told the selector. */
@@ -520,4 +520,117 @@ test('one batch answers every subscriber with the same additions', async () => {
   expect(seen).toHaveLength(2)
   expect(seen[0]).toBe(seen[1])
   expect((seen[0] as { added: Element[] }).added).toEqual([node])
+})
+
+test('marker registries share refcounting, isolate pending batches when joining, and track bulk replaceChildren mounts', async () => {
+  const root = host()
+  const otherAttr = 'data-test-probe-alt'
+  const firstCalls: number[] = []
+  const secondCalls: number[] = []
+  const first = observeMarker<HTMLElement>(`[${PROBE}]`, () => firstCalls.push(first.all().length))
+  const shared = observeMarker<HTMLElement>(`[${PROBE}]`, () => secondCalls.push(shared.all().length))
+  cleanups.push(() => first.release(), () => shared.release())
+
+  const standing = document.createElement('div')
+  root.append(standing)
+  await settle()
+
+  standing.setAttribute(PROBE, '')
+  standing.setAttribute(otherAttr, '')
+  let joinedCalls = 0
+  const joined = observeMarker<HTMLElement>(`[${otherAttr}]`, () => { joinedCalls += 1 })
+  cleanups.push(() => joined.release())
+  expect(joined.all()).toEqual([standing])
+  await settle()
+  expect(first.all()).toEqual([standing])
+  expect(shared.all()).toEqual([standing])
+  expect(firstCalls).toEqual([1])
+  expect(secondCalls).toEqual([1])
+  expect(joinedCalls).toBe(0)
+
+  first.release()
+  expect(first.all()).toEqual([])
+
+  const rows: Element[] = []
+  const expectedProbe: Element[] = []
+  const expectedAlt: Element[] = []
+  for (let i = 0; i < 8; i += 1) {
+    const row = document.createElement('div')
+    if (i % 2 === 0) {
+      row.setAttribute(PROBE, '')
+      expectedProbe.push(row)
+    } else {
+      const inner = document.createElement('span')
+      inner.setAttribute(otherAttr, '')
+      row.append(inner)
+      expectedAlt.push(inner)
+    }
+    rows.push(row)
+  }
+  root.replaceChildren(...rows)
+  await settle()
+  expect(shared.all()).toEqual(expectedProbe)
+  expect(joined.all()).toEqual(expectedAlt)
+  expect(joinedCalls).toBe(1)
+
+  rows[0].setAttribute(otherAttr, '')
+  await settle()
+  expect(joined.all()).toContain(rows[0])
+  expect(joinedCalls).toBe(2)
+
+  expect(() => observeMarker('div > span')).toThrow()
+})
+
+test('forEachAddedMatch and hasAddedMatch agree across replaceChildren, partial appends, and :scope selectors', async () => {
+  const root = host()
+  const collected: Element[][] = []
+  const scopedCollected: Element[][] = []
+  const foundFlags: boolean[] = []
+  cleanups.push(subscribeMutations(root, { childList: true, subtree: true }, records => {
+    const summary = batchAdditions(records)
+    const hits: Element[] = []
+    forEachAddedMatch(summary, `[${PROBE}]`, el => hits.push(el))
+    collected.push(hits)
+    const scopedHits: Element[] = []
+    forEachAddedMatch(summary, `:scope > [${PROBE}]`, el => scopedHits.push(el))
+    scopedCollected.push(scopedHits)
+    foundFlags.push(hasAddedMatch(summary, `[${PROBE}]`))
+  }))
+
+  const batchA: Element[] = []
+  const expectedA: Element[] = []
+  const expectedScopedA: Element[] = []
+  for (let i = 0; i < 6; i += 1) {
+    const row = document.createElement('div')
+    if (i === 1 || i === 4) {
+      row.setAttribute(PROBE, '')
+      expectedA.push(row)
+    } else if (i === 2) {
+      const child = probed('span')
+      row.append(child)
+      expectedA.push(child)
+      expectedScopedA.push(child)
+    }
+    batchA.push(row)
+  }
+  root.replaceChildren(...batchA)
+  await settle()
+  expect(collected[0]).toEqual(expectedA)
+  expect(scopedCollected[0]).toEqual(expectedScopedA)
+  expect(foundFlags[0]).toBe(true)
+
+  const extra = document.createElement('div')
+  const nested = probed('b')
+  extra.append(nested)
+  const plain = document.createElement('div')
+  root.append(extra, plain)
+  await settle()
+  expect(collected[1]).toEqual([nested])
+  expect(scopedCollected[1]).toEqual([nested])
+  expect(foundFlags[1]).toBe(true)
+
+  root.replaceChildren(...Array.from({ length: 6 }, () => document.createElement('div')))
+  await settle()
+  expect(collected[2]).toEqual([])
+  expect(foundFlags[2]).toBe(false)
 })

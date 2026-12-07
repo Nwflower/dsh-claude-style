@@ -431,8 +431,8 @@
     {
       "reason": "折叠的过程行：脚本回答的过程行不足以折叠",
       "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-chat-flow] :is([data-disclosure-row],[data-disclosure-header])~*:not([data-turn-process-member] *,[data-turn-trigger] *):is([data-disclosure-row]~*,[data-disclosure-header]~* *)",
-        "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] [data-chat-flow] :is([data-disclosure-row],[data-disclosure-header])~*:not([data-turn-process-member] *,[data-turn-trigger] *):is([data-disclosure-row]~*,[data-disclosure-header]~* *)"
+        "body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-chat-flow] :is([data-disclosure-header],:not([data-disclosure-header])>[data-disclosure-row])+*:not([data-turn-process-member] *,[data-turn-trigger] *)",
+        "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] [data-chat-flow] :is([data-disclosure-header],:not([data-disclosure-header])>[data-disclosure-row])+*:not([data-turn-process-member] *,[data-turn-trigger] *)"
       ]
     },
     {

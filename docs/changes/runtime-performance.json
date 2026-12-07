@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "降低流式输出、对话切换、侧栏交互与宿主静态资源服务的运行时开销，消除页面主线程长任务卡顿",
+  "en": "Reduce runtime overhead during streaming, session switches, sidebar interaction, and host static asset serving, eliminating main-thread long-task stalls"
+}

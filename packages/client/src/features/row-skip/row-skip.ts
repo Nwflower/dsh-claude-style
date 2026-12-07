@@ -1,5 +1,5 @@
 import { FLOW_KIND_ATTRIBUTE, STREAMING_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { batchAdditions, observeMatches, observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, forEachAddedMatch, observeMatches, observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { conversationScroller } from '@dsh-claude-style/engine/chat-dom'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { INTERFACE_FONT_SIZE_ATTR } from '../../constants'
@@ -215,6 +215,10 @@ export function install() {
     schedule()
   }
 
+  const visitAddedRows = (records: MutationRecord[], visit: (row: HTMLElement) => void) => {
+    forEachAddedMatch(batchAdditions(records), ROW_SELECTOR, row => visit(row as HTMLElement))
+  }
+
   /**
    * A batch's additions are the rows to wait for. The registry's own change
    * callback fires on removals too, and a conversation that streams replaces
@@ -223,16 +227,11 @@ export function install() {
    */
   const onArrivals = (records: MutationRecord[]) => {
     let added = false
-    for (const node of batchAdditions(records).added) {
-      if (node.matches(ROW_SELECTOR)) {
-        waiting.add(node as HTMLElement)
-        added = true
-      }
-      for (const row of node.querySelectorAll<HTMLElement>(ROW_SELECTOR)) {
-        waiting.add(row)
-        added = true
-      }
-    }
+    visitAddedRows(records, row => {
+      if (row.hasAttribute(LAID_OUT_ATTR)) return
+      waiting.add(row)
+      added = true
+    })
     followWidth()
     if (added) schedule()
   }
@@ -246,10 +245,7 @@ export function install() {
   const onCachedArrivals = (records: MutationRecord[]) => {
     if (heights.size === 0) return
     syncSignature()
-    for (const node of batchAdditions(records).added) {
-      if (node.matches(ROW_SELECTOR)) applyCached(node as HTMLElement)
-      for (const row of node.querySelectorAll<HTMLElement>(ROW_SELECTOR)) applyCached(row)
-    }
+    visitAddedRows(records, applyCached)
   }
 
   const stopHidden = subscribeMutations(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] }, onHiddenFlip)

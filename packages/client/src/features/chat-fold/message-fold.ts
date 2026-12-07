@@ -1,4 +1,4 @@
-import { observeMatches, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { addedGroupsOf, batchAdditions, forEachAddedMatch, observeMatches, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { CHAT_READER_MESSAGE_ROW_SELECTOR, conversationColumn, userBubble } from '@dsh-claude-style/engine/chat-dom'
 import { buildElement, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { MESSAGE_FOLD_ATTR } from '../../constants'
@@ -252,17 +252,21 @@ export function createMessageFold(requestPass: () => void) {
 
   /* This observer is installed before send-flight's, so the echo is clamped before flight measures it. */
   const stopEchoWatch = subscribeMutations(document.body, { childList: true, subtree: true, skipQuiet: true }, records => {
-    for (const record of records) {
-      for (const node of record.addedNodes) {
-        if (!(node instanceof Element)) continue
-        if (node.matches(SUBMISSION_ECHO_SELECTOR)) settleRow(node)
-        for (const echo of node.querySelectorAll(SUBMISSION_ECHO_SELECTOR)) settleRow(echo)
-        // The row a batch mounts, the rows a mounted subtree carries, and the
-        // row a bubble landed in: the pass after it reads those alone.
-        const row = node.matches(CHAT_READER_MESSAGE_ROW_SELECTOR) ? node : node.closest(CHAT_READER_MESSAGE_ROW_SELECTOR)
-        if (row !== null) touch(row)
-        for (const mounted of node.querySelectorAll(CHAT_READER_MESSAGE_ROW_SELECTOR)) touch(mounted)
-      }
+    const summary = batchAdditions(records)
+    forEachAddedMatch(summary, SUBMISSION_ECHO_SELECTOR, settleRow)
+    forEachAddedMatch(summary, CHAT_READER_MESSAGE_ROW_SELECTOR, touch)
+    const { wholeParents, remaining } = addedGroupsOf(summary)
+    for (let i = 0; i < wholeParents.length; i += 1) {
+      const enclosing = wholeParents[i].closest(CHAT_READER_MESSAGE_ROW_SELECTOR)
+      if (enclosing !== null) touch(enclosing)
+    }
+    let lastParent: Element | null = null
+    for (let i = 0; i < remaining.length; i += 1) {
+      const parent = remaining[i].parentElement
+      if (parent === null || parent === lastParent) continue
+      lastParent = parent
+      const enclosing = parent.closest(CHAT_READER_MESSAGE_ROW_SELECTOR)
+      if (enclosing !== null) touch(enclosing)
     }
   })
 

@@ -1,12 +1,13 @@
 import { QUIET_ATTR } from '../../constants'
-import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { copy } from './copy'
 import type { CopyKey } from './copy'
+import { collectFoldRows } from './fold-scheduler'
 import { motionReduced } from '../../core/prefs'
 import { buildElement, rendered } from '@dsh-claude-style/engine/dom'
 import { motionMs } from '../../shared/motion'
-import { inPagePixels } from '../../shared/page-zoom'
+import { pageZoomFactor } from '../../shared/page-zoom'
 import { SWEEP_BAND_CLASS, buildSweepBand } from '../../shared/sweep-band'
 import { ASSISTANT_STEP_KIND, CHAT_GROUP_PART_ATTRIBUTE, CHAT_GROUP_PART_REASONING, FLOW_KIND_ATTRIBUTE, PROCESS_ACTIVITY_SELECTOR, PROCESS_CONTENT_SELECTOR, PROCESS_GROUP_SELECTOR, PROCESS_HEADER_LABEL_SELECTOR, SHIMMER_ATTRIBUTE, SHIMMER_SELECTOR, TOOL_CALL_KIND } from '@dsh-claude-style/contracts/dom'
 
@@ -147,12 +148,20 @@ interface SummaryReading {
 }
 
 
+function directChildByClass(parent: Element, className: string): HTMLElement | null {
+  for (let child = parent.firstElementChild; child !== null; child = child.nextElementSibling) {
+    if (child.classList.contains(className)) return child as HTMLElement
+  }
+  return null
+}
+
 export function createProcessSummary() {
   /** Each summarised header: the name written there, and the summary element it carries. */
   const named = new Map<HTMLElement, { name: string, summary: HTMLElement }>()
-  /** The summaries one size subscription watches, and how to take it down (D40). */
-  let watchedSummaries: HTMLElement[] = []
-  let stopSummarySizes: (() => void) | null = null
+  const summaryWidths = new WeakMap<HTMLElement, number>()
+  const renderedStates = new WeakMap<HTMLElement, { epoch: number, name: string, form: SummaryForm, running: boolean }>()
+  let readings = new WeakMap<Element, SummaryReading | null>()
+  const cleanHeaders = new WeakSet<HTMLElement>()
   /** The digits still leaving, so a teardown or a quick second change can finish them. */
   const leaving = new Map<HTMLElement, number>()
   const pending = new Set<Element>()
@@ -170,6 +179,7 @@ export function createProcessSummary() {
   const faceSignatures = new WeakMap<HTMLElement, { epoch: number, signature: string }>()
   /** Moves when a face arrives, so every kept signature is read again. */
   let faceEpoch = 0
+  let copyEpoch = 0
   /** What each running summary's band copy says, so a pass that changes nothing writes nothing. */
   const bandSentences = new WeakMap<HTMLElement, string>()
   /**
@@ -181,12 +191,45 @@ export function createProcessSummary() {
    * Per row: a header leaves when it is measured, released, or found detached.
    */
   const unseen = new Set<HTMLElement>()
-  let watchedUnseen: HTMLElement[] = []
-  let stopUnseenSizes: (() => void) | null = null
+  const summarySizeGroup = observeSizeGroup(entries => {
+    for (const entry of entries) {
+      const target = entry.target
+      if (!(target instanceof HTMLElement)) continue
+      const size = entry.borderBoxSize
+      const inline = size !== undefined && size.length > 0 ? size[0].inlineSize : entry.contentRect.width
+      const previous = summaryWidths.get(target)
+      summaryWidths.set(target, inline)
+      if (previous === undefined || Math.abs(inline - previous) < 0.5) continue
+      const group = target.closest(PROCESS_GROUP_SELECTOR)
+      if (group !== null) queue(group)
+    }
+  })
+  const unseenSizeGroup = observeSizeGroup(entries => {
+    const shown: Element[] = []
+    for (const entry of entries) {
+      const header = entry.target as HTMLElement
+      if (!unseen.has(header) || !rendered(header)) continue
+      const group = header.closest(PROCESS_GROUP_SELECTOR)
+      if (group !== null) shown.push(group)
+    }
+    if (shown.length === 0) return
+    // The report comes once the frame has laid the header out: measured and
+    // written here, the summary is drawn with the frame that shows it.
+    const pass = createPass()
+    readForms(shown, pass)
+    for (const candidate of writeForms(pass)) queue(candidate)
+  })
 
   function setCount(roll: HTMLElement, count: number) {
     const text = String(count)
-    const current = roll.querySelector<HTMLElement>(`[${ROLL_ATTR}]:not([${ROLL_ATTR}="exit"])`)
+    let current: HTMLElement | null = null
+    for (let child = roll.firstElementChild; child !== null; child = child.nextElementSibling) {
+      const state = child.getAttribute(ROLL_ATTR)
+      if (state !== null && state !== 'exit') {
+        current = child as HTMLElement
+        break
+      }
+    }
     if (current !== null && current.textContent === text) return
     const sizer = roll.firstElementChild as HTMLElement
     sizer.textContent = text
@@ -205,13 +248,13 @@ export function createProcessSummary() {
     roll.appendChild(digit)
   }
 
-  function summaryOf(header: HTMLElement) {
-    const existing = header.querySelector<HTMLElement>(`:scope > .${PROCESS_SUMMARY_CLASS}`)
+  function summaryOf(header: HTMLElement, initialFit?: string) {
+    const existing = directChildByClass(header, PROCESS_SUMMARY_CLASS)
     if (existing !== null) return existing
     const summary = buildElement('span', PROCESS_SUMMARY_CLASS)
     summary.setAttribute(QUIET_ATTR, '')
     summary.setAttribute('aria-hidden', 'true')
-    summary.appendChild(buildElement('span', FIT_CLASS))
+    summary.appendChild(buildElement('span', FIT_CLASS, initialFit))
     header.appendChild(summary)
     return summary
   }
@@ -222,13 +265,22 @@ export function createProcessSummary() {
   }
 
   /** Measure against the containing block: the content-sized header would otherwise validate its current wording. */
-  function availableWidth(header: HTMLElement, summary: HTMLElement) {
+  function availableWidth(header: HTMLElement, summary: HTMLElement, zoom: number, parentLimits: WeakMap<HTMLElement, number>) {
     const style = getComputedStyle(header)
     const parent = header.parentElement
-    const parentStyle = parent === null ? null : getComputedStyle(parent)
-    const limit = parent === null || parentStyle === null
-      ? header.clientWidth
-      : parent.clientWidth - (parseFloat(parentStyle.paddingLeft) || 0) - (parseFloat(parentStyle.paddingRight) || 0)
+    let limit: number
+    if (parent === null) {
+      limit = header.clientWidth
+    } else {
+      const cached = parentLimits.get(parent)
+      if (cached !== undefined) {
+        limit = cached
+      } else {
+        const parentStyle = getComputedStyle(parent)
+        limit = parent.clientWidth - (parseFloat(parentStyle.paddingLeft) || 0) - (parseFloat(parentStyle.paddingRight) || 0)
+        parentLimits.set(parent, limit)
+      }
+    }
     const gap = parseFloat(style.columnGap) || 0
     let room = limit
       - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
@@ -237,7 +289,7 @@ export function createProcessSummary() {
       if (child === summary) continue
       // The child's box in the pixels the styles around it are given in
       // (shared/page-zoom.ts).
-      const width = inPagePixels(child.getBoundingClientRect().width)
+      const width = child.getBoundingClientRect().width / zoom
       if (width > 0) room -= width + gap
     }
     return Math.max(0, room)
@@ -259,55 +311,77 @@ export function createProcessSummary() {
   }
 
   /** Reuse measurements for repeated sentences under the same font face. */
-  function fitWidthOf(fit: HTMLElement, sentence: string): number {
-    const key = fitKey(fit, sentence)
+  function fitWidthOf(fit: HTMLElement, sentence: string, key: string, zoom: number): number {
     const known = fitWidths.get(key)
     if (known !== undefined) return known
     if (fit.textContent !== sentence) fit.textContent = sentence
-    const width = inPagePixels(fit.getBoundingClientRect().width)
+    const width = fit.getBoundingClientRect().width / zoom
     if (fitWidths.size >= FIT_WIDTH_LIMIT) fitWidths.clear()
     fitWidths.set(key, width)
     return width
   }
 
-  function formOf(header: HTMLElement, summary: HTMLElement, sentence: string): SummaryForm {
-    return summaryForm(fitWidthOf(fitOf(summary), sentence), availableWidth(header, summary))
-  }
-
   function readingOf(group: Element): SummaryReading | null {
+    const cached = readings.get(group)
+    if (cached !== undefined) return cached
     const content = group.querySelector(PROCESS_CONTENT_SELECTOR)
-    if (content === null) return null
-    const counts = countProcessItems(content)
-    const full = summaryParts(counts, 'full')
-    if (full.length === 0) return null
-    return { full, compact: summaryParts(counts, 'compact'), name: summaryText(full, 'full') }
+    let reading: SummaryReading | null = null
+    if (content !== null) {
+      const counts = countProcessItems(content)
+      const full = summaryParts(counts, 'full')
+      if (full.length > 0) reading = { full, compact: summaryParts(counts, 'compact'), name: summaryText(full, 'full') }
+    }
+    readings.set(group, reading)
+    return reading
   }
 
   /** Rewrite the sweep copy only when its sentence changes; cloned digits use their settled state. */
   function syncBand(summary: HTMLElement, running: boolean, sentence: string) {
-    const standing = summary.querySelector<HTMLElement>(`:scope > .${SWEEP_BAND_CLASS}`)
+    const standing = directChildByClass(summary, SWEEP_BAND_CLASS)
     if (!running) {
       standing?.remove()
       bandSentences.delete(summary)
       return
     }
     if (standing !== null && bandSentences.get(summary) === sentence) return
-    let target = standing === null ? null : standing.firstElementChild
-    if (target === null) {
-      const built = buildSweepBand(null)
-      built.glyphs.classList.add(GLYPHS_CLASS)
-      summary.appendChild(built.band)
-      target = built.glyphs
-    }
     const copies: Node[] = []
-    for (const part of summary.querySelectorAll(':scope > [data-figure]')) {
-      const copy = part.cloneNode(true) as HTMLElement
-      for (const digit of copy.querySelectorAll(`[${ROLL_ATTR}="exit"]`)) digit.remove()
-      for (const digit of copy.querySelectorAll(`[${ROLL_ATTR}]`)) digit.setAttribute(ROLL_ATTR, 'settled')
+    for (let child = summary.firstElementChild; child !== null; child = child.nextElementSibling) {
+      if (!child.hasAttribute('data-figure')) continue
+      const copy = child.cloneNode(true) as HTMLElement
+      const roll = copy.children[1]
+      if (roll !== undefined) {
+        for (let digit = roll.firstElementChild; digit !== null;) {
+          const next = digit.nextElementSibling
+          const state = digit.getAttribute(ROLL_ATTR)
+          if (state === 'exit') digit.remove()
+          else if (state !== null) digit.setAttribute(ROLL_ATTR, 'settled')
+          digit = next
+        }
+      }
       copies.push(copy)
     }
-    target.replaceChildren(...copies)
+    const existingTarget = standing === null ? null : standing.firstElementChild
+    if (existingTarget === null) {
+      const built = buildSweepBand(null)
+      built.glyphs.classList.add(GLYPHS_CLASS)
+      built.glyphs.replaceChildren(...copies)
+      summary.appendChild(built.band)
+    } else {
+      existingTarget.replaceChildren(...copies)
+    }
     bandSentences.set(summary, sentence)
+  }
+
+  function createPartElement(part: SummaryPart, lead: string): HTMLElement {
+    const element = buildElement('span', 'dsh-claude-process-summary-part')
+    element.dataset.figure = part.figure
+    const before = buildElement('span', 'dsh-claude-process-summary-words', lead)
+    const roll = buildElement('span', 'dsh-claude-process-summary-roll')
+    roll.appendChild(buildElement('span', 'dsh-claude-process-summary-sizer'))
+    setCount(roll, part.count)
+    const after = buildElement('span', 'dsh-claude-process-summary-words', part.after)
+    element.append(before, roll, after)
+    return element
   }
 
   /** Draw one header's summary part by part, so each count rolls in place. */
@@ -316,142 +390,149 @@ export function createProcessSummary() {
     summary.toggleAttribute(PROCESS_SUMMARY_RUNNING_ATTR, running)
     const separator = summarySeparator(form)
     const kept = new Set(parts.map(part => part.figure))
-    for (const stale of [...summary.children]) {
-      if (stale === fitOf(summary) || stale.classList.contains(SWEEP_BAND_CLASS)) continue
-      if (!kept.has((stale as HTMLElement).dataset.figure as ProcessFigure)) stale.remove()
-    }
-    let previous: Element | null = null
-    for (const part of parts) {
-      let element = summary.querySelector<HTMLElement>(`:scope > [data-figure="${part.figure}"]`)
-      if (element === null) {
-        element = buildElement('span', 'dsh-claude-process-summary-part')
-        element.dataset.figure = part.figure
-        element.append(buildElement('span', 'dsh-claude-process-summary-words'), buildElement('span', 'dsh-claude-process-summary-roll'), buildElement('span', 'dsh-claude-process-summary-words'))
-        element.children[1].appendChild(buildElement('span', 'dsh-claude-process-summary-sizer'))
+    const fit = fitOf(summary)
+    const existing: Partial<Record<ProcessFigure, HTMLElement>> = {}
+    let existingCount = 0
+    for (let child = summary.firstElementChild; child !== null;) {
+      const next = child.nextElementSibling
+      if (child !== fit && !child.classList.contains(SWEEP_BAND_CLASS)) {
+        const figure = (child as HTMLElement).dataset.figure as ProcessFigure
+        if (!kept.has(figure)) child.remove()
+        else {
+          existing[figure] = child as HTMLElement
+          existingCount += 1
+        }
       }
-      // Parts keep the figure order: a figure that appears later slots in behind its predecessor.
-      const place: Element | null = previous === null ? fitOf(summary).nextElementSibling : previous.nextElementSibling
-      if (place !== element) summary.insertBefore(element, place)
-      const [before, roll, after] = element.children as HTMLCollectionOf<HTMLElement>
-      const lead = previous === null ? part.before : separator + part.before
-      if (before.textContent !== lead) before.textContent = lead
-      if (after.textContent !== part.after) after.textContent = part.after
-      setCount(roll, part.count)
-      previous = element
+      child = next
+    }
+    if (existingCount === 0) {
+      if (parts.length > 0) {
+        const fragment = document.createDocumentFragment()
+        for (let i = 0; i < parts.length; i += 1) {
+          const part = parts[i]
+          fragment.appendChild(createPartElement(part, i === 0 ? part.before : separator + part.before))
+        }
+        summary.insertBefore(fragment, fit.nextElementSibling)
+      }
+    } else {
+      let previous: Element | null = null
+      for (const part of parts) {
+        const lead = previous === null ? part.before : separator + part.before
+        const place: Element | null = previous === null ? fit.nextElementSibling : previous.nextElementSibling
+        let element = existing[part.figure] ?? null
+        if (element === null) {
+          element = createPartElement(part, lead)
+          summary.insertBefore(element, place)
+        } else {
+          if (place !== element) summary.insertBefore(element, place)
+          const [before, roll, after] = element.children as HTMLCollectionOf<HTMLElement>
+          if (before.textContent !== lead) before.textContent = lead
+          if (after.textContent !== part.after) after.textContent = part.after
+          setCount(roll, part.count)
+        }
+        previous = element
+      }
     }
     syncBand(summary, running, summaryText(parts, form))
+  }
+
+  function clearUnseen(header: HTMLElement) {
+    if (!unseen.delete(header)) return
+    unseenSizeGroup.delete(header)
   }
 
   /** Take one header's summary down and give the host's words back. */
   function release(header: HTMLElement) {
     const kept = named.get(header)
-    header.querySelector(`:scope > .${PROCESS_SUMMARY_CLASS}`)?.remove()
-    for (const label of header.querySelectorAll(`:scope > [${PROCESS_SUMMARY_REPLACED_ATTR}]`)) label.removeAttribute(PROCESS_SUMMARY_REPLACED_ATTR)
+    if (kept !== undefined) {
+      summarySizeGroup.delete(kept.summary)
+      summaryWidths.delete(kept.summary)
+      renderedStates.delete(kept.summary)
+    }
+    const summary = directChildByClass(header, PROCESS_SUMMARY_CLASS)
+    if (summary !== null) {
+      summarySizeGroup.delete(summary)
+      summaryWidths.delete(summary)
+      renderedStates.delete(summary)
+      summary.remove()
+    }
+    for (let child = header.firstElementChild; child !== null; child = child.nextElementSibling) {
+      if (child.hasAttribute(PROCESS_SUMMARY_REPLACED_ATTR)) child.removeAttribute(PROCESS_SUMMARY_REPLACED_ATTR)
+    }
     if (kept !== undefined && header.getAttribute('aria-label') === kept.name) header.removeAttribute('aria-label')
     named.delete(header)
-    unseen.delete(header)
+    cleanHeaders.delete(header)
+    clearUnseen(header)
     header.closest(PROCESS_GROUP_SELECTOR)?.removeAttribute(PROCESS_SUMMARY_ATTR)
   }
 
-  /** Share one size subscription across summaries (D40). */
-  function watchSummaries(summaries: HTMLElement[]) {
-    if (sameSummaries(summaries)) return
-    if (stopSummarySizes !== null) stopSummarySizes()
-    watchedSummaries = summaries
-    stopSummarySizes = summaries.length === 0 ? null : observeSize(summaries, entries => {
-      for (const entry of entries) {
-        const group = entry.target.closest(PROCESS_GROUP_SELECTOR)
-        if (group !== null) queue(group)
-      }
-    })
-  }
-
-  /** Whether two lists hold the same elements, in the same order. */
-  function sameElements(next: readonly HTMLElement[], watched: readonly HTMLElement[]) {
-    if (next.length !== watched.length) return false
-    for (let index = 0; index < next.length; index += 1) {
-      if (next[index] !== watched[index]) return false
-    }
-    return true
-  }
-
-  /** Whether the same summaries are watched, in the same order. */
-  function sameSummaries(summaries: readonly HTMLElement[]) {
-    return sameElements(summaries, watchedSummaries)
-  }
-
-  /** Watch the unmeasured headers with one size subscription (D40); the first report of a hidden one says nothing. */
+  /** Keep the unseen size group synced incrementally without re-observing existing headers (D40). */
   function watchUnseen() {
-    for (const header of unseen) if (!header.isConnected) unseen.delete(header)
-    const headers = [...unseen]
-    if (sameElements(headers, watchedUnseen)) return
-    if (stopUnseenSizes !== null) stopUnseenSizes()
-    watchedUnseen = headers
-    stopUnseenSizes = headers.length === 0 ? null : observeSize(headers, entries => {
-      const shown: Element[] = []
-      for (const entry of entries) {
-        const header = entry.target as HTMLElement
-        if (!unseen.has(header) || !rendered(header)) continue
-        const group = header.closest(PROCESS_GROUP_SELECTOR)
-        if (group !== null) shown.push(group)
-      }
-      if (shown.length === 0) return
-      // The report comes once the frame has laid the header out: measured and
-      // written here, the summary is drawn with the frame that shows it.
-      const pass = createPass()
-      readForms(shown, pass)
-      for (const candidate of writeForms(shown, pass)) queue(candidate)
-    })
+    for (const header of unseen) {
+      if (!header.isConnected) clearUnseen(header)
+      else if (!unseenSizeGroup.has(header)) unseenSizeGroup.add(header)
+    }
   }
 
   /** Keep the accessible name as the full sentence even when the visible wording is compact. */
-  function flush(groups: readonly Element[], forms: Map<HTMLElement, SummaryForm>) {
-    for (const group of groups) {
-      if (!group.isConnected) continue
-      const header = group.querySelector<HTMLElement>(PROCESS_ACTIVITY_SELECTOR)
-      if (header === null) continue
-      const reading = readingOf(group)
-      if (reading === null) {
-        if (named.has(header)) release(header)
-        continue
+  function flush({ forms, empty }: ReturnType<typeof createPass>) {
+    for (const header of empty) {
+      if (named.has(header)) release(header)
+      else clearUnseen(header)
+    }
+    for (const [header, { group, summary, form, reading }] of forms) {
+      if (!group.isConnected || !header.isConnected) continue
+      const running = header.querySelector(SHIMMER_SELECTOR) !== null
+      const previous = renderedStates.get(summary)
+      if (previous === undefined || previous.epoch !== copyEpoch || previous.name !== reading.name || previous.form !== form || previous.running !== running) {
+        render(summary, form === 'full' ? reading.full : reading.compact, form, running)
+        renderedStates.set(summary, { epoch: copyEpoch, name: reading.name, form, running })
       }
-      const form = forms.get(header)
-      // A group whose summary or sentence was written this frame waits for the next one (queue).
-      if (form === undefined) continue
-      const summary = summaryOf(header)
-      render(summary, form === 'full' ? reading.full : reading.compact, form, header.querySelector(SHIMMER_SELECTOR) !== null)
       if (header.getAttribute('aria-label') !== reading.name) header.setAttribute('aria-label', reading.name)
       const known = named.get(header)
       if (known === undefined) {
         // A header only ever shrinks with its row, so its own size is what to watch.
         named.set(header, { name: reading.name, summary })
+        summarySizeGroup.add(summary)
       } else {
+        if (known.summary !== summary) {
+          summarySizeGroup.delete(known.summary)
+          summaryWidths.delete(known.summary)
+          renderedStates.delete(known.summary)
+          summarySizeGroup.add(summary)
+        }
         known.name = reading.name
         known.summary = summary
       }
       if (!group.hasAttribute(PROCESS_SUMMARY_ATTR)) group.setAttribute(PROCESS_SUMMARY_ATTR, '')
-      // The host can place a tool status beside the count sentence. Hide every
-      // non-flow header copy; flow rows and extension slots keep their own content visible.
-      for (const label of header.querySelectorAll(PROCESS_HEADER_LABEL_SELECTOR)) {
-        if (label.hasAttribute(FLOW_KIND_ATTRIBUTE) || label.hasAttribute('data-slot')) label.removeAttribute(PROCESS_SUMMARY_REPLACED_ATTR)
-        else label.setAttribute(PROCESS_SUMMARY_REPLACED_ATTR, '')
+      if (!cleanHeaders.has(header)) {
+        // The host can place a tool status beside the count sentence. Hide every
+        // non-flow header copy; flow rows and extension slots keep their own content visible.
+        for (const label of header.querySelectorAll(PROCESS_HEADER_LABEL_SELECTOR)) {
+          if (label.hasAttribute(FLOW_KIND_ATTRIBUTE) || label.hasAttribute('data-slot')) label.removeAttribute(PROCESS_SUMMARY_REPLACED_ATTR)
+          else label.setAttribute(PROCESS_SUMMARY_REPLACED_ATTR, '')
+        }
+        cleanHeaders.add(header)
       }
     }
     // A header the host replaced or unmounted takes nothing more from this module.
     for (const header of [...named.keys()]) {
       if (!header.isConnected) release(header)
     }
-    watchSummaries([...named.values()].map(entry => entry.summary))
   }
 
   /**
    * What one pass carries from its read half to its write half: the wording
-   * each measured header takes, and the groups whose summary or measuring text
-   * it has to write, with the sentence to put there. Per pass: dropped once
-   * the write half has run.
+   * each measured header takes, the groups whose summary or measuring text
+   * it has to write, and headers whose group became empty. Per pass: dropped
+   * once the write half has run.
    */
   function createPass() {
-    return { forms: new Map<HTMLElement, SummaryForm>(), deferred: new Map<Element, string>() }
+    return {
+      forms: new Map<HTMLElement, { group: Element, summary: HTMLElement, form: SummaryForm, reading: SummaryReading }>(),
+      deferred: new Map<Element, { header: HTMLElement, sentence: string }>(),
+      empty: [] as HTMLElement[],
+    }
   }
 
   /**
@@ -459,24 +540,37 @@ export function createProcessSummary() {
    * Missing measuring content is built by the write half and measured by the
    * next pass (D40); a header the page does not render waits in `unseen`.
    */
-  function readForms(candidates: Iterable<Element>, { forms, deferred }: ReturnType<typeof createPass>) {
+  function readForms(candidates: Iterable<Element>, { forms, deferred, empty }: ReturnType<typeof createPass>) {
+    const zoom = pageZoomFactor()
+    const parentLimits = new WeakMap<HTMLElement, number>()
     for (const candidate of candidates) {
       if (!candidate.isConnected) continue
       const header = candidate.querySelector<HTMLElement>(PROCESS_ACTIVITY_SELECTOR)
+      if (header === null) continue
       const reading = readingOf(candidate)
-      if (header === null || reading === null) continue
-      const sentence = summaryText(reading.full, 'full')
-      const summary = header.querySelector<HTMLElement>(`:scope > .${PROCESS_SUMMARY_CLASS}`)
-      if (summary === null || fitOf(summary).textContent !== sentence) {
-        deferred.set(candidate, sentence)
+      if (reading === null) {
+        if (named.has(header) || unseen.has(header)) empty.push(header)
+        continue
+      }
+      const sentence = reading.name
+      const summary = directChildByClass(header, PROCESS_SUMMARY_CLASS)
+      if (summary === null) {
+        deferred.set(candidate, { header, sentence })
         continue
       }
       if (!rendered(header)) {
         unseen.add(header)
         continue
       }
-      unseen.delete(header)
-      forms.set(header, formOf(header, summary, sentence))
+      clearUnseen(header)
+      const fit = fitOf(summary)
+      const key = fitKey(fit, sentence)
+      if (!fitWidths.has(key) && fit.textContent !== sentence) {
+        deferred.set(candidate, { header, sentence })
+        continue
+      }
+      const form = summaryForm(fitWidthOf(fit, sentence, key, zoom), availableWidth(header, summary, zoom, parentLimits))
+      forms.set(header, { group: candidate, summary, form, reading })
     }
   }
 
@@ -484,19 +578,17 @@ export function createProcessSummary() {
    * The write half of a pass.
    * @returns the groups whose measuring text it wrote, for the next pass to measure.
    */
-  function writeForms(groups: readonly Element[], { forms, deferred }: ReturnType<typeof createPass>) {
+  function writeForms(pass: ReturnType<typeof createPass>) {
     // Every write first: the next frame's reads then pay one layout for the
     // whole batch, where a write between two reads paid one per group.
     const measureNext: Element[] = []
-    for (const [candidate, sentence] of deferred) {
-      if (!candidate.isConnected) continue
-      const header = candidate.querySelector<HTMLElement>(PROCESS_ACTIVITY_SELECTOR)
-      if (header === null) continue
-      const fit = fitOf(summaryOf(header))
+    for (const [candidate, { header, sentence }] of pass.deferred) {
+      if (!candidate.isConnected || !header.isConnected) continue
+      const fit = fitOf(summaryOf(header, sentence))
       if (fit.textContent !== sentence) fit.textContent = sentence
       measureNext.push(candidate)
     }
-    flush(groups, forms)
+    flush(pass)
     watchUnseen()
     return measureNext
   }
@@ -514,9 +606,8 @@ export function createProcessSummary() {
       write() {
         cancelFrame = null
         queued = false
-        const groups = [...pending]
         pending.clear()
-        for (const candidate of writeForms(groups, pass)) queue(candidate)
+        for (const candidate of writeForms(pass)) queue(candidate)
       },
     })
   }
@@ -527,24 +618,23 @@ export function createProcessSummary() {
     attributeFilter: [SHIMMER_ATTRIBUTE],
     skipQuiet: true,
   }, records => {
-    let removed = false
-    for (const record of records) {
-      if (record.removedNodes.length > 0) removed = true
-      const target = record.target instanceof Element ? record.target : record.target.parentElement
-      const group = target?.closest(PROCESS_GROUP_SELECTOR) ?? null
-      if (group !== null) queue(group)
-      for (const node of record.addedNodes) {
-        if (!(node instanceof Element)) continue
-        if (node.matches(PROCESS_GROUP_SELECTOR)) queue(node)
-        for (const found of node.querySelectorAll(PROCESS_GROUP_SELECTOR)) queue(found)
-      }
+    let hasChildList = false
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]
+      if (record.type !== 'childList') continue
+      hasChildList = true
+      if (record.target instanceof HTMLElement) cleanHeaders.delete(record.target)
     }
+    collectFoldRows(records, PROCESS_GROUP_SELECTOR, group => {
+      readings.delete(group)
+      queue(group)
+    })
     // A header the host unmounted takes its summary and its size subscription
     // with it now: the next transcript may hold no group at all, and the flush
     // that would have swept it never comes.
-    if (removed) {
-      for (const header of [...named.keys()]) if (!header.isConnected) release(header)
-      watchSummaries([...named.values()].map(entry => entry.summary))
+    if (hasChildList && batchAdditions(records).removed) {
+      if (named.size > 0) for (const header of [...named.keys()]) if (!header.isConnected) release(header)
+      if (unseen.size > 0) for (const header of [...unseen]) if (!header.isConnected) clearUnseen(header)
     }
   })
   for (const group of document.querySelectorAll(PROCESS_GROUP_SELECTOR)) queue(group)
@@ -560,6 +650,8 @@ export function createProcessSummary() {
   return {
     /** The shell language changed: every summary is written again in it. */
     rewrite() {
+      copyEpoch += 1
+      readings = new WeakMap()
       for (const group of document.querySelectorAll(PROCESS_GROUP_SELECTOR)) queue(group)
     },
     stop() {
@@ -567,6 +659,7 @@ export function createProcessSummary() {
       // after this teardown and subscribe their sizes with nothing left to
       // unsubscribe them (D12 — the feature stays off for the generation).
       stopped = true
+      readings = new WeakMap()
       if (cancelFrame !== null) cancelFrame()
       cancelFrame = null
       queued = false
@@ -588,12 +681,8 @@ export function createProcessSummary() {
         const header = summary.parentElement
         if (header !== null) release(header)
       }
-      if (stopSummarySizes !== null) stopSummarySizes()
-      stopSummarySizes = null
-      watchedSummaries = []
-      if (stopUnseenSizes !== null) stopUnseenSizes()
-      stopUnseenSizes = null
-      watchedUnseen = []
+      summarySizeGroup.stop()
+      unseenSizeGroup.stop()
       unseen.clear()
       for (const group of document.querySelectorAll(`[${PROCESS_SUMMARY_ATTR}]`)) group.removeAttribute(PROCESS_SUMMARY_ATTR)
     },

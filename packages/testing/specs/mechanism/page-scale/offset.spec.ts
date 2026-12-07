@@ -7,7 +7,7 @@
  * @features engine
  * @risk At a page scale other than 100% every card the host draws lands off the row it belongs to by the factor of the scale, and a menu placed from its own height overlaps the control it opens over by that height's share of the scale.
  */
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { counterScale, installScaledLayer } from '@dsh-claude-style/engine/scaled-layer'
 import type { PageScaleVocabulary } from '@dsh-claude-style/engine/scaled-layer'
 import { after, drawnAt, drawnScale, resetPage, settle } from './drawn-page'
@@ -162,4 +162,27 @@ test('the teardown asks the skin for the readings of the page it hands back', as
   await settle()
   layer.stop()
   expect(released).toBe(1)
+})
+
+test('at 100% scale body cards skip style reads and wake once the scale moves away from 1', async () => {
+  drawnAt(1)
+  const told: number[] = []
+  // cost: D81 — at 100% scale body portals need no counter-scaling and must not trigger computed-style reads.
+  const styleReads = vi.spyOn(window, 'getComputedStyle')
+  const layer = installScaledLayer({ ...vocabulary, onChange: () => told.push(told.length) })
+  after(() => styleReads.mockRestore())
+  after(layer.stop)
+  const card = hostCard(100, 200)
+  await settle()
+  expect(styleReads).not.toHaveBeenCalled()
+  expect(card.style.zoom).toBe('')
+  expect(told.length).toBeGreaterThan(0)
+
+  drawnAt(1.25)
+  layer.settle()
+  await settle()
+  expect(drawn(card)).toEqual({ left: 100, top: 200, height: 40, zoom: '0.8' })
+  card.style.left = '240px'
+  await settle()
+  expect(drawn(card)).toEqual({ left: 240, top: 200, height: 40, zoom: '0.8' })
 })
