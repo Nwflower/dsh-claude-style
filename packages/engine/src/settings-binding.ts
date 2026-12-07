@@ -40,6 +40,8 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
   let watchOff: (() => void) | null = null
   /** Whether the served-namespace directory is already being watched. */
   let binding = false
+  /** The namespace the bound controller came from; null until one is bound. */
+  let boundNamespace: string | null = null
   /**
    * Fields a write of ours has not settled yet, by the value it asked for. The
    * document keeps the value from before the write until the host answers it,
@@ -110,6 +112,7 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
     const bound = forms.get(match.namespace)
     if (typeof bound?.getSnapshot !== 'function') return false
     form = bound
+    boundNamespace = match.namespace
     // A form without a subscribe face leaves the reads on demand.
     if (typeof bound.subscribe === 'function') formUnsubscribe = bound.subscribe(read)
     return true
@@ -123,8 +126,24 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
   }
 
   /**
-   * Watch the served-namespace directory until this plugin's namespace lands:
-   * on a cold page the directory can answer after this plugin has applied.
+   * Drop the bound controller and its own subscription, leaving the directory
+   * watch in place: the next attempt binds whatever the host serves then.
+   */
+  function releaseForm() {
+    if (formUnsubscribe !== null) {
+      formUnsubscribe()
+      formUnsubscribe = null
+    }
+    form = null
+    boundNamespace = null
+  }
+
+  /**
+   * Follow the served-namespace directory for this binding's life: on a cold
+   * page the directory can answer after this plugin has applied, and a live page
+   * sees the host rebuild a namespace (a plugin reload, a profile recompose). A
+   * watch closed on the first bind would leave the form on a controller the host
+   * no longer serves, so every later write would read as a refusal.
    */
   function watchNamespace(forms: HostConfigFormsService, ctx: HostContext) {
     if (binding) return
@@ -132,8 +151,19 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
     if (!mirror) return
     binding = true
     const attempt = () => {
-      if (form === null && !bindServedForm(forms, ctx)) return
-      stopWatching()
+      const view = mirror.getSnapshot?.()?.view
+      // The directory has not answered yet: keep the binding this page has.
+      if (view === undefined) {
+        read()
+        return
+      }
+      const served = servedNamespace(view.namespaces, candidatesOf(ctx))
+      if (served !== null && served.namespace === boundNamespace) {
+        read()
+        return
+      }
+      releaseForm()
+      if (!bindServedForm(forms, ctx)) return
       read()
     }
     if (typeof mirror.subscribe === 'function') watchOff = mirror.subscribe(attempt)
@@ -151,11 +181,12 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
      * and the defaults in place, so this never blocks or fails the skin.
      */
     adopt(ctx: HostContext) {
-      if (form === null) {
-        const forms = hostConfigForms(ctx)
-        if (forms === null) return false
-        if (!bindServedForm(forms, ctx)) watchNamespace(forms, ctx)
-      }
+      const forms = hostConfigForms(ctx)
+      if (forms === null) return false
+      if (form === null) bindServedForm(forms, ctx)
+      // The directory can answer after this plugin applies, and the host can
+      // rebuild a namespace under a live page: one watch carries both (D75).
+      watchNamespace(forms, ctx)
       if (form === null) return false
       read()
       return true
@@ -206,17 +237,10 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
 
     /** Release the form and directory subscriptions this binding opened. */
     dispose() {
-      if (formUnsubscribe !== null) {
-        formUnsubscribe()
-        formUnsubscribe = null
-      }
-      if (watchOff !== null) {
-        watchOff()
-        watchOff = null
-      }
+      stopWatching()
       held.clear()
       binding = false
-      form = null
+      releaseForm()
     },
   }
 }

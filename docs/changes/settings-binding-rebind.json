@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "fixes",
+  "order": 1,
+  "external": true,
+  "zh": "修复宿主重建设置命名空间后设置无法保存的问题，表单尚未带值时不再报告为保存失败",
+  "en": "Fix settings saves failing after the host rebuilds a settings namespace, and stop reporting writes made before the form carries values as failures"
+}
