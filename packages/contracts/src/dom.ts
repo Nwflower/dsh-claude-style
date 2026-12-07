@@ -436,20 +436,34 @@ export const HEADER_TITLE_ROW_SELECTOR = '[data-dsh-claude-part~="title-row"]'
 export const HEADER_TITLE_SELECTOR = '[data-dsh-claude-part~="header-title"]'
 /** Preset/chip seat beside the title; the band moves it into the caption row after the title. */
 export const HEADER_ACTIONS_SELECTOR = '[data-dsh-claude-part~="header-actions"]'
+/** The host's public list slot for header contributions; the DOM wrapper is a separate contract. */
+export const HEADER_UTILITIES_SLOT = 'conversation.session.header.utilities'
+export const HEADER_UTILITIES_OUTLET_SELECTOR = `[data-slot="${HEADER_UTILITIES_SLOT}"]`
 /** The host's background-work chips in that seat: the jobs count (a trigger with no popup) and the subagent catalog, whose own root holds the trigger that opens it; a host that draws that catalog as a tree is still read. Each chip is drawn only while its work exists. */
 export const HEADER_ACTION_CHIPS_SELECTOR = '[data-dsh-claude-part~="header-actions"] [data-subagent-action], [data-dsh-claude-part~="header-actions"] button[aria-haspopup="tree"], [data-dsh-claude-part~="header-actions"] button[aria-expanded]:not([aria-haspopup])'
 /** The header's utilities cluster: the workspace opener, the overflow menu, the bottom-panel toggle. */
 export const HEADER_UTILITIES_SELECTOR = '[data-dsh-claude-part~="header-utilities"]'
-/** The session's more-actions trigger in the utilities cluster; the band lifts it beside the title. Read inside the title row, so embedded conversation headers are not taken. */
-export const HEADER_MORE_TRIGGER_SELECTOR = `${HEADER_UTILITIES_SELECTOR} button[aria-haspopup="menu"]`
+/** The native trigger follows the public contribution outlet; a contributed menu keeps its own place (D43). */
+export const HEADER_MORE_TRIGGER_ATTRIBUTE = 'data-context-menu-trigger'
+export const HEADER_MORE_TRIGGER_SELECTOR = `${HEADER_UTILITIES_SELECTOR} button[${HEADER_MORE_TRIGGER_ATTRIBUTE}][aria-haspopup="menu"]:not(${HEADER_UTILITIES_OUTLET_SELECTOR} *)`
+export const HEADER_RIGHTBAR_EXPAND_SELECTOR = '[data-sidebar-right-expand]'
+export const HEADER_SESSION_PANEL_TOGGLE_SELECTOR = '[data-session-panel-toggle]'
 /** The corner seat beside the utilities, carrying the right-sidebar toggle. */
 export const HEADER_CORNER_SELECTOR = '[data-dsh-claude-part~="header-corner"]'
 /** Resolve with `closest` from the title row; this substring also matches unrelated bars. */
 export const CONVERSATION_HEADER_SELECTOR = '[data-dsh-claude-part~="conversation-header"]'
-/** The tablist plate inside the host's sizing row. */
-export const VIEW_TABS_LIST_SELECTOR = '[data-dsh-claude-part~="view-tabs-list"]'
 /** Host-marked view tablist; plugin tablists elsewhere in the conversation are excluded. */
 export const CONVERSATION_TABS_SELECTOR = '[data-conversation-tabs]'
+/** The peer's own bottom-panel button in the header utilities slot (D43). */
+export const HEADER_BOTTOM_TOGGLE_ATTRIBUTE = 'data-dsh-bottom-toggle'
+export const HEADER_BOTTOM_TOGGLE_SELECTOR = `button[${HEADER_BOTTOM_TOGGLE_ATTRIBUTE}]`
+/** Private layout inputs read by the header overlays (D43). */
+export const HEADER_VIEW_STRIP_SELECTOR = '[data-dsh-claude-part~="view-tabs"]'
+export const HEADER_TITLE_CLUSTER_SELECTOR = '[data-dsh-claude-part~="title-cluster"]'
+export const HEADER_LABEL_SELECTOR = '[data-dsh-claude-part~="header-label"]'
+export const HEADER_MORE_VIEWS_SELECTOR = '[data-dsh-claude-part~="view-tabs-more"]'
+export const HEADER_TITLE_FADE_PROPERTY = '--title-cluster-fade'
+export const HEADER_OPEN_TARGET_SELECTOR = '[data-open-target]'
 /** The host's native view tabs, excluding other plugins' controls in the same strip. */
 export const CONVERSATION_TAB_SELECTOR = '[data-dsh-claude-part~="view-tab"]'
 /** The selected native tab when the current view is visible in the tablist. */

@@ -9,6 +9,7 @@ import path from 'node:path'
 import { filesUnder } from '../shared/file-walk.mjs'
 import { specIdExists } from '../shared/spec-header.mjs'
 import { loadModule } from '../shared/ts-module.mjs'
+import { checkOverlayContracts } from './overlay-contracts.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const SRC = path.join(ROOT, 'packages', 'client', 'src')
@@ -79,9 +80,9 @@ export function checkCycles(metafile) {
 }
 
 /** Keep host literals, probe metadata and manifest owners synchronized (D3, D76). */
-export function checkContracts(manifests) {
+export function checkContracts(manifests, sources) {
   const literals = loadModule('packages/contracts/src/dom.ts')
-  const { HOST_DOM: table } = loadModule('packages/contracts/src/table.ts')
+  const { HOST_DOM: table, RETIRED_OVERLAY_DEPENDENCIES: retired } = loadModule('packages/contracts/src/table.ts')
   if (!Array.isArray(table) || table.length === 0) throw new Error('build: packages/contracts/src/table.ts exports no HOST_DOM')
   const listed = new Set()
   for (const entry of table) {
@@ -121,6 +122,7 @@ export function checkContracts(manifests) {
       throw new Error(`build: packages/contracts/src/dom.ts exports ${name} (${JSON.stringify(value)}) with no entry in packages/contracts/src/table.ts`)
     }
   }
+  checkOverlayContracts(manifests, table, retired, SRC, sources.stringsByFile)
   const claimed = new Set()
   for (const manifest of manifests) {
     for (const id of manifest.contracts) {

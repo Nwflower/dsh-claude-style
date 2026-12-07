@@ -538,6 +538,9 @@ if (decisionFiles === 0) problems.push('lint: no decision file was read — the 
 if (prosePaths === 0) problems.push('lint: no repository path in prose was examined — the path pattern matches nothing')
 if (lookups === 0) problems.push('lint: no whole-document lookup was counted — the lookup rule matches nothing')
 
+const overlayChecks = spawnSync(process.execPath, ['--test', 'scripts/build/overlay-contracts.test.mjs'], { cwd: ROOT, encoding: 'utf8' })
+if (overlayChecks.status !== 0) problems.push(overlayChecks.error?.message ?? (overlayChecks.stdout + overlayChecks.stderr).trim())
+
 // Work orders live under .debug/work: this reads the local tree only and passes in CI, where it is absent.
 for (const result of [checkWorkOrders(), createTemporaryFiles(ROOT).check()]) {
   problems.push(...result.problems)

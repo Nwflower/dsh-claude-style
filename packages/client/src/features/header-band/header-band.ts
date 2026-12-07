@@ -3,6 +3,7 @@ import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   HEADER_ACTIONS_SELECTOR,
   HEADER_TITLE_ROW_SELECTOR,
+  HEADER_UTILITIES_SLOT,
   RIGHTBAR_OPEN_ATTRIBUTE,
   RIGHTBAR_PANEL_SELECTOR,
 } from '@dsh-claude-style/contracts/dom'
@@ -94,8 +95,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** The pieces the header marker places in the caption. */
   const TITLE_TOKEN = 'title'
   const ACTIONS_TOKEN = 'actions'
-  /** The host's seat in the header's own row that the header utilities land in. */
-  const UTILITIES_SLOT = 'conversation.session.header.utilities'
   /** The skin's own control there, which the stylesheet shows while the panel is open. */
   const CLOSE_CLASS = 'dsh-claude-rightbar-close'
   /**
@@ -216,7 +215,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** Register that control in the header's utilities seat, which renders it wherever it stands. */
   function registerRightbarClose() {
     return registerSlotEntries(ctx, [{
-      options: { name: UTILITIES_SLOT, id: 'claude-style-rightbar-close', order: 90 },
+      options: { name: HEADER_UTILITIES_SLOT, id: 'claude-style-rightbar-close', order: 90 },
       component: RightbarClose,
     }], 'dsh-claude-style: right panel control')
   }

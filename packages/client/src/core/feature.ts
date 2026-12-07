@@ -41,6 +41,8 @@ export interface FeatureFields {
   scenarios?: string[]
   /** The build refuses host contract entries no manifest claims (D3). */
   contracts: string[]
+  /** A unique overlay owner and the surfaces that take precedence (D43, D76). */
+  overlay?: { surface: string; yieldsTo: string[] }
 }
 
 /** A plugin that owns behaviour this skin also carries (shared/peer-plugin.ts). */

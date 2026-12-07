@@ -157,11 +157,9 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] [data-ope
   background: var(--dsh-claude-hover-bg, rgba(0, 0, 0, 0.08));
 }
 
-/* The bottom-panel switch carries the row's break: the three actions stand
-   before it, the two switches after it, and its own circle becomes a plate. It
-   is the desktop shell's control, named by the stable half of its class family
-   the way the host's own menus are. */
-body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] [class*="_toggleButton"] {
+/* The bottom-panel contribution owns its action and pressed state. Its explicit
+   marker keeps the divider off other controls in the utilities slot (D43). */
+body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] button[data-dsh-bottom-toggle] {
   position: relative;
   box-sizing: border-box;
   width: 28px;
@@ -170,7 +168,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] [class*="
   padding: 0;
   border-radius: 8px;
 }
-body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] [class*="_toggleButton"]::before {
+body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] button[data-dsh-bottom-toggle]::before {
   content: '';
   position: absolute;
   top: 50%;
@@ -180,15 +178,14 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] [class*="
   transform: translateY(-50%);
   background: var(--dsh-claude-divider, rgba(0, 0, 0, 0.06));
 }
-body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] [class*="_toggleButton"][aria-pressed="true"] {
+body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] button[data-dsh-bottom-toggle][aria-pressed="true"] {
   color: var(--dsw-alias-label-primary, #161616);
   background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.06));
 }
 
-/* One glyph size for the row's plates. The split's own two buttons keep their
-   caret: they belong to the host's control, not to the plate. */
-body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] :not([data-open-target]) > button svg,
-body[data-dsh-claude-style] [data-dsh-claude-part~="header-corner"] button svg {
+/* Normalize identified plates. Other slot contributions own their glyphs (D43). */
+body[data-dsh-claude-style] [data-dsh-claude-part~="header-utilities"] :is([data-session-panel-toggle], [data-dsh-bottom-toggle], .dsh-claude-rightbar-close) svg,
+body[data-dsh-claude-style] [data-dsh-claude-part~="header-corner"] [data-sidebar-right-expand] svg {
   width: 16px;
   height: 16px;
 }

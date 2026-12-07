@@ -77,7 +77,7 @@
         // the way the host's slot renders it: the pass shows or hides that node.
         '<div class="_headerUtilities_b_1" style="display:flex;width:148px;height:28px">' +
         '<button type="button" class="dsh-claude-rightbar-close" style="width:28px;height:28px">close</button>' +
-        '<button type="button" aria-haspopup="menu" style="width:28px;height:28px">more</button></div>' +
+        '<button type="button" data-context-menu-trigger aria-haspopup="menu" style="width:28px;height:28px">more</button></div>' +
         '<div class="_headerCorner_b_1" style="width:28px;height:28px"></div></div>' +
         '<div class="_tabs_b_1"><div class="_viewTabs_b_1" role="tablist" data-conversation-tabs="" style="width:152px;height:26px"></div></div>'
       // The host's layout frame: a child of the root slot whose class local
