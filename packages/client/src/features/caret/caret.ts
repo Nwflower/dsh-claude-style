@@ -42,6 +42,7 @@ export const CARET_FOCUS_SETTLE_MS = 120
 /** One surface's drawn state: the drawn caret, whether it shows, and the container it sits in (marked when the skin made it a positioning context). */
 interface CaretLayer {
   caret: HTMLDivElement
+  blink?: Animation
   visible: boolean
   host: HTMLElement
   markedHost: boolean
@@ -287,9 +288,18 @@ export function createCaretMotion(read: () => string) {
     caret.setAttribute(CARET_LAYER_ATTR, '')
     // The scheduler reads the insertion of a marked node as no change (D40).
     caret.setAttribute(QUIET_ATTR, '')
+    const layer: CaretLayer = { caret, visible: false, host, markedHost }
+    caret.addEventListener('animationstart', event => {
+      if (event.animationName !== CARET_BLINK_NAME) return
+      // Enumerating after position writes would flush styles on every move (D40).
+      layer.blink = caret.getAnimations().find(animation =>
+        animation instanceof CSSAnimation && animation.animationName === CARET_BLINK_NAME)
+    })
+    caret.addEventListener('animationcancel', event => {
+      if (event.animationName === CARET_BLINK_NAME) layer.blink = undefined
+    })
     host.appendChild(caret)
     if (input.isContentEditable) observeComposer(input)
-    const layer = { caret, visible: false, host, markedHost }
     layers.set(input, layer)
     return layer
   }
@@ -369,14 +379,8 @@ export function createCaretMotion(read: () => string) {
       layer.visible = true
       layer.caret.setAttribute(CARET_VISIBLE_ATTR, '')
     }
-    // Every move restarts the blink: caught on the dark half of the cycle, a
-    // reader would think the caret did not keep up. Only the blink is
-    // restarted — getAnimations() also holds the travel transition this very
-    // method drives, and pulling that back would make steady typing arrive
-    // one grid step at a time.
-    for (const animation of layer.caret.getAnimations()) {
-      if (animation instanceof CSSAnimation && animation.animationName === CARET_BLINK_NAME) animation.currentTime = 0
-    }
+    // Restart opacity while the position transition keeps moving.
+    if (layer.blink !== undefined) layer.blink.currentTime = 0
   }
 
   /** What the read phase resolved, for the write phase of the same frame. */

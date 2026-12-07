@@ -120,4 +120,38 @@ export default spec({ page: 'composer' }, ({ test }) => {
     t.expectThat.equal(caret.layer?.visible ?? false, true, 'the skin\'s caret drawn after the composition')
     t.expectThat.equal(Math.abs((caret.layer?.left ?? -Infinity) - caret.range.left) <= 1, true, `the drawn caret at the committed selection: ${JSON.stringify(caret)}`)
   })
+
+  test('moving the caret restarts its blink without querying animations after motion is restored', async (t) => {
+    await editDraft(t, 1)
+    await t.prefs({ motion: 'reduced' })
+    await t.page.waitForFunction(layer => {
+      const caret = document.querySelector(layer)
+      return caret !== null && caret.getAnimations().length === 0
+    }, LAYER)
+    await t.prefs({ motion: 'full' })
+    await t.page.waitForFunction(layer => document.querySelector(layer)?.getAnimations()
+      .some(animation => animation instanceof CSSAnimation), LAYER)
+    await frames(t, 2)
+
+    const result = await t.page.evaluate(async ([field, layer]) => {
+      const caret = document.querySelector(layer)
+      const blink = caret.getAnimations().find(animation => animation instanceof CSSAnimation)
+      blink.currentTime = blink.effect.getTiming().duration * 2
+      const original = caret.getAnimations
+      let lookups = 0
+      caret.getAnimations = function (...args) {
+        lookups++
+        return original.apply(this, args)
+      }
+      try {
+        document.getSelection().collapse(document.querySelector(field).firstChild, 4)
+        for (let i = 0; i < 3; i++) await new Promise(resolve => requestAnimationFrame(resolve))
+        return { lookups, restarted: blink.currentTime < blink.effect.getTiming().duration }
+      } finally {
+        delete caret.getAnimations
+      }
+    }, [FIELD, LAYER])
+    t.expectThat.equal(result.restarted, true, 'the live blink starts again when the caret moves')
+    t.expectThat.equal(result.lookups, 0, 'moving the caret does not enumerate its animations')
+  })
 })

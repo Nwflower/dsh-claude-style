@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-07",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "减少长会话中移动输入光标触发的样式计算，保留光标滑动与闪烁",
+  "en": "Reduce style recalculation when moving the composer caret in long sessions while preserving its slide and blink"
+}
