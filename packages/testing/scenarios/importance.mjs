@@ -355,14 +355,18 @@ function importanceScenario(lane) {
       const unrecorded = sweep.dead.filter((selector) => !UNREACHABLE.has(selector))
       const reached = [...UNREACHABLE.keys()].filter((selector) => !dead.has(selector) && !EITHER.has(selector))
       if (process.env.DSH_IMPORTANCE_LEDGER === 'write') {
-        const entries = {}
+        const lines = []
         for (const item of declarations) {
           const beaten = evidence.find((own) => own.ruleKey === item.ruleKey && own.prop === item.prop)
-          entries[evidenceKey(item)] = beaten === undefined
-            ? { selector: item.selector, prop: item.prop, verdict: item.verdict }
-            : { selector: item.selector, prop: item.prop, verdict: item.verdict, state: beaten.state, opponents: beaten.opponents }
+          const key = evidenceKey(item)
+          const value = {
+            ...(item.ruleKey === item.selector ? {} : { selector: item.selector }),
+            verdict: item.verdict,
+            ...(beaten === undefined ? {} : { state: beaten.state, opponents: beaten.opponents }),
+          }
+          lines.push(`    ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
         }
-        fs.writeFileSync(LEDGER_FILE, `${JSON.stringify({ note: LEDGER.note, entries }, null, 2)}\n`)
+        fs.writeFileSync(LEDGER_FILE, `{\n  "note": ${JSON.stringify(LEDGER.note)},\n  "entries": {\n${lines.join(',\n')}\n  }\n}\n`)
       }
       const ledgerNow = process.env.DSH_IMPORTANCE_LEDGER === 'write' ? JSON.parse(fs.readFileSync(LEDGER_FILE, 'utf8')) : LEDGER
       const recorded = new Set(Object.keys(ledgerNow.entries))

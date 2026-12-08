@@ -37,9 +37,6 @@ for (const manifest of MANIFESTS) {
     for (const name of DEFERRED_CASES) if (!covered.includes(name)) covered.push(name)
 }
 
-/** The features that arrive in chunks of their own (D76), by id. */
-const DEFERRED_FEATURES = MANIFESTS.filter((manifest) => manifest.load === 'deferred').map((manifest) => manifest.id)
-
 /** The preferences a page carries before a reader touches anything (packages/contracts/src/prefs.ts). */
 const SHIPPED_PREFS = loadModule('packages/contracts/src/prefs.ts').PREF_DEFAULTS
 
@@ -102,5 +99,5 @@ function retractFailures(count, start = failedLabels.length - count) {
 
 export {
     ROOT, CLIENT, HOST, MARKUP, PNG_1PX,
-    sleep, same, check, failures, failedChecks, retractFailures, skips, setTier, tierName, TIMING_CASES, FEATURE_CASES, DEFERRED_FEATURES, SHIPPED_PREFS, deferredWanted, PAGES, pagesFor,
+    sleep, same, check, failures, failedChecks, retractFailures, skips, setTier, tierName, TIMING_CASES, FEATURE_CASES, SHIPPED_PREFS, deferredWanted, PAGES, pagesFor,
 }

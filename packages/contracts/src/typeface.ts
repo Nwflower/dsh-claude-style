@@ -21,8 +21,6 @@ export const FONT_PREF_KEYS = {
   [FONT_ROLE_CODE]: 'fontCode',
 } as const satisfies Record<FontRole, string>
 
-export type FontPrefKey = typeof FONT_PREF_KEYS[FontRole]
-
 /** CSS generic font families that must stay unquoted in `font-family` declarations. */
 export const GENERIC_FONT_FAMILIES: ReadonlySet<string> = new Set([
   'serif',

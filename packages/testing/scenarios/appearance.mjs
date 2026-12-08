@@ -75,9 +75,109 @@ function readAppearance(page) {
   return page.evaluate(readInPage, { parts: PARTS, props: PROPS })
 }
 
+const SNAPSHOT_NOTE = 'The appearance layer\'s snapshot: what each page state\'s parts compute to on the real host, read by the importance walk through packages/testing/scenarios/appearance.mjs (D92). Stored as per-part mode baselines (`base`), deduplicated state deltas (`snapshots`), and `states -> snapshotId` links. Regenerate with DSH_APPEARANCE=write node packages/testing/e2e.mjs --scenario importance; a change here without a change under packages/client/src fails scripts/ci/ci-scope.mjs.'
+
+/** Canonical JSON key for one part or state reading, with keys sorted recursively. */
+function canonicalKey(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalKey(value[key])}`).join(',')}}`
+}
+
+/** Encode flat `state -> part -> prop -> value` readings into lossless baseline + deduplicated delta snapshots. */
+function encodeAppearance(readings) {
+  const names = Object.keys(readings).sort()
+  const counts = new Map()
+  for (const name of names) {
+    for (const [part, values] of Object.entries(readings[name])) {
+      let byProp = counts.get(part)
+      if (byProp === undefined) {
+        byProp = new Map()
+        counts.set(part, byProp)
+      }
+      for (const [prop, val] of Object.entries(values)) {
+        let freq = byProp.get(prop)
+        if (freq === undefined) {
+          freq = new Map()
+          byProp.set(prop, freq)
+        }
+        freq.set(val, (freq.get(val) ?? 0) + 1)
+      }
+    }
+  }
+  const base = {}
+  for (const part of [...counts.keys()].sort()) {
+    const props = {}
+    const byProp = counts.get(part)
+    for (const prop of [...byProp.keys()].sort()) {
+      let bestVal
+      let bestCount = -1
+      for (const [val, n] of byProp.get(prop)) {
+        if (n > bestCount || (n === bestCount && String(val) < String(bestVal))) {
+          bestVal = val
+          bestCount = n
+        }
+      }
+      props[prop] = bestVal
+    }
+    base[part] = props
+  }
+  const snapshots = {}
+  const snapByKey = new Map()
+  const states = {}
+  let nextId = 1
+  for (const name of names) {
+    const state = readings[name]
+    const delta = {}
+    for (const part of Object.keys(state).sort()) {
+      const values = state[part]
+      const basePart = base[part] ?? {}
+      const diff = {}
+      for (const prop of Object.keys(values).sort()) {
+        if (values[prop] !== basePart[prop]) diff[prop] = values[prop]
+      }
+      for (const prop of Object.keys(basePart)) {
+        if (!Object.hasOwn(values, prop)) diff[prop] = null
+      }
+      delta[part] = diff
+    }
+    const key = canonicalKey(delta)
+    let id = snapByKey.get(key)
+    if (id === undefined) {
+      id = `s${String(nextId++).padStart(2, '0')}`
+      snapByKey.set(key, id)
+      snapshots[id] = delta
+    }
+    states[name] = id
+  }
+  return { version: 2, note: SNAPSHOT_NOTE, base, snapshots, states }
+}
+
+/** Decode either a compact v2 snapshot document or a legacy flat `states` snapshot into `state -> part -> prop -> value`. */
+function decodeAppearance(document) {
+  if (document?.version !== 2) return document.states
+  const base = document.base ?? {}
+  const snapshots = document.snapshots ?? {}
+  const expanded = {}
+  for (const [id, delta] of Object.entries(snapshots)) {
+    const state = {}
+    for (const [part, diff] of Object.entries(delta)) {
+      const values = { ...(base[part] ?? {}) }
+      for (const [prop, val] of Object.entries(diff)) {
+        if (val === null) delete values[prop]
+        else values[prop] = val
+      }
+      state[part] = values
+    }
+    expanded[id] = state
+  }
+  const states = {}
+  for (const [name, id] of Object.entries(document.states)) states[name] = expanded[id]
+  return states
+}
+
 /** Every difference between a walk's readings, by state, and the committed snapshot. */
 function compareAppearance(readings) {
-  const snapshot = JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8')).states
+  const snapshot = decodeAppearance(JSON.parse(fs.readFileSync(SNAPSHOT, 'utf8')))
   const problems = []
   // The parts at least one state draws. The walk reads the skin on the host
   // version it runs against, and a state whose own page shows the host's menus
@@ -113,14 +213,9 @@ function compareAppearance(readings) {
   return problems
 }
 
-/** Rewrite the snapshot from a walk's readings. */
+/** Rewrite the snapshot from a walk's readings in compact v2 format. */
 function writeAppearance(readings) {
-  const states = {}
-  for (const name of Object.keys(readings).sort()) states[name] = readings[name]
-  fs.writeFileSync(SNAPSHOT, `${JSON.stringify({
-    note: 'The appearance layer\'s snapshot: what each page state\'s parts compute to on the real host, read by the importance walk through packages/testing/scenarios/appearance.mjs (D92). Regenerate with DSH_APPEARANCE=write node packages/testing/e2e.mjs --scenario importance; a change here without a change under packages/client/src fails scripts/ci/ci-scope.mjs.',
-    states,
-  }, null, 2)}\n`)
+  fs.writeFileSync(SNAPSHOT, `${JSON.stringify(encodeAppearance(readings), null, 2)}\n`)
 }
 
-export { readAppearance, compareAppearance, writeAppearance, HOST_DEPENDENT_STATES }
+export { readAppearance, compareAppearance, writeAppearance, encodeAppearance, decodeAppearance, HOST_DEPENDENT_STATES }

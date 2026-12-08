@@ -365,10 +365,6 @@ export function closestComposerCard(node: EventTarget | null | undefined, varian
   return closestFrom(node, `${COMPOSER_CARD_SELECTOR}[${COMPOSER_VARIANT_ATTRIBUTE}="${variant}"]`)
 }
 
-export function findComposerPlaceholder(card: Element) {
-  return card.querySelector<HTMLElement>(COMPOSER_PLACEHOLDER_SELECTOR)
-}
-
 /** The first marked figure in the composer stack, kept while it stays the document's first match (D40). */
 const findComposerStatFigure = cacheFirstMatch<HTMLElement>(COMPOSER_STAT_SELECTOR)
 
