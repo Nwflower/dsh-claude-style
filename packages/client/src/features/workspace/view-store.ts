@@ -154,17 +154,17 @@ export function createViewStoreFollower() {
   function drive(next: WorkspaceView) {
     const followed = store
     if (followed === null) return
+    const dated = document.body.hasAttribute('data-dsh-claude-date-groups')
     if (next === 'archived') {
       const snapshot = followed.getSnapshot()
-      if (filterOf(snapshot) !== 'only' && !document.body.hasAttribute('data-dsh-claude-date-groups')) {
-        rememberGroup(groupOf(snapshot))
-      }
+      if (filterOf(snapshot) !== 'only' && !dated) rememberGroup(groupOf(snapshot))
       followed.actions.setArchivedFilter('only')
       followed.actions.setGroupBy('flat')
       seenFilter = 'only'
     } else {
       followed.actions.setArchivedFilter(next === 'all' ? 'show' : 'default')
-      followed.actions.setGroupBy(activeGroupBy)
+      // While date-groups owns the flat list (D88), keep flat intact and preserve the reader's saved activeGroupBy.
+      if (!dated) followed.actions.setGroupBy(activeGroupBy)
       seenFilter = next === 'all' ? 'show' : 'default'
     }
     setView(next)
