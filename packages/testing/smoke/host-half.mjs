@@ -21,6 +21,7 @@ import { hostStaticFiles } from './host-half-static.mjs'
 
 import { fakeHost, request } from './host-harness.mjs'
 import { hostRewind } from './host-half-rewind.mjs'
+import { hostProperties } from './host-half-properties.mjs'
 
 /**
  * lib/host/index.js applied to a fake cordis context.
@@ -298,6 +299,7 @@ async function hostHalf() {
   check('independent appearance edits from two pages both persist', saves.every(save => save.status === 200)
     && overlayRead?.paletteColorsOverride === 'brand' && overlayRead.brandingPresetOverride === 'deepseek', JSON.stringify(overlayRead))
   await hostRewind({ mod, fakeHost, request, browser, crossSite })
+  await hostProperties({ mod, fakeHost, request, browser })
 
   // The routed assets, on the public prefix route: the manifest the
   // build wrote decides what exists, a text asset is stored brotli-compressed,

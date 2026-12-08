@@ -10,7 +10,7 @@ export { brandingInkOf, brandingInkPatch, newBrandingPresetId, removeBrandingPre
 export { brandingAsset, normalizeBrandingPresets, withBrandingAsset } from '@dsh-claude-style/contracts/branding-presets'
 export { accentInk, contrastRatio } from './shared/contrast'
 export { canAddScheme, duplicateScheme, newSchemeId, removeSchemePatch, selectSchemePatch, storedSchemes, storeSchemePatch } from './shared/palette-scheme'
-export { linkFromAccent } from './shared/oklch'
+export { linkFromAccent, oklchOf, oklchSeed } from './shared/oklch'
 export { chatFileOperationTitle, chatFileReadCard, chatFileReadEnvelope, chatFileReadMeta } from './features/chat-files/file-row-model'
 export type { FileHunk, FileReadCard, FileRowState } from './features/chat-files/file-row-model'
 export { byDocumentOrder, createFileMerge, mergeViews, rowCarrier } from './features/chat-files/file-row-merge'

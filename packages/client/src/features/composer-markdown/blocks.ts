@@ -11,7 +11,7 @@ import type { Token, Tokens, TokensList } from 'marked'
 import markedKatex from 'marked-katex-extension'
 
 /** Marks a formula placeholder; its value holds `<nonce>:<index>` into the active render's table. */
-const MATH_ATTRIBUTE = 'data-dsh-claude-math'
+export const MATH_ATTRIBUTE = 'data-dsh-claude-math'
 let activeMathNonce = ''
 let activeFormulas: { mode: 'inline' | 'display', tex: string }[] = []
 
