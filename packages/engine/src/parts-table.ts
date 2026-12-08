@@ -70,6 +70,7 @@ export const SIDEBAR_PARTS: PartTable = {
   sessionRow: 'session-row',
   sessionOverflowButton: 'session-overflow',
   title: 'row-title',
+  travel: 'row-title-travel',
   projectText: 'row-project-text',
   time: 'row-time',
   rowActions: 'row-actions',

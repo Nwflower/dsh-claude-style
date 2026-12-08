@@ -42,7 +42,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
         // and the host's marquee marks need no title read.
         if (records.some(record => record.type !== 'attributes'
           || observedAttributes.has(record.attributeName ?? '')
-          || record.target instanceof HTMLElement && heldTitles.has(record.target) && !marqueeAttributes.has(record.attributeName ?? ''))) schedule()
+          || record.target instanceof HTMLElement && !marqueeAttributes.has(record.attributeName ?? '')
+            && (heldTitles.has(record.target) || record.target.parentElement !== null && heldTitles.has(record.target.parentElement)))) schedule()
       })
     }
     present = new Set(rows.all())
