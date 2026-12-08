@@ -9,7 +9,7 @@
  * @risk A row the reader scrolls toward stands at an estimated height and takes its real one under him, and the conversation jumps by the difference while he scrolls.
  */
 import { expect, test, vi } from 'vitest'
-import { CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, ASSISTANT_STEP_KIND } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, ASSISTANT_STEP_KIND, TURN_PROCESS_MEMBER_ATTRIBUTE, TURN_PROCESS_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { installRowSkip, WIDTH_SETTLE_MS } from '@dsh-claude-style/client/mechanisms'
 import { cleanupWith, frames } from '../../fixtures/teardown'
 import { attach } from '../../fixtures/host-markup'
@@ -112,4 +112,79 @@ test('the teardown takes every mark off', async () => {
   expect(marked(rows)).toBe(3)
   stop()
   expect(marked(rows)).toBe(0)
+})
+
+test('a hidden toggle inside a nested process-member flow row unmarks the outer flow row', async () => {
+  const scroller = attach(document.body, CONVERSATION_SCROLL_SELECTOR)
+  scroller.style.cssText = 'width:600px;height:300px;overflow-y:auto'
+  const outer = document.createElement('div')
+  outer.setAttribute(FLOW_KIND_ATTRIBUTE, TURN_PROCESS_ROW_KIND)
+  const inner = document.createElement('div')
+  inner.setAttribute(FLOW_KIND_ATTRIBUTE, ASSISTANT_STEP_KIND)
+  inner.setAttribute(TURN_PROCESS_MEMBER_ATTRIBUTE, '')
+  const body = document.createElement('div')
+  body.setAttribute('hidden', '')
+  body.style.height = '180px'
+  inner.append(body)
+  outer.append(inner)
+  scroller.append(outer)
+
+  installed()
+  await frames(3)
+  expect(outer.hasAttribute(LAID_OUT)).toBe(true)
+  expect(inner.hasAttribute(LAID_OUT)).toBe(false)
+
+  body.removeAttribute('hidden')
+  await Promise.resolve()
+  expect(outer.hasAttribute(LAID_OUT)).toBe(false)
+
+  await frames(3)
+  expect(outer.hasAttribute(LAID_OUT)).toBe(true)
+})
+
+test('reparenting a laid-out flow row into an outer flow row strips its skip mark and cached intrinsic size', async () => {
+  const scroller = attach(document.body, CONVERSATION_SCROLL_SELECTOR)
+  scroller.style.cssText = 'width:600px;height:300px;overflow-y:auto'
+  const inner = document.createElement('div')
+  inner.setAttribute(FLOW_KIND_ATTRIBUTE, ASSISTANT_STEP_KIND)
+  inner.style.height = '120px'
+  scroller.append(inner)
+
+  installed()
+  await frames(3)
+  expect(inner.hasAttribute(LAID_OUT)).toBe(true)
+  inner.style.setProperty('contain-intrinsic-size', 'auto 120px')
+
+  const outer = document.createElement('div')
+  outer.setAttribute(FLOW_KIND_ATTRIBUTE, TURN_PROCESS_ROW_KIND)
+  outer.append(inner)
+  scroller.append(outer)
+  await frames(3)
+
+  expect(inner.hasAttribute(LAID_OUT)).toBe(false)
+  expect(inner.style.getPropertyValue('contain-intrinsic-size')).toBe('')
+  expect(outer.hasAttribute(LAID_OUT)).toBe(true)
+})
+
+test('a hidden toggle on an SVG descendant unmarks and re-measures its outer flow row', async () => {
+  const scroller = attach(document.body, CONVERSATION_SCROLL_SELECTOR)
+  scroller.style.cssText = 'width:600px;height:300px;overflow-y:auto'
+  const row = document.createElement('div')
+  row.setAttribute(FLOW_KIND_ATTRIBUTE, ASSISTANT_STEP_KIND)
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  icon.setAttribute('hidden', '')
+  icon.setAttribute('height', '48')
+  row.append(icon)
+  scroller.append(row)
+
+  installed()
+  await frames(3)
+  expect(row.hasAttribute(LAID_OUT)).toBe(true)
+
+  icon.removeAttribute('hidden')
+  await Promise.resolve()
+  expect(row.hasAttribute(LAID_OUT)).toBe(false)
+
+  await frames(3)
+  expect(row.hasAttribute(LAID_OUT)).toBe(true)
 })
