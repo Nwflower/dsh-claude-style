@@ -158,7 +158,11 @@ export function patchStylesheetRules(
 export function rewriteStylesheet(id: string, from: string, to: string): boolean {
   const sheet = document.getElementById(id)
   if (sheet === null || sheet.textContent !== from) return false
-  if (from !== to) sheet.textContent = to
+  const tracked = sheet as TrackedStyleElement
+  if (from !== to || tracked.__dshCssom === true) {
+    sheet.textContent = to
+    tracked.__dshCssom = false
+  }
   return true
 }
 
@@ -205,7 +209,10 @@ function refinishTemplates(changed: ReadonlySet<string>) {
       const next = finishRule(standing.template.rules[index])
       if (next !== standing.selectors[index]) patches.push([index, next])
     }
-    if (patches.length === 0) continue
+    const sheetReplaced = standing.bound !== null
+      && standing.bound.element.sheet !== null
+      && standing.bound.element.sheet !== standing.bound.cssSheet
+    if (patches.length === 0 && !sheetReplaced) continue
     if (standing.bound !== null && patchStylesheetRules(standing.bound, patches)) {
       for (let i = 0; i < patches.length; i++) standing.selectors[patches[i][0]] = patches[i][1]
       continue
@@ -217,7 +224,10 @@ function refinishTemplates(changed: ReadonlySet<string>) {
     if (standing.bound !== null && ordinals !== undefined && styleRuleCount !== undefined) {
       const rebound = bindStylesheetRules(id, expectedText, ordinals, styleRuleCount)
       if (rebound !== null) {
-        const allPatches = nextSelectors.map<[number, string]>((selector, index) => [index, selector])
+        const allPatches: [number, string][] = []
+        for (let i = 0; i < nextSelectors.length; i++) {
+          if (nextSelectors[i] !== standing.initialSelectors[i]) allPatches.push([i, nextSelectors[i]])
+        }
         if (patchStylesheetRules(rebound, allPatches)) {
           standing.bound = rebound
           standing.selectors = nextSelectors

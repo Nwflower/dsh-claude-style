@@ -423,3 +423,70 @@ test('an in-place same-length Text.data edit causes patchStylesheetRules to retu
   expect(styleEl.textContent).toBe(edited)
   expect(getComputedStyle(probe).order).toBe('8')
 })
+
+test('rewriteStylesheet resets CSSOM-diverged rules even when rewriting to the initial text', () => {
+  const id = 'test-cssom-rewrite-reset'
+  const initial = `.${ABSENT}{order:6}`
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const target = document.createElement('div')
+  target.className = 'rewritten-live'
+  document.body.append(target)
+
+  const bound = bindStylesheetRules(id, initial, [0], 1)
+  expect(bound).not.toBeNull()
+  expect(patchStylesheetRules(bound!, [[0, '.rewritten-live']])).toBe(true)
+  expect(getComputedStyle(target).order).toBe('6')
+
+  expect(rewriteStylesheet(id, initial, initial)).toBe(true)
+  expect(getComputedStyle(target).order).toBe('0')
+  const sheetAfterReset = (document.getElementById(id) as HTMLStyleElement).sheet
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  expect((document.getElementById(id) as HTMLStyleElement).sheet).toBe(sheetAfterReset)
+})
+
+test('re-inserting a template style element replays dynamic rules on an unrelated class announcement', () => {
+  adoptPartClasses(VOCABULARY)
+  const id = 'test-template-reattach-unrelated'
+  const template = {
+    text: ['', '{order:11}'],
+    rules: [[['', [sidebar.part('title'), 1] as const, '']]],
+    ordinals: [0],
+    styleRuleCount: 1,
+  }
+  cleanups.push(mountTemplateStylesheet({ id, sheet: template, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const styleEl = document.getElementById(id) as HTMLStyleElement
+  const anchor = hostElement(SIDEBAR_SLOT_SELECTOR)
+  const titleEl = box('title', 'u1')
+  anchor.append(titleEl)
+  document.body.append(anchor)
+
+  meetClass('title', titleEl.className)
+  announceClasses()
+  expect(getComputedStyle(titleEl).order).toBe('11')
+
+  document.head.append(styleEl)
+  expect(getComputedStyle(titleEl).order).toBe('0')
+
+  meetClass('active', ['_active', 'u2'].join('_'))
+  announceClasses()
+  expect(getComputedStyle(titleEl).order).toBe('11')
+})
+
+test('CSSOM rule binding skips nested @keyframes inside @supports and tracks @container rules', () => {
+  const id = 'test-cssom-nested-atrules'
+  const initial = [
+    '@supports (container-type: scroll-state) and (animation-timeline: scroll()){',
+    '@keyframes k{from{opacity:0}to{opacity:1}}',
+    `.${ABSENT}{order:3}`,
+    `@container scroll-state(scrollable: x){.${ABSENT}{order:4}}`,
+    '}',
+  ].join('')
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const bound = bindStylesheetRules(id, initial, [0, 1], 2)
+  expect(bound).not.toBeNull()
+  const target = document.createElement('div')
+  target.className = 'nested-at-live'
+  document.body.append(target)
+  expect(patchStylesheetRules(bound!, [[0, '.nested-at-live']])).toBe(true)
+  expect(getComputedStyle(target).order).toBe('3')
+})
