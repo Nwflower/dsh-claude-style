@@ -65,9 +65,9 @@ function toneValues(doc, card, scheme) {
   return values
 }
 
-/** The tone a token reads: its flat edge rung under a card with flat contours. */
-function tokenTone(spec, card) {
-  return card.edges === 'surface' && spec.flat !== undefined ? spec.flat : spec.tone
+/** The tone a token reads: its flat edge rung on dark surfaces under a card with flat contours. */
+function tokenTone(spec, card, scheme) {
+  return card.edges === 'surface' && spec.flat !== undefined && scheme === 'dark' ? spec.flat : spec.tone
 }
 
 /** One token's value for one card and scheme, or undefined where the token does not paint that scheme. */
@@ -75,7 +75,7 @@ function tokenValue(spec, card, scheme, tones) {
   if (spec.schemes !== undefined && !spec.schemes.includes(scheme)) return undefined
   if (spec.literal !== undefined) return spec.literal[scheme]
   if (spec.alias !== undefined) return `var(${spec.alias})`
-  if (spec.tone !== undefined) return tones.get(tokenTone(spec, card))
+  if (spec.tone !== undefined) return tones.get(tokenTone(spec, card, scheme))
   if (spec.card === 'logoInk') return card.logoInk === 'ink' ? tones.get('ink') : card.accent
   if (spec.card === 'code') return card.code[scheme]
   // A card that names neither takes the steps of its canvas a reader's scheme takes (customPaletteBlocks).
