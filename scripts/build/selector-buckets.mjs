@@ -52,9 +52,13 @@ function text(selector) {
   return selector.toString().trim()
 }
 
+const parser = selectorParser()
+const writeOutCache = new Map()
+const bucketCache = new Map()
+
 /** Parse one selector's text back into its node. */
 function parse(selectorText) {
-  return selectorParser().astSync(selectorText).nodes[0]
+  return parser.astSync(selectorText).nodes[0]
 }
 
 /**
@@ -63,22 +67,46 @@ function parse(selectorText) {
  *
  * The first multi-argument list of the last compound is taken apart: each
  * argument replaces the list in a copy of the selector. An argument that weighs
- * what the list weighed and holds no combinator stands in the compound itself,
- * at its start, where a tag has to be. Any other argument stays in a list of
- * one — `:is()` when it weighs the same, `:where()` plus the padding that makes
- * up the difference when it is lighter — so every copy weighs what the original
- * did, and matches what that one argument matched.
+ * what the list weighed and holds no combinator or pseudo-element stands in the
+ * compound itself, at its start, where a tag has to be. Any other argument stays
+ * in a list of one — `:is()` when it weighs the same, `:where()` plus the padding
+ * that makes up the difference when it is lighter — so every copy weighs what the
+ * original did, and matches what that one argument matched.
  *
  * @param selectorText - one complex selector.
  * @returns the selectors that replace it, as text; the original alone when
  *          nothing was written out.
  */
 function writeOut(selectorText) {
+  const cached = writeOutCache.get(selectorText)
+  if (cached !== undefined) return cached
   const selector = parse(selectorText)
   const compound = lastCompound(selector)
-  if (keyed(compound)) return [text(selector)]
-  const list = compound.find((node) => isList(node) && (node.nodes.length > 1 || writeOut(text(node.nodes[0])).length > 1))
-  if (list === undefined) return [text(selector)]
+  if (keyed(compound)) {
+    const kept = [text(selector)]
+    writeOutCache.set(selectorText, kept)
+    return kept
+  }
+  let list
+  let expandedSingle
+  for (const node of compound) {
+    if (!isList(node)) continue
+    if (node.nodes.length > 1) {
+      list = node
+      break
+    }
+    const single = writeOut(text(node.nodes[0]))
+    if (single.length > 1) {
+      list = node
+      expandedSingle = single
+      break
+    }
+  }
+  if (list === undefined) {
+    const kept = [text(selector)]
+    writeOutCache.set(selectorText, kept)
+    return kept
+  }
   const weight = selectorSpecificity(list)
   const zero = list.value.toLowerCase() === ':where'
   const start = selector.nodes.indexOf(compound[0])
@@ -86,21 +114,26 @@ function writeOut(selectorText) {
   // A tag has to open its compound, which a universal selector already does here.
   const open = compound[0].type !== 'universal'
   const piece = (from, to) => selector.nodes.slice(from, to).map((node) => node.toString()).join('')
+  const prefixStart = piece(0, start)
+  const prefixAt = piece(0, at)
+  const middle = piece(start, at)
+  const suffix = piece(at + 1)
+  const padding = zero ? '' : PADDING.a.repeat(weight.a) + PADDING.b.repeat(weight.b) + PADDING.c.repeat(weight.c)
+  const expanded = expandedSingle ?? list.nodes.flatMap((node) => writeOut(text(node)))
   const out = []
-  for (const argument of list.nodes.flatMap((node) => writeOut(text(node)))) {
-    const own = selectorSpecificity(parse(argument))
-    const simple = !parse(argument).nodes.some((node) => node.type === 'combinator')
-    let written
-    if (!zero && simple && open && compare(own, weight) === 0) {
-      written = `${piece(0, start)}${argument}${piece(start, at)}${piece(at + 1)}`
-    } else if (!zero && compare(own, weight) === 0) {
-      written = `${piece(0, at)}:is(${argument})${piece(at + 1)}`
-    } else {
-      const padding = zero ? '' : PADDING.a.repeat(weight.a) + PADDING.b.repeat(weight.b) + PADDING.c.repeat(weight.c)
-      written = `${piece(0, at)}:where(${argument})${padding}${piece(at + 1)}`
-    }
+  for (const argument of expanded) {
+    const parsedArgument = parse(argument)
+    const own = selectorSpecificity(parsedArgument)
+    const sameWeight = !zero && compare(own, weight) === 0
+    const simple = sameWeight && open && !parsedArgument.nodes.some((node) => node.type === 'combinator' || (node.type === 'pseudo' && node.value.startsWith('::')))
+    const written = simple
+      ? `${prefixStart}${argument}${middle}${suffix}`
+      : sameWeight
+        ? `${prefixAt}:is(${argument})${suffix}`
+        : `${prefixAt}:where(${argument})${padding}${suffix}`
     out.push(...writeOut(written))
   }
+  writeOutCache.set(selectorText, out)
   return out
 }
 
@@ -111,14 +144,23 @@ function writeOut(selectorText) {
  *         the cascade would then order the rule differently than its source says.
  */
 function bucketSelectors(ruleSelector) {
-  return selectorParser().astSync(ruleSelector).nodes.flatMap((selector) => {
+  const cached = bucketCache.get(ruleSelector)
+  if (cached !== undefined) return cached
+  const result = parser.astSync(ruleSelector).nodes.flatMap((selector) => {
+    const sourceText = text(selector)
+    const expanded = writeOut(sourceText)
+    if (expanded.length === 1 && expanded[0] === sourceText) {
+      return [{ selector: sourceText, keyed: keyed(lastCompound(selector)) }]
+    }
     const weight = selectorSpecificity(selector)
-    return writeOut(text(selector)).map((written) => {
+    return expanded.map((written) => {
       const node = parse(written)
-      if (compare(selectorSpecificity(node), weight) !== 0) throw new Error(`build: "${written}" does not weigh what "${text(selector)}" weighs (D101)`)
+      if (compare(selectorSpecificity(node), weight) !== 0) throw new Error(`build: "${written}" does not weigh what "${sourceText}" weighs (D101)`)
       return { selector: written, keyed: keyed(lastCompound(node)) }
     })
   })
+  bucketCache.set(ruleSelector, result)
+  return result
 }
 
 /** One selector as the record of unkeyed selectors spells it: single spaces, none at the ends. */

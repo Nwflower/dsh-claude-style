@@ -169,24 +169,34 @@ export function vectorizeSheet(image, box, scale, gutter) {
 export function planAssets({ assetsDir, generated = new Map(), replaced = new Set(), sourceOnly = SOURCE_ONLY, limit = INLINE_LIMIT_BYTES, route = new Set() }) {
   const root = assetsDir
   const entries = new Map()
+  const byName = new Map()
   const add = (file, bytes, text) => {
     const extension = path.extname(file)
     const type = CONTENT_TYPES[extension]
     if (type === undefined) throw new Error(`build: packages/assets/src/${file} has no content type; add its extension to packages/assets/assets.mjs`)
-    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
-    const inline = bytes.byteLength <= limit && !route.has(file)
+    // Normalize CRLF in SVG assets before hashing so Windows and Linux produce identical asset names.
+    const normalizedBytes = type === 'image/svg+xml' && text === undefined
+      ? Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8')
+      : bytes
+    const hash = createHash('sha256').update(normalizedBytes).digest('hex').slice(0, 12)
+    const inline = normalizedBytes.byteLength <= limit && !route.has(file)
     const name = hash + extension
+    const seen = byName.get(name)
+    if (seen !== undefined && !seen.bytes.equals(normalizedBytes)) {
+      throw new Error(`build: asset hash collision on "${name}" between ${seen.file} and ${file}`)
+    }
+    byName.set(name, { file, bytes: normalizedBytes })
     // An SVG is text either way: it is read as one so a lockup can be stamped
     // into the DOM, and a mark is inlined as its own text rather than base64.
-    const source = text ?? (type === 'image/svg+xml' ? bytes.toString('utf8').replace(/\r\n/g, '\n').trim() : undefined)
+    const source = text ?? (type === 'image/svg+xml' ? normalizedBytes.toString('utf8').trim() : undefined)
     // A data URI carries an image; text assets stay text, because the lockups
     // are stamped into the DOM rather than painted from a URL.
     const url = inline
       ? source === undefined
-        ? `data:${type};base64,${bytes.toString('base64')}`
+        ? `data:${type};base64,${normalizedBytes.toString('base64')}`
         : `data:${type},${encodeURIComponent(source)}`
       : ASSETS_ROUTE + name
-    entries.set(file, { file, bytes, text: source, type, hash, name, url, inline })
+    entries.set(file, { file, bytes: normalizedBytes, text: source, type, hash, name, url, inline })
   }
   const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((item) => {
     const file = dir === '' ? item.name : `${dir}/${item.name}`
@@ -227,28 +237,38 @@ export function writeAssets(libDir, plan, { retain = false, compress = brotliCom
     ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')).assets ?? {}
     : {}
   const assets = {}
+  const storedFiles = new Set()
   let bytes = 0
   for (const entry of plan.routed) {
     const compressed = entry.text !== undefined
     const payload = compressed ? compress(entry.bytes) : entry.bytes
-    fs.writeFileSync(path.join(dir, entry.name + (compressed ? '.br' : '')), payload)
+    const storedName = entry.name + (compressed ? '.br' : '')
+    const storedPath = path.join(dir, storedName)
+    if (!fs.existsSync(storedPath) || !fs.readFileSync(storedPath).equals(payload)) {
+      fs.writeFileSync(storedPath, payload)
+    }
+    storedFiles.add(storedName)
     assets[entry.name] = { type: entry.type, encoding: compressed ? 'br' : null, bytes: entry.bytes.byteLength }
     bytes += payload.byteLength
   }
   let kept = 0
   for (const [name, asset] of Object.entries(previous)) {
     if (assets[name] !== undefined) continue
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name) || name.includes('..')) continue
     const stored = asset.encoding === 'br' ? `${name}.br` : name
     if (!fs.existsSync(path.join(dir, stored))) continue
     assets[name] = asset
+    storedFiles.add(stored)
     kept += 1
   }
-  fs.writeFileSync(manifestPath, JSON.stringify({ version: 1, assets }, null, 2) + '\n')
+  const manifestBody = JSON.stringify({ version: 1, assets }, null, 2) + '\n'
+  if (!fs.existsSync(manifestPath) || fs.readFileSync(manifestPath, 'utf8') !== manifestBody) {
+    const partial = `${manifestPath}.${process.pid}.partial`
+    fs.writeFileSync(partial, manifestBody)
+    fs.renameSync(partial, manifestPath)
+  }
   for (const file of fs.readdirSync(dir)) {
-    if (file === ASSETS_MANIFEST) continue
-    // A stored asset is its own name, or that name plus `.br`; no asset name
-    // ends in `.br`, so the suffix is unambiguous.
-    if (assets[file.endsWith('.br') ? file.slice(0, -3) : file] !== undefined) continue
+    if (file === ASSETS_MANIFEST || storedFiles.has(file)) continue
     fs.rmSync(path.join(dir, file))
   }
   return { files: plan.routed.length, bytes, kept }
@@ -265,14 +285,22 @@ export function buildFonts({ assetsDir, libDir }) {
     if (!SHIPPED_FONTS.includes(entry.name)) throw new Error(`build: packages/assets/src/${FONT_DIR}/${entry.name} ships nothing; add it to SHIPPED_FONTS or delete it`)
   }
   const target = path.join(libDir, FONT_DIR)
-  fs.rmSync(target, { recursive: true, force: true })
   fs.mkdirSync(target, { recursive: true })
+  const expected = new Set(SHIPPED_FONTS)
   let bytes = 0
   for (const name of SHIPPED_FONTS) {
-    // The file list was checked against the directory above, so a missing one
-    // is a build bug rather than a state a user can reach.
-    fs.copyFileSync(path.join(source, name), path.join(target, name))
-    bytes += fs.statSync(path.join(target, name)).size
+    const srcPath = path.join(source, name)
+    const dstPath = path.join(target, name)
+    const srcBytes = fs.readFileSync(srcPath)
+    if (!fs.existsSync(dstPath) || !fs.readFileSync(dstPath).equals(srcBytes)) {
+      const partial = `${dstPath}.${process.pid}.partial`
+      fs.writeFileSync(partial, srcBytes)
+      fs.renameSync(partial, dstPath)
+    }
+    bytes += srcBytes.byteLength
+  }
+  for (const existing of fs.readdirSync(target)) {
+    if (!expected.has(existing)) fs.rmSync(path.join(target, existing), { recursive: true, force: true })
   }
   return { files: SHIPPED_FONTS.length, bytes }
 }

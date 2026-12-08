@@ -419,8 +419,20 @@ function checkHolds(relations) {
   }
 }
 
+const CSS_CACHE_CODE = ['css.mjs', 'selector-buckets.mjs', 'part-template.mjs'].map((file) =>
+  fs.readFileSync(path.join(import.meta.dirname, file), 'utf8'),
+)
+
+function cachedCompileSheet(cache, text) {
+  if (cache === undefined) return sheetTemplate(bucketSheet(text), PART_ATTRIBUTE)
+  const raw = cache.get('css-template', [...CSS_CACHE_CODE, PART_ATTRIBUTE, text], () =>
+    Buffer.from(JSON.stringify(sheetTemplate(bucketSheet(text), PART_ATTRIBUTE)), 'utf8'),
+  )
+  return JSON.parse(raw.toString('utf8'))
+}
+
 /** Run all source checks before minifying and joining the main and surface sheets (D74). */
-export function buildStylesheet({ sheets, srcDir, sources, tokenDoc, gates, images, featureConstants, hostAttributes }) {
+export function buildStylesheet({ sheets, srcDir, sources, tokenDoc, gates, images, featureConstants, hostAttributes, cache }) {
   const names = { claude: new Set(), host: new Set() }
   const read = new Map()
   const parts = new Map()
@@ -466,13 +478,13 @@ export function buildStylesheet({ sheets, srcDir, sources, tokenDoc, gates, imag
   // from the main sheet rather than joined into it.
   const feature = Object.fromEntries(processed
     .filter((item) => item.sheet.scope === 'feature')
-    .map((item) => [item.sheet.generated, sheetTemplate(bucketSheet(minifyCss(item.text)), PART_ATTRIBUTE)]))
+    .map((item) => [item.sheet.generated, cachedCompileSheet(cache, minifyCss(item.text))]))
   // `authored` is the sheet as the sources write it and as the importance
   // record reads it (D9): the runtime sheet finishes it with host class names
   // (D101), so the audit needs this text rather than the mounted one.
   return {
-    main: sheetTemplate(bucketSheet(main), PART_ATTRIBUTE),
-    surface: sheetTemplate(bucketSheet(minifyCss(joined('surface'))), PART_ATTRIBUTE),
+    main: cachedCompileSheet(cache, main),
+    surface: cachedCompileSheet(cache, minifyCss(joined('surface'))),
     feature,
     authored: main,
   }

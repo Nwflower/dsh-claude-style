@@ -90,23 +90,43 @@ function collect(project, root, srcDirs) {
     if (callee.kind === SyntaxKind.PropertyAccessExpression) return callee.name.text
     return undefined
   }
-  const declarationOf = (call) => checker.getResolvedSignature(call)?.declaration?.resolve()
+  const callsByName = new Map()
+  for (const call of calls) {
+    const name = calleeName(call)
+    if (name === undefined) continue
+    let list = callsByName.get(name)
+    if (list === undefined) {
+      list = []
+      callsByName.set(name, list)
+    }
+    list.push(call)
+  }
+  const resolvedDeclarations = new WeakMap()
+  const declarationOf = (call) => {
+    if (resolvedDeclarations.has(call)) return resolvedDeclarations.get(call)
+    const declaration = checker.getResolvedSignature(call)?.declaration?.resolve()
+    resolvedDeclarations.set(call, declaration)
+    return declaration
+  }
   const nodeKey = (node) => `${node.getSourceFile().fileName}:${node.pos}`
 
   /** The arguments every call of a function hands to its parameter `index`, memoized per function. */
   const handedOn = new Map()
   const argumentsFor = (fn, index) => {
-    const key = `${nodeKey(fn)}#${index}`
+    const fnKey = nodeKey(fn)
+    const key = `${fnKey}#${index}`
     const known = handedOn.get(key)
     if (known !== undefined) return known
     const name = fn.name?.text ?? (fn.parent.kind === SyntaxKind.VariableDeclaration ? fn.parent.name.text : undefined)
-    const found = name === undefined ? [] : calls
-      .filter((call) => calleeName(call) === name && call.arguments[index] !== undefined)
-      .filter((call) => {
+    const candidates = name === undefined ? undefined : callsByName.get(name)
+    const found = []
+    if (candidates !== undefined) {
+      for (const call of candidates) {
+        if (call.arguments[index] === undefined) continue
         const declaration = declarationOf(call)
-        return declaration !== undefined && nodeKey(declaration) === nodeKey(fn)
-      })
-      .map((call) => call.arguments[index])
+        if (declaration !== undefined && nodeKey(declaration) === fnKey) found.push(call.arguments[index])
+      }
+    }
     handedOn.set(key, found)
     return found
   }
@@ -124,8 +144,8 @@ function collect(project, root, srcDirs) {
   const follow = (start, record, refuse, settled = () => false) => {
     const seen = new Set()
     const queue = [start]
-    while (queue.length > 0) {
-      const expression = queue.shift()
+    for (let head = 0; head < queue.length; head += 1) {
+      const expression = queue[head]
       const key = nodeKey(expression)
       if (seen.has(key)) continue
       seen.add(key)

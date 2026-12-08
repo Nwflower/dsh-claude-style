@@ -18,6 +18,8 @@ const PART_CUT = '\u0002'
 const ROLE_REQUIRED = 0
 const ROLE_KEYING = 1
 const ROLE_OPTIONAL = 2
+const MAX_EXPANDED_BRANCHES = 256
+const parser = selectorParser()
 
 /** The index a selector's last compound starts at. */
 function lastCompoundStart(selector) {
@@ -44,9 +46,12 @@ function hasRequiredPart(branch, partAttribute) {
   return found
 }
 
-function expandPartLists(selector, partAttribute) {
+function expandPartLists(selector, partAttribute, budget = MAX_EXPANDED_BRANCHES) {
   let target = null
+  let targetIndex = 0
+  let index = 0
   selector.walkPseudos((pseudo) => {
+    const current = index++
     if (target !== null || pseudo.nodes.length < 2 || !isRequired(pseudo, selector)) return
     const name = pseudo.value.toLowerCase()
     if (name !== ':is' && name !== ':where') return
@@ -54,13 +59,12 @@ function expandPartLists(selector, partAttribute) {
     const weight = selectorSpecificity(pseudo)
     if (name === ':is' && !pseudo.nodes.every((branch) => compare(selectorSpecificity(branch), weight) === 0)) return
     target = pseudo
+    targetIndex = current
   })
-  if (target === null) return [selector]
+  if (target === null || target.nodes.length > budget) return [selector]
   const totalWeight = selectorSpecificity(selector)
   const zero = target.value.toLowerCase() === ':where'
-  let targetIndex = 0
-  let index = 0
-  selector.walkPseudos((node) => { if (node === target) targetIndex = index; index += 1 })
+  const branchBudget = Math.max(1, Math.floor(budget / target.nodes.length))
   const out = []
   for (const branch of target.nodes) {
     const copy = selector.clone()
@@ -69,7 +73,13 @@ function expandPartLists(selector, partAttribute) {
     copy.walkPseudos((node) => { if (seen === targetIndex) match = node; seen += 1 })
     const simple = !zero && !branch.nodes.some((node) => node.type === 'combinator' || node.type === 'tag' || node.type === 'universal')
     if (simple) {
-      for (const child of branch.nodes) match.parent.insertBefore(match, child.clone())
+      for (let i = 0; i < branch.nodes.length; i++) {
+        const cloned = branch.nodes[i].clone()
+        // Strip leading list padding whitespace so inserting into a compound never creates a descendant combinator.
+        if (i === 0 && cloned.spaces) cloned.spaces.before = ''
+        if (i === branch.nodes.length - 1 && cloned.spaces) cloned.spaces.after = ''
+        match.parent.insertBefore(match, cloned)
+      }
       match.remove()
     } else {
       match.empty()
@@ -78,7 +88,7 @@ function expandPartLists(selector, partAttribute) {
     if (compare(selectorSpecificity(copy), totalWeight) !== 0) {
       throw new Error(`build: part list expansion changed specificity of "${selector.toString().trim()}" (D101)`)
     }
-    out.push(...expandPartLists(copy, partAttribute))
+    out.push(...expandPartLists(copy, partAttribute, branchBudget))
   }
   return out
 }
@@ -119,7 +129,12 @@ export function sheetTemplate(text, partAttribute) {
     if (rule.parent.type === 'atrule' && /keyframes$/i.test(rule.parent.name)) return
     const ordinal = styleRuleCount++
     if (!rule.selector.includes(partAttribute)) return
-    const selectors = selectorParser().astSync(rule.selector)
+    const selectors = parser.astSync(rule.selector)
+    let readsPart = false
+    selectors.walkAttributes((attribute) => {
+      if (attribute.attribute === partAttribute) readsPart = true
+    })
+    if (!readsPart) return
     const where = `"${rule.selector.slice(0, 90)}"`
     rules.push(selectors.nodes
       .flatMap((selector) => expandPartLists(selector, partAttribute))
