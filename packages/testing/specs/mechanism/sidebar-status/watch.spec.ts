@@ -5,7 +5,7 @@
  */
 import { afterEach, expect, test, vi } from 'vitest'
 import { installSidebarStatus } from '@dsh-claude-style/client/mechanisms'
-import { SESSION_PHASE_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { SESSION_PHASE_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE, SESSION_TITLE_MARQUEE_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { hostElement } from '../../fixtures/host-markup'
 import { surfaceAttribute } from '../../fixtures/surface'
 import { frames } from '../../fixtures/frames'
@@ -185,9 +185,32 @@ test('the host title marquee schedules no pass on a running or an idle title', a
   for (const { title } of current.rows) {
     title.removeAttribute(SESSION_TITLE_SCROLLED_ATTRIBUTE)
     title.removeAttribute(SESSION_TITLE_CLIPPED_ATTRIBUTE)
+    title.setAttribute(SESSION_TITLE_MARQUEE_ATTRIBUTE, '')
+    title.removeAttribute(SESSION_TITLE_MARQUEE_ATTRIBUTE)
   }
   await settle()
   expect(feature.calls()).toBe(before)
+})
+
+test('plugin attributes on a MarqueeText travel span invalidate title eligibility', async () => {
+  const current = sidebar(['ongoing'])
+  const { row, title } = current.rows[0]
+  const travel = document.createElement('span')
+  travel.setAttribute(PART, 'row-title-travel')
+  travel.textContent = 'Marquee running session'
+  title.replaceChildren(travel)
+  cleanups.push(installChannelTitleSheet())
+  const feature = installed()
+  expect(row.hasAttribute(RUNNING_TITLE)).toBe(true)
+  await frames(2)
+
+  expect(await scheduledBy(feature, () => takeOver(travel))).toBe(true)
+  feature.sync()
+  expect(row.hasAttribute(RUNNING_TITLE)).toBe(false)
+
+  expect(await scheduledBy(feature, () => release(travel))).toBe(true)
+  feature.sync()
+  expect(row.hasAttribute(RUNNING_TITLE)).toBe(true)
 })
 
 test('title attributes schedule a pass only while the title runs, through a takeover and its release', async () => {

@@ -79,7 +79,7 @@ body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-sideba
 @supports (background-clip: text) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
     body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-running-title]:not([aria-selected="true"]) > [data-dsh-claude-part~="row-title"]:not([data-marquee]),
-    body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-part~="project-row"][data-dsh-claude-workspace-running] [data-dsh-claude-part~="row-title"],
+    body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-part~="project-row"][data-dsh-claude-workspace-running] [data-dsh-claude-part~="row-title"]:not([data-marquee]),
     body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"]) .dsh-claude-ongoing-title[data-look="shimmer"] {
       color: var(--dsw-alias-label-primary);
       background-image: linear-gradient(var(--dsh-claude-title-angle, 120deg),
@@ -99,7 +99,7 @@ body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-sideba
       animation: dsh-claude-title-shine var(--dsh-claude-period-status-title) var(--dsh-claude-ease-status-title) infinite var(--dsh-claude-loop-play-state, running);
     }
     body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-running-title]:dir(rtl):not([aria-selected="true"]) > [data-dsh-claude-part~="row-title"]:not([data-marquee]),
-    body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-part~="project-row"][data-dsh-claude-workspace-running]:dir(rtl) [data-dsh-claude-part~="row-title"],
+    body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"])[data-dsh-claude-ongoing-indicator="shimmer"] [data-dsh-claude-part~="project-row"][data-dsh-claude-workspace-running]:dir(rtl) [data-dsh-claude-part~="row-title"]:not([data-marquee]),
     body[data-dsh-claude-style]:not([data-dsh-claude-motion="reduced"]) .dsh-claude-ongoing-title[data-look="shimmer"]:dir(rtl) {
       --dsh-claude-title-angle: 240deg;
       animation-name: dsh-claude-title-shine-rtl;

@@ -1,4 +1,4 @@
-import { SIDEBAR_SLOT_SELECTOR, SESSION_PHASE_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, WORKSPACE_ROW_EXPANDED_ATTRIBUTE, WORKSPACE_ROW_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { SIDEBAR_SLOT_SELECTOR, SESSION_PHASE_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE, SESSION_TITLE_MARQUEE_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, WORKSPACE_ROW_EXPANDED_ATTRIBUTE, WORKSPACE_ROW_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { findSidebarRoot } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
@@ -12,9 +12,9 @@ import type manifest from './sidebar-status.manifest'
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const schedule = () => ui.schedule?.()
   const observedAttributes = new Set([SESSION_PHASE_ATTRIBUTE, WORKSPACE_ROW_EXPANDED_ATTRIBUTE, PART_ATTR, 'hidden', 'aria-hidden', 'contenteditable', 'style', 'class'])
-  // The host's marquee rewrites these on a hovered title every frame; they move
-  // its scroll position, which no shimmer judgement reads.
-  const marqueeAttributes = new Set([SESSION_TITLE_SCROLLED_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE])
+  // The host's marquee toggles these on a hovered title without changing
+  // title eligibility; the stylesheet suspends shimmer while data-marquee stands.
+  const marqueeAttributes = new Set([SESSION_TITLE_MARQUEE_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE])
   const rows = observeMatches<HTMLElement>(`${SIDEBAR_SLOT_SELECTOR} [data-dsh-claude-part~="session-row"]`, schedule)
   const groupRows = observeMatches<HTMLElement>(`${SIDEBAR_SLOT_SELECTOR} ${WORKSPACE_ROW_SELECTOR}`, schedule)
   const groups = new WorkspaceGroupStatus(ctx, () => groupRows.all(), schedule)
