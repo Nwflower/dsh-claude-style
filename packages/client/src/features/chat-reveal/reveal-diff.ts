@@ -301,6 +301,16 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
           if (advanceOldRow) row += 1
           if (!advanceOldRow) column += 1
         }
+        // Never leave one half of a UTF-16 surrogate pair matched while the other half fades.
+        for (let at = 0; at + 1 < newMiddle.length; at += 1) {
+          if (!isHighSurrogate(newMiddle.charCodeAt(at)) || !isLowSurrogate(newMiddle.charCodeAt(at + 1))) continue
+          if (matched[at] !== matched[at + 1]) {
+            matchedCount -= matched[at] + matched[at + 1]
+            matched[at] = 0
+            matched[at + 1] = 0
+          }
+          at += 1
+        }
         if (matchedCount === 0 || newMiddle.length - matchedCount > CHAT_REVEAL_LOCAL_REWRITE_LIMIT) continue
       }
 

@@ -183,7 +183,11 @@ function mergedObserverOptions() {
       continue
     }
     if (options.attributeFilter !== undefined && !(into.attributes === true && into.attributeFilter === undefined)) {
-      into.attributeFilter = [...new Set([...(into.attributeFilter ?? []), ...options.attributeFilter])]
+      const normalized = options.attributeFilter.flatMap(name => {
+        const lower = name.toLowerCase()
+        return lower === name ? [name] : [name, lower]
+      })
+      into.attributeFilter = [...new Set([...(into.attributeFilter ?? []), ...normalized])]
     }
     merged.set(target, into)
   }
