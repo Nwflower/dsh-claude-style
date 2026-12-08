@@ -111,7 +111,7 @@ The Sodium rendering engine is licensed under the [PolyForm Shield License 1.0.0
 
 ## Related projects
 
-> Want to import your Claude Code / Codex session history into DSH and keep the conversation going? Try [Nwflower/dsh-chat-import](https://github.com/Nwflower/dsh-chat-import).
+> Want to import your Claude Code / Codex session history into DSH and keep the conversation going? Try the author's companion plugin [Nwflower/dsh-chat-import](https://github.com/Nwflower/dsh-chat-import).
 
 ## Star History
 

@@ -20,7 +20,7 @@ The tree, the two halves and their invariants are in [ARCHITECTURE.md](docs/ARCH
 - Never use Git to roll back code. "Roll back" from the user always means restoring the previous state by hand with the edit tools.
 - Never read from or write to the system temp directory; intermediate artifacts go to `.debug/` (gitignored).
 - When the user provides a web link, read its full content before starting; when a library turns out to be used wrongly, re-read that link in full first.
-- Do not reinvent a wheel to avoid a dependency. The package has zero *runtime* dependencies: React and the host packages come from the host at runtime (D36).
+- Do not reinvent a wheel to avoid a dependency. The package has zero *runtime* dependencies: React and the host packages come from the host at runtime, while browser helper libraries such as Marked, DOMPurify and KaTeX stay in `devDependencies` and bundle into their deferred chunk (D36).
 - Fail fast: throw where the error is, never swallow it, never fall back silently. A catch is allowed only where it isolates one failure from the rest or where the comment beside it states why the error may stop there (D12).
 - No mocks, no fake implementations, no workarounds that exist only to make tests pass.
 - The user may withdraw or modify your changes at any time: re-read a file before continuing to edit it, build on the latest state, never re-add what the user deleted.
@@ -73,20 +73,65 @@ Hard stops: stop the moment one triggers, without first judging whether it is wo
 
 - Small changes with a clear scope, read-only checks and one-off experiments proceed without a work order. Create or reuse one when the user requests it or the task needs cross-session recovery, handoff or sustained acceptance evidence.
 - `npm run work -- new <slug> --title "…"` creates an order under `.debug/work/<id>/`; `npm run work -- path <id> [tmp|refs|shots]` locates its material, and `paths <id>` lists the files it owns. Closing an order removes its directory after verification.
-- One-off artifacts use `npm run tmp -- new <label>` or `npm run tmp -- run <label> -- <command>`. Expired sessions are collected by `npm run tmp -- gc`; live owners and filesystem links are protected.
+- One-off artifacts use `npm run tmp -- new <label>` or `npm run tmp -- run <label> -- <command>`. `npm run tmp -- gc` previews expired sessions (dry run by default); pass `npm run tmp -- gc -- --yes` to delete them. Live owners and filesystem links are protected.
 - `.debug/` has only the homes declared in `scripts/shared/debug-paths.mjs`; lint rejects other top-level entries. Build, test, screenshot and cache tools own their output retention. Durable documents never name a work-order or temporary-session instance.
 
 ### Privacy
 
 Captures go through `scripts/shared/privacy.mjs`; a failed leak scan fails the run and is never bypassed. Reader-provided attachments are read in place and never copied into a document or capture.
 
-## Layout
+## Repository Index
 
-`locale/<language>.json` is plugin metadata, covered by `package.json`'s `"./locale/*"` export. A new handle goes into `Handles` in `core/scheduler.ts`; a stylesheet that belongs to no feature goes into `THEME_SHEETS` in `scripts/build/build.mjs`. Mechanisms that only talk to the host page go into `packages/engine/` and receive skin vocabulary through its seam (D73). Host services are read through accessors in `packages/engine/src/host.ts`.
+### Packages and Typecheck
 
-Read D5 before editing `packages/client/data/model-descriptions.json`.
+| Package | Role | Typecheck config |
+|---|---|---|
+| `packages/client/` | Browser half: entry, `core/`, `shared/`, `theme/`, 50 feature dirs (52 manifests), `data/model-descriptions.json` | `tsconfig.json` |
+| `packages/host/` | Node host half: private routes, settings/overlay, usage, cost, search, session panel, checkpoints/rewind, sound, `data/` snapshots | `packages/host/tsconfig.json` |
+| `packages/contracts/` | Shared selectors (`dom.ts`, `table.ts`), routes, services, prefs, tokens, pricing, billing, records (zero DOM runtime state) | both configs |
+| `packages/engine/` | Skin-agnostic host mechanisms (D73): `src/` (browser bus, scheduler, scroll owner, parts, stylesheet, settings binding) and `node/` (HTTP fence, static files, cache files, log reader) | `src/` in `tsconfig.json`; `node/` in `packages/host/tsconfig.json` |
+| `packages/assets/` | Source SVGs, brand marks, mascot sheets, shipped OFL fonts (`fonts/OFL.txt`), asset pipeline (`assets.mjs`) | — |
+| `packages/testing/` | Layered specs (`specs/logic/`, `specs/mechanism/`, `specs/behaviour/`), stand-in/host smoke (`smoke/`), real-host `scenarios/`, `faults/`, and snapshot/ledger `data/` | `packages/testing/tsconfig.json` |
+| `scripts/` | `build/`, `checks/`, `release/`, `ci/`, `data/`, `art/`, `dev/`, and cross-tool `shared/` | — |
+| `locale/` | Plugin metadata copy exported via `"./locale/*"` in `package.json` | — |
 
-Before updating message actions, fork boundaries, workspace checkpoints or session-row visibility, read [D111](docs/adr/D111-rewind-yields-to-dsh-rewind.md). Every message action keeps the shared plan–confirm–fork–commit path, inherited checkpoints, active-revision visibility and teardown in sync; run the real Git host checks and all three message-action browser scenarios after any such update.
+### Core Entrypoints and Virtual Modules
+
+- Browser entry: `packages/client/src/entry.ts`; host entry: `packages/host/src/index.ts` and `packages/host/src/routes.ts`.
+- Shared host-service accessors: `packages/engine/src/host.ts`; skin seam: `packages/engine/src/skin.ts`.
+- Spec entry surfaces (D92): `packages/client/src/pure.ts` (stateless logic specs) and `packages/client/src/mechanisms.ts` (DOM mechanism specs); every export must be imported by at least one spec.
+- Build-time virtual modules (declared in `packages/client/src/generated.d.ts`): `virtual:dsh-claude-style/generated`, `virtual:dsh-claude-style/chunk-modules`, `virtual:dsh-claude-style/features`, `virtual:dsh-claude-style/settings-controls`.
+
+### Common Change Entrypoints
+
+| Task | Starting files |
+|---|---|
+| Add a preference or host selector | `packages/contracts/src/prefs.ts`, `packages/contracts/src/dom.ts`, `packages/contracts/src/table.ts`, feature `*.manifest.ts` |
+| Add a feature handle or global stylesheet | `Handles` in `packages/client/src/core/scheduler.ts`; `THEME_SHEETS` in `scripts/build/build.mjs` |
+| Edit design tokens, motion, palette cards | `packages/client/src/theme/tokens.json` (regenerates tables in `docs/STYLE.md` on build) |
+| Edit model copy or vendor ordering | `packages/client/data/model-descriptions.json` (read D5, D79) |
+| Edit message actions, fork lineage, or workspace checkpoints | `packages/host/src/session-rewind.ts`, `packages/client/src/features/message-actions/` (read [D111](docs/adr/D111-rewind-yields-to-dsh-rewind.md); keep plan–confirm–fork–commit, inherited checkpoints, active-revision visibility and teardown in sync; run real Git host checks and all three message-action browser scenarios) |
+| Add a browser or host spec | `packages/testing/specs/<layer>/<capability>/<name>.spec.ts` (`@capability`, `@features`, `@risk` header required); Node host/property checks in `packages/testing/smoke/` |
+
+### Gates and Ledgers
+
+| Ledger / Gate | Enforced by | Policy |
+|---|---|---|
+| `importance-unreachable.json`, `document-lookups.json`, `quarantine.json`, `skin-literals.json`, `unkeyed-selectors.json` (under `packages/testing/data/`) | `scripts/ci/ci-scope.mjs` (`--ledgers`) and `npm run lint` | Ratchet only (counts may shrink or stay equal, never grow) |
+| `packages/testing/data/element-collections.json` | `npm run lint` (regenerate via `npm run element-collections`) | Exact match with browser element-keyed collections; document lifetime tier (`docs/ARCHITECTURE.md`) |
+| `packages/testing/data/appearance.json` & `importance-ledger.json` | `scripts/ci/ci-scope.mjs` (`--appearance`), `appearance` & `importance` scenarios | Compact v2 mode-baseline appearance snapshot and `!important` justification ledger |
+| File size stop line (750 lines) & copy-paste (`jscpd`, 0 clones) | `npm run lint` (`scripts/checks/lint.mjs`) | Hard fail across TS/JS/CSS sources |
+
+### Active ADR Index
+
+Generated catalog and voided numbers live in [docs/adr/README.md](docs/adr/README.md).
+
+- **Architecture & boundaries**: D3 (host selectors), D12 (fail fast & isolation), D36 (TS/esbuild, zero runtime deps), D40 (single observation bus & frame pipeline), D43 (overlay & upstream), D47 (`lib/` build output), D48 (documentation layers), D73 (contract prefs & `packages/engine`), D75 (private routes & fence), D76 (feature manifests).
+- **Coexistence & yield**: D74 (yield whole page to peers), D88 (yield borrowed view state), D111 (fork lineage & yield to `dsh-rewind`), D114 (Sodium silent switch).
+- **Visual, tokens & compilation**: D9 (CSS evidence & tokens), D81 (page scale vs host overlays), D93 (canvas per-block motion), D97 (palette text seeds), D98 (settings copy scope), D101 (bucketed selector compilation), D108 (feature-owned stylesheet).
+- **Conversation, scroll & input**: D5 (model copy as data), D70 (clause from reasoning), D79 (model rules read id & name), D84 (answer first-line anchor), D90 (kept row heights), D91 (session-switch broadcast), D95 (stream slide counter-pins), D107 (reveal step subject), D115 (in-place composer Markdown).
+- **Telemetry, panel & cues**: D80 (price/schedule snapshots & host billing), D89 (host sound cues), D100 (manual `/compact` offer), D103 (streaming underestimate layer), D104 (eight context categories), D113 (session panel & section fold).
+- **Workflow & testing**: D83 (work orders & temporary files), D92 (layered testing evidence & selection).
 
 ## Commands
 
@@ -96,7 +141,7 @@ Each script states its purpose at the top of the script. `node scripts/checks/ve
 
 | Command | What it does |
 |---|---|
-| `npm install` | the dev dependencies: TypeScript, esbuild, Ajv, Vitest, Playwright and the React types |
+| `npm install` | the dev dependencies: TypeScript, esbuild, PostCSS, culori, Ajv, Vitest, fast-check, Playwright, jscpd, Marked, DOMPurify, KaTeX, and React/Node types |
 | `npm run build` | type-check and bundle the client, generated modules, assets and host half |
 | `npm run dev` | rebuild inputs in a fresh process to avoid stale evaluated constants |
 | `npm run changelog` | validate change fragments and render pending, released or GitHub Release sections |
@@ -120,7 +165,7 @@ Each script states its purpose at the top of the script. `node scripts/checks/ve
 
 ## Change Workflow
 
-0. Change `packages/client/src/` or `packages/host/src/`; never touch `lib/`.
+0. Change source and data files under `packages/client/src/`, `packages/host/src/`, `packages/contracts/src/`, `packages/engine/`, `packages/assets/`, `packages/client/data/`, `packages/host/data/`, or `locale/`; never touch `lib/`.
 1. Run `npm run build`, or keep `npm run dev` running while iterating. The live page answers what only it shows; a build never waits on the test lock. Browser verification goes through the browser tools the session provides when it has them: `browser_navigate`, `browser_snapshot`, `browser_screenshot`, `browser_console` and `browser_network` read the live page. The Playwright entrypoints carry page-context expressions, viewport and theme matrices, feature isolation, scripted scenario runs and the staged lanes `npm run verify` dispatches (D92).
 2. Check visual changes in light and dark. Re-shoot stale README screenshots through the privacy sweep.
 3. Sync documents: bilingual READMEs change together, a behavior change adds one file under `docs/changes/`, and a direction change adds its replacing ADR before the code. Regenerate affected indexes. Committed judgment records move with the change that moves them.
@@ -145,9 +190,9 @@ A spec runs on a cloud runner whose frame takes far longer than a local one, and
 ### Releasing
 
 - Start the cloud matrix on the commit you are about to tag: `gh workflow run CI --ref master`. Only a `workflow_dispatch` run carries every lane — `smoke-windows` and `e2e` skip pushes, the macOS lane runs nothing else — and the verdict keeps the run whose `head_sha` is the tagged commit (D92).
-- Tag a commit that carries code. A documentation-only commit skips the build and every spec lane, and the verdict reads a skipped lane as no judgement at all.
+- Tag a commit that carries code. On `push` and `pull_request`, a documentation-only commit skips the build and spec lanes (`workflow_dispatch` runs every lane), and the verdict reads a skipped lane as no judgement at all.
 - Bump `version` in `package.json` by hand. No script writes that field, and the tag is compared against it only after the tag is pushed.
 - Write the release section before tagging: `npm run changelog -- --release <version>` moves `docs/changes/` into `docs/CHANGELOG.md` and empties the directory. `changelog:check` refuses an `[Unreleased]` heading and knows nothing about whether the current version has a section.
-- Run the four checks the release job reruns after publishing `dev`: `npm run lint`, `docs:check`, `changelog:check`, `agents:check`.
-- Push `git tag v<version>`. The workflow packs once, publishes `dev`, rechecks the tree, moves `dist` and the tag onto the packaged commit, then publishes `latest`, or `next` for a version carrying a hyphen.
+- Run the five checks the release job reruns after publishing `dev`: `npm run lint`, `npm run docs:check`, `npm run changelog:check`, `npm run agents:check`, and `npm run build` (plus `node scripts/release/changelog.mjs --notes <version>` to verify the version section exists).
+- Push `git tag v<version>`. The workflow verifies the manual CI verdict, checks the tag against `package.json` and `docs/CHANGELOG.md`, packs once, publishes `dev`, rechecks the tree and rebuilds, writes `dist` and moves the tag onto the packaged commit, publishes `latest` (or `next` for a version carrying a hyphen), and creates or updates the GitHub Release.
 - The tag ends on the dist commit, which has no run of its own: pushing the same tag again finds no matrix. Fix forward with a new version.

@@ -8,7 +8,7 @@ Colours, durations, easings and nonlocal stacking levels live in `packages/clien
 
 ## Palette and colour cards
 
-Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`, `rose`) and user-defined schemes share one five-seed model (`accent`, `background`, `text`, `code`, `link`) with dark outline modes (`highlight` or `surface`) and brand mark inks (`original`, `accent`, `text`, D97).
+Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`, `rose`) and user-defined schemes share one five-seed model (`accent`, `background`, `text`, `code`, `link`) with dark outline modes (`highlight` or `surface`), per-card default mark ink (`card.logoInk`: `ink` or `accent` in the table below), and user-selectable brand mark ink preference (`brandInk`: `original`, `accent`, `text`, D97).
 
 - Never use pure `#000000` or cold untinted grays; surfaces, inks and borders derive from each card's seed ladder.
 - Keep accent fills under roughly 10% of visible chrome.
@@ -171,7 +171,7 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 ## Surfaces and layout
 
 - **Single-choice popovers**: permission, model, effort, account and hero workspace/preset menus share `packages/client/src/shared/popover.css` and `packages/client/src/shared/popover.ts`, keeping at most one popover open at a time and clamping placement within the viewport.
-- **Session panel** (D113): the skin contributes `Context`, `Session stats`, `Token usage` and `Outputs` sections plus `This computer` and `Preset` rows inside the host's `Environment` section. Docked sections render as individual cards; when the host's two-child `<section>` contract holds, the skin adds section folding (`Session stats` and `Token usage` folded by default, with trailing summary figures while folded) and rolls back automatically if the host changes structure.
+- **Session panel** (D113): the skin contributes `Context`, `Session stats`, `Token usage` and `Outputs` sections plus `This computer` and `Preset` rows inside the host's `Environment` section, and reserves trailing bottom clearance when the panel overlaps the floating composer (`packages/client/src/features/session-panel/composer-clearance.ts`). Docked sections render as individual cards; when the host's two-child `<section>` contract holds, the skin adds section folding (`Session stats` and `Token usage` folded by default, with trailing summary figures while folded) and rolls back automatically if the host changes structure.
 - **Home layouts**: `homeLayout` offers `off` (host default), `classic` (centred hero with segmented permissions and footer tray) and `studio` (top-left greeting, usage dashboard and bottom inline composer).
 - **Stylesheet conventions**: scope rules under `body[data-dsh-claude-style]`; dark tokens are the base and light overrides sit under `:not([data-ds-dark-theme])`; responsive rules read `data-dsh-claude-page-under-<width>` marks from `packages/client/src/shared/page-scale.ts` rather than raw viewport `@media (max-width: ...)` queries so page zoom scales breakpoints consistently (D81).
 

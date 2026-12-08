@@ -1,4 +1,4 @@
-<!-- Describe the symptom, the cause, and how the change addresses it. CI runs the whole matrix on this pull request; a draft gets the same run while the code is still being written. -->
+<!-- Describe the symptom, the cause, and how the change addresses it. CI runs the PR matrix on this pull request (macOS behaviour runs on manual workflow_dispatch); a draft gets the same PR run while the code is still being written. -->
 
 ## 类别 / Area
 

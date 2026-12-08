@@ -36,7 +36,7 @@
 内存留存最常见的形状是「节点离开文档，但某个集合还按它当键」。
 
 - 在页面里查：`--eval --at <地址> "document.querySelectorAll('<选择器>').length"`，与文档里实际可见的数量对照；差出来的就是被持有但已脱离的节点。
-- 按元素为键的集合有记录：`packages/testing/data/element-collections.json` 列出每一处及其数量，`npm run element-collections` 重新生成；数量只收缩，新增一处要写明它的持有期限（`docs/ARCHITECTURE.md` 的四级）。
+- 按元素为键的集合有记录：`packages/testing/data/element-collections.json` 列出每一处及其数量，`npm run element-collections` 重新生成，由 `npm run lint` 按精确记录核对（不同于 `scripts/ci/ci-scope.mjs --ledgers` 守护的五张只缩不增账本）；新增一处要写明它的持有期限（`docs/ARCHITECTURE.md` 的四级）。
 - 会话切换后的状态由引擎的 `observeSession` 广播释放（D91）。新功能不要自己判断「容器还在不在文档里」，向广播登记即可。
 
 ## 长会话的三条基线
@@ -45,9 +45,9 @@
 
 | 基线 | 由谁量 | 阈值 |
 | --- | --- | --- |
-| 流式期间每帧的成本 | `node packages/testing/e2e.mjs --scenario longSession` 的 p95 帧时增长检查 | `longSessionGrowthRatio`、`longSessionGrowthSlack`、`longSessionGrowthFloorMs` |
-| 切回一段已看过的长转写（挂载） | 同一场景的切回一档 | `longSessionMountLongTaskMs` |
-| 对对话栏的整栏查询 | 同一场景的整栏查询增长检查与页面计数 | `longSessionColumnQuerySlack` |
+| 流式期间每帧的成本 | `node packages/testing/e2e.mjs --scenario longSession` 的 p95 帧时增长与长任务检查 | `longSessionGrowthRatio`、`longSessionGrowthSlack`、`longSessionGrowthFloorMs`、`longSessionMinSpanMs`、`longSessionLongTaskBudgetMs` |
+| 切回一段已看过的长转写（挂载与节点留存） | 同一场景的切回一档 | `longSessionMountLongTaskMs`、`longSessionSwitchNodeRatio` |
+| 对整份文档与对话栏的查询 | 同一场景的查询增长检查与页面计数 | `longSessionQuerySlack`、`longSessionColumnQuerySlack` |
 
 阈值与理由都在 `packages/testing/data/bounds.json`；读数随每次运行的检查输出打印。整份文档查询另有一份按文件的记录（`packages/testing/data/document-lookups.json`，`npm run lint` 对照），元素为键的集合在 `element-collections.json`。
 

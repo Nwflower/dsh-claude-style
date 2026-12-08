@@ -19,7 +19,7 @@ body:
     id: plugin-version
     attributes:
       label: dsh-claude-style 版本 / Plugin version
-      placeholder: 0.21.4
+      placeholder: 0.22.8
     validations:
       required: true
   - type: input

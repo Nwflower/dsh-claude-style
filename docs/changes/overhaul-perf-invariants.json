@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-08",
+  "group": "fixes",
+  "order": 0,
+  "external": false,
+  "zh": "加速计价、上下文折叠、日志枚举与构建检查，并修复金额科学计数法、跨午夜峰时、中性灰伪色相、预设路径围栏、回退队列恢复、搜索高亮偏移、淡入代理对与输入框数学占位校验等边界缺陷",
+  "en": "Accelerate pricing, context folding, log listing and build checks, and fix scientific-notation currency output, overnight peak windows, neutral-grey hue drift, preset path fencing, rewind queue recovery, search highlight offsets, reveal surrogate splitting and composer math placeholder validation"
+}
