@@ -53,14 +53,39 @@ export function parseBillingTable(entries: readonly string[]): BillingRow[] {
 /** A model id's lowercase bare form: the shape the price tables match on. */
 export const billingModelKey = bareModelId
 
+interface BillingIndex {
+  length: number
+  first: BillingRow | undefined
+  last: BillingRow | undefined
+  byKey: Map<string, BillingRow>
+}
+
+const billingIndexes = new WeakMap<readonly BillingRow[], BillingIndex>()
+
+function indexFor(rows: readonly BillingRow[]): Map<string, BillingRow> {
+  const cached = billingIndexes.get(rows)
+  if (cached !== undefined
+    && cached.length === rows.length
+    && cached.first === rows[0]
+    && cached.last === rows[rows.length - 1]) {
+    return cached.byKey
+  }
+  const byKey = new Map<string, BillingRow>()
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]
+    const rowKey = billingModelKey(row.model)
+    if (rowKey !== null && !byKey.has(rowKey)) byKey.set(rowKey, row)
+  }
+  billingIndexes.set(rows, { length: rows.length, first: rows[0], last: rows[rows.length - 1], byKey })
+  return byKey
+}
+
 /** The row one model answers with, or null. */
 export function billingRowFor(rows: readonly BillingRow[], modelId: string): BillingRow | null {
+  if (rows.length === 0) return null
   const key = billingModelKey(modelId)
   if (key === null) return null
-  for (const row of rows) {
-    if (billingModelKey(row.model) === key) return row
-  }
-  return null
+  return indexFor(rows).get(key) ?? null
 }
 
 /** Apply custom rows; an entirely zero result means neither source prices the model. */

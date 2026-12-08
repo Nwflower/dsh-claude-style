@@ -62,7 +62,16 @@ const WIDE_MARK_TEST = /[\p{P}\p{S}]/u
  */
 const WIDE_KINDS = new Uint8Array(0x10000)
 
+const ASCII_KINDS = new Uint8Array(128)
+for (let code = 0; code < 128; code++) {
+  if (code >= 0x30 && code <= 0x39) ASCII_KINDS[code] = DIGIT
+  else if ((code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) ASCII_KINDS[code] = LETTER
+  else if (code === 0x20 || (code >= 0x09 && code <= 0x0d)) ASCII_KINDS[code] = SPACE
+  else ASCII_KINDS[code] = PUNCT
+}
+
 function classOf(code: number): number {
+  if (code < 128) return ASCII_KINDS[code]
   if (code >= 0x2e80) {
     if (code >= 0x10000) return WIDE_MARK_TEST.test(String.fromCodePoint(code)) ? WIDE_MARK : WIDE
     const known = WIDE_KINDS[code]
@@ -71,9 +80,6 @@ function classOf(code: number): number {
     WIDE_KINDS[code] = kind
     return kind
   }
-  if (code >= 0x30 && code <= 0x39) return DIGIT
-  if ((code >= 0x41 && code <= 0x5a) || (code >= 0x61 && code <= 0x7a)) return LETTER
-  if (code === 0x20 || (code >= 0x09 && code <= 0x0d)) return SPACE
   return PUNCT
 }
 
@@ -105,11 +111,14 @@ export function textTokens(texts: Iterable<string>): number {
   for (const text of texts) {
     for (let index = 0; index < text.length; index++) {
       let code = text.charCodeAt(index)
-      // A surrogate pair is one character, not two, and its code point is the one that
-      // says whether it is an emoji (a mark) or a character.
+      // Only a valid high+low surrogate pair collapses into one astral code point;
+      // a lone high surrogate leaves the following character intact.
       if (code >= 0xd800 && code <= 0xdbff && index + 1 < text.length) {
-        code = text.codePointAt(index) as number
-        index += 1
+        const low = text.charCodeAt(index + 1)
+        if (low >= 0xdc00 && low <= 0xdfff) {
+          code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00)
+          index += 1
+        }
       }
       const next = classOf(code)
       if (next !== kind) {
@@ -221,8 +230,11 @@ export function messageBlockParts(message: { content?: unknown } | null | undefi
   const content = message?.content
   if (!Array.isArray(content) || content.length === 0) return parts
   let text = 0, reasoning = 0, toolCall = 0, attachment = 0, other = 0
+  // Accumulate in the exact block order of `messageTokens` so IEEE-754 rounding matches without a second pass.
+  let rawTotal = ROLE_OVERHEAD
   for (const block of content) {
     const price = blockTokens(block)
+    rawTotal += price
     if (block !== null && typeof block === 'object') {
       const type = (block as { type?: unknown }).type
       if (type === 'text') { text += price; continue }
@@ -234,8 +246,8 @@ export function messageBlockParts(message: { content?: unknown } | null | undefi
   }
   const weights = [text, reasoning, toolCall, attachment, other + ROLE_OVERHEAD]
   const keys = ['text', 'reasoning', 'toolCall', 'attachment', 'other'] as const
-  const total = messageTokens(message)
-  const sum = weights.reduce((acc, weight) => acc + weight, 0)
+  const total = Math.round(rawTotal)
+  const sum = text + reasoning + toolCall + attachment + (other + ROLE_OVERHEAD)
   let allocated = 0, cumulative = 0
   for (let index = 0; index < weights.length; index++) {
     cumulative += weights[index]
