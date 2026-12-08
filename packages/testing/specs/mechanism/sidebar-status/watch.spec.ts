@@ -10,6 +10,7 @@ import { hostElement } from '../../fixtures/host-markup'
 import { surfaceAttribute } from '../../fixtures/surface'
 import { frames } from '../../fixtures/frames'
 import { CHANNEL_ATTRIBUTE, CHANNEL_TEXT_ATTRIBUTE, installChannelTitleSheet } from '../../fixtures/channel-title'
+import { installMarqueeTitle } from '../../fixtures/marquee-title'
 
 const PART = surfaceAttribute('skin.part')
 const STATUS = surfaceAttribute('sidebar-status.row')
@@ -150,11 +151,13 @@ function marqueeFrame(title: HTMLElement) {
   title.setAttribute(SESSION_TITLE_CLIPPED_ATTRIBUTE, '')
 }
 
-test('title-only plugin attributes invalidate generated titles without scheduling unrelated row attributes', async () => {
+test.each(['wrapper', 'travel'] as const)('plugin attributes on the marquee %s invalidate the title without scheduling unrelated row attributes', async target => {
   const current = sidebar(['ongoing'])
-  cleanups.push(installChannelTitleSheet())
+  const { row, title: wrapper } = current.rows[0]
+  const { travel, dispose } = installMarqueeTitle(wrapper)
+  cleanups.push(dispose, installChannelTitleSheet())
+  const title = target === 'travel' ? travel : wrapper
   const feature = installed()
-  const { row, title } = current.rows[0]
   await frames(2)
   expect(await scheduledBy(feature, () => takeOver(title))).toBe(true)
   feature.sync()

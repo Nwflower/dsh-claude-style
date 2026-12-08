@@ -540,6 +540,8 @@ export const SESSION_ONGOING_SELECTOR = '[data-state="ongoing"]'
  */
 export const SESSION_TITLE_SCROLLED_ATTRIBUTE = 'data-scrolled'
 export const SESSION_TITLE_CLIPPED_ATTRIBUTE = 'data-clipped'
+/** MarqueeText owns the title's animation while it reveals clipped text. */
+export const SESSION_TITLE_MARQUEE_ATTRIBUTE = 'data-marquee'
 /**
  * One workspace row of the grouped session list: the host keys it
  * `workspace:<workspaceId>`, and this is the row whose title stands in for the
