@@ -10,14 +10,17 @@ import { Marked } from 'marked'
 import type { Token, Tokens, TokensList } from 'marked'
 import markedKatex from 'marked-katex-extension'
 
-/** Marks a formula placeholder; its text is the TeX source and its value the mode. */
+/** Marks a formula placeholder; its value holds `<nonce>:<index>` into the active render's table. */
 const MATH_ATTRIBUTE = 'data-dsh-claude-math'
+let activeMathNonce = ''
+let activeFormulas: { mode: 'inline' | 'display', tex: string }[] = []
 
 /** Placeholder markup for one formula: KaTeX draws it only after the HTML is sanitized. */
 function placeholder(tag: 'span' | 'div', mode: 'inline' | 'display', tex: string) {
+  const index = activeFormulas.length
+  activeFormulas.push({ mode, tex })
   const element = document.createElement(tag)
-  element.setAttribute(MATH_ATTRIBUTE, mode)
-  element.textContent = tex
+  element.setAttribute(MATH_ATTRIBUTE, `${activeMathNonce}:${index}`)
   return element.outerHTML
 }
 
@@ -29,7 +32,7 @@ function placeholder(tag: 'span' | 'div', mode: 'inline' | 'display', tex: strin
  * always preceded by its line break.
  */
 function displayFenceStart(source: string) {
-  const match = /\n\$\$(?=\n)/.exec(source)
+  const match = /\n\$\$[ \t]*(?=\n|$)/.exec(source)
   return match === null ? undefined : match.index + 1
 }
 
@@ -88,16 +91,33 @@ export function splitBlocks(lines: readonly string[]): DraftBlocks {
  */
 export function renderBlock(token: Token, links: TokensList['links']): DocumentFragment | null {
   const list = Object.assign([token], { links }) as TokensList
-  const html = markdown.parser(list)
+  // Per-render random nonce prevents user-authored raw HTML with `data-dsh-claude-math` from invoking KaTeX.
+  const nonce = Math.random().toString(36).slice(2)
+  const formulas: { mode: 'inline' | 'display', tex: string }[] = []
+  activeMathNonce = nonce
+  activeFormulas = formulas
+  let html: string
+  try {
+    html = markdown.parser(list)
+  } finally {
+    activeMathNonce = ''
+    activeFormulas = []
+  }
   const fragment = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: ['style'],
     FORBID_ATTR: ['style'],
     RETURN_DOM_FRAGMENT: true,
   })
+  const prefix = `${nonce}:`
   for (const element of fragment.querySelectorAll<HTMLElement>('[' + MATH_ATTRIBUTE + ']')) {
-    katex.render(element.textContent ?? '', element, {
-      displayMode: element.getAttribute(MATH_ATTRIBUTE) === 'display',
+    const marker = element.getAttribute(MATH_ATTRIBUTE) ?? ''
+    element.removeAttribute(MATH_ATTRIBUTE)
+    if (!marker.startsWith(prefix) || !fragment.contains(element)) continue
+    const entry = formulas[Number(marker.slice(prefix.length))]
+    if (entry === undefined) continue
+    katex.render(entry.tex, element, {
+      displayMode: entry.mode === 'display',
       throwOnError: false,
       strict: 'ignore',
     })

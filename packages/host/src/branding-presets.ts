@@ -6,11 +6,11 @@ import { BRANDING_PRESET_ID_MAX, BRANDING_SLOTS, brandingAsset, brandingSlot, pa
 import type { BrandingAppearance, BrandingPreset, BrandingSlot } from '@dsh-claude-style/contracts/branding-presets'
 import { BRANDING_ASSET_PATH, BRANDING_STATUS_PATH } from '@dsh-claude-style/contracts/routes'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { isAbsolute, join, resolve, sep } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { RECORD_ID_RE } from '@dsh-claude-style/contracts/records'
 import { imageBytesValid, imageVersionOf, readImageUpload, removeBrandImage, sendImageResponse, writeBrandImage } from './brand-image-shared.js'
 import { fenceRefused, methodRefused, readJsonBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
-import { pluginPath } from './paths.js'
+import { insideRoot, pluginPath } from './paths.js'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute } from '@dsh-claude-style/engine/node/dsh'
 
 interface StoredImage {
@@ -23,13 +23,6 @@ const STATUS_BODY_MAX = 4096
 
 function validId(id: string) {
   return id.length > 0 && id.length <= BRANDING_PRESET_ID_MAX && RECORD_ID_RE.test(id)
-}
-
-function insideRoot(target: string, root: string): boolean {
-  const normTarget = process.platform === 'win32' ? target.toLowerCase() : target
-  const normRoot = process.platform === 'win32' ? root.toLowerCase() : root
-  const prefix = normRoot.endsWith(sep) ? normRoot : normRoot + sep
-  return normTarget === normRoot || normTarget.startsWith(prefix)
 }
 
 function createBrandingStore(ctx: DshContext) {

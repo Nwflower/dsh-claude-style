@@ -9,7 +9,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type {
   LogicalConversation,
@@ -164,10 +164,21 @@ export class SessionRewind {
   constructor(private readonly ctx: DshContext, private readonly config?: HostConfigSource) {
     this.defaultStorage = pluginPath(ctx, 'rewind')
     this.documentPath = join(this.defaultStorage, 'state.json')
-    this.document = existsSync(this.documentPath)
-      ? validDocument(JSON.parse(readFileSync(this.documentPath, 'utf8')))
-      : emptyDocument()
+    this.document = this.loadDocument()
     this.listen()
+  }
+
+  /** Isolate a corrupted state file aside so other host routes still register (D12). */
+  private loadDocument(): RewindDocument {
+    if (!existsSync(this.documentPath)) return emptyDocument()
+    try {
+      return validDocument(JSON.parse(readFileSync(this.documentPath, 'utf8')))
+    } catch (error) {
+      const backup = `${this.documentPath}.corrupt-${Date.now()}`
+      try { renameSync(this.documentPath, backup) } catch { /* keep starting clean even if rename fails */ }
+      this.warn(`corrupt state moved aside (${messageOf(error)})`)
+      return emptyDocument()
+    }
   }
 
   dispose(): void {
@@ -480,13 +491,13 @@ export class SessionRewind {
     if (!turns.some(candidate => candidate.number === turn)) throw new Error(`session rewind: turn ${turn} does not exist`)
     const headSeq = events.at(-1)?.seq ?? -1
     const checkpoints = turns.map(candidate => this.checkpoint(sessionId, candidate.number, candidate.seq))
-    const target = checkpoints[0]
+    const target = checkpoints.find(checkpoint => checkpoint?.turn === turn)
     let reason = target === undefined ? 'missing-target' : ''
     if (reason === '' && checkpoints.some(checkpoint => checkpoint === undefined)) reason = 'incomplete-later'
     if (checkpoints.some(checkpoint => checkpoint?.complete === false)) {
       reason = checkpoints.find(checkpoint => checkpoint?.complete === false)?.reason || 'unrestorable-files'
     }
-    if (target?.git != null && checkpoints.some(checkpoint => checkpoint?.git?.root !== target.git?.root)) {
+    if (target?.git != null && checkpoints.some(checkpoint => checkpoint !== undefined && checkpoint.git?.root !== target.git?.root)) {
       reason = 'workspace-moved'
     }
     const storage = this.storageOf(target)

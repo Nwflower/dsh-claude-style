@@ -118,7 +118,10 @@ export function createStreamEstimate(onChange: () => void) {
       rebase = false
       return
     }
-    for (const row of rows) holds.add(callIdentity(row))
+    for (const row of rows) {
+      const key = callIdentity(row)
+      if (key !== '') holds.add(key)
+    }
     rebase = false
   }
 
@@ -261,15 +264,15 @@ export function createStreamEstimate(onChange: () => void) {
     for (let index = 0; index < rows.length; index += 2) {
       const row = rows[index] as Element
       const key = callIdentity(row)
-      if (!row.isConnected || holds.has(key)) continue
+      if (!row.isConnected || (key !== '' && holds.has(key))) continue
       const price = callTokens(toolOf(row))
       if (streaming) {
         // The step that streams owns the rows its column has just taken in.
         if (conversationOf(row) !== scroller) continue
         grown += price
-        holds.add(key)
+        if (key !== '') holds.add(key)
       } else {
-        holds.add(key)
+        if (key !== '') holds.add(key)
         if (settled !== null) grown += price
       }
     }
@@ -326,7 +329,7 @@ export function createStreamEstimate(onChange: () => void) {
       watching?.()
       watchingToken += 1
       const token = watchingToken
-      watching = subscribeMutations(document.body, { childList: true, characterData: true, subtree: true }, (records) => {
+      watching = subscribeMutations(document.body, { childList: true, characterData: true, subtree: true, skipQuiet: true }, (records) => {
         if (token !== watchingToken) return
         const scroller = findConversationScroller()
         const inside = (node: Node) => scroller !== null && (node === scroller || scroller.contains(node))

@@ -59,7 +59,7 @@ function shapeOf(records: MutationRecord[]): BatchShape {
     else if (record.type === 'characterData') characterData.push(record)
     else {
       attributes.push(record)
-      const name = record.attributeName ?? ''
+      const name = (record.attributeName ?? '').toLowerCase()
       const list = (attrByName ??= new Map()).get(name)
       if (list === undefined) attrByName.set(name, [record])
       else list.push(record)
@@ -122,12 +122,18 @@ function matchFilter(filter: readonly string[] | undefined, attrByName: Map<stri
   if (filter === undefined || attrByName === null) return null
   let single: MutationRecord[] | null = null
   for (let i = 0; i < filter.length; i += 1) {
-    const list = attrByName.get(filter[i])
+    const list = attrByName.get(filter[i].toLowerCase())
     if (list === undefined) continue
     if (single === null) single = list
     else if (single !== list) return true
   }
   return single
+}
+
+function hasNormalizedAttr(filter: readonly string[], name: string | null): boolean {
+  const lower = (name ?? '').toLowerCase()
+  for (let i = 0; i < filter.length; i += 1) if (filter[i].toLowerCase() === lower) return true
+  return false
 }
 
 export function selectBatchRecords(subscription: MutationSubscription, records: MutationRecord[]): MutationRecord[] {
@@ -167,7 +173,7 @@ export function selectBatchRecords(subscription: MutationSubscription, records: 
   for (let i = 0; i < source.length; i += 1) {
     const record = source[i]
     if (checkKind && (record.type === 'childList' ? !wantChildList : record.type === 'characterData' ? !wantCharData : !wantAttrs)) continue
-    if (checkFilter && record.type === 'attributes' && !filter!.includes(record.attributeName ?? '')) continue
+    if (checkFilter && record.type === 'attributes' && !hasNormalizedAttr(filter!, record.attributeName)) continue
     const recordTarget = record.target
     if (recordTarget !== target) {
       if (!subtree) continue

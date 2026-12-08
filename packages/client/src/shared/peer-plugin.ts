@@ -34,13 +34,18 @@ const peerListeners: (() => void)[] = []
 /** Stops the head watch; set while at least one listener is subscribed. */
 let stopHeadWatch: (() => void) | null = null
 
+function matchesBootEntry(id: string, name: string): boolean {
+  return id === name || id.endsWith('/' + name) || id.startsWith(name + '@') || id.includes('/' + name + '@') || id.endsWith(':' + name) || id.includes(':' + name + '@')
+}
+
 /** Whether the boot list names this plugin's entry. */
 function bootListNames(plugin: PeerPlugin) {
   const seen = entrySeen.get(plugin)
   if (seen !== undefined) return seen
   const entries = window.__DSH_BOOT__?.entries
+  const target = PEERS[plugin].entry
   const named = Array.isArray(entries)
-    && entries.some(entry => typeof entry?.id === 'string' && entry.id.includes(PEERS[plugin].entry))
+    && entries.some(entry => typeof entry?.id === 'string' && matchesBootEntry(entry.id, target))
   entrySeen.set(plugin, named)
   return named
 }
@@ -79,7 +84,7 @@ export function checkPeerPresence() {
 export function subscribePeerPresence(listener: () => void) {
   peerListeners.push(listener)
   if (stopHeadWatch === null) {
-    stopHeadWatch = subscribeMutations(document.head, { childList: true }, checkPeerPresence)
+    stopHeadWatch = subscribeMutations(document.head, { childList: true, attributes: true, attributeFilter: ['id', 'data-plugin'], subtree: true }, checkPeerPresence)
     announce()
   }
   return () => {

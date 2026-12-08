@@ -141,6 +141,13 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       const recorded = text(observation.header?.cwd) ?? text(projections.workingDirectory)
       const resolvedDirectory = resolve(recorded ?? homedir())
       const events = observation.events ?? []
+      const lastSeq = events.length > 0 ? (events[events.length - 1].seq ?? -1) : -1
+      // Reset cached fold when the session log truncated or rewound to a lower seq.
+      if (entry.cursor >= 0 && (events.length === 0 || lastSeq < entry.cursor)) {
+        entry.context = createPanelContext()
+        entry.round = createPanelRound()
+        entry.cursor = -1
+      }
       if (entry.cursor === -1 || events.length > 0) {
         const incoming = arrivals(events, entry.cursor)
         foldPanelContext(entry.context, incoming)
@@ -171,11 +178,14 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     const held = entries.get(sessionId)
     if (held !== undefined) {
       held.touchedAt = Date.now()
-      if (held.loading !== null) return await held.loading
+      if (held.loading !== null) {
+        if (!fresh) return await held.loading
+        await held.loading.catch(() => undefined)
+      }
       if (!fresh && held.at > 0) {
         if (Date.now() - held.at < ANSWER_TTL_MS) return held.value
         const liveSeq = liveSeqOf(sessionId)
-        if (liveSeq !== null && liveSeq <= held.cursor + 1) return held.value
+        if (liveSeq !== null && liveSeq === held.cursor + 1) return held.value
       }
     }
     const entry: Entry = held ?? {

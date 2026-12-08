@@ -58,10 +58,11 @@ export function emptyBuckets(): Buckets {
 export function addBuckets(target: Buckets, buckets: Partial<Buckets> | null | undefined, sign: number) {
   if (buckets === null || buckets === undefined) return
   for (const key of BUCKET_KEYS) {
-    const value = Number(buckets?.[key])
-    if (Number.isFinite(value) && value !== 0) target[key] += sign * value
+    const value = buckets[key]
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) target[key] += sign * value
   }
-  target.calls += sign * (Number.isFinite(Number(buckets?.calls)) ? Number(buckets.calls) : 0)
+  const calls = buckets.calls
+  if (typeof calls === 'number' && Number.isFinite(calls) && calls > 0) target.calls += sign * calls
 }
 
 /**

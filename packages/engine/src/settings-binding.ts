@@ -158,7 +158,7 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
         return
       }
       const served = servedNamespace(view.namespaces, candidatesOf(ctx))
-      if (served !== null && served.namespace === boundNamespace) {
+      if (served !== null && served.namespace === boundNamespace && forms.get(served.namespace) === form) {
         read()
         return
       }

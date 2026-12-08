@@ -311,19 +311,20 @@ function additionsOf(records: MutationRecord[]): BatchAdditions {
   const shape = knownBatchShape(records)
   const source = shape !== undefined ? shape.childList : records
   const added: Element[] = []
+  const placedParents: (Element | null)[] = []
   const addedAt = new Map<Element, number>()
   let removed = false
-  let placedIn: Element | null = null
   for (let i = 0; i < source.length; i += 1) {
     const record = source[i]
     const addedNodes = record.addedNodes
     if (addedNodes.length > 0) {
-      if (record.target instanceof Element) placedIn = record.target
+      const parent = record.target instanceof Element ? record.target : null
       for (let j = 0; j < addedNodes.length; j += 1) {
         const node = addedNodes[j]
         if (node instanceof Element && !addedAt.has(node)) {
           addedAt.set(node, added.length)
           added.push(node)
+          placedParents.push(parent)
         }
       }
     }
@@ -347,7 +348,7 @@ function additionsOf(records: MutationRecord[]): BatchAdditions {
       if (!carried) topAdded.push(node)
     }
   }
-  const summary: BatchAdditions = { added, topAdded, addedAt, placedIn, removed }
+  const summary: BatchAdditions = { added, topAdded, addedAt, placedParents, removed }
   additionsByBatch.set(records, summary)
   if (removed) summarySources.set(summary, source)
   return summary
@@ -433,25 +434,29 @@ function onMatchBatch(records: MutationRecord[]) {
   const summary = additionsOf(records)
   const changed = new Set<MatchTarget>()
   prunePlanRemoved(summary, registries, changed)
-  let placedInTargets: MatchRegistry[] | null = null
+  let lastParent: Element | null = null
+  let lastParentTargets: MatchRegistry[] | null = null
   const combined = plan.combinedSelector
   scanPlanAdditions(summary, plan, changed, node => {
-    // A batch may bring in an element before the page has attached it; the
-    // element the addition went into answers as the node does (a card being rebuilt).
-    if (placedInTargets === null) {
-      placedInTargets = []
-      const placedIn = summary.placedIn
-      if (placedIn !== null && placedIn.matches(combined)) {
-        for (let j = 0; j < registries.length; j += 1) {
-          if (placedIn.matches(registries[j].selector)) placedInTargets.push(registries[j])
+    // Associate each detached addition with its own MutationRecord.target only.
+    const at = summary.addedAt.get(node)
+    const placedIn = at !== undefined ? summary.placedParents[at] : null
+    if (placedIn !== null) {
+      if (placedIn !== lastParent) {
+        lastParent = placedIn
+        lastParentTargets = []
+        if (placedIn.matches(combined)) {
+          for (let j = 0; j < registries.length; j += 1) {
+            if (placedIn.matches(registries[j].selector)) lastParentTargets.push(registries[j])
+          }
         }
       }
-    }
-    for (let j = 0; j < placedInTargets.length; j += 1) {
-      const registry = placedInTargets[j]
-      if (!registry.items.has(node)) {
-        registry.items.add(node)
-        changed.add(registry)
+      for (let j = 0; j < lastParentTargets!.length; j += 1) {
+        const registry = lastParentTargets![j]
+        if (!registry.items.has(node)) {
+          registry.items.add(node)
+          changed.add(registry)
+        }
       }
     }
     if (node.matches(combined)) dispatchMatchedElement(plan, node, changed)

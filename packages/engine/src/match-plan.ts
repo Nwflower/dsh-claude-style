@@ -134,7 +134,8 @@ export interface BatchAdditions {
   added: Element[]
   topAdded: Element[]
   addedAt: Map<Element, number>
-  placedIn: Element | null
+  /** Parallel to `added`: the `MutationRecord.target` each element was inserted under, or null. */
+  placedParents: (Element | null)[]
   removed: boolean
 }
 

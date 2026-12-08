@@ -116,6 +116,7 @@ export function adoptPartClasses(next: PartClassVocabulary) {
   arrived = false
   dirtyParts.clear()
   resolved.clear()
+  emitPartClasses(new Set(built.keys()))
 }
 
 /** Current vocabulary adoption epoch; sheets re-check every dynamic rule when this advances. */
@@ -145,11 +146,7 @@ export function meetClass(local: string, name: string) {
  * this at the end of each batch it reads, in the task that read it, so a sheet
  * is finished again before the frame that shows the new elements.
  */
-export function announceClasses() {
-  if (!arrived) return
-  arrived = false
-  const changed = dirtyParts
-  dirtyParts = new Set()
+function emitPartClasses(changed: ReadonlySet<string>) {
   for (const listener of [...listeners]) {
     try {
       listener(changed)
@@ -157,6 +154,14 @@ export function announceClasses() {
       reportError(error)
     }
   }
+}
+
+export function announceClasses() {
+  if (!arrived) return
+  arrived = false
+  const changed = dirtyParts
+  dirtyParts = new Set()
+  emitPartClasses(changed)
 }
 
 /** Hear when class names arrived. @returns the function that stops listening. */

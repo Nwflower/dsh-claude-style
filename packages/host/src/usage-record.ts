@@ -20,6 +20,7 @@
  * the file holds by then.
  */
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
+import { isIsoDate } from '@dsh-claude-style/contracts/peakrate'
 import { existsSync, renameSync } from 'node:fs'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
 import { pluginPath, readJsonDocument, writeJsonDocument } from './paths.js'
@@ -59,8 +60,8 @@ function bucketsFromCell(cell: unknown): Buckets | null {
   if (!Array.isArray(cell)) return null
   const buckets = emptyBuckets()
   for (let at = 0; at < CELL_KEYS.length; at += 1) {
-    const value = Number(cell[at])
-    if (Number.isFinite(value)) buckets[CELL_KEYS[at]] = value
+    const raw = cell[at]
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) buckets[CELL_KEYS[at]] = raw
   }
   return buckets
 }
@@ -77,10 +78,9 @@ function hoursFromSlots(raw: unknown): number[] | null {
   let settled = false
   for (const [slot, count] of Object.entries(raw as Record<string, unknown>)) {
     const hour = Number(slot)
-    const value = Number(count)
     // A slot that is not an hour of the day is not one of ours and is left out.
-    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isFinite(value) || value === 0) continue
-    hours[hour] += value
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || typeof count !== 'number' || !Number.isFinite(count) || count <= 0) continue
+    hours[hour] += count
     settled = true
   }
   return settled ? hours : null
@@ -116,6 +116,7 @@ function daysFromStored(raw: unknown): Map<string, DayBuckets> {
   const days = new Map<string, DayBuckets>()
   if (raw === null || typeof raw !== 'object') return days
   for (const [day, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isIsoDate(day)) continue
     const stored = storedDay<{ m?: unknown, h?: unknown }>(value)
     if (stored === null) continue
     const buckets: DayBuckets = emptyBuckets()
@@ -146,7 +147,7 @@ function dayToStored(buckets: DayBuckets): Record<string, unknown> {
   // keeps the sum the day's own figure.
   const rest = emptyBuckets()
   addBuckets(rest, buckets, 1)
-  const routes: Record<string, number[]> = {}
+  const routes: Record<string, number[]> = Object.create(null) as Record<string, number[]>
   if (buckets.models !== undefined) {
     for (const [model, cell] of buckets.models) {
       routes[model] = cellFromBuckets(cell)
@@ -168,7 +169,7 @@ function sessionToStored(entry: RecordSession): Record<string, unknown> {
     stored.mtimeMs = entry.fingerprint.mtimeMs
   }
   if (entry.days.size === 0) return stored
-  const days: Record<string, unknown> = {}
+  const days: Record<string, unknown> = Object.create(null) as Record<string, unknown>
   for (const [day, buckets] of entry.days) days[day] = dayToStored(buckets)
   stored.days = days
   return stored
@@ -279,7 +280,7 @@ export function writeRecord(ctx: DshContext, sessions: ReadonlyMap<string, Recor
   const document: { version: number, computedAt: number, sessions: Record<string, unknown> } = {
     version: RECORD_VERSION,
     computedAt: Date.now(),
-    sessions: {},
+    sessions: Object.create(null) as Record<string, unknown>,
   }
   for (const [id, entry] of merged) document.sessions[id] = sessionToStored(entry)
   if (!writeJsonDocument(ctx, pluginPath(ctx, RECORD_FILE), 'usage record', document)) return merged

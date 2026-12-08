@@ -16,12 +16,12 @@ import { PEAKRATE_PATH, PRICES_PATH, ROUTE_PREFIX, SESSION_COMPACT_PATH, SESSION
 import { OPTIONAL_WEBFONTS } from '@dsh-claude-style/contracts/webfonts'
 import { existsSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { userInfo } from 'node:os'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve } from 'node:path'
 import { brandRoutes } from './brand.js'
 import { appearanceOverlayRoutes } from './appearance-overlays.js'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute, DshScope } from '@dsh-claude-style/engine/node/dsh'
 import { harnessPath } from '@dsh-claude-style/engine/node/harness-home'
-import { packageRoot, pluginPath } from './paths.js'
+import { insideRoot, packageRoot, pluginPath } from './paths.js'
 import { fenceRefused, methodRefused, readJsonBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
 import { clampSoundVolume, isSoundName, playSystemSound, soundCapability } from './sound.js'
 import { createStaticFiles } from '@dsh-claude-style/engine/node/static-files'
@@ -190,7 +190,7 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
   // that is itself a symlink carries a recursive removal out of it, and
   // `resolve` only normalizes the spelling (D75).
   const realRoot = realpathSync(root)
-  if (!realpathSync(dir).startsWith(realRoot + sep)) {
+  if (!insideRoot(realpathSync(dir), realRoot, true)) {
     sendJson(res, 403, { ok: false, error: 'session directory outside the sessions root' })
     return
   }

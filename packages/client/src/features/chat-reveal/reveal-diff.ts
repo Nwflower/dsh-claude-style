@@ -20,23 +20,43 @@ interface RevealScanHooks {
   accepts?: (container: Element) => boolean
 }
 
-/** The characters two strings share at their front; a streamed append is the native test. */
+function isHighSurrogate(code: number) {
+  return code >= 0xd800 && code <= 0xdbff
+}
+
+function isLowSurrogate(code: number) {
+  return code >= 0xdc00 && code <= 0xdfff
+}
+
+/** The characters two strings share at their front; never splits a UTF-16 surrogate pair. */
 function commonHead(left: string, right: string) {
-  if (left.length <= right.length && right.startsWith(left)) return left.length
-  if (right.length <= left.length && left.startsWith(right)) return right.length
   const limit = Math.min(left.length, right.length)
   let shared = 0
-  while (shared < limit && left.charCodeAt(shared) === right.charCodeAt(shared)) shared += 1
+  if (left.length <= right.length && right.startsWith(left)) shared = left.length
+  else if (right.length <= left.length && left.startsWith(right)) shared = right.length
+  else {
+    while (shared < limit && left.charCodeAt(shared) === right.charCodeAt(shared)) shared += 1
+  }
+  if (shared > 0 && isHighSurrogate(left.charCodeAt(shared - 1))
+    && ((shared < left.length && isLowSurrogate(left.charCodeAt(shared))) || (shared < right.length && isLowSurrogate(right.charCodeAt(shared))))) {
+    shared -= 1
+  }
   return shared
 }
 
-/** The characters two strings share at their end, for a batch that closed a marker rather than appended. */
+/** The characters two strings share at their end; never splits a UTF-16 surrogate pair. */
 function commonTail(left: string, right: string) {
-  if (left.length <= right.length && right.endsWith(left)) return left.length
-  if (right.length <= left.length && left.endsWith(right)) return right.length
   const limit = Math.min(left.length, right.length)
   let shared = 0
-  while (shared < limit && left.charCodeAt(left.length - 1 - shared) === right.charCodeAt(right.length - 1 - shared)) shared += 1
+  if (left.length <= right.length && right.endsWith(left)) shared = left.length
+  else if (right.length <= left.length && left.endsWith(right)) shared = right.length
+  else {
+    while (shared < limit && left.charCodeAt(left.length - 1 - shared) === right.charCodeAt(right.length - 1 - shared)) shared += 1
+  }
+  if (shared > 0 && isLowSurrogate(left.charCodeAt(left.length - shared))
+    && ((shared < left.length && isHighSurrogate(left.charCodeAt(left.length - 1 - shared))) || (shared < right.length && isHighSurrogate(right.charCodeAt(right.length - 1 - shared))))) {
+    shared -= 1
+  }
   return shared
 }
 
