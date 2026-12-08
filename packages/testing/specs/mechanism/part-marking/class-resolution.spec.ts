@@ -16,7 +16,7 @@ import { installParts } from '@dsh-claude-style/engine/parts'
 import { adoptPartClasses, announceClasses, finishSheet, meetClass, onPartClasses, partSelector } from '@dsh-claude-style/engine/part-classes'
 import type { PartClassVocabulary } from '@dsh-claude-style/engine/part-classes'
 import { partNames, partRegions } from '@dsh-claude-style/engine/parts-table'
-import { mountStylesheet, rewriteStylesheet } from '@dsh-claude-style/engine/stylesheet'
+import { mountStylesheet, mountTemplateStylesheet, bindStylesheetRules, patchStylesheetRules, rewriteStylesheet } from '@dsh-claude-style/engine/stylesheet'
 import { SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { hostElement } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
@@ -287,4 +287,139 @@ test('universal part branch kept inside :is() finishes into a valid CSS rule', (
   document.head.append(sheet)
   cleanups.push(() => sheet.remove())
   expect(sheet.sheet?.cssRules.length).toBe(1)
+})
+
+test('CSSOM rule patching updates top-level and nested rules in order without rewriting textContent or tearing down @font-face', () => {
+  const id = 'test-cssom-incremental'
+  const initial = [
+    '@font-face{font-family:"TestIncrementalFace";src:local("Arial")}',
+    '.before{order:1}',
+    `.${ABSENT}{order:2}`,
+    '.after{order:3}',
+    `@media (min-width:1px){.${ABSENT}{order:4}}`,
+  ].join('')
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const styleEl = document.getElementById(id) as HTMLStyleElement
+  const faceBefore = [...document.fonts].find(face => face.family.includes('TestIncrementalFace'))
+  expect(faceBefore).toBeDefined()
+
+  const bound = bindStylesheetRules(id, initial, [1, 3], 4)
+  expect(bound).not.toBeNull()
+
+  const topTarget = document.createElement('div')
+  topTarget.className = 'before live-top'
+  const mediaTarget = document.createElement('div')
+  mediaTarget.className = 'after live-media'
+  document.body.append(topTarget, mediaTarget)
+
+  expect(patchStylesheetRules(bound!, [[0, '.live-top'], [1, '.live-media']])).toBe(true)
+  expect(styleEl.textContent).toBe(initial)
+  expect([...document.fonts].includes(faceBefore!)).toBe(true)
+  expect(getComputedStyle(topTarget).order).toBe('2')
+  expect(getComputedStyle(mediaTarget).order).toBe('4')
+
+  const external = '.live-top{order:9}'
+  styleEl.textContent = external
+  expect(patchStylesheetRules(bound!, [[0, '.live-top']])).toBe(false)
+  expect(styleEl.textContent).toBe(external)
+  expect(getComputedStyle(topTarget).order).toBe('9')
+})
+
+test('remounting a CSSOM-patched sheet with identical initial text resets stale rules for the new generation', () => {
+  const id = 'test-cssom-remount-reset'
+  const initial = `.${ABSENT}{order:5}`
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const target = document.createElement('div')
+  target.className = 'stale-live'
+  document.body.append(target)
+
+  const bound = bindStylesheetRules(id, initial, [0], 1)
+  expect(bound).not.toBeNull()
+  expect(patchStylesheetRules(bound!, [[0, '.stale-live']])).toBe(true)
+  expect(getComputedStyle(target).order).toBe('5')
+
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  expect(getComputedStyle(target).order).toBe('0')
+  expect(patchStylesheetRules(bound!, [[0, '.stale-live']])).toBe(false)
+})
+
+test('onPartClasses reports only the parts affected by newly met classes', () => {
+  adoptPartClasses(VOCABULARY)
+  const received: string[][] = []
+  cleanups.push(onPartClasses(changed => { received.push([...changed]) }))
+  meetClass('title', ['_title', 'xy'].join('_'))
+  announceClasses()
+  expect(received).toHaveLength(1)
+  expect(received[0]).toContain(sidebar.part('title'))
+  expect(received[0]).not.toContain(sidebar.part('active'))
+})
+
+test('re-inserting a CSSOM-bound template style element re-binds and replays all dynamic rules', () => {
+  adoptPartClasses(VOCABULARY)
+  const id = 'test-template-reattach'
+  const template = {
+    text: ['', '{order:7}', '{order:8}'],
+    rules: [
+      [['', [sidebar.part('title'), 1] as const, '']],
+      [['', [sidebar.part('active'), 1] as const, '']],
+    ],
+    ordinals: [0, 1],
+    styleRuleCount: 2,
+  }
+  cleanups.push(mountTemplateStylesheet({ id, sheet: template, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const styleEl = document.getElementById(id) as HTMLStyleElement
+  const initialText = styleEl.textContent
+
+  const anchor = hostElement(SIDEBAR_SLOT_SELECTOR)
+  const titleEl = box('title', 'r1')
+  const activeEl = box('active', 'r2')
+  const lateActiveEl = box('active', 'r3')
+  anchor.append(titleEl, activeEl, lateActiveEl)
+  document.body.append(anchor)
+
+  meetClass('title', titleEl.className)
+  announceClasses()
+  expect(getComputedStyle(titleEl).order).toBe('7')
+  expect(styleEl.textContent).toBe(initialText)
+
+  const sheetBefore = styleEl.sheet
+  document.head.append(styleEl)
+  expect(styleEl.sheet).not.toBe(sheetBefore)
+
+  meetClass('active', activeEl.className)
+  announceClasses()
+  expect(getComputedStyle(titleEl).order).toBe('7')
+  expect(getComputedStyle(activeEl).order).toBe('8')
+  expect(styleEl.textContent).toBe(initialText)
+
+  meetClass('active', lateActiveEl.className)
+  announceClasses()
+  expect(getComputedStyle(lateActiveEl).order).toBe('8')
+  expect(styleEl.textContent).toBe(initialText)
+})
+
+test('an in-place same-length Text.data edit causes patchStylesheetRules to return false and preserve the external edit', () => {
+  const id = 'test-cssom-inplace-text-edit'
+  const initial = `.ext-probe{order:1}.${ABSENT}{order:2}`
+  const edited = `.ext-probe{order:8}.${ABSENT}{order:2}`
+  expect(edited.length).toBe(initial.length)
+
+  cleanups.push(mountStylesheet({ id, text: initial, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const styleEl = document.getElementById(id) as HTMLStyleElement
+  const probe = document.createElement('div')
+  probe.className = 'ext-probe patched-live'
+  document.body.append(probe)
+
+  const bound = bindStylesheetRules(id, initial, [1], 2)
+  expect(bound).not.toBeNull()
+  expect(patchStylesheetRules(bound!, [[0, '.patched-live']])).toBe(true)
+  expect(getComputedStyle(probe).order).toBe('2')
+
+  const textNode = styleEl.firstChild as Text
+  expect(textNode.nodeType).toBe(Node.TEXT_NODE)
+  textNode.data = edited
+  expect(styleEl.firstChild).toBe(textNode)
+  expect(patchStylesheetRules(bound!, [[0, '.patched-live']])).toBe(false)
+  expect(styleEl.textContent).toBe(edited)
+  expect(getComputedStyle(probe).order).toBe('8')
 })

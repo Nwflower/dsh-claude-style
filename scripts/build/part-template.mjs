@@ -113,17 +113,21 @@ export function sheetTemplate(text, partAttribute) {
   if (text.includes(RULE_CUT) || text.includes(PART_CUT)) throw new Error('build: the stylesheet holds a control character the part template cuts with')
   const root = postcss.parse(text)
   const rules = []
+  const ordinals = []
+  let styleRuleCount = 0
   root.walkRules((rule) => {
     if (rule.parent.type === 'atrule' && /keyframes$/i.test(rule.parent.name)) return
+    const ordinal = styleRuleCount++
     if (!rule.selector.includes(partAttribute)) return
     const selectors = selectorParser().astSync(rule.selector)
     const where = `"${rule.selector.slice(0, 90)}"`
     rules.push(selectors.nodes
       .flatMap((selector) => expandPartLists(selector, partAttribute))
       .map((selector) => selectorPieces(selector, partAttribute, where)))
+    ordinals.push(ordinal)
     rule.selector = RULE_CUT
   })
   const pieces = root.toString().split(RULE_CUT)
   if (pieces.length !== rules.length + 1) throw new Error('build: the part template lost a rule between cutting and joining')
-  return { text: pieces, rules }
+  return rules.length === 0 ? { text: pieces, rules } : { text: pieces, rules, ordinals, styleRuleCount }
 }
