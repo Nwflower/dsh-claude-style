@@ -10,7 +10,7 @@ diff --git a/packages/client/src/features/chat-send/send-flight.ts b/packages/cl
    landedRow: HTMLElement | null
    bubble: HTMLElement | null
    /** This frame's layout reading, taken in the pass's read phase (D40). */
-@@ -223,7 +225,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
+@@ -226,7 +228,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
        if (value.nearAt === null) value.nearAt = now
        if (now - value.nearAt >= CHAT_ARRIVED_CEILING_MS) return true
      }
@@ -19,8 +19,8 @@ diff --git a/packages/client/src/features/chat-send/send-flight.ts b/packages/cl
 +    return ended !== null && performance.now() - ended >= CHAT_ARRIVED_CEILING_MS
    }
  
-   /** Land: release the real row first, then drop the stand-in. Reversed, a blank flashes. */
-@@ -286,6 +289,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
+   /** Every stand-in this installer made and every row it hid: one per flight, and none left behind. */
+@@ -290,6 +293,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
      // of the flight (D40).
      const u = activeFlight.morph.progress()
      activeFlight.morph.compact(u)
@@ -28,7 +28,7 @@ diff --git a/packages/client/src/features/chat-send/send-flight.ts b/packages/cl
      if (!activeFlight.landing) {
        followTarget(activeFlight)
        if (u >= 1 && arrived(activeFlight)) land()
-@@ -338,6 +342,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
+@@ -343,6 +347,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
        rowTop: null,
        rowHeight: 0,
        nearAt: null,

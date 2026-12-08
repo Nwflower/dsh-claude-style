@@ -1,16 +1,15 @@
 diff --git a/packages/client/src/theme/chrome.css b/packages/client/src/theme/chrome.css
-index 2b0c913..744c8ce 100644
 --- a/packages/client/src/theme/chrome.css
 +++ b/packages/client/src/theme/chrome.css
-@@ -117,7 +117,6 @@ body[data-dsh-claude-style] button[data-dsh-claude-part~="brand-button"] {
+@@ -215,7 +215,6 @@ body[data-dsh-claude-style] button[data-dsh-claude-part~="brand-button"] {
+   color: var(--dsw-alias-brand-primary);
  }
  
- /* pill CTAs: send + settings sidebar actions */
 -body[data-dsh-claude-style] button[data-dsh-claude-part~="brand-button"],
  body[data-dsh-claude-style] button[data-dsh-claude-part~="composer-primary"],
  body[data-dsh-claude-style] [data-slot="sidebar.settings"] > :is(button, [role="button"]) {
    border-radius: 9999px;
-@@ -129,16 +128,17 @@ body[data-dsh-claude-style] [data-slot="sidebar.settings"] > :is(button, [role="
+@@ -227,16 +226,17 @@ body[data-dsh-claude-style] [data-slot="sidebar.settings"] > :is(button, [role="
    font-weight: 500;
  }
  
@@ -33,10 +32,9 @@ index 2b0c913..744c8ce 100644
  body[data-dsh-claude-style][data-ds-dark-theme] button[data-dsh-claude-part~="brand-button"] {
    background: transparent;
 diff --git a/packages/client/src/theme/tokens.css b/packages/client/src/theme/tokens.css
-index 099f062..fdeffaa 100644
 --- a/packages/client/src/theme/tokens.css
 +++ b/packages/client/src/theme/tokens.css
-@@ -39,14 +39,12 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme]) a:not([data-dsh-claude-par
+@@ -57,14 +57,12 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme]) a:not([data-dsh-claude-par
    color: var(--dsh-claude-link-hover);
  }
  

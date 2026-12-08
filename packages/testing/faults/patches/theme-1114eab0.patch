@@ -1,7 +1,7 @@
 diff --git a/packages/client/src/shared/popover.css b/packages/client/src/shared/popover.css
 --- a/packages/client/src/shared/popover.css
 +++ b/packages/client/src/shared/popover.css
-@@ -41,10 +41,9 @@ body[data-dsh-claude-style] .dsh-claude-popover-card[data-open="true"] {
+@@ -40,10 +40,9 @@ body[data-dsh-claude-style] .dsh-claude-popover-card[data-open="true"] {
  body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-popover-card {
    background: var(--dsh-claude-card);
    /* The edge is the dark border ladder's highlight (tokens.json), so the card
@@ -12,9 +12,9 @@ diff --git a/packages/client/src/shared/popover.css b/packages/client/src/shared
 -  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
 +  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
  }
- /* ---------- Host menu cards the skin repaints ---------- */
  /* The host's shared Menu card, wherever a feature stamps it: the account menu
-@@ -118,7 +117,7 @@ body[data-dsh-claude-style] :is([data-dsh-claude-account-menu], [data-dsh-claude
+    (features/account) and the sidebar's More menu (features/sidebar-entries) wear
+@@ -115,7 +114,7 @@ body[data-dsh-claude-style] :is([data-dsh-claude-account-menu], [data-dsh-claude
  body[data-dsh-claude-style][data-ds-dark-theme] :is([data-dsh-claude-account-menu], [data-dsh-claude-hero-menu], [data-dsh-claude-more-menu]) {
    background: var(--dsh-claude-card) !important;
    border-color: var(--dsw-alias-border-l1) !important;
