@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-12-08",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -669,7 +669,7 @@
       "product": "Coding Plan",
       "shortName": "GLM",
       "title": "GLM-5.3-Flash off-peak clock",
-      "policyNote": "The Flash campaign has ended. Its published October 7 end date did not specify the exact final overnight cutoff. Historical windows retain the start-date interpretation; the final night is unverified. Current hours use the standard Coding Plan rates.",
+      "policyNote": "The Flash campaign has ended. Its published October 7 end date did not specify the exact final overnight cutoff. Historical windows retain the start-date interpretation; the final night is unverified. The dial shows standard Coding Plan hours only. Z.ai also advertises 50% of original quota consumption all day for GLM-5.3-Flash from Nov 24 to Dec 24. Exact cutoff hours and whether this stacks with the recurring off-peak discount are not stated; check your plan before relying on a combined rate.",
       "subtitle": "Z.ai Coding Plan quota hours in your local time",
       "kicker": "Coding Plan · off-peak hours count half against your quota",
       "schedule": {
@@ -2754,6 +2754,49 @@
       },
       "source": "https://api.zabio.ai/v1/public/prices",
       "verifiedAt": "2026-11-25"
+    },
+    {
+      "id": "zai-glm-5-4",
+      "slug": "zai-glm54",
+      "provider": "Z.ai",
+      "model": "GLM-5.4",
+      "product": "Coding Plan",
+      "shortName": "GLM",
+      "title": "GLM-5.4 off-peak clock",
+      "subtitle": "Z.ai Coding Plan quota hours in your local time",
+      "kicker": "Off-peak usage counts half against your quota",
+      "policyNote": "All Z.ai Coding Plans support GLM-5.4. This is a model usage credit discount, not pay-as-you-go API pricing or a tool discount. No published end date for the recurring schedule.",
+      "schedule": {
+        "timeZone": "Asia/Singapore",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "windowName": "peak"
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak hours",
+          "status": "Peak usage counts at the standard rate",
+          "badge": "1×"
+        },
+        "offPeak": {
+          "name": "Off-peak hours",
+          "status": "Off-peak usage counts at half rate",
+          "badge": "0.5×"
+        }
+      },
+      "source": "https://docs.z.ai/devpack/overview",
+      "verifiedAt": "2026-12-08"
     }
   ]
 }
