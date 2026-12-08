@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-07",
-  "group": "improvements",
-  "order": 2,
-  "external": true,
-  "zh": "宽表边缘渐隐改由纯 CSS scroll-state 与滚动时间线驱动并移除布局观测脚本，同时修复嵌套过程行跳过导致的滚动高度跳变",
-  "en": "Drive wide-table scroll shadows purely with CSS scroll-state and scroll-timeline without layout scripts and prevent nested process rows from causing scroll height jumps"
-}

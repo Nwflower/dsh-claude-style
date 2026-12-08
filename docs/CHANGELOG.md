@@ -2,6 +2,46 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.22.9] - 2026-12-08
+
+[中文](#cn-0.22.9) | [English](#en-0.22.9)
+
+<h3 id="cn-0.22.9">体验优化</h3>
+
+- 降低流式输出、对话切换、侧栏交互与宿主静态资源服务的运行时开销，消除页面主线程长任务卡顿
+- 会话面板在输入卡片旁留有横向空间时延伸到输入区底部
+- 改用单表 CSSOM 规则原地更新并收敛高成本无键选择器，减少主题切换与新组件出现时的样式重算与字体失效
+- 宽表边缘渐隐改由纯 CSS scroll-state 与滚动时间线驱动并移除布局观测脚本，同时修复嵌套过程行跳过导致的滚动高度跳变
+
+### 问题修复
+
+- 修复粘贴图片后输入框的占位提示压在图片上的问题，输入框已有文字时不再显示占位提示
+- 修复 Shift+Enter 分行的多段草稿在末尾空行按一次 Backspace 时真实删除第一段之后内容的问题，隐藏的非首行文本保留在编辑排版中，不再被浏览器的删除操作连带移除
+- 会话头部按宿主标记识别视图标签和底部面板按钮，保留插件提供的菜单和按钮行为
+- 加速计价、上下文折叠、日志枚举与构建检查，并修复金额科学计数法、跨午夜峰时、中性灰伪色相、预设路径围栏、回退队列恢复、搜索高亮偏移、淡入代理对与输入框数学占位校验等边界缺陷
+- 修复真实宿主测试在切换工作区后把下一次场景的写入留在旧工作区，导致会话面板输出区为空的端到端失败
+- 修复后台运行的会话使用原生滚动标题时，选择标题扫光仍显示灰色呼吸点的问题
+- 修复宿主重建设置命名空间后设置无法保存的问题，表单尚未带值时不再报告为保存失败
+- 修复 DSH 0.2.2-rc.5 侧栏 5 轨栅格下面板列表塌陷重叠以及侧栏设置操作按钮遮挡账号行的问题
+
+<h3 id="en-0.22.9">Improvements</h3>
+
+- Reduce runtime overhead during streaming, session switches, sidebar interaction, and host static asset serving, eliminating main-thread long-task stalls
+- Session panel extends to the composer bottom when it clears the input card
+- Patch dynamic part selectors in place through CSSOM and narrow unkeyed selectors to avoid full stylesheet reparses and font invalidations
+- Drive wide-table scroll shadows purely with CSS scroll-state and scroll-timeline without layout scripts and prevent nested process rows from causing scroll height jumps
+
+### Bug Fixes
+
+- Fix the composer's hint lying across an attached image, and stop drawing that hint over words the reader has typed
+- Fix a Shift+Enter-separated draft losing every line after the first when Backspace is pressed once on its trailing empty line; hidden later-line text now stays in the editing layout instead of being deleted with it
+- The conversation header uses explicit markers for view tabs and the bottom-panel button, preserving contributed menu and button behavior
+- Accelerate pricing, context folding, log listing and build checks, and fix scientific-notation currency output, overnight peak windows, neutral-grey hue drift, preset path fencing, rewind queue recovery, search highlight offsets, reveal surrogate splitting and composer math placeholder validation
+- Fix the real-host lane writing a later scenario files into the previous scenario workspace, which left the session panel outputs empty
+- Fix background sessions with native scrolling titles showing a breathing dot when Title shimmer is selected
+- Fix settings saves failing after the host rebuilds a settings namespace, and stop reporting writes made before the form carries values as failures
+- Fix sidebar panel rows collapsing onto the session list on DSH 0.2.2-rc.5's 5-track scroll grid and keep sidebar settings action buttons clear of the account row
+
 ## [0.22.8] - 2026-12-05
 
 [中文](#cn-0.22.8) | [English](#en-0.22.8)

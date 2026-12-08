@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-08",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复后台运行的会话使用原生滚动标题时，选择标题扫光仍显示灰色呼吸点的问题",
-  "en": "Fix background sessions with native scrolling titles showing a breathing dot when Title shimmer is selected"
-}
