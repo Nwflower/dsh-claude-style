@@ -114,14 +114,15 @@ export function install() {
         /** The queued rows that were rendered, read before any mark is written. */
         let laidOut: HTMLElement[] = []
         /** The height each was laid out at, read in the same read phase. */
-        const laidOutHeights = new Map<HTMLElement, number>()
+        const laidOutHeights = new Map<HTMLElement, { key: string, height: number }>()
         cancelFrame = requestFrame({
           read() {
             // A row under a hidden element or skipped ancestor waits until rendered.
             for (const row of queued) {
               if (!row.isConnected || isNested(row) || !rendered(row)) continue
               laidOut.push(row)
-              if (rowHeightKey(row) !== null) laidOutHeights.set(row, row.getBoundingClientRect().height)
+              const key = rowHeightKey(row)
+              if (key !== null) laidOutHeights.set(row, { key, height: row.getBoundingClientRect().height })
             }
           },
           write() {
@@ -129,12 +130,11 @@ export function install() {
             for (const row of laidOut) row.setAttribute(LAID_OUT_ATTR, '')
             const liveStreaming = streaming.all()
             const hasStreaming = liveStreaming.length > 0
-            for (const [row, height] of laidOutHeights) {
+            for (const [row, { key, height }] of laidOutHeights) {
               // A row still receiving characters keeps no height: the next mount
               // would stand at the size it had mid-answer.
-              if (hasStreaming && liveStreaming.some(el => el !== row && row.contains(el))) continue
-              const key = rowHeightKey(row)
-              if (key !== null) heights.set(key, height)
+              if (hasStreaming && liveStreaming.some(el => el === row || row.contains(el))) continue
+              heights.set(key, height)
             }
             schedule()
           },
@@ -216,13 +216,17 @@ export function install() {
       const size = entries[entries.length - 1].borderBoxSize
       const inline = size !== undefined && size.length > 0 ? size[0].inlineSize : entries[entries.length - 1].contentRect.width
       const previous = width
-      width = inline
       if (previous === 0) {
+        width = inline
         // Heights recorded before the first report are real layouts at this width.
         layoutSignature = currentSignature()
         return
       }
-      if (Math.abs(inline - previous) >= 0.5) relayWhenSettled()
+      // Keep the anchor width until cumulative drift reaches 0.5px so sub-pixel steps never slip past relay.
+      if (Math.abs(inline - previous) >= 0.5) {
+        width = inline
+        relayWhenSettled()
+      }
     })
   }
 
@@ -281,8 +285,9 @@ export function install() {
   }
 
   const stopHidden = subscribeMutations(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] }, onHiddenFlip)
-  const stopArrivals = subscribeMutations(document.body, { subtree: true, childList: true }, onArrivals)
+  // Register beforePaint cached-height stamping ahead of onArrivals so small synchronous batches skip re-measuring cached rows.
   const stopCachedArrivals = subscribeMutations(document.body, { subtree: true, childList: true, beforePaint: true }, onCachedArrivals)
+  const stopArrivals = subscribeMutations(document.body, { subtree: true, childList: true }, onArrivals)
   collect()
 
   return () => {

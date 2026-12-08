@@ -58,17 +58,19 @@ interface BillingIndex {
   first: BillingRow | undefined
   last: BillingRow | undefined
   byKey: Map<string, BillingRow>
+  rawByModel: Map<string, BillingRow | null>
 }
 
+const RAW_MODEL_CACHE_LIMIT = 2048
 const billingIndexes = new WeakMap<readonly BillingRow[], BillingIndex>()
 
-function indexFor(rows: readonly BillingRow[]): Map<string, BillingRow> {
+function indexFor(rows: readonly BillingRow[]): BillingIndex {
   const cached = billingIndexes.get(rows)
   if (cached !== undefined
     && cached.length === rows.length
     && cached.first === rows[0]
     && cached.last === rows[rows.length - 1]) {
-    return cached.byKey
+    return cached
   }
   const byKey = new Map<string, BillingRow>()
   for (let i = 0; i < rows.length; i++) {
@@ -76,16 +78,21 @@ function indexFor(rows: readonly BillingRow[]): Map<string, BillingRow> {
     const rowKey = billingModelKey(row.model)
     if (rowKey !== null && !byKey.has(rowKey)) byKey.set(rowKey, row)
   }
-  billingIndexes.set(rows, { length: rows.length, first: rows[0], last: rows[rows.length - 1], byKey })
-  return byKey
+  const next: BillingIndex = { length: rows.length, first: rows[0], last: rows[rows.length - 1], byKey, rawByModel: new Map() }
+  billingIndexes.set(rows, next)
+  return next
 }
 
 /** The row one model answers with, or null. */
 export function billingRowFor(rows: readonly BillingRow[], modelId: string): BillingRow | null {
   if (rows.length === 0) return null
+  const index = indexFor(rows)
+  const hit = index.rawByModel.get(modelId)
+  if (hit !== undefined) return hit
   const key = billingModelKey(modelId)
-  if (key === null) return null
-  return indexFor(rows).get(key) ?? null
+  const found = key === null ? null : (index.byKey.get(key) ?? null)
+  if (index.rawByModel.size < RAW_MODEL_CACHE_LIMIT) index.rawByModel.set(modelId, found)
+  return found
 }
 
 /** Apply custom rows; an entirely zero result means neither source prices the model. */

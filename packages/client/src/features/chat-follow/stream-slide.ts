@@ -133,9 +133,12 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
     // painted — still carries the whole distance; reading it as nothing would
     // drop that distance on the next restart.
     if (startedAt === null) return glide.from
-    const linear = (Number(document.timeline.currentTime) - Number(startedAt)) / glide.duration
-    if (!(linear > 0)) return glide.from
-    if (linear >= 1) return 0
+    if (glide.duration <= 0) return 0
+    const now = document.timeline.currentTime
+    if (now === null) return 0
+    const linear = (Number(now) - Number(startedAt)) / glide.duration
+    if (!Number.isFinite(linear) || linear >= 1) return 0
+    if (linear <= 0) return glide.from
     // The curve the animation paints with, not the linear share of its
     // duration: with the two mixed up, every restart re-inflates the distance
     // the frame before it had already travelled (D95).

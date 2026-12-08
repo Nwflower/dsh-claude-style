@@ -156,7 +156,9 @@ export function createViewStoreFollower() {
     if (followed === null) return
     if (next === 'archived') {
       const snapshot = followed.getSnapshot()
-      if (filterOf(snapshot) !== 'only') rememberGroup(groupOf(snapshot))
+      if (filterOf(snapshot) !== 'only' && !document.body.hasAttribute('data-dsh-claude-date-groups')) {
+        rememberGroup(groupOf(snapshot))
+      }
       followed.actions.setArchivedFilter('only')
       followed.actions.setGroupBy('flat')
       seenFilter = 'only'
