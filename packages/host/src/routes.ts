@@ -339,15 +339,15 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         sendJson(res, 200, { ok: true, faces })
         return
       }
-      const font = sub.startsWith('/fonts/') ? (FONT_FILES as Record<string, string | undefined>)[sub.slice('/fonts/'.length)] : undefined
+      const fontName = sub.startsWith('/fonts/') ? sub.slice('/fonts/'.length) : ''
+      const font = fontName !== '' && Object.hasOwn(FONT_FILES, fontName) ? (FONT_FILES as Record<string, string>)[fontName] : undefined
       if (font !== undefined) {
         // The whitelisted name is the whole contract; the user's own copy
         // wins over the bundled face of the same name.
-        const name = sub.slice('/fonts/'.length)
-        const dropped = join(userFontsDir(), name)
+        const dropped = join(userFontsDir(), fontName)
         // The filename changes with the package, so a long cache is safe
         // and keeps the code face off the network after first paint.
-        sendFile(res, req.method ?? 'GET', existsSync(dropped) ? dropped : join(fontsDir, name), {
+        sendFile(res, req.method ?? 'GET', existsSync(dropped) ? dropped : join(fontsDir, fontName), {
           'content-type': font,
           'cache-control': 'public, max-age=86400',
         })
@@ -368,7 +368,13 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     // One-shot OS user resolution for the browser half; it caches the
     // response and never polls. The exact route wins over the prefix above.
     registerGuarded('username', 'exact', USERNAME_PATH, ['GET', 'HEAD'], (req, res) => {
-      const username = userInfo().username || ''
+      let username = ''
+      try {
+        username = userInfo().username || ''
+      } catch {
+        // Containers without an /etc/passwd entry throw ERR_SYSTEM_ERROR; report an empty OS username.
+        username = ''
+      }
       const body = Buffer.from(JSON.stringify({ ok: true, username }))
       res.writeHead(200, {
         'content-type': 'application/json; charset=utf-8',

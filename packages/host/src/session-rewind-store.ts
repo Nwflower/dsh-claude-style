@@ -337,6 +337,7 @@ export async function restoreCapturedFile(absolute: string, capture: Capture, st
     return
   }
   if (capture.kind !== 'file') throw new Error(`no complete capture for ${absolute}`)
+  if (!/^[0-9a-f]{64}$/.test(capture.hash)) throw new Error(`invalid capture hash for ${absolute}`)
   const bytes = await readFileAsync(join(storage, 'captures', capture.hash))
   const temporary = absolute + '.dsh-claude-rewind-' + process.pid + '.tmp'
   try {

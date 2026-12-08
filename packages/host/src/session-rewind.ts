@@ -206,14 +206,16 @@ export class SessionRewind {
   }
 
   private save(): Promise<void> {
-    this.writes = this.writes.then(async () => {
+    const run = this.writes.then(async () => {
       await mkdir(dirname(this.documentPath), { recursive: true, mode: 0o700 })
       const temporary = this.documentPath + '.' + process.pid + '.tmp'
       await writeFile(temporary, JSON.stringify(this.document), { mode: 0o600 })
       await chmod(temporary, 0o600)
       await rename(temporary, this.documentPath)
     })
-    return this.writes
+    // Keep the write queue alive after a single transient I/O error while returning the rejection to its caller.
+    this.writes = run.then(() => undefined, () => undefined)
+    return run
   }
 
   private liveSessions(): HostSessionsService | null {
@@ -295,7 +297,7 @@ export class SessionRewind {
 
   async putCheckpoint(checkpoint: TurnCheckpoint): Promise<void> {
     if (this.disposed) return
-    const rows = this.document.checkpoints[checkpoint.sessionId] ?? []
+    const rows = Object.hasOwn(this.document.checkpoints, checkpoint.sessionId) ? this.document.checkpoints[checkpoint.sessionId] : []
     const next = rows.filter(row => row.turn !== checkpoint.turn)
     next.push(checkpoint)
     next.sort((a, b) => a.turn - b.turn)
@@ -331,9 +333,11 @@ export class SessionRewind {
   private checkpoint(sessionId: string, turn: number, seq: number | undefined, seen = new Set<string>()): TurnCheckpoint | undefined {
     if (seen.has(sessionId)) throw new Error('session rewind: fork lineage contains a cycle')
     seen.add(sessionId)
-    const direct = this.document.checkpoints[sessionId]?.find(row => row.turn === turn)
+    const direct = Object.hasOwn(this.document.checkpoints, sessionId)
+      ? this.document.checkpoints[sessionId].find(row => row.turn === turn)
+      : undefined
     if (direct !== undefined) return direct
-    const link = this.document.links[sessionId]
+    const link = Object.hasOwn(this.document.links, sessionId) ? this.document.links[sessionId] : undefined
     return link === undefined || seq === undefined || seq > link.cutSeq
       ? undefined : this.checkpoint(link.sourceSessionId, turn, seq, seen)
   }
@@ -566,6 +570,9 @@ export class SessionRewind {
     if (plan === undefined || Date.now() - plan.createdAt > PLAN_LIFETIME_MS) throw new Error('session rewind: confirmation expired')
     this.plans.delete(request.planId)
     if (!SESSION_ID_RE.test(request.childSessionId)) throw new Error('session rewind: invalid child session id')
+    if (request.childSessionId === plan.sessionId || Object.hasOwn(this.document.links, request.childSessionId) || this.conversationFor(request.childSessionId) !== undefined) {
+      throw new Error('session rewind: child session id is already registered in lineage')
+    }
     const events = await readEvents<SessionEvent>(this.ctx, 'dsh-claude-style', plan.sessionId, 'the rewind commit')
     const headSeq = events?.at(-1)?.seq ?? -1
     if (events === null || headSeq !== plan.headSeq) {
@@ -573,7 +580,10 @@ export class SessionRewind {
       await this.register(plan.sessionId, request.childSessionId, plan.atSeq, request.action, true)
       throw new Error('session rewind: the session changed after confirmation')
     }
-    if (request.restore && !plan.restoreAvailable) throw new Error('session rewind: code restoration is unavailable')
+    if (request.restore && !plan.restoreAvailable) {
+      await this.register(plan.sessionId, request.childSessionId, plan.atSeq, request.action, true)
+      throw new Error('session rewind: code restoration is unavailable')
+    }
     try {
       if (request.restore) await this.restore(plan)
     } catch (error) {
@@ -698,7 +708,8 @@ class SessionRecorder {
   }
 
   private enqueue(task: () => Promise<void>): Promise<void> {
-    this.chain = this.chain.then(() => this.owner.maintenance.use(task))
-    return this.chain
+    const run = this.chain.then(() => this.owner.maintenance.use(task))
+    this.chain = run.then(() => undefined, () => undefined)
+    return run
   }
 }

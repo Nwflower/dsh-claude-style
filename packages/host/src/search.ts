@@ -154,16 +154,31 @@ function messagesOf(events: readonly LogEvent[]) {
     } else if (event.type === 'assistant/message') {
       text = messageText(event.data?.message?.content ?? [])
     } else continue
-    if (typeof event.seq !== 'number' || typeof event.time !== 'number') continue
+    if (typeof event.seq !== 'number' || !Number.isFinite(event.seq) || typeof event.time !== 'number' || !Number.isFinite(event.time)) continue
     if (text !== '') messages.push({ seq: event.seq, time: event.time, role: event.type === 'user/message' ? 'user' : 'assistant', text })
   }
   return messages
 }
 
+/** Avoid slicing in the middle of a UTF-16 surrogate pair. */
+function safeSliceStart(text: string, index: number): number {
+  if (index <= 0 || index >= text.length) return index
+  const code = text.charCodeAt(index)
+  const prev = text.charCodeAt(index - 1)
+  return code >= 0xdc00 && code <= 0xdfff && prev >= 0xd800 && prev <= 0xdbff ? index - 1 : index
+}
+
+function safeSliceEnd(text: string, index: number): number {
+  if (index <= 0 || index >= text.length) return index
+  const prev = text.charCodeAt(index - 1)
+  const code = text.charCodeAt(index)
+  return prev >= 0xd800 && prev <= 0xdbff && code >= 0xdc00 && code <= 0xdfff ? index + 1 : index
+}
+
 /** One line of context around the match: whitespace collapsed, ellipses where cut. */
 function snippetOf(text: string, index: number, length: number) {
-  const start = Math.max(0, index - SNIPPET_LEAD)
-  const end = Math.min(text.length, Math.max(start + SNIPPET_CHARS, index + length))
+  const start = safeSliceStart(text, Math.max(0, index - SNIPPET_LEAD))
+  const end = safeSliceEnd(text, Math.min(text.length, Math.max(start + SNIPPET_CHARS, index + length)))
   const flat = (value: string) => value.replace(/\s+/gu, ' ')
   const head = `${start > 0 ? '…' : ''}${flat(text.slice(start, index)).trimStart()}`
   const match = flat(text.slice(index, index + length))
@@ -312,13 +327,13 @@ export function createSessionSearch(ctx: DshContext) {
     const state = entry.revision + ':' + entry.lastSeq
     if (writtenState.get(sessionId) === state) return
     writtenAt.set(sessionId, now)
-    writtenState.set(sessionId, state)
-    writeJsonDocument(ctx, cacheFile(sessionId), 'session search cache', {
+    const saved = writeJsonDocument(ctx, cacheFile(sessionId), 'session search cache', {
       version: CACHE_VERSION,
       revision: entry.revision,
       lastSeq: entry.lastSeq,
       messages: entry.messages,
     })
+    if (saved) writtenState.set(sessionId, state)
   }
 
   /** Drop one session's lowercased copy, with its characters from the table's count. */
@@ -490,6 +505,7 @@ export function createSessionSearch(ctx: DshContext) {
     const query = text.trim()
     const parts = query.split(/\s+/u)
     const single = parts.length === 1 ? parts[0].toLowerCase() : ''
+    let singlePattern: RegExp | null = null
     const pattern = single === '' ? compileQuery(query) : null
     const hits: { sessionId: string, seq: number, time: number, role: string, snippet: string, match: [number, number] }[] = []
     let scanned = 0
@@ -498,23 +514,37 @@ export function createSessionSearch(ctx: DshContext) {
       const entry = await corpusFor(sessionId, want)
       if (entry === null || disposed) continue
       scanned += 1
-      // A multi-part query reads the corpus itself through the regex: the
-      // lowercased copy is what one part is matched on, and it is built only
-      // for the sessions a one-part query reaches.
       const lowered = single === '' ? [] : loweredFor(sessionId, entry)
       for (let i = entry.messages.length - 1; i >= 0; i--) {
         const message = entry.messages[i]
-        // One part is the common case, and a substring search over the
-        // lowercased text says exactly what the regex says for one part.
-        const found = single === '' ? pattern!.exec(message.text) : null
-        const index = single === '' ? found?.index ?? -1 : (lowered?.[i] ?? message.text.toLowerCase()).indexOf(single)
-        if (index < 0) continue
-        const length = single === '' ? found![0].length : single.length
+        let index = -1
+        let length = single.length
+        if (single === '') {
+          const found = pattern!.exec(message.text)
+          if (found === null) continue
+          index = found.index
+          length = found[0].length
+        } else {
+          const low = lowered?.[i] ?? message.text.toLowerCase()
+          const lowIndex = low.indexOf(single)
+          if (lowIndex >= 0 && low.length === message.text.length) {
+            index = lowIndex
+          } else if (lowIndex >= 0 || low.length !== message.text.length) {
+            // Case folding such as U+0130 ('İ' → 'i\u0307') shifts UTF-16 indices; resolve against the original string.
+            singlePattern ??= compileQuery(query)
+            const found = singlePattern.exec(message.text)
+            if (found === null) continue
+            index = found.index
+            length = found[0].length
+          } else {
+            continue
+          }
+        }
         hits.push({ sessionId, seq: message.seq, time: message.time, role: message.role, ...snippetOf(message.text, index, length) })
         break
       }
     }
-    hits.sort((a, b) => b.time - a.time)
+    hits.sort((a, b) => (Number.isFinite(b.time) ? b.time : -Infinity) - (Number.isFinite(a.time) ? a.time : -Infinity))
     return { sessions: disposed ? [] : hits.slice(0, SESSION_LIMIT), scanned: disposed ? 0 : scanned }
   }
 

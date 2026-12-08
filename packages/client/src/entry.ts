@@ -157,8 +157,10 @@ export function apply(ctx: HostContext) {
         kept.push(installed[i])
         continue
       }
+      const { handle, stop } = installed[i]
+      if (handle !== null) delete ui[handle]
       // One teardown must not block the rest (D12); a failing one is reported.
-      try { installed[i].stop() } catch (error) { reportError(error) }
+      try { stop() } catch (error) { reportError(error) }
     }
     installed = kept.reverse()
     // Each body attribute goes with whoever writes it: a feature's own with

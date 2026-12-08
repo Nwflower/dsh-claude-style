@@ -168,8 +168,8 @@ export function install() {
   const states = new Map<HTMLElement, CardState>()
   /** Per interface: cards coalesced into the next frame, emptied by its write or by teardown. */
   const pending = new Set<HTMLElement>()
-  /** Per interface: drafts read for the next frame, emptied by its write or by teardown. */
-  const reads = new Map<HTMLElement, DraftRead>()
+  /** Per interface: drafts read for the next frame (`null` when the card has no input), emptied by its write or by teardown. */
+  const reads = new Map<HTMLElement, DraftRead | null>()
   /** Per interface: each rendered element's view, kept while the view stands in its card. */
   const viewsByElement = new Map<Element, BlockView>()
   let cancelFrame: (() => void) | null = null
@@ -314,7 +314,9 @@ export function install() {
       seen.set(raw, occurrence + 1)
       const key = occurrence + '\u0000' + raw
       let view = reuseViews ? state.views.get(key) : undefined
-      if (view === undefined) {
+      if (view !== undefined) {
+        state.views.delete(key)
+      } else {
         const content = renderGroup(group, links)
         if (content === null) continue
         const element = document.createElement('div')
@@ -324,7 +326,6 @@ export function install() {
         viewsByElement.set(element, view)
         sizes.add(element)
       }
-      state.views.delete(key)
       views.set(key, view)
       const anchor = `--dsh-claude-live-${state.id}-${placed.length}`
       view.element.style.setProperty('position-anchor', anchor)
@@ -352,20 +353,27 @@ export function install() {
       read() {
         for (const card of pending) {
           const input = findComposerInput(card)
-          if (input !== null) reads.set(card, readDraft(input))
+          reads.set(card, input === null ? null : readDraft(input))
         }
       },
       write() {
         cancelFrame = null
         const batch = [...pending]
         pending.clear()
+        const deferred: HTMLElement[] = []
         for (const card of batch) {
-          const read = reads.get(card)
-          if (read === undefined) remove(card)
+          if (!reads.has(card)) {
+            // Card was queued after this frame's read phase; measure it in the next frame.
+            deferred.push(card)
+            continue
+          }
+          const read = reads.get(card)!
+          if (read === null) remove(card)
           else render(card, read)
         }
         reads.clear()
         writeSheet()
+        for (const card of deferred) schedule(card)
       },
     })
   }
@@ -376,7 +384,7 @@ export function install() {
   }
 
   const cards = observeComposerCards(scheduleAll)
-  const stopMutations = subscribeMutations(document.body, { childList: true, subtree: true, characterData: true }, records => {
+  const stopMutations = subscribeMutations(document.body, { childList: true, subtree: true, characterData: true, skipQuiet: true }, records => {
     for (const record of records) {
       const target = record.target instanceof Element ? record.target : record.target.parentElement
       if (target === null || target.closest(LAYER_SELECTOR) !== null) continue

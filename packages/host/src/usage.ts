@@ -288,9 +288,10 @@ export function createUsage(ctx: DshContext) {
     const stored = persistence === null || persistence === undefined ? [] : await persistence.list()
     const originById = new Map(stored.map((entry) => [entry.header.id, entry.header.origin]))
     const excluded = new Set<string>()
-    for (const entry of stored) if (entry.header.origin === 'subagent') excluded.add(entry.header.id)
+    const isSecondary = (origin: unknown) => origin === 'subagent' || origin === 'side'
+    for (const entry of stored) if (isSecondary(entry.header.origin)) excluded.add(entry.header.id)
     const mainLogs = logs.filter((log) => {
-      if (originById.get(log.id) !== 'subagent') return true
+      if (!isSecondary(originById.get(log.id))) return true
       excluded.add(log.storedName)
       return false
     })

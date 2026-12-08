@@ -347,7 +347,11 @@ function noteIntent(event: Event) {
   // actual scroll travel under a scrollbar drag. Upward keys, beforematch and
   // scrollbar presses start aimed away so the first scroll step never drops the hold.
   let towardEnd = true
-  if (event instanceof WheelEvent) towardEnd = event.deltaY >= 0
+  if (event instanceof WheelEvent) {
+    // Pure horizontal scrolling across wide code/tables does not signal vertical release.
+    if (event.deltaY === 0 && event.deltaX !== 0) return
+    towardEnd = event.deltaY >= 0
+  }
   else if (event instanceof KeyboardEvent) towardEnd = !(UPWARD_SCROLL_KEYS.has(event.key) || (event.key === ' ' && event.shiftKey))
   else if (event.type === 'pointerdown' || event.type === 'beforematch') towardEnd = false
 
@@ -519,7 +523,7 @@ export function joinScrollOwner() {
 export function writeScroll(container: Element, value: number, source: ScrollSource) {
   if (!claim(container, source)) return false
   const running = runningSource(container)
-  if (running !== undefined && SCROLL_SOURCE_RANK[running] < SCROLL_SOURCE_RANK[source]) stopScrollEase(container)
+  if (running !== undefined && SCROLL_SOURCE_RANK[running] <= SCROLL_SOURCE_RANK[source]) stopScrollEase(container)
   container.scrollTop = value
   return true
 }
