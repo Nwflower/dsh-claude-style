@@ -9,6 +9,11 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** Narrow a value to a plain object record, or null. */
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  return isPlainObject(value) ? value : null
+}
+
 /** One light/dark pair, parsed by the record's own scalar reader. */
 export function appearancePair<T>(value: unknown, what: string, read: (value: unknown, what: string) => T): { light?: T, dark?: T } | undefined {
   if (value === undefined) return undefined

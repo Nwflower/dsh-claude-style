@@ -354,7 +354,15 @@ function tokenTable(doc) {
     tableCell(card.code.light),
     tableCell(card.code.dark),
   ]))
-  const toneRows = doc.palette.tones.map((tone) => row([`\`${tone.id}\``, tone.seed, toneCell(tone.light), toneCell(tone.dark)]))
+  const toneSeed = (tone) => {
+    const light = tone.light?.seed ?? tone.seed
+    const dark = tone.dark?.seed ?? tone.seed
+    if (light !== undefined && dark !== undefined) return light === dark ? `\`${light}\`` : `\`${light}\` / \`${dark}\``
+    if (light !== undefined) return `\`${light}\` (light)`
+    if (dark !== undefined) return `\`${dark}\` (dark)`
+    return '—'
+  }
+  const toneRows = doc.palette.tones.map((tone) => row([`\`${tone.id}\``, toneSeed(tone), toneCell(tone.light), toneCell(tone.dark)]))
   const schemeHeader = cards.flatMap((card) => [`${card.id} light`, `${card.id} dark`])
   const tokenRows = doc.palette.tokens.map((spec) => {
     const source = spec.tone !== undefined ? `\`${spec.tone}\`${spec.flat === undefined ? '' : ` / \`${spec.flat}\``}` : spec.literal !== undefined ? 'literal' : spec.alias !== undefined ? `\`${spec.alias}\`` : `card \`${spec.card}\``

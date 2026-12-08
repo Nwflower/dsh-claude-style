@@ -10,8 +10,18 @@ export const TREES = ['packages', 'scripts', 'locale', 'docs']
 /** What no walk enters: the build output, the local scratch and the editor's own state under `.claude/`. */
 export const SKIPPED = new Set(['.git', '.debug', '.claude', 'node_modules', 'lib'])
 
+function hashFiles(baseDir, files) {
+  const digest = crypto.createHash('sha256')
+  for (const file of files) {
+    digest.update(file)
+    digest.update('\0')
+    digest.update(crypto.createHash('sha256').update(fs.readFileSync(path.join(baseDir, file))).digest())
+  }
+  return digest.digest('hex')
+}
+
 /** Sort root-relative paths so equivalent trees hash identically. */
-export function treeFiles(root) {
+function treeFiles(root) {
   const files = []
   // An empty extension matches every name, which is what hashing the tree wants.
   for (const dir of TREES) files.push(...filesUnder(path.join(root, dir), [''], SKIPPED))
@@ -27,24 +37,11 @@ export function hashDirectory(dir, skipped = new Set()) {
   const files = filesUnder(dir, [''], skipped)
     .map((file) => path.relative(dir, file).replace(/\\/g, '/'))
     .sort()
-  if (files.length === 0) return null
-  const digest = crypto.createHash('sha256')
-  for (const file of files) {
-    digest.update(file)
-    digest.update('\0')
-    digest.update(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, file))).digest())
-  }
-  return digest.digest('hex')
+  return files.length === 0 ? null : hashFiles(dir, files)
 }
 
 /** The hash of the tree: each file's own path and content hash. */
 export function treeHash(root) {
   const files = treeFiles(root)
-  const digest = crypto.createHash('sha256')
-  for (const file of files) {
-    digest.update(file)
-    digest.update('\0')
-    digest.update(crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest())
-  }
-  return { hash: digest.digest('hex'), files: files.length }
+  return { hash: hashFiles(root, files), files: files.length }
 }

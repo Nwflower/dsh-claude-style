@@ -27,48 +27,48 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 
 | Tone | Seed | Light | Dark |
 | --- | --- | --- | --- |
-| `canvas` |  | `Δl 0` | `Δl 0` |
-| `surface-1` |  | `Δl 0` | `Δl +0.036` |
-| `surface-2` |  | `Δl 0` | `Δl +0.065` |
-| `surface-3` |  | `Δl +0.002` | `Δl +0.104` |
-| `overlay` |  | `Δl +0.01 · C 0` | `Δl +0.065` |
-| `code-block` |  | `Δl +0.01 · C 0` | `Δl +0.036` |
-| `inset` |  | `Δl +0.01 · C 0` | `Δl -0.024` |
-| `card` |  | `Δl 0` | `Δl +0.044` |
-| `table-head` |  | `Δl -0.034` | `Δl +0.065` |
-| `hover-plate` |  | `Δl -0.034` | `Δl +0.104` |
-| `selector` |  | `Δl -0.004` | `Δl +0.104` |
-| `chip` |  | `Δl -0.019` | `Δl 0` |
-| `sidebar` |  | `Δl -0.002 · ΔC +0.002` | `Δl 0` |
-| `canvas-ink` |  | `Δl -0.801` | `Δl +0.781` |
-| `ink` |  | `Δl 0` | `Δl 0` |
-| `ink-2` |  | `Δl +0.327 · ΔC +0.01` | `Δl -0.21 · ΔC +0.009` |
-| `ink-3` |  | `Δl +0.436 · ΔC +0.011` | `Δl -0.323 · ΔC +0.012` |
-| `ink-4` |  | `Δl +0.55 · ΔC +0.007` | `Δl -0.445 · ΔC +0.01` |
-| `bubble` |  | `Δl -0.037 · ΔC +0.002` | `Δl +0.09 · α 0.06` |
-| `bubble-flat` |  | — | `Δl +0.088 · ΔC +0.006` |
-| `border-1` |  | `Δl -0.067` | `Δl +0.026 · α 0.09` |
-| `border-2` |  | `Δl -0.098` | `Δl +0.026 · α 0.18` |
-| `border-3` |  | `Δl -0.144` | `Δl +0.026 · α 0.3` |
-| `border-1-flat` |  | — | `Δl +0.069` |
-| `border-2-flat` |  | — | `Δl +0.108` |
-| `border-3-flat` |  | — | `Δl +0.161` |
-| `divider` |  | `Δl 0 · α 0.05` | `Δl +0.026 · α 0.06` |
-| `scrollbar` |  | `Δl -0.128 · α 0.9` | `Δl -0.63 · α 0.9` |
-| `scrollbar-hover` |  | `Δl -0.368 · α 0.8` | `Δl -0.446 · α 0.9` |
-| `on-accent` |  | `Δl 0` | `Δl +0.775` |
-| `inverse-ink` |  | `Δl +0.011` | `Δl -0.011` |
-| `hover-wash` |  | `Δl -0.081 · α 0.08` | `Δl +0.026 · α 0.08` |
-| `code-wash` |  | `Δl -0.081 · α 0.05` | `Δl +0.026 · α 0.05` |
-| `shimmer` |  | `Δl 0` | `Δl 0` |
-| `accent` |  | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
-| `accent-hover` |  | `Δl -0.063 · C ×1.01` | `Δl +0.071 · C ×0.91 · h +2` |
-| `accent-active` |  | `Δl +0.068 · C ×1.1 · h +1 · α 0.26` | `Δl 0 · C ×1 · α 0.3` |
-| `accent-tint` |  | `Δl 0 · C 0.028` | `Δl 0 · C 0.055` |
-| `ui-link` |  | `Δl -0.069 · C ×0.95` | `Δl +0.1 · C ×0.72` |
-| `ui-link-hover` |  | `Δl -0.143 · C ×0.9` | `Δl +0.19 · C ×0.7` |
-| `link` |  | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
-| `link-underline` |  | `Δl 0 · C ×1 · α 0.6` | `Δl 0 · C ×1 · α 0.6` |
+| `canvas` | `canvas` | `Δl 0` | `Δl 0` |
+| `surface-1` | `canvas` | `Δl 0` | `Δl +0.036` |
+| `surface-2` | `canvas` | `Δl 0` | `Δl +0.065` |
+| `surface-3` | `canvas` | `Δl +0.002` | `Δl +0.104` |
+| `overlay` | `canvas` | `Δl +0.01 · C 0` | `Δl +0.065` |
+| `code-block` | `canvas` | `Δl +0.01 · C 0` | `Δl +0.036` |
+| `inset` | `canvas` | `Δl +0.01 · C 0` | `Δl -0.024` |
+| `card` | `canvas` | `Δl 0` | `Δl +0.044` |
+| `table-head` | `canvas` | `Δl -0.034` | `Δl +0.065` |
+| `hover-plate` | `canvas` | `Δl -0.034` | `Δl +0.104` |
+| `selector` | `canvas` | `Δl -0.004` | `Δl +0.104` |
+| `chip` | `canvas` | `Δl -0.019` | `Δl 0` |
+| `sidebar` | `canvas` | `Δl -0.002 · ΔC +0.002` | `Δl 0` |
+| `canvas-ink` | `canvas` | `Δl -0.801` | `Δl +0.781` |
+| `ink` | `text` | `Δl 0` | `Δl 0` |
+| `ink-2` | `text` | `Δl +0.327 · ΔC +0.01` | `Δl -0.21 · ΔC +0.009` |
+| `ink-3` | `text` | `Δl +0.436 · ΔC +0.011` | `Δl -0.323 · ΔC +0.012` |
+| `ink-4` | `text` | `Δl +0.55 · ΔC +0.007` | `Δl -0.445 · ΔC +0.01` |
+| `bubble` | `canvas` / `canvas-ink` | `Δl -0.037 · ΔC +0.002` | `Δl +0.09 · α 0.06` |
+| `bubble-flat` | `canvas` (dark) | — | `Δl +0.088 · ΔC +0.006` |
+| `border-1` | `canvas` / `canvas-ink` | `Δl -0.067` | `Δl +0.026 · α 0.09` |
+| `border-2` | `canvas` / `canvas-ink` | `Δl -0.098` | `Δl +0.026 · α 0.18` |
+| `border-3` | `canvas` / `canvas-ink` | `Δl -0.144` | `Δl +0.026 · α 0.3` |
+| `border-1-flat` | `canvas` (dark) | — | `Δl +0.069` |
+| `border-2-flat` | `canvas` (dark) | — | `Δl +0.108` |
+| `border-3-flat` | `canvas` (dark) | — | `Δl +0.161` |
+| `divider` | `canvas-ink` | `Δl 0 · α 0.05` | `Δl +0.026 · α 0.06` |
+| `scrollbar` | `canvas` / `canvas-ink` | `Δl -0.128 · α 0.9` | `Δl -0.63 · α 0.9` |
+| `scrollbar-hover` | `canvas` / `canvas-ink` | `Δl -0.368 · α 0.8` | `Δl -0.446 · α 0.9` |
+| `on-accent` | `canvas` | `Δl 0` | `Δl +0.775` |
+| `inverse-ink` | `canvas` | `Δl +0.011` | `Δl -0.011` |
+| `hover-wash` | `canvas-ink` | `Δl -0.081 · α 0.08` | `Δl +0.026 · α 0.08` |
+| `code-wash` | `canvas-ink` | `Δl -0.081 · α 0.05` | `Δl +0.026 · α 0.05` |
+| `shimmer` | `ink` | `Δl 0` | `Δl 0` |
+| `accent` | `accent` | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
+| `accent-hover` | `accent` | `Δl -0.063 · C ×1.01` | `Δl +0.071 · C ×0.91 · h +2` |
+| `accent-active` | `accent` | `Δl +0.068 · C ×1.1 · h +1 · α 0.26` | `Δl 0 · C ×1 · α 0.3` |
+| `accent-tint` | `accent` | `Δl 0 · C 0.028` | `Δl 0 · C 0.055` |
+| `ui-link` | `accent` | `Δl -0.069 · C ×0.95` | `Δl +0.1 · C ×0.72` |
+| `ui-link-hover` | `accent` | `Δl -0.143 · C ×0.9` | `Δl +0.19 · C ×0.7` |
+| `link` | `link` | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
+| `link-underline` | `link` | `Δl 0 · C ×1 · α 0.6` | `Δl 0 · C ×1 · α 0.6` |
 
 | Token | Tone | claude light | claude dark | deepseek light | deepseek dark | parchment light | parchment dark | forest light | forest dark | dusk light | dusk dark | rose light | rose dark | Host alias | Use |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

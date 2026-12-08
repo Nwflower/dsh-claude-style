@@ -10,7 +10,7 @@
 import { isIsoDate } from '@dsh-claude-style/contracts/peakrate'
 import { CURRENCIES, PRICE_SCHEMA_VERSION, clockAt } from '@dsh-claude-style/contracts/prices'
 import type { Currency, ModelPrice, PriceDocument, PriceSchedule, PriceTier, PriceWindow } from '@dsh-claude-style/contracts/prices'
-import { asRecord } from './json-document.js'
+import { asRecord } from '@dsh-claude-style/contracts/records'
 
 function asText(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
@@ -30,7 +30,8 @@ function asClock(value: unknown): string | undefined {
   return text
 }
 
-function asTier(value: unknown): PriceTier | null {  const raw = asRecord(value)
+function asTier(value: unknown): PriceTier | null {
+  const raw = asRecord(value)
   if (raw === null) return null
   const cacheHit = asRate(raw.cacheHit)
   const cacheMiss = asRate(raw.cacheMiss)
@@ -158,7 +159,7 @@ export function parsePriceDocument(value: unknown): PriceDocument | null {
     const rawAliases = asRecord(raw.aliases)
     if (rawAliases === null) return null
     for (const [from, to] of Object.entries(rawAliases)) {
-      const target = asText(to)
+      const target = asText(to)?.toLowerCase()
       if (target !== undefined && (Object.hasOwn(models, target) || Object.hasOwn(catalog, target) || Object.hasOwn(catalogCny, target)) && from.trim() !== '') {
         aliases[from.trim().toLowerCase()] = target
       }
