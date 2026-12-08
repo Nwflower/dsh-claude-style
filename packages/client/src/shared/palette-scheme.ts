@@ -1,6 +1,7 @@
 import { BRAND_DEFAULT_PRESETS, INLINE_CODE_COLOR_PALETTE, PALETTE_COLORING_BRAND, PALETTE_PRESETS } from '../constants'
 import { PALETTE_SCHEME_LIMIT, findPaletteScheme, parsePaletteScheme, serializePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import type { PaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
+import { nextRecordId, removeRecord, upsertRecord } from '@dsh-claude-style/contracts/records'
 import type { Prefs } from '../constants'
 
 /**
@@ -10,6 +11,8 @@ import type { Prefs } from '../constants'
  */
 
 const PRESETS: readonly string[] = PALETTE_PRESETS
+const schemeId = (entry: string) => parsePaletteScheme(entry, PRESETS).id
+const CLEAR_LEGACY_CUSTOM: Partial<Prefs> = { customAccent: '', customCanvasLight: '', customCanvasDark: '', customCode: '', inlineCodeColor: INLINE_CODE_COLOR_PALETTE }
 
 /** The reader's own scheme the selection names, or undefined while it names a preset or follows the brand. */
 export function selectedReaderScheme(prefs: Prefs): PaletteScheme | undefined {
@@ -51,20 +54,16 @@ export function storedSchemes(prefs: Prefs): PaletteScheme[] {
  * reader deletes later is not carried in again from them.
  */
 export function storeSchemePatch(prefs: Prefs, scheme: PaletteScheme): Partial<Prefs> {
-  const text = serializePaletteScheme(scheme)
   const drop = PRESETS.includes(scheme.id) && bare(scheme)
-  let replaced = false
-  const records: string[] = []
-  for (const entry of prefs.paletteSchemes) {
-    if (parsePaletteScheme(entry, PRESETS).id !== scheme.id) records.push(entry)
-    else if (!drop) {
-      records.push(text)
-      replaced = true
-    }
-  }
-  if (!replaced && !drop) records.push(text)
-  if (records.length > PALETTE_SCHEME_LIMIT) throw new Error(`palette schemes exceed the ${PALETTE_SCHEME_LIMIT} record limit`)
-  return { paletteSchemes: records, customAccent: '', customCanvasLight: '', customCanvasDark: '', customCode: '', inlineCodeColor: INLINE_CODE_COLOR_PALETTE }
+  const records = upsertRecord(
+    prefs.paletteSchemes,
+    scheme.id,
+    drop ? null : serializePaletteScheme(scheme),
+    schemeId,
+    PALETTE_SCHEME_LIMIT,
+    `palette schemes exceed the ${PALETTE_SCHEME_LIMIT} record limit`,
+  )
+  return { paletteSchemes: records, ...CLEAR_LEGACY_CUSTOM }
 }
 
 /** The patch that stores `scheme` and selects it. */
@@ -78,18 +77,14 @@ export function selectSchemePatch(prefs: Prefs, scheme: PaletteScheme): Partial<
  * named a deleted scheme; a preset stays selected after its override is dropped.
  */
 export function removeSchemePatch(prefs: Prefs, id: string): Partial<Prefs> {
-  const records = prefs.paletteSchemes.filter((entry) => parsePaletteScheme(entry, PRESETS).id !== id)
-  const patch: Partial<Prefs> = { paletteSchemes: records, customAccent: '', customCanvasLight: '', customCanvasDark: '', customCode: '', inlineCodeColor: INLINE_CODE_COLOR_PALETTE }
+  const patch: Partial<Prefs> = { paletteSchemes: removeRecord(prefs.paletteSchemes, id, schemeId), ...CLEAR_LEGACY_CUSTOM }
   if (prefs.paletteColors === id && !PRESETS.includes(id)) patch.paletteColors = PALETTE_COLORING_BRAND
   return patch
 }
 
 /** An id no record uses: `scheme-1`, `scheme-2`, … */
 export function newSchemeId(prefs: Prefs) {
-  const used = new Set(storedSchemes(prefs).map((scheme) => scheme.id))
-  let at = 1
-  while (used.has(`scheme-${at}`)) at++
-  return `scheme-${at}`
+  return nextRecordId(prefs.paletteSchemes, 'scheme', schemeId)
 }
 
 /** Whether another reader's scheme still fits under the limit on records. */

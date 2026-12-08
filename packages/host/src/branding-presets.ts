@@ -5,11 +5,10 @@ import type { BrandImageState } from '@dsh-claude-style/contracts/brand'
 import { BRANDING_PRESET_ID_MAX, BRANDING_SLOTS, brandingAsset, brandingSlot, parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import type { BrandingAppearance, BrandingPreset, BrandingSlot } from '@dsh-claude-style/contracts/branding-presets'
 import { BRANDING_ASSET_PATH, BRANDING_STATUS_PATH } from '@dsh-claude-style/contracts/routes'
-import { readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join, resolve, sep } from 'node:path'
 import { RECORD_ID_RE } from '@dsh-claude-style/contracts/records'
-import { IMAGE_HEADERS, imageBytesValid, readImageUpload } from './brand-image-shared.js'
-import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
+import { imageBytesValid, imageVersionOf, readImageUpload, removeBrandImage, sendImageResponse, writeBrandImage } from './brand-image-shared.js'
 import { fenceRefused, methodRefused, readJsonBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
 import { pluginPath } from './paths.js'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute } from '@dsh-claude-style/engine/node/dsh'
@@ -56,7 +55,7 @@ function createBrandingStore(ctx: DshContext) {
     if (stat.size > BRAND_IMAGE_MAX_BYTES) throw new Error('image exceeds the 2 MB limit')
     const bytes = readFileSync(target)
     if (!imageBytesValid(type, bytes)) throw new Error('image bytes do not match their declared type')
-    return { bytes, type, state: { type, version: Math.round(stat.mtimeMs) + '-' + stat.size } }
+    return { bytes, type, state: { type, version: imageVersionOf(stat) } }
   }
 
   const findManaged = (id: string, slot: BrandingSlot) => {
@@ -99,15 +98,11 @@ function createBrandingStore(ctx: DshContext) {
     return { ok: true as const, mark: one('mark'), wordmark: one('wordmark'), problems }
   }
 
-  const write = (id: string, slot: BrandingSlot, type: string, bytes: Buffer) => {
-    const extension = BRAND_IMAGE_TYPES[type]
-    const target = managed(id, slot, extension)
-    writeAtomicFile(target, bytes, Object.values(BRAND_IMAGE_TYPES).filter(other => other !== extension).map(other => managed(id, slot, other)))
-    return inspect(target, type).state
-  }
+  const write = (id: string, slot: BrandingSlot, type: string, bytes: Buffer) =>
+    inspect(writeBrandImage(extension => managed(id, slot, extension), type, bytes), type).state
 
   const remove = (id: string, slot: BrandingSlot) => {
-    for (const extension of Object.values(BRAND_IMAGE_TYPES)) rmSync(managed(id, slot, extension), { force: true })
+    removeBrandImage(extension => managed(id, slot, extension))
   }
 
   return { read, status, write, remove }
@@ -174,8 +169,7 @@ export function brandingPresetRoutes(ctx: DshContext): { label: string, route: D
           }
           try {
             const found = store.read(id, slot, params.get('ref') ?? '')
-            res.writeHead(200, { ...IMAGE_HEADERS, 'content-type': found.type, 'content-length': String(found.bytes.byteLength) })
-            res.end(req.method === 'HEAD' ? undefined : found.bytes)
+            sendImageResponse(req, res, found.type, found.bytes)
           } catch {
             res.writeHead(404, { 'cache-control': 'no-store' })
             res.end()

@@ -1,6 +1,9 @@
 import { BRAND_INK_ACCENT, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRANDING_PRESET_LIMIT, brandingVendorOf, findBrandingPreset, parseBrandingPreset, serializeBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import type { BrandingPreset, BrandInk } from '@dsh-claude-style/contracts/branding-presets'
+import { nextRecordId, removeRecord, upsertRecord } from '@dsh-claude-style/contracts/records'
 import type { Prefs } from '../constants'
+
+const presetId = (entry: string) => parseBrandingPreset(entry).id
 
 /**
  * The brand sets a reader picks from: the theme style's own art (the empty id),
@@ -36,12 +39,14 @@ export function brandInkColour(ink: BrandInk) {
 
 /** Store a preset in its own place in the list (a new one goes last), so the cards keep their order while one is edited. */
 export function storeBrandingPresetPatch(prefs: Prefs, preset: BrandingPreset, select = false): Partial<Prefs> {
-  const text = serializeBrandingPreset(preset)
-  const at = prefs.brandingPresets.findIndex(entry => parseBrandingPreset(entry).id === preset.id)
-  const records = [...prefs.brandingPresets]
-  if (at === -1) records.push(text)
-  else records[at] = text
-  if (records.length > BRANDING_PRESET_LIMIT) throw new Error('branding presets exceed the record limit')
+  const records = upsertRecord(
+    prefs.brandingPresets,
+    preset.id,
+    serializeBrandingPreset(preset),
+    presetId,
+    BRANDING_PRESET_LIMIT,
+    'branding presets exceed the record limit',
+  )
   const patch: Partial<Prefs> = { brandingPresets: records }
   if (select) patch.brandingPreset = preset.id
   return patch
@@ -56,7 +61,7 @@ export function brandingInkPatch(prefs: Prefs, id: string, ink: BrandInk): Parti
   if (id === '') return { brandInk: ink }
   const record = brandingRecord(prefs, id)
   if (brandingVendorOf(id) !== undefined && ink === BRAND_INK_ORIGINAL) {
-    return record === undefined ? {} : { brandingPresets: prefs.brandingPresets.filter(entry => parseBrandingPreset(entry).id !== id) }
+    return record === undefined ? {} : { brandingPresets: removeRecord(prefs.brandingPresets, id, presetId) }
   }
   if (record === undefined && brandingVendorOf(id) === undefined) throw new Error(`the branding preset "${id}" is not stored`)
   const next: BrandingPreset = { ...(record ?? { id, name: '' }), ink }
@@ -65,14 +70,11 @@ export function brandingInkPatch(prefs: Prefs, id: string, ink: BrandInk): Parti
 }
 
 export function removeBrandingPresetPatch(prefs: Prefs, id: string): Partial<Prefs> {
-  const patch: Partial<Prefs> = { brandingPresets: prefs.brandingPresets.filter(entry => parseBrandingPreset(entry).id !== id) }
+  const patch: Partial<Prefs> = { brandingPresets: removeRecord(prefs.brandingPresets, id, presetId) }
   if (prefs.brandingPreset === id) patch.brandingPreset = ''
   return patch
 }
 
 export function newBrandingPresetId(prefs: Prefs) {
-  const used = new Set(prefs.brandingPresets.map(entry => parseBrandingPreset(entry).id))
-  let at = 1
-  while (used.has('preset-' + at)) at++
-  return 'preset-' + at
+  return nextRecordId(prefs.brandingPresets, 'preset', presetId)
 }

@@ -11,13 +11,12 @@
 import { BRAND_IMAGE_KINDS, BRAND_IMAGE_TYPES } from '@dsh-claude-style/contracts/brand'
 import type { BrandAnswer, BrandImageKind, BrandImageState } from '@dsh-claude-style/contracts/brand'
 import { BRAND_MARK_PATH, BRAND_PATH, BRAND_WORDMARK_PATH } from '@dsh-claude-style/contracts/routes'
-import { readFileSync, rmSync, statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute } from '@dsh-claude-style/engine/node/dsh'
 import { pluginPath } from './paths.js'
-import { IMAGE_HEADERS, readImageUpload } from './brand-image-shared.js'
+import { imageVersionOf, readImageUpload, removeBrandImage, sendImageResponse, writeBrandImage } from './brand-image-shared.js'
 import { brandingPresetRoutes } from './branding-presets.js'
-import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
 import { fenceRefused, methodRefused, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
 
 const IMAGE_PATHS: Record<BrandImageKind, string> = { mark: BRAND_MARK_PATH, wordmark: BRAND_WORDMARK_PATH }
@@ -35,34 +34,22 @@ interface StoredImage {
  */
 function createBrandStore(ctx: DshContext) {
   const dir = () => pluginPath(ctx, 'brand')
+  const pathFor = (kind: BrandImageKind) => (extension: string) => join(dir(), `${kind}.${extension}`)
 
   /** The file holding one image, in the type table's order, or null when there is none. */
   const find = (kind: BrandImageKind): StoredImage | null => {
     for (const [type, extension] of Object.entries(BRAND_IMAGE_TYPES)) {
-      const path = join(dir(), `${kind}.${extension}`)
+      const path = pathFor(kind)(extension)
       const stat = statSync(path, { throwIfNoEntry: false })
       if (stat?.isFile() !== true) continue
-      return { path, type, state: { type, version: `${Math.round(stat.mtimeMs)}-${stat.size}` } }
+      return { path, type, state: { type, version: imageVersionOf(stat) } }
     }
     return null
   }
 
   const answer = (): BrandAnswer => ({ ok: true, mark: find('mark')?.state ?? null, wordmark: find('wordmark')?.state ?? null })
-
-  /**
-   * Replace one image. The bytes land through a temporary file and a rename, so
-   * a read never sees half an image; the same image under another extension
-   * goes afterwards, so the status read finds one file at every moment.
-   */
-  const write = (kind: BrandImageKind, type: string, bytes: Buffer) => {
-    const extension = BRAND_IMAGE_TYPES[type]
-    const target = join(dir(), `${kind}.${extension}`)
-    writeAtomicFile(target, bytes, Object.values(BRAND_IMAGE_TYPES).filter(other => other !== extension).map(other => join(dir(), `${kind}.${other}`)))
-  }
-
-  const remove = (kind: BrandImageKind) => {
-    for (const extension of Object.values(BRAND_IMAGE_TYPES)) rmSync(join(dir(), `${kind}.${extension}`), { force: true })
-  }
+  const write = (kind: BrandImageKind, type: string, bytes: Buffer) => { writeBrandImage(pathFor(kind), type, bytes) }
+  const remove = (kind: BrandImageKind) => { removeBrandImage(pathFor(kind)) }
 
   return { find, answer, write, remove }
 }
@@ -120,9 +107,7 @@ export function brandRoutes(ctx: DshContext): { label: string, route: DshRoute }
           res.end()
           return
         }
-        const body = readFileSync(found.path)
-        res.writeHead(200, { ...IMAGE_HEADERS, 'content-type': found.type, 'content-length': String(body.byteLength) })
-        res.end(req.method === 'HEAD' ? undefined : body)
+        sendImageResponse(req, res, found.type, readFileSync(found.path))
       },
     },
   }))

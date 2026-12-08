@@ -122,29 +122,32 @@ interface PrefMirror {
   value(prefs: Prefs): string | boolean
 }
 
+const directMirror = <K extends { [P in PrefKey]: Prefs[P] extends string | boolean ? P : never }[PrefKey], const A extends string>(key: K, attr: A) =>
+  ({ key, attr, value: (current: Prefs) => current[key] })
+
 const MIRRORS = [
-  { key: 'brand', attr: BRAND_ATTR, value: (prefs: Prefs) => prefs.brand },
+  directMirror('brand', BRAND_ATTR),
   // The brand area's presence is a stylesheet decision: the row it stands in
   // keeps drawing the sidebar toggle, so the sheet hides the brand alone.
   { key: 'sidebarBrand', attr: SIDEBAR_BRAND_ATTR, value: (prefs: Prefs) => prefs.sidebarBrand ? false : 'off' },
-  { key: 'palette', attr: PALETTE_ATTR, value: (prefs: Prefs) => prefs.palette },
+  directMirror('palette', PALETTE_ATTR),
   // Following the brand paints the brand's preset and a reader's scheme paints
   // on top of its base preset; a pinned preset is the token layer of its own,
   // whichever mark stands above it.
   { key: 'paletteColors', attr: PALETTE_CARD_ATTR, value: paletteCardOf },
-  { key: 'typeface', attr: TYPEFACE_ATTR, value: (prefs: Prefs) => prefs.typeface },
+  directMirror('typeface', TYPEFACE_ATTR),
   { key: 'mascot', attr: MASCOT_ATTR, value: resolveMascot },
-  { key: 'searchStyle', attr: SEARCH_STYLE_ATTR, value: (prefs: Prefs) => prefs.searchStyle },
-  { key: 'sidebarLayout', attr: SIDEBAR_LAYOUT_ATTR, value: (prefs: Prefs) => prefs.sidebarLayout },
-  { key: 'ongoingIndicator', attr: ONGOING_INDICATOR_ATTR, value: (prefs: Prefs) => prefs.ongoingIndicator },
-  { key: 'ongoingIndicatorSide', attr: ONGOING_SIDE_ATTR, value: (prefs: Prefs) => prefs.ongoingIndicatorSide },
-  { key: 'statsPosition', attr: STATS_POSITION_ATTR, value: (prefs: Prefs) => prefs.statsPosition },
-  { key: 'contextDisplay', attr: CONTEXT_DISPLAY_ATTR, value: (prefs: Prefs) => prefs.contextDisplay },
+  directMirror('searchStyle', SEARCH_STYLE_ATTR),
+  directMirror('sidebarLayout', SIDEBAR_LAYOUT_ATTR),
+  directMirror('ongoingIndicator', ONGOING_INDICATOR_ATTR),
+  directMirror('ongoingIndicatorSide', ONGOING_SIDE_ATTR),
+  directMirror('statsPosition', STATS_POSITION_ATTR),
+  directMirror('contextDisplay', CONTEXT_DISPLAY_ATTR),
   { key: 'contextNumbers', attr: CONTEXT_NUMBERS_ATTR, value: (prefs: Prefs) => prefs.contextNumbers ? 'on' : 'off' },
   { key: 'composerBottomGap', attr: COMPOSER_GAP_ATTR, value: (prefs: Prefs) => prefs.composerBottomGap === COMPOSER_GAP_THEME ? false : prefs.composerBottomGap },
-  { key: 'effortAccent', attr: EFFORT_ACCENT_ATTR, value: (prefs: Prefs) => prefs.effortAccent },
-  { key: 'statusMotion', attr: STATUS_MOTION_ATTR, value: (prefs: Prefs) => prefs.statusMotion },
-  { key: 'turnNavPosition', attr: TURN_NAV_POSITION_ATTR, value: (prefs: Prefs) => prefs.turnNavPosition },
+  directMirror('effortAccent', EFFORT_ACCENT_ATTR),
+  directMirror('statusMotion', STATUS_MOTION_ATTR),
+  directMirror('turnNavPosition', TURN_NAV_POSITION_ATTR),
   // The page's scale is this attribute alone; the sheet's `zoom` reads it
   // through the property `projectPageZoomFactor` projects from it, written
   // right after the mirrors below. At 100% the attribute is taken off, and the

@@ -19,7 +19,8 @@ html[data-windows-titlebar] body[data-dsh-claude-style] [data-slot="sidebar"] [d
 body[data-dsh-claude-style] [data-slot="sidebar"] [data-dsh-claude-part~="section-header"] > [data-dsh-claude-part~="section-label"] {
   margin-right: auto;
 }
-body[data-dsh-claude-style]:not([data-dsh-claude-search-style="icon"]) [data-slot="sidebar"] [data-dsh-claude-part~="search-slot"] {
+body[data-dsh-claude-style]:not([data-dsh-claude-search-style="icon"]) [data-slot="sidebar"] [data-dsh-claude-part~="search-slot"],
+body[data-dsh-claude-style]:not([data-dsh-claude-search-style="icon"]) [data-sidebar-collapsed] [data-dsh-claude-holds~="rail-search"] {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -38,21 +39,6 @@ body[data-dsh-claude-style]:not([data-dsh-claude-search-style="icon"]) [data-slo
   max-width: 60px !important;
   transform: none !important;
   pointer-events: auto !important;
-}
-/* The host's workspace rail keeps a second search icon further down the
-   column. It stays mounted for the host shortcut, whose focus opens the
-   palette, but leaves the layout while the panel-list entry is registered.
-   The `icon` style leaves that workspace control visible as the reader's way
-   in, just as in the expanded sidebar. */
-body[data-dsh-claude-style]:not([data-dsh-claude-search-style="icon"]) [data-sidebar-collapsed] [data-dsh-claude-holds~="rail-search"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  opacity: 0;
-  pointer-events: none;
 }
 /* The card is the host's Modal (its mask, focus return and Esc); these rules
    only re-cut the card: wider, set high in the window, no inner gaps, and the

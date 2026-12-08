@@ -1,6 +1,9 @@
-/** Security headers and byte checks shared by legacy and named brand images. */
+/** Security headers, storage helpers and byte checks shared by legacy and named brand images. */
 
-import { BRAND_IMAGE_MAX_BYTES } from '@dsh-claude-style/contracts/brand'
+import { rmSync } from 'node:fs'
+import type { Stats } from 'node:fs'
+import { BRAND_IMAGE_MAX_BYTES, BRAND_IMAGE_TYPES } from '@dsh-claude-style/contracts/brand'
+import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
 import { readRequestBody, sendJson } from '@dsh-claude-style/engine/node/http'
 import type { DshRequest, DshResponse } from '@dsh-claude-style/engine/node/dsh'
 
@@ -43,4 +46,29 @@ export async function readImageUpload(req: DshRequest, res: DshResponse) {
     return null
   }
   return { type, bytes }
+}
+
+/** Version stamp derived from an image file's mtime and size. */
+export function imageVersionOf(stat: Pick<Stats, 'mtimeMs' | 'size'>) {
+  return `${Math.round(stat.mtimeMs)}-${stat.size}`
+}
+
+/** Atomically replace one image slot and remove sibling extensions afterwards. */
+export function writeBrandImage(pathFor: (extension: string) => string, type: string, bytes: Buffer): string {
+  const extension = BRAND_IMAGE_TYPES[type]
+  const target = pathFor(extension)
+  const siblings = Object.values(BRAND_IMAGE_TYPES).filter(other => other !== extension).map(pathFor)
+  writeAtomicFile(target, bytes, siblings)
+  return target
+}
+
+/** Delete every extension variant of one image slot. */
+export function removeBrandImage(pathFor: (extension: string) => string) {
+  for (const extension of Object.values(BRAND_IMAGE_TYPES)) rmSync(pathFor(extension), { force: true })
+}
+
+/** Send an image payload (or headers only for HEAD) with the shared security headers. */
+export function sendImageResponse(req: DshRequest, res: DshResponse, type: string, bytes: Buffer) {
+  res.writeHead(200, { ...IMAGE_HEADERS, 'content-type': type, 'content-length': String(bytes.byteLength) })
+  res.end(req.method === 'HEAD' ? undefined : bytes)
 }
