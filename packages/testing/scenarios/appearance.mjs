@@ -213,9 +213,21 @@ function compareAppearance(readings) {
   return problems
 }
 
-/** Rewrite the snapshot from a walk's readings in compact v2 format. */
-function writeAppearance(readings) {
-  fs.writeFileSync(SNAPSHOT, `${JSON.stringify(encodeAppearance(readings), null, 2)}\n`)
+function formatFlatMap(record, indent) {
+  const entries = Object.entries(record).map(([key, value]) => `${indent}${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+  return entries.length === 0 ? '{}' : `{\n${entries.join(',\n')}\n${indent.slice(2)}}`
 }
 
-export { readAppearance, compareAppearance, writeAppearance, encodeAppearance, decodeAppearance, HOST_DEPENDENT_STATES }
+function formatAppearance(document) {
+  const snaps = Object.entries(document.snapshots)
+    .map(([id, delta]) => `    ${JSON.stringify(id)}: ${formatFlatMap(delta, '      ')}`)
+    .join(',\n')
+  return `{\n  "version": 2,\n  "note": ${JSON.stringify(document.note)},\n  "base": ${formatFlatMap(document.base, '    ')},\n  "snapshots": {\n${snaps}\n  },\n  "states": ${formatFlatMap(document.states, '    ')}\n}\n`
+}
+
+/** Rewrite the snapshot from a walk's readings in compact v2 format. */
+function writeAppearance(readings) {
+  fs.writeFileSync(SNAPSHOT, formatAppearance(encodeAppearance(readings)))
+}
+
+export { readAppearance, compareAppearance, writeAppearance, encodeAppearance, decodeAppearance, formatAppearance, HOST_DEPENDENT_STATES }
