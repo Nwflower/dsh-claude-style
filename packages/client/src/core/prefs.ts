@@ -192,8 +192,12 @@ export function adoptPrefs(next: Prefs) {
   if (pageOwner() === null) {
     for (const mirror of MIRRORS) {
       const value = mirror.value(next)
-      if (value === false) document.body.removeAttribute(mirror.attr)
-      else document.body.setAttribute(mirror.attr, String(value))
+      if (value === false) {
+        if (document.body.hasAttribute(mirror.attr)) document.body.removeAttribute(mirror.attr)
+      } else {
+        const text = String(value)
+        if (document.body.getAttribute(mirror.attr) !== text) document.body.setAttribute(mirror.attr, text)
+      }
     }
     // After the attribute, which is what it reads: the sheet's half of the page's
     // scale, written here rather than a frame later by the scale watcher.
@@ -242,7 +246,8 @@ export function systemPrefersReducedMotion() {
  */
 function writeMotionAttribute(mode: string) {
   const reduced = mode === MOTION_REDUCED || (mode !== MOTION_FULL && systemPrefersReducedMotion())
-  document.body.setAttribute(MOTION_ATTR, reduced ? MOTION_REDUCED : MOTION_FULL)
+  const next = reduced ? MOTION_REDUCED : MOTION_FULL
+  if (document.body.getAttribute(MOTION_ATTR) !== next) document.body.setAttribute(MOTION_ATTR, next)
 }
 
 /**
@@ -251,6 +256,7 @@ function writeMotionAttribute(mode: string) {
  * features act on that answer rather than reading it lazily (D40).
  */
 export function refreshMotionAttribute() {
+  if (pageOwner() !== null) return
   const before = document.body.getAttribute(MOTION_ATTR)
   writeMotionAttribute(prefs.motion)
   if (document.body.getAttribute(MOTION_ATTR) !== before) notifyAll(prefsListeners, prefs)
@@ -307,9 +313,19 @@ function writeBackMigrated(value: Record<string, unknown>) {
  * @returns a promise for the resolved preferences, or null when the form does
  *          not carry values yet or refused the change.
  */
-function removedIds(before: readonly string[], after: readonly string[], readId: (text: string) => string) {
+function nextDeletedIds(
+  previousDeleted: readonly string[],
+  before: readonly string[],
+  after: readonly string[],
+  readId: (text: string) => string,
+) {
   const kept = new Set(after.map(readId))
-  return before.map(readId).filter(id => !kept.has(id))
+  const deleted = new Set(previousDeleted.filter(id => !kept.has(id)))
+  for (const entry of before) {
+    const id = readId(entry)
+    if (!kept.has(id)) deleted.add(id)
+  }
+  return [...deleted]
 }
 
 /** Route record edits into the UI overlay so file-defined bases remain immutable. */
@@ -318,7 +334,7 @@ export function preferenceWritePatch(patch: Partial<Prefs>, locked: ReadonlySet<
   const current = readPrefs()
   if (locked.has('paletteSchemes') && patch.paletteSchemes !== undefined) {
     out.paletteSchemeOverrides = patch.paletteSchemes
-    out.paletteSchemeDeleted = [...new Set([...current.paletteSchemeDeleted, ...removedIds(current.paletteSchemes, patch.paletteSchemes, text => parsePaletteScheme(text, PALETTE_PRESETS).id)])]
+    out.paletteSchemeDeleted = nextDeletedIds(current.paletteSchemeDeleted, current.paletteSchemes, patch.paletteSchemes, text => parsePaletteScheme(text, PALETTE_PRESETS).id)
     delete out.paletteSchemes
   }
   if (locked.has('paletteColors') && patch.paletteColors !== undefined) {
@@ -327,7 +343,7 @@ export function preferenceWritePatch(patch: Partial<Prefs>, locked: ReadonlySet<
   }
   if (locked.has('brandingPresets') && patch.brandingPresets !== undefined) {
     out.brandingPresetOverrides = patch.brandingPresets
-    out.brandingPresetDeleted = [...new Set([...current.brandingPresetDeleted, ...removedIds(current.brandingPresets, patch.brandingPresets, text => parseBrandingPreset(text).id)])]
+    out.brandingPresetDeleted = nextDeletedIds(current.brandingPresetDeleted, current.brandingPresets, patch.brandingPresets, text => parseBrandingPreset(text).id)
     delete out.brandingPresets
   }
   if (locked.has('brandingPreset') && patch.brandingPreset !== undefined) {

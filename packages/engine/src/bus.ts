@@ -40,8 +40,8 @@ let flushingQueuedBatches = false
 let routingRecords: MutationRecord[] | null = null
 
 function snapshotRegistryAudiences(records: MutationRecord[]) {
-  if (!matchAudienceByBatch.has(records)) matchAudienceByBatch.set(records, [...matchRegistries.values()])
-  if (!markerAudienceByBatch.has(records)) markerAudienceByBatch.set(records, [...markerRegistries.values()])
+  if (!matchAudienceByBatch.has(records)) matchAudienceByBatch.set(records, { version: matchVersion, list: [...matchRegistries.values()] })
+  if (!markerAudienceByBatch.has(records)) markerAudienceByBatch.set(records, { version: markerVersion, list: [...markerRegistries.values()] })
 }
 
 function flushQueuedBatches() {
@@ -138,11 +138,8 @@ function routeRecords(records: MutationRecord[], audience: MutationSubscription[
   const previous = routingRecords
   routingRecords = records
   try {
-    // A batch a session switch mounts is scanned after the paint: its callbacks
-    // are idempotent passes, and nothing the reader is looking at in that frame
-    // is drawn by them. A subscription whose writes the paint reads asks for
-    // `beforePaint` and runs now (D40's consequence names both timings).
-    if (batchWeight(records) > SYNC_BATCH_WEIGHT) {
+    // Keep deferred batches ordered: once a large batch is queued, later batches also defer non-beforePaint callbacks.
+    if (deferredBatches.length > 0 || batchWeight(records) > SYNC_BATCH_WEIGHT) {
       snapshotRegistryAudiences(records)
       const deferred: MutationSubscription[] = []
       for (const subscription of audience) {
@@ -291,11 +288,16 @@ interface MatchRegistry extends MatchTarget {
 const matchRegistries = new Map<string, MatchRegistry>()
 let matchWatcherStop: (() => void) | null = null
 let matchPlan: MatchPlan | null = null
-const matchAudienceByBatch = new WeakMap<MutationRecord[], MatchRegistry[]>()
+let matchVersion = 0
+const matchAudienceByBatch = new WeakMap<MutationRecord[], { version: number, list: MatchRegistry[] }>()
 
-/** Document order, so `all()[0]` is the first match in the page, as a query returns it. */
+/** Strict weak ordering by document position. */
 function byDocumentOrder(left: Element, right: Element) {
-  return (left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? -1 : 1
+  if (left === right) return 0
+  const pos = left.compareDocumentPosition(right)
+  if ((pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) return -1
+  if ((pos & Node.DOCUMENT_POSITION_PRECEDING) !== 0) return 1
+  return 0
 }
 
 const additionsByBatch = new WeakMap<MutationRecord[], BatchAdditions>()
@@ -419,8 +421,8 @@ function notifyListeners<T extends MatchTarget & { listeners: Set<() => void> }>
 function onMatchBatch(records: MutationRecord[]) {
   const snapshot = matchAudienceByBatch.get(records)
   let plan: MatchPlan
-  if (snapshot !== undefined) {
-    const live = snapshot.filter(registry => matchRegistries.get(registry.selector) === registry)
+  if (snapshot !== undefined && snapshot.version !== matchVersion) {
+    const live = snapshot.list.filter(registry => matchRegistries.get(registry.selector) === registry)
     if (live.length === 0) return
     plan = compileMatchPlan(live)
   } else {
@@ -479,6 +481,7 @@ function registryFor(selector: string): MatchRegistry {
     readers: 1,
   }
   matchRegistries.set(selector, registry)
+  matchVersion += 1
   matchPlan = null
   if (matchWatcherStop === null) {
     matchWatcherStop = subscribeMutations(document.body, { childList: true, subtree: true }, onMatchBatch)
@@ -501,6 +504,7 @@ export function observeMatches<T extends Element>(selector: string, onChange?: (
   let released = false
   return {
     all() {
+      if (released) return []
       if (registry.ordered !== null && registry.ordered.every(item => item.isConnected)) return registry.ordered as T[]
       // An element that left the document is no match, whether or not this
       // reader's own task has been handed the removal record yet.
@@ -515,6 +519,7 @@ export function observeMatches<T extends Element>(selector: string, onChange?: (
       registry.readers -= 1
       if (registry.readers > 0) return
       matchRegistries.delete(selector)
+      matchVersion += 1
       matchPlan = null
       if (matchRegistries.size === 0 && matchWatcherStop !== null) {
         const stop = matchWatcherStop
@@ -532,8 +537,10 @@ export function observeMatches<T extends Element>(selector: string, onChange?: (
  */
 function markerAttributes(selector: string): string[] {
   const names = new Set<string>()
-  for (const match of selector.matchAll(/\[\s*([\w-]+)/g)) names.add(match[1])
-  if (/(^|[\s,>+~])\./.test(selector)) names.add('class')
+  // Strip quoted attribute values so brackets or dots inside literals never masquerade as selectors.
+  const stripped = selector.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""')
+  for (const match of stripped.matchAll(/\[\s*([\w-]+)/g)) names.add(match[1])
+  if (/\.[A-Za-z_-]/.test(stripped)) names.add('class')
   if (names.size === 0) throw new Error(`observeMarker: "${selector}" names no attribute or class, so no arrival can be watched`)
   return [...names]
 }
@@ -557,7 +564,8 @@ const markerRegistries = new Map<string, MarkerRegistry>()
 let markerByAttr = new Map<string, MarkerRegistry[]>()
 let markerSubscription: MutationSubscription | null = null
 let markerPlan: MatchPlan | null = null
-const markerAudienceByBatch = new WeakMap<MutationRecord[], MarkerRegistry[]>()
+let markerVersion = 0
+const markerAudienceByBatch = new WeakMap<MutationRecord[], { version: number, list: MarkerRegistry[] }>()
 
 function indexMarkerAttrs(registries: Iterable<MarkerRegistry>): Map<string, MarkerRegistry[]> {
   const byAttr = new Map<string, MarkerRegistry[]>()
@@ -610,8 +618,8 @@ function onMarkerBatch(records: MutationRecord[]) {
   const snapshot = markerAudienceByBatch.get(records)
   let plan: MatchPlan
   let byAttr: Map<string, MarkerRegistry[]>
-  if (snapshot !== undefined) {
-    const live = snapshot.filter(registry => markerRegistries.get(registry.selector) === registry)
+  if (snapshot !== undefined && snapshot.version !== markerVersion) {
+    const live = snapshot.list.filter(registry => markerRegistries.get(registry.selector) === registry)
     if (live.length === 0) return
     plan = compileMatchPlan(live)
     byAttr = indexMarkerAttrs(live)
@@ -676,6 +684,7 @@ function markerRegistryFor(selector: string): MarkerRegistry {
     readers: 1,
   }
   markerRegistries.set(selector, registry)
+  markerVersion += 1
   markerByAttr = indexMarkerAttrs(markerRegistries.values())
   markerPlan = null
   syncMarkerWatcher(true)
@@ -706,6 +715,7 @@ export function observeMarker<T extends Element>(selector: string, onChange?: ()
       registry.readers -= 1
       if (registry.readers > 0) return
       markerRegistries.delete(selector)
+      markerVersion += 1
       markerByAttr = indexMarkerAttrs(markerRegistries.values())
       markerPlan = null
       syncMarkerWatcher()

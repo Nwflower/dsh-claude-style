@@ -35,7 +35,7 @@ export function paletteCardOf(prefs: Prefs) {
 
 /** Whether a record carries no seed of its own. */
 function bare(scheme: PaletteScheme) {
-  return scheme.accent === undefined && scheme.background === undefined && scheme.code === undefined && scheme.link === undefined && scheme.edges === undefined
+  return scheme.accent === undefined && scheme.background === undefined && scheme.text === undefined && scheme.code === undefined && scheme.link === undefined && scheme.edges === undefined
 }
 
 /** Every stored record, preset overrides and the reader's schemes alike, in stored order. */

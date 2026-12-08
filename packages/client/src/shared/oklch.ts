@@ -19,7 +19,9 @@ export function oklchOf(hex: string) {
   const a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
   const b2 = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
   const chroma = Math.hypot(a, b2)
-  const hue = chroma === 0 ? 0 : (Math.atan2(b2, a) * 180 / Math.PI + 360) % 360
+  // Exact greys leave ~2e-8 floating-point chroma in the OKLab matrix; zero them to avoid phantom hue drift.
+  if ((r === g && g === b) || chroma < 1e-6) return { l: lightness, c: 0, h: 0 }
+  const hue = (Math.atan2(b2, a) * 180 / Math.PI + 360) % 360
   return { l: lightness, c: chroma, h: hue }
 }
 

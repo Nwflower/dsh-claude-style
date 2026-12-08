@@ -231,17 +231,25 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   let scrolledTargets: EventTarget[] = []
   function queueViewportFrame() {
     if (cancelViewportFrame !== null) return
+    let measuredReason: 'resize' | 'scroll' | null = null
     cancelViewportFrame = requestFrame({
       read() {
-        dispatch('measureReposition', viewportResized ? 'resize' : 'scroll')
+        measuredReason = viewportResized ? 'resize' : 'scroll'
+        dispatch('measureReposition', measuredReason)
       },
       write() {
         cancelViewportFrame = null
-        const reason = viewportResized ? 'resize' : 'scroll'
+        const resized = viewportResized
+        const reason = measuredReason ?? (resized ? 'resize' : 'scroll')
         const scrolled = scrolledTargets
         viewportResized = false
         scrolledTargets = []
         dispatch('reposition', reason, scrolled)
+        // A resize arriving between read and write gets its own matched measureReposition/reposition frame.
+        if (resized && reason === 'scroll') {
+          viewportResized = true
+          queueViewportFrame()
+        }
       },
     })
   }
@@ -364,11 +372,13 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     // (D40). The flag says whether this frame's read phase ran, so a task
     // cancelled between the phases writes from the previous measurements.
     let measured = false
+    let measuredContentOnly = false
     cancelPass = requestFrame({
       read() {
         measured = true
         if (stopped) return
         const content = passContentOnly
+        measuredContentOnly = content
         for (const name of features) {
           if (content && handleOf(name)?.skipOnContentOnly === true) continue
           runMeasure(name)
@@ -389,12 +399,14 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
         const content = passContentOnly
         passContentOnly = false
         if (!measured) {
-          // The write phase is running without this frame's read phase (the
-          // task was queued after the frame's reads): measure now, before any
-          // feature writes.
           for (const name of features) {
             if (content && handleOf(name)?.skipOnContentOnly === true) continue
             runMeasure(name)
+          }
+        } else if (measuredContentOnly && !content) {
+          // A full schedule arrived after the content-only read phase; measure skipped features before sync.
+          for (const name of features) {
+            if (handleOf(name)?.skipOnContentOnly === true) runMeasure(name)
           }
         }
         for (const name of features) {

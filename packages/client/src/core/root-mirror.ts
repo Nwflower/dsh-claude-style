@@ -35,10 +35,14 @@ export function mirrorDocumentMarks() {
   const root = document.documentElement
   for (const name of MIRRORED_MARKS) {
     const value = document.body.getAttribute(name)
-    if (value === null) root.removeAttribute(name)
-    else root.setAttribute(name, value)
+    if (value === null) {
+      if (root.hasAttribute(name)) root.removeAttribute(name)
+    } else if (root.getAttribute(name) !== value) {
+      root.setAttribute(name, value)
+    }
   }
-  root.toggleAttribute(DARK_ROOT_ATTR, document.body.hasAttribute(DARK_THEME_ATTRIBUTE))
+  const dark = document.body.hasAttribute(DARK_THEME_ATTRIBUTE)
+  if (root.hasAttribute(DARK_ROOT_ATTR) !== dark) root.toggleAttribute(DARK_ROOT_ATTR, dark)
 }
 
 /** Mirror the marks now and follow every writer of them on <body>; the answer unsubscribes. */

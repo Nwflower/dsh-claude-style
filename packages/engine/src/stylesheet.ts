@@ -186,12 +186,8 @@ interface StandingTemplate {
 const standingTemplates = new Map<string, StandingTemplate>()
 let stopPartClasses: (() => void) | null = null
 
-function affectedRuleIndices(standing: StandingTemplate, changed: ReadonlySet<string>): Iterable<number> {
-  const epoch = partClassEpoch()
-  if (standing.epoch !== epoch) {
-    standing.epoch = epoch
-    return standing.template.rules.keys()
-  }
+function affectedRuleIndices(standing: StandingTemplate, changed: ReadonlySet<string>, epoch: number): Iterable<number> {
+  if (standing.epoch !== epoch) return standing.template.rules.keys()
   const indices = new Set<number>()
   for (const part of changed) {
     const rules = standing.byPart.get(part)
@@ -203,18 +199,23 @@ function affectedRuleIndices(standing: StandingTemplate, changed: ReadonlySet<st
 
 /** Patch only the dynamic rules whose parts gained a new class name; re-bind if the `<style>` node was re-inserted (D101). */
 function refinishTemplates(changed: ReadonlySet<string>) {
+  const epoch = partClassEpoch()
   for (const [id, standing] of standingTemplates) {
     const patches: [number, string][] = []
-    for (const index of affectedRuleIndices(standing, changed)) {
+    for (const index of affectedRuleIndices(standing, changed, epoch)) {
       const next = finishRule(standing.template.rules[index])
       if (next !== standing.selectors[index]) patches.push([index, next])
     }
     const sheetReplaced = standing.bound !== null
       && standing.bound.element.sheet !== null
       && standing.bound.element.sheet !== standing.bound.cssSheet
-    if (patches.length === 0 && !sheetReplaced) continue
+    if (patches.length === 0 && !sheetReplaced) {
+      standing.epoch = epoch
+      continue
+    }
     if (standing.bound !== null && patchStylesheetRules(standing.bound, patches)) {
       for (let i = 0; i < patches.length; i++) standing.selectors[patches[i][0]] = patches[i][1]
+      standing.epoch = epoch
       continue
     }
     const nextSelectors = standing.selectors.slice()
@@ -231,6 +232,7 @@ function refinishTemplates(changed: ReadonlySet<string>) {
         if (patchStylesheetRules(rebound, allPatches)) {
           standing.bound = rebound
           standing.selectors = nextSelectors
+          standing.epoch = epoch
           continue
         }
       }
@@ -240,6 +242,7 @@ function refinishTemplates(changed: ReadonlySet<string>) {
     if (rewriteStylesheet(id, expectedText, nextText)) {
       standing.selectors = nextSelectors
       standing.initialSelectors = nextSelectors.slice()
+      standing.epoch = epoch
       if (ordinals !== undefined && styleRuleCount !== undefined) {
         standing.bound = bindStylesheetRules(id, nextText, ordinals, styleRuleCount)
       }
@@ -256,7 +259,14 @@ export function mountTemplateStylesheet(request: TemplateSheetRequest) {
   const selectors = sheet.rules.map(finishRule)
   const text = joinSheet(sheet.text, selectors)
   const stop = mountStylesheet({ id, text, packageName, pluginCss })
-  if (sheet.rules.length === 0) return stop
+  if (sheet.rules.length === 0) {
+    standingTemplates.delete(id)
+    if (standingTemplates.size === 0 && stopPartClasses !== null) {
+      stopPartClasses()
+      stopPartClasses = null
+    }
+    return stop
+  }
   const bound = sheet.ordinals !== undefined && sheet.styleRuleCount !== undefined
     ? bindStylesheetRules(id, text, sheet.ordinals, sheet.styleRuleCount)
     : null
