@@ -351,7 +351,16 @@ async function runScenario(name, options) {
       step('sending the prompt')
       // Performance scenarios supply their own probe for every measured round.
       if (scenario.trace !== false) await startTrace(page)
-      await sendPrompt(page, scenario.prompt)
+      try {
+        await sendPrompt(page, scenario.prompt)
+      } catch (error) {
+        // A slow boot can mount the host's first-run notice after the overlay pass,
+        // so the prompt is typed into it and never reaches a turn. Answer that late
+        // overlay once and retry; any other send failure belongs to the scenario.
+        if (await firstRunOverlayText(page) === '') throw error
+        if (!(await dismissOverlays(page))) throw error
+        await sendPrompt(page, scenario.prompt)
+      }
       step('waiting for the turn to settle')
       // A scenario that acts while the turn runs, beside the wait rather than after it.
       const during = scenario.duringTurn === undefined ? null : scenario.duringTurn(context)
