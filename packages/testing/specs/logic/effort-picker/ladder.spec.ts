@@ -12,7 +12,7 @@
  */
 import { expect, test } from 'vitest'
 import fc from 'fast-check'
-import { effortSteps, effortTint, isRankedEffort, orderEffortIds, visibleReasoning } from '@dsh-claude-style/client/pure'
+import { effortSteps, effortTier, effortTint, isRankedEffort, orderEffortIds, visibleReasoning } from '@dsh-claude-style/client/pure'
 import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
 import type { EffortLadder } from '@dsh-claude-style/client/pure'
 
@@ -128,4 +128,11 @@ test('visibleReasoning hides non-default off on DeepSeek routes while keeping of
     expect(visibleReasoning(provider, { defaultEffort: 'off', efforts }).efforts.map(item => item.id)).toEqual(['off', 'medium', 'high'])
   }
   expect(visibleReasoning('anthropic', { defaultEffort: 'high', efforts }).efforts.map(item => item.id)).toEqual(['off', 'medium', 'high'])
+})
+
+test('every reasoning rung resolves to a distinct effort animation tier', () => {
+  const { steps } = effortSteps(ladder([['none', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['max', 'Max']], 'medium'), 'Default')
+  expect(steps.map((_, idx) => effortTier(steps, idx))).toEqual(['rest', 'rest', 'spark', 'pulse', 'surge', 'apex'])
+  expect(effortTier(steps, -1)).toBe('rest')
+  expect(effortTier(steps, steps.length)).toBe('rest')
 })

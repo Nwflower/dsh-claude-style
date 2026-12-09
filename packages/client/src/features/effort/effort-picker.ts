@@ -1,15 +1,16 @@
-import { AUTO_POPOVER_ALL } from '../../constants'
+import { AUTO_POPOVER_ALL, QUIET_ATTR } from '../../constants'
 import { MODEL_EFFORT_DEFAULT } from '../../shared/model-labels'
 import { readPrefs } from '../../core/prefs'
 import { createEffortControl } from './slider'
 import type { EffortTrackBox } from './slider'
-import { effortSteps } from './ladder'
+import { effortSteps, effortTier } from './ladder'
 import { paintEffortTint } from './tint'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { CloseReason } from '@dsh-claude-style/engine/scheduler'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './effort-picker.manifest'
 import { setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
+import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { POPOVER_CLOSE_DELAY, POPOVER_OPEN_DELAY, canOpenPopover, closeOtherPopovers, createHoverIntent, positionAnchoredPopover, pressKeepsPopoverOpen, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
 import { copy } from './copy'
 
@@ -50,6 +51,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
   let effortBtn: HTMLButtonElement | null = null
   let effortPop: HTMLElement | null = null
   let effortSlider: ReturnType<typeof createEffortControl> | null = null
+  let cancelPickFrame: (() => void) | null = null
   /** The slider's track as the pass's read phase found it, for the pass's update of the slider. */
   let sliderBox: EffortTrackBox | null = null
   const effortHoverIntent = createHoverIntent(
@@ -127,7 +129,17 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
       effortSlider = createEffortControl({
         read: effortInfo,
         onPick(levelId) {
-          if (typeof ui.model?.pickEffort === 'function') ui.model.pickEffort(levelId)
+          if (cancelPickFrame !== null) {
+            cancelPickFrame()
+            cancelPickFrame = null
+          }
+          // Let the browser paint the knob glide and slider burst first so synchronous host re-renders never swallow the opening frame.
+          cancelPickFrame = requestFrame({
+            write() {
+              cancelPickFrame = null
+              if (typeof ui.model?.pickEffort === 'function') ui.model.pickEffort(levelId)
+            },
+          })
         },
         // A drag must not be cut short by the hover-close timer, wherever
         // the pointer travels with the button down.
@@ -157,6 +169,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
       effortPop = document.createElement('div')
       effortPop.className = 'dsh-claude-popover-card dsh-claude-effort-popover'
       effortPop.setAttribute('data-dsh-claude-model-owner', owner)
+      effortPop.setAttribute(QUIET_ATTR, '')
       setMenuPopoverOpen(effortPop, false)
       effortPop.addEventListener('mouseenter', () => effortHoverIntent.cancel())
       effortPop.addEventListener('mouseleave', () => {
@@ -250,6 +263,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
     // takes the mark off and keeps the resting ink.
     const tintIndex = ladder.steps[ladder.index]?.id === info.effective ? ladder.index : -1
     paintEffortTint(button, ladder.steps, tintIndex)
+    setAttributeIfChanged(button, 'data-effort-tier', effortTier(ladder.steps, tintIndex))
     const labelEl = button.querySelector('.dsh-claude-effort-btn-label')
     if (labelEl !== null && labelEl.textContent !== info.label) labelEl.textContent = info.label
     setAttributeIfChanged(button, 'aria-label', `${copy('effortLabel')} ${info.label}`)
@@ -269,6 +283,10 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
 
   function teardown() {
     effortHoverIntent.cancel()
+    if (cancelPickFrame !== null) {
+      cancelPickFrame()
+      cancelPickFrame = null
+    }
     // The slider's own waits — a hold's document listeners, a pending move, the
     // wait for the host's echo — go before the card it lives in is dropped.
     if (effortSlider !== null) effortSlider.dispose()

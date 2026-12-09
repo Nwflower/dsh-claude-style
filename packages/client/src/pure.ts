@@ -39,7 +39,7 @@ export { contextRampGradientCss, evaluateContextRamp, interpolateOklchHex, reada
 export { estimateScale, recordSettlement, STREAM_UNDERESTIMATE } from './features/context-stats/estimate-scale'
 export { CACHE_HIT_STOPS, RAMP_SPAN_HIGH, RAMP_SPAN_LOW, rampPosition } from './features/context-stats/stats-ramp'
 export { textTokens } from '@dsh-claude-style/contracts/tokens'
-export { effortSteps, effortTint, isRankedEffort, orderEffortIds } from './features/effort/ladder'
+export { effortSteps, effortTier, effortTint, isRankedEffort, orderEffortIds } from './features/effort/ladder'
 export type { EffortLadder } from './features/effort/ladder'
 export {
   BAND_H, FLASH_S, FLOW_S, SURFACE_S, arrivalGlow, arrivalPhase, arrivalRise, cellFade, composeBlockColour, flashAt, flashEnvelope, flowAt, flowEnvelope, flowStrength, solveField,
