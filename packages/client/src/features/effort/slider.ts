@@ -1,7 +1,7 @@
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { observeSize } from '@dsh-claude-style/engine/bus'
 import { MODEL_EFFORT_DEFAULT, MODEL_EFFORT_NONE } from '../../shared/model-labels'
-import { effortSteps } from './ladder'
+import { sliderEffortSteps } from './ladder'
 import type { EffortStep } from './ladder'
 import { createEffortMatrix } from './matrix'
 import { buildElement, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
@@ -16,6 +16,7 @@ interface EffortLabels {
   label: string
   faster: string
   smarter: string
+  defaultLabel: string
   none: string
 }
 
@@ -55,6 +56,9 @@ export function createEffortControl(opts: {
   /* The name being travelled to, absolutely positioned over the value: the
      incoming words sit where the knob has not reached and take no layout space. */
   const valuePreview = buildElement('span', 'dsh-claude-effort-value-preview')
+  const defaultBtn = buildElement('button', 'dsh-claude-effort-default') as HTMLButtonElement
+  defaultBtn.type = 'button'
+  defaultBtn.hidden = true
   const ends = buildElement('div', 'dsh-claude-effort-ends')
   const fasterEl = buildElement('span', 'dsh-claude-effort-end')
   const smarterEl = buildElement('span', 'dsh-claude-effort-end')
@@ -67,6 +71,7 @@ export function createEffortControl(opts: {
   head.appendChild(labelEl)
   head.appendChild(valueEl)
   head.appendChild(valuePreview)
+  head.appendChild(defaultBtn)
   ends.appendChild(fasterEl)
   ends.appendChild(smarterEl)
   /* Paint order is DOM order: the fill under the ticks, the matrix over
@@ -85,6 +90,10 @@ export function createEffortControl(opts: {
   let steps: EffortStep[] = []
   let selected = -1
   let live = -1
+  let hasDefaultChoice = false
+  let isDefault = false
+  let identity = ''
+  let defaultLabel = ''
   /** The knob's travel, in the same pixels its translate uses. */
   let liveTravel = 0
   /** Which way the knob last moved: 1 toward stronger, -1 toward weaker, 0 still. */
@@ -112,7 +121,7 @@ export function createEffortControl(opts: {
     preview: valuePreview,
     steps: () => steps,
     selected: () => selected,
-    none: () => noneLabel,
+    none: () => (isDefault && steps.length > 0 ? defaultLabel : noneLabel),
   })
   let apexOn = false
   /** The track width the ticks were laid out for, so a late layout re-does them. */
@@ -134,21 +143,25 @@ export function createEffortControl(opts: {
   /**
    * The ladder as ordered steps, the step in force, and the words. A model
    * with no reasoning (or no catalog entry yet) resolves to an empty ladder:
-   * the slider shows with nothing to select. A missing `defaultEffort` is a
-   * real position on the track, so it leads the steps with an undefined id.
+   * the slider shows with nothing to select. A missing `defaultEffort` lives
+   * on the header toggle, so the track carries only the model's real levels.
    */
-  function state(): { steps: EffortStep[], index: number, labels: EffortLabels } {
+  function state(): { steps: EffortStep[], index: number, hasDefaultChoice: boolean, isDefault: boolean, identity: string, labels: EffortLabels } {
     const effort = opts.read()
     const ladder = effort === null
-      ? { steps: [] as EffortStep[], index: -1 }
-      : effortSteps(effort, MODEL_EFFORT_DEFAULT)
+      ? { steps: [] as EffortStep[], index: -1, hasDefaultChoice: false, isDefault: false, identity: '' }
+      : sliderEffortSteps(effort)
     return {
       steps: ladder.steps,
       index: ladder.index,
+      hasDefaultChoice: ladder.hasDefaultChoice,
+      isDefault: ladder.isDefault,
+      identity: ladder.identity,
       labels: {
         label: copy('effortLabel'),
         faster: copy('effortFaster'),
         smarter: copy('effortSmarter'),
+        defaultLabel: MODEL_EFFORT_DEFAULT,
         none: MODEL_EFFORT_NONE,
       },
     }
@@ -195,10 +208,11 @@ export function createEffortControl(opts: {
     return { size: box.size, span: Math.max(0, box.width - box.size) }
   }
 
-  /** The knob's x for one level. No levels (or a single one) rest at the end. */
+  /** The knob's x for one level. Empty/default rests at its natural edge. */
   function positionFor(index: number) {
     const box = geometry()
-    if (index < 0 || steps.length < 2) return box.span
+    if (index < 0) return hasDefaultChoice ? 0 : box.span
+    if (steps.length < 2) return box.span
     return (index / (steps.length - 1)) * box.span
   }
 
@@ -221,7 +235,7 @@ export function createEffortControl(opts: {
     const value = `${px}px`
     /* The fill ends at the knob's centre and disappears under it. Its offset
        reads the measured width so a custom knob keeps the same geometry. */
-    const width = steps.length === 0 ? '0px' : `${px + trackBox().size / 2}px`
+    const width = steps.length === 0 || (selected === -1 && !pressed) ? '0px' : `${px + trackBox().size / 2}px`
     /* Same-value guard: update() runs on every scheduler pass, and re-writing
        an unchanged position would run the transition dance's forced reflow —
        worse, mid-glide it cancels the transition and snaps the knob. */
@@ -340,12 +354,19 @@ export function createEffortControl(opts: {
 
   function paintAria(labels: EffortLabels) {
     noneLabel = labels.none
+    defaultLabel = labels.defaultLabel
     // Same-value guards throughout: update() runs on every scheduler pass, and
     // an identical write here (the aria-label is in the observer's
     // attributeFilter) re-schedules the next pass — a self-sustaining loop.
     if (labelEl.textContent !== labels.label) labelEl.textContent = labels.label
     if (fasterEl.textContent !== labels.faster) fasterEl.textContent = labels.faster
     if (smarterEl.textContent !== labels.smarter) smarterEl.textContent = labels.smarter
+    if (defaultBtn.textContent !== labels.defaultLabel) defaultBtn.textContent = labels.defaultLabel
+    defaultBtn.hidden = !hasDefaultChoice
+    const defaultPressed = hasDefaultChoice && isDefault
+    setAttributeIfChanged(defaultBtn, 'aria-pressed', defaultPressed ? 'true' : 'false')
+    if (defaultPressed && !pressed) setAttributeIfChanged(root, 'data-default', '')
+    else root.removeAttribute('data-default')
     setAttributeIfChanged(track, 'aria-label', labels.label)
     if (steps.length === 0) {
       setAttributeIfChanged(root, 'data-empty', '')
@@ -362,7 +383,7 @@ export function createEffortControl(opts: {
     setAttributeIfChanged(track, 'aria-valuemin', '0')
     setAttributeIfChanged(track, 'aria-valuemax', String(steps.length - 1))
     setAttributeIfChanged(track, 'aria-valuenow', String(at))
-    setAttributeIfChanged(track, 'aria-valuetext', steps[at] ? steps[at].name : '')
+    setAttributeIfChanged(track, 'aria-valuetext', isDefault ? labels.defaultLabel : (steps[at] ? steps[at].name : ''))
   }
 
   /** Drop the wait for the host's echo (echo seen, ladder changed, or timeout). */
@@ -379,12 +400,31 @@ export function createEffortControl(opts: {
   function commit(index: number) {
     if (index < 0 || index >= steps.length || index === selected) return
     selected = index
+    isDefault = false
+    root.removeAttribute('data-default')
+    setAttributeIfChanged(defaultBtn, 'aria-pressed', 'false')
     /* Hold the knob here until the host's snapshot agrees (see pendingEcho). */
     pendingEcho = true
     pendingId = steps[index].id
     if (pendingTimer !== 0) clearTimeout(pendingTimer)
     pendingTimer = setTimeout(clearPending, PENDING_ECHO_MS)
     opts.onPick(steps[index].id)
+  }
+
+  /** Return to the model's unpinned provider-default state (`reasoningEffort: undefined`). */
+  function commitDefault() {
+    if (!hasDefaultChoice || isDefault) return
+    selected = -1
+    isDefault = true
+    pendingEcho = true
+    pendingId = undefined
+    if (pendingTimer !== 0) clearTimeout(pendingTimer)
+    pendingTimer = setTimeout(clearPending, PENDING_ECHO_MS)
+    opts.onPick(undefined)
+    place(0, false)
+    paintApex(-1)
+    paintAria(state().labels)
+    nameSwap.normalise()
   }
 
   function releaseCapture() {
@@ -454,6 +494,7 @@ export function createEffortControl(opts: {
        starts only on the first MOVE — setting it here would suppress the very
        transition that makes this read as travel. */
     pressed = true
+    root.removeAttribute('data-default')
     downX = e.clientX
     liveTravel = dampTravel(x)
     const delta = liveTravel - positionFor(selected)
@@ -517,6 +558,11 @@ export function createEffortControl(opts: {
     })
   }
 
+  defaultBtn.addEventListener('click', e => {
+    e.preventDefault()
+    e.stopPropagation()
+    commitDefault()
+  })
   track.addEventListener('pointerdown', onPointerDown)
   track.addEventListener('pointermove', onPointerMove)
   track.addEventListener('pointerup', () => { settle() })
@@ -525,8 +571,8 @@ export function createEffortControl(opts: {
     if (steps.length === 0) return
     const base = selected < 0 ? 0 : selected
     let next = base
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = Math.max(0, base - 1)
-    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = Math.min(steps.length - 1, base + 1)
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = selected < 0 ? 0 : Math.max(0, base - 1)
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = selected < 0 ? 0 : Math.min(steps.length - 1, base + 1)
     else if (e.key === 'Home') next = 0
     else if (e.key === 'End') next = steps.length - 1
     else return
@@ -556,7 +602,7 @@ export function createEffortControl(opts: {
   function update(box?: EffortTrackBox | null, snap = false) {
     passBox = box ?? null
     const next = state()
-    let changed = next.steps.length !== steps.length
+    let changed = next.steps.length !== steps.length || next.identity !== identity
     if (!changed) {
       for (let i = 0; i < next.steps.length; i++) {
         if (next.steps[i].id !== steps[i].id) { changed = true; break }
@@ -564,19 +610,25 @@ export function createEffortControl(opts: {
     }
     if (changed) {
       steps = next.steps.slice()
+      identity = next.identity
       ticksWidth = -1
-      /* A different ladder is a different question; the old commit's echo
-         will never come. */
+      /* A different ladder or model is a different question; the old commit's
+         echo will never come. */
       clearPending()
     }
-    if (pendingEcho && next.index >= 0 && next.steps[next.index] !== undefined && next.steps[next.index].id === pendingId) {
+    hasDefaultChoice = next.hasDefaultChoice
+    if (pendingEcho && (
+      (pendingId === undefined && next.isDefault)
+      || (pendingId !== undefined && next.index >= 0 && next.steps[next.index] !== undefined && next.steps[next.index].id === pendingId)
+    )) {
       clearPending()
     }
     let swapFrom = -1
     if (!pressed && !pendingEcho) {
-      const moved = painted && !changed && !snap && selected !== next.index
+      const moved = painted && !changed && !snap && (selected !== next.index || isDefault !== next.isDefault)
       swapFrom = moved ? selected : -1
       selected = next.index
+      isDefault = next.isDefault
       place(positionFor(selected), moved)
       painted = true
     }
