@@ -112,13 +112,25 @@ export function createCaretMotion(read: () => string) {
    */
   let endKeyed = false
   /**
-   * Where the measuring probes are built. It is marked quiet (QUIET_ATTR),
-   * so the shared scheduler never reads a measurement as a change (D40); the
-   * probes are built and removed inside it, in the same call.
+   * Where the measuring probes are built. Hosting the probes inside an open
+   * shadow root keeps probe DOM insertions/removals out of document.body's
+   * MutationObserver tree and isolates layout/style recalc.
    */
   const probeHome = document.createElement('div')
+  probeHome.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;contain:layout style;pointer-events:none;visibility:hidden'
   probeHome.setAttribute(QUIET_ATTR, '')
+  const probeRoot = probeHome.attachShadow({ mode: 'open' })
   document.body.appendChild(probeHome)
+  const observedShadowRoots = new WeakSet<ShadowRoot>()
+  const shadowScrollStops: (() => void)[] = []
+
+  function deepestActiveElement(): Element | null {
+    let active: Element | null = document.activeElement
+    while (active !== null && active.shadowRoot !== null && active.shadowRoot.activeElement !== null) {
+      active = active.shadowRoot.activeElement
+    }
+    return active
+  }
 
   const queue = () => {
     if (disposed || queued) return
@@ -161,7 +173,7 @@ export function createCaretMotion(read: () => string) {
    * a surface already taken over is acted on.
    */
   const followPlainScroll = (event: Event) => {
-    const target = event.target
+    const target = event.composedPath()[0] ?? event.target
     if (!(target instanceof HTMLTextAreaElement) && !(target instanceof HTMLInputElement)) return
     if (!layers.has(target)) return
     queue()
@@ -213,7 +225,7 @@ export function createCaretMotion(read: () => string) {
 
   /** The focus is on this surface and no caret has been drawn yet: the gap a session switch leaves. */
   const needsTakeover = () => {
-    const active = document.activeElement
+    const active = deepestActiveElement()
     if (!(active instanceof HTMLElement) || caretSurfaceOf(active) === null) return false
     return !active.hasAttribute(CARET_ATTR)
   }
@@ -288,6 +300,12 @@ export function createCaretMotion(read: () => string) {
     // The scheduler reads the insertion of a marked node as no change (D40).
     caret.setAttribute(QUIET_ATTR, '')
     host.appendChild(caret)
+    const root = host.getRootNode()
+    if (root instanceof ShadowRoot && !observedShadowRoots.has(root)) {
+      observedShadowRoots.add(root)
+      root.addEventListener('scroll', followPlainScroll, { capture: true, passive: true })
+      shadowScrollStops.push(() => root.removeEventListener('scroll', followPlainScroll, true))
+    }
     if (input.isContentEditable) observeComposer(input)
     const layer = { caret, visible: false, host, markedHost }
     layers.set(input, layer)
@@ -422,7 +440,7 @@ interface CaretHostEdge {
     // typing. Its collapsed range is measured where the IME puts it, and the
     // settle after compositionend measures the committed selection once more.
     const selection = document.getSelection()
-    const active = document.activeElement
+    const active = deepestActiveElement()
     const kind = active instanceof HTMLElement ? caretSurfaceOf(active) : null
     // A rich surface holding the focus is watched even before it is editable:
     // contenteditable goes false for a moment on a session switch, and
@@ -450,8 +468,8 @@ interface CaretHostEdge {
       return
     }
     const reading = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
-      ? caretMeasurePlain(target, endKeyed, probeHome)
-      : range === null ? null : caretMeasureRich(target, range, probeHome)
+      ? caretMeasurePlain(target, endKeyed, probeRoot)
+      : range === null ? null : caretMeasureRich(target, range, probeRoot)
     // The faces this surface is drawn in are the ones whose arrival moves it.
     noteMeasuredFamily(target)
     // The layer's host is the surface's parent, and the drawn caret is placed
@@ -556,7 +574,8 @@ interface CaretHostEdge {
    * announces itself with, and the caret follows it.
    */
   const onFieldInput = (event: Event) => {
-    if (event.target instanceof Element && caretSurfaceOf(event.target) !== null) queue()
+    const target = event.composedPath()[0] ?? event.target
+    if (target instanceof Element && caretSurfaceOf(target) !== null) queue()
   }
   /**
    * A composition starts: the next frame draws at the composition's selection.
@@ -619,6 +638,8 @@ interface CaretHostEdge {
       watchedSurfaces.clear()
       for (const [input, layer] of layers) release(input, layer)
       layers.clear()
+      for (const stop of shadowScrollStops) stop()
+      shadowScrollStops.length = 0
       probeHome.remove()
     },
   }
