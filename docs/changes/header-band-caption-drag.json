@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-09",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复「标题进入顶栏」后系统标题栏空白处不能拖动窗口的问题，标题与预设控件的外框恢复为拖拽面，按钮和菜单仍保持可点",
+  "en": "Fix the Windows caption row losing its window drag surface after enabling Header in the title bar; the title and preset boxes drag again while their controls stay clickable"
+}
