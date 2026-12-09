@@ -1,9 +1,8 @@
 import { AUTO_POPOVER_ALL } from '../../constants'
-import { MODEL_EFFORT_DEFAULT } from '../../shared/model-labels'
 import { readPrefs } from '../../core/prefs'
 import { createEffortControl } from './slider'
 import type { EffortTrackBox } from './slider'
-import { effortSteps } from './ladder'
+import { sliderEffortSteps } from './ladder'
 import { paintEffortTint } from './tint'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { CloseReason } from '@dsh-claude-style/engine/scheduler'
@@ -243,12 +242,12 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
     // Same-value guards: sync runs on every scheduler pass, and an identical
     // write still mutates the DOM (textContent replaces the text node;
     // setAttribute queues a record the scheduler's observer sees).
-    const ladder = effortSteps(info, MODEL_EFFORT_DEFAULT)
+    const ladder = sliderEffortSteps(info)
     // Where the rung stands on the level's colour ramp. The stylesheet reads the
     // tint only while the Composer tab's effort-accent row is on; a rung absent
-    // from the offered ladder (such as a retained `off` selection on DeepSeek)
-    // takes the mark off and keeps the resting ink.
-    const tintIndex = ladder.steps[ladder.index]?.id === info.effective ? ladder.index : -1
+    // from the offered ladder (such as a retained `off` selection on DeepSeek or
+    // an unpinned provider default) takes the mark off and keeps the resting ink.
+    const tintIndex = ladder.isDefault || ladder.steps[ladder.index]?.id !== info.effective ? -1 : ladder.index
     paintEffortTint(button, ladder.steps, tintIndex)
     const labelEl = button.querySelector('.dsh-claude-effort-btn-label')
     if (labelEl !== null && labelEl.textContent !== info.label) labelEl.textContent = info.label

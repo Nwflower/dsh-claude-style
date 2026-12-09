@@ -12,7 +12,7 @@
  */
 import { expect, test } from 'vitest'
 import fc from 'fast-check'
-import { effortSteps, effortTint, isRankedEffort, orderEffortIds, visibleReasoning } from '@dsh-claude-style/client/pure'
+import { effortSteps, effortTint, isRankedEffort, orderEffortIds, sliderEffortSteps, visibleReasoning } from '@dsh-claude-style/client/pure'
 import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
 import type { EffortLadder } from '@dsh-claude-style/client/pure'
 
@@ -128,4 +128,22 @@ test('visibleReasoning hides non-default off on DeepSeek routes while keeping of
     expect(visibleReasoning(provider, { defaultEffort: 'off', efforts }).efforts.map(item => item.id)).toEqual(['off', 'medium', 'high'])
   }
   expect(visibleReasoning('anthropic', { defaultEffort: 'high', efforts }).efforts.map(item => item.id)).toEqual(['off', 'medium', 'high'])
+})
+
+test('sliderEffortSteps keeps Default off the track while tracking unpinned vs concrete selections', () => {
+  const unpinned = sliderEffortSteps(ladder([['high', 'High'], ['low', 'Low'], ['medium', 'Medium'], ['max', 'Max']], undefined))
+  expect(unpinned.steps.map(s => s.id)).toEqual(['low', 'medium', 'high', 'max'])
+  expect(unpinned.hasDefaultChoice).toBe(true)
+  expect(unpinned.isDefault).toBe(true)
+  expect(unpinned.index).toBe(-1)
+
+  const picked = sliderEffortSteps(ladder([['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['max', 'Max']], 'high'))
+  expect(picked.hasDefaultChoice).toBe(true)
+  expect(picked.isDefault).toBe(false)
+  expect(picked.index).toBe(2)
+
+  const withDefault = sliderEffortSteps(ladder([['low', 'Low'], ['high', 'High']], 'high', 'high'))
+  expect(withDefault.hasDefaultChoice).toBe(false)
+  expect(withDefault.isDefault).toBe(false)
+  expect(withDefault.index).toBe(1)
 })

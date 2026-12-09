@@ -101,6 +101,36 @@ export function effortSteps(effort: EffortLadder, defaultName: string): { steps:
   return { steps, index }
 }
 
+/** Reasoning ladder shaped for the slider, keeping concrete strength rungs on the track while an absent defaultEffort lives on its own header toggle. */
+export interface SliderEffortState {
+  steps: EffortStep[]
+  index: number
+  hasDefaultChoice: boolean
+  isDefault: boolean
+}
+
+export function sliderEffortSteps(effort: EffortLadder): SliderEffortState {
+  const declared = effort.reasoning.efforts
+  const order = orderEffortIds(declared.map(level => level.id))
+  const byId = new Map(declared.map(level => [level.id, level.name]))
+  const steps = order
+    .filter((id): id is string => id !== undefined)
+    .map((id): EffortStep => ({ id, name: byId.get(id) ?? id }))
+  const hasDefaultChoice = effort.reasoning.defaultEffort === undefined && steps.length > 0
+  const isDefault = hasDefaultChoice && effort.effective === undefined
+  let index = -1
+  if (!isDefault && steps.length > 0) {
+    index = 0
+    for (let at = 0; at < steps.length; at++) {
+      if (steps[at].id === effort.effective) {
+        index = at
+        break
+      }
+    }
+  }
+  return { steps, index, hasDefaultChoice, isDefault }
+}
+
 /**
  * Where the rung in force stands on the trigger's colour ramp, or null for the
  * ink the trigger rests in.
