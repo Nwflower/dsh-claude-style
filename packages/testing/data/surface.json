@@ -66,6 +66,8 @@
     { "id": "effort.knob-height", "selector": ".dsh-claude-effort", "property": "--dsh-claude-effort-knob-height", "feature": "effort", "sees": "the knob height variable used by the track box" },
     { "id": "effort.apex", "attribute": "data-apex", "feature": "effort", "sees": "the effort card while its strongest rung is in force" },
     { "id": "effort.tier", "attribute": "data-effort-tier", "feature": "effort", "sees": "the current animation tier of the reasoning effort slider and button" },
+    { "id": "effort.fx", "selector": ".dsh-claude-effort-fx", "feature": "effort", "sees": "the local tier burst stage over the effort slider track" },
+    { "id": "effort.fx-state", "attribute": "data-effort-fx", "feature": "effort", "sees": "the tier whose burst the effort slider is currently playing" },
     { "id": "mascot.crab", "selector": ".dsh-claude-crab", "feature": "mascot", "sees": "the pixel crab standing on the composer's top edge" },
     { "id": "mascot.animation", "attribute": "data-animation", "feature": "mascot", "sees": "the animation the mascot is playing, named as its sheet is" },
     { "id": "mascot.crab-window", "selector": ".dsh-claude-crab-sprite", "feature": "mascot", "sees": "the window the crab's current frame shows through: the frame's crop box, clipping the rest of its sheet" },

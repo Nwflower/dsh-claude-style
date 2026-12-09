@@ -75,7 +75,11 @@ export default spec({ page: 'effort' }, ({ test }) => {
       tiers.push(await t.read.attribute(card, tierAttr))
     }
     t.expectThat.equal(tiers, ['spark', 'pulse', 'surge', 'apex'], `tiers across rungs (${tiers.join(' -> ')})`)
-    const extraScreenPresent = await t.page.evaluate(() => document.body.innerHTML.includes('apex-screen'))
-    t.expectThat.equal(extraScreenPresent, false, 'the top rung uses no extra full-screen overlay')
+    const fxSelector = t.surface('effort.fx')
+    const fx = await t.read.box(fxSelector)
+    t.expectThat.equal(fx !== null
+      && fx.left >= track.left - 1 && fx.right <= track.right + 1
+      && fx.top >= track.top - 1 && fx.bottom <= track.bottom + 1, true, 'the tier stage stays inside the slider track')
+    t.expectThat.equal(await t.read.attribute(fxSelector, t.surface.attribute('effort.fx-state')), 'apex', 'the strongest rung starts its apex burst')
   }, { frames: true })
 })

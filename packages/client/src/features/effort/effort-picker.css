@@ -94,6 +94,34 @@ body[data-dsh-claude-style] .dsh-claude-effort-value-preview {
   filter: blur(calc(var(--dsh-claude-swap-blur) * var(--dsh-claude-effort-swap-rest)));
   transition: color var(--dsh-claude-timing-feedback), opacity var(--dsh-claude-duration-move) var(--dsh-claude-ease-glide), transform var(--dsh-claude-duration-move) var(--dsh-claude-ease-glide), filter var(--dsh-claude-duration-move) var(--dsh-claude-ease-glide);
 }
+/* Compact chip in the header to keep/restore provider default (`undefined` effort)
+   without taking a "Faster" slot on the slider track itself. */
+body[data-dsh-claude-style] .dsh-claude-effort-default {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l1, #e9e9e9);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #70686a);
+  font: inherit;
+  font-size: 11px;
+  line-height: 15px;
+  cursor: pointer;
+  transition: background-color var(--dsh-claude-timing-feedback), color var(--dsh-claude-timing-feedback), border-color var(--dsh-claude-timing-feedback);
+}
+body[data-dsh-claude-style] .dsh-claude-effort-default[hidden] {
+  display: none;
+}
+body[data-dsh-claude-style] .dsh-claude-effort-default:hover {
+  background: var(--dsh-claude-hover-bg, rgba(0, 0, 0, 0.06));
+  color: var(--dsw-alias-label-primary, #161616);
+}
+body[data-dsh-claude-style] .dsh-claude-effort-default[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #d97757) 48%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #d97757) 14%, transparent);
+  color: var(--dsw-alias-brand-primary, #d97757);
+}
 /* The drag writes the progress every frame, so the layers must not trail it.
    The reset mark serves the same purpose on the first frame of a jump between
    stops: the direction has to land before the progress starts moving. */
@@ -308,6 +336,15 @@ body[data-dsh-claude-style] .dsh-claude-effort[data-empty] .dsh-claude-effort-tr
 }
 body[data-dsh-claude-style] .dsh-claude-effort[data-empty] .dsh-claude-effort-value {
   color: var(--dsw-alias-label-caption, #b2acad);
+}
+/* While unpinned on provider default, hide the knob & fill cleanly so the
+   track displays its true strength stops until the reader clicks or drags. */
+body[data-dsh-claude-style] .dsh-claude-effort[data-default] .dsh-claude-effort-knob {
+  opacity: 0;
+  pointer-events: none;
+}
+body[data-dsh-claude-style] .dsh-claude-effort[data-default] .dsh-claude-effort-fill {
+  opacity: 0;
 }
 /* Shadow-DOM-isolated tier bursts, ripples and sparks sit above the knob. */
 body[data-dsh-claude-style] .dsh-claude-effort-fx {

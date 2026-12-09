@@ -110,9 +110,17 @@ export function createModelCards(options: {
 
   function closeModelPopovers() {
     cancelCloseModel()
+    // The shared registry calls every closer on each hand-off, and the host
+    // feeds the composer's focus changes through the same path. A picker that
+    // is already down has nothing to fold: forgetting it here repaints the
+    // whole model list while the reader is typing, which causes a multi-second stall.
+    const mainOpen = modelPop !== null && modelPop.getAttribute('data-open') === 'true'
+    const subOpen = modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true'
+    const hasQuery = modelSub !== null && modelSub.hasQuery()
+    if (!mainOpen && !subOpen && !hasQuery) return
     if (modelSub !== null) modelSub.forget()
-    if (modelPop) setMenuPopoverOpen(modelPop, false, options.trigger())
-    if (modelSubPop) setMenuPopoverOpen(modelSubPop, false)
+    if (mainOpen && modelPop !== null) setMenuPopoverOpen(modelPop, false, options.trigger())
+    if (subOpen && modelSubPop !== null) setMenuPopoverOpen(modelSubPop, false)
   }
 
   function openModelPopover() {

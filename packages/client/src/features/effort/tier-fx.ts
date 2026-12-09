@@ -1,28 +1,11 @@
-import { BRAND_ATTR, CUSTOM_PALETTE_ATTR, QUIET_ATTR } from '../../constants'
+import { QUIET_ATTR } from '../../constants'
 import { motionReduced, subscribePrefs } from '../../core/prefs'
 import { pageHidden, subscribePageHidden } from '../../core/page-visibility'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
+import { motionMs } from '../../shared/motion'
 import type { EffortTier } from './ladder'
 
-const DARK_THEME_ATTR = 'data-ds-dark-theme'
-const TIER_FX_CLEAR_MS = 920
-
-export type EffortBrandKind = 'claude' | 'deepseek' | 'custom'
-
-export interface EffortBrandTheme {
-  brand: EffortBrandKind
-  theme: 'dark' | 'light'
-}
-
-/** Resolve active skin brand (`claude` | `deepseek` | `custom`) and appearance (`dark` | `light`). */
-export function resolveEffortBrandTheme(): EffortBrandTheme {
-  const theme = document.body.hasAttribute(DARK_THEME_ATTR) ? 'dark' : 'light'
-  if (document.body.hasAttribute(CUSTOM_PALETTE_ATTR)) {
-    return { brand: 'custom', theme }
-  }
-  const attr = document.body.getAttribute(BRAND_ATTR)
-  return { brand: attr === 'deepseek' ? 'deepseek' : 'claude', theme }
-}
+const TIER_FX_CLEAR_MS = motionMs('--dsh-claude-duration-clear')
 
 const SPARK_ANGLES_DEG = [-145, -108, -72, -35, 35, 72, 108, 145] as const
 
@@ -33,37 +16,12 @@ const TIER_FX_CSS = `
   pointer-events: none;
   overflow: visible;
   --bx: 50%;
-  --fx-low: #d97757;
-  --fx-mid: #f5a962;
-  --fx-high: #ffcf8c;
-  --fx-rest: #8f8a88;
-  --fx-apex: var(--dsh-claude-apex, #8b7ad0);
-  --fx-apex-core: var(--dsh-claude-apex-flash, #ffd8a8);
-}
-:host([data-brand="claude"]) {
-  --fx-low: #d97757;
-  --fx-mid: #ee8f50;
-  --fx-high: #ffb36b;
-}
-:host([data-brand="claude"][data-theme="dark"]) {
-  --fx-low: #e68868;
-  --fx-mid: #f5a962;
-  --fx-high: #ffd8a8;
-}
-:host([data-brand="deepseek"]) {
-  --fx-low: #4d6bfe;
-  --fx-mid: #28a6ff;
-  --fx-high: #7c5cff;
-}
-:host([data-brand="deepseek"][data-theme="dark"]) {
-  --fx-low: #6d88ff;
-  --fx-mid: #38bdf8;
-  --fx-high: #a78bfa;
-}
-:host([data-brand="custom"]) {
-  --fx-low: var(--dsh-claude-effort-low, var(--dsw-alias-brand-primary, #d97757));
-  --fx-mid: var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary, #d97757));
-  --fx-high: var(--dsh-claude-apex-flash, #ffd8a8);
+  --fx-low: var(--dsh-claude-effort-low, currentColor);
+  --fx-mid: var(--dsh-claude-effort-high, currentColor);
+  --fx-high: var(--dsh-claude-apex-flash, currentColor);
+  --fx-rest: currentColor;
+  --fx-apex: var(--dsh-claude-apex, currentColor);
+  --fx-apex-core: var(--dsh-claude-apex-flash, currentColor);
 }
 .stage {
   position: absolute;
@@ -141,95 +99,95 @@ const TIER_FX_CSS = `
 /* REST: calm inward settle ring */
 .stage[data-play="rest"] .halo {
   border: 2px solid color-mix(in srgb, var(--fx-rest) 68%, transparent);
-  animation: fx-rest-in 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fx-rest-in var(--dsh-claude-duration-flight) var(--dsh-claude-ease-settle) forwards;
 }
 .stage[data-play="rest"] .wash {
   background: color-mix(in srgb, var(--fx-rest) 18%, transparent);
-  animation: fx-flash 360ms ease-out forwards;
+  animation: fx-flash var(--dsh-claude-duration-fade) var(--dsh-claude-ease-out) forwards;
 }
 
 /* SPARK: brisk luminous beam + single ring + 4 corner sparks */
 .stage[data-play="spark"] .beam {
-  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fx-low) 60%, #ffffff) 50%, transparent 100%);
-  animation: fx-beam 480ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fx-low) 60%, var(--dsw-alias-bg-overlay, currentColor)) 50%, transparent 100%);
+  animation: fx-beam var(--dsh-claude-duration-flight) var(--dsh-claude-ease-glide) forwards;
 }
 .stage[data-play="spark"] .halo {
   border: 2px solid var(--fx-low);
   box-shadow: 0 0 10px color-mix(in srgb, var(--fx-low) 55%, transparent);
-  animation: fx-ring-sm 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fx-ring-sm var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 .stage[data-play="spark"] .spark[data-group="a"] {
   background: var(--fx-low);
-  animation: fx-spark 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fx-spark var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 
 /* PULSE: warm glow wave + dual staggered rings + 6 radial sparks */
 .stage[data-play="pulse"] .wash {
   background: linear-gradient(90deg, color-mix(in srgb, var(--fx-low) 36%, transparent), color-mix(in srgb, var(--fx-mid) 48%, transparent));
-  animation: fx-flash 620ms ease-out forwards;
+  animation: fx-flash var(--dsh-claude-duration-step) var(--dsh-claude-ease-out) forwards;
 }
 .stage[data-play="pulse"] .beam {
-  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fx-mid) 70%, #ffffff) 50%, transparent 100%);
-  animation: fx-beam 600ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fx-mid) 70%, var(--dsw-alias-bg-overlay, currentColor)) 50%, transparent 100%);
+  animation: fx-beam var(--dsh-claude-duration-step) var(--dsh-claude-ease-glide) forwards;
 }
 .stage[data-play="pulse"] .halo {
   border: 2.5px solid var(--fx-mid);
   box-shadow: 0 0 12px color-mix(in srgb, var(--fx-low) 65%, transparent);
-  animation: fx-ring-md 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fx-ring-md var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 .stage[data-play="pulse"] .halo2 {
   border: 2px solid var(--fx-low);
-  animation: fx-ring-lg 680ms cubic-bezier(0.16, 1, 0.3, 1) 70ms forwards;
+  animation: fx-ring-lg var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) var(--dsh-claude-duration-swap-gap) forwards;
 }
 .stage[data-play="pulse"] .spark[data-group="a"],
 .stage[data-play="pulse"] .spark[data-group="b"] {
   background: var(--fx-mid);
-  animation: fx-spark 540ms cubic-bezier(0.16, 1, 0.3, 1) 20ms forwards;
+  animation: fx-spark var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) var(--dsh-claude-duration-instant) forwards;
 }
 
 /* SURGE: plasma double-beam sweep + radiant ring + 8 high-energy sparks */
 .stage[data-play="surge"] .wash {
   background: linear-gradient(90deg, color-mix(in srgb, var(--fx-low) 46%, transparent), color-mix(in srgb, var(--fx-high) 62%, transparent));
-  animation: fx-flash 720ms ease-out forwards;
+  animation: fx-flash var(--dsh-claude-duration-step) var(--dsh-claude-ease-out) forwards;
 }
 .stage[data-play="surge"] .beam {
-  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fx-high) 85%, #ffffff) 50%, transparent 100%);
-  animation: fx-beam 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fx-high) 85%, var(--dsw-alias-bg-overlay, currentColor)) 50%, transparent 100%);
+  animation: fx-beam var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 .stage[data-play="surge"] .beam2 {
   background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--fx-mid) 78%, transparent) 50%, transparent 100%);
-  animation: fx-beam 640ms cubic-bezier(0.16, 1, 0.3, 1) 90ms forwards;
+  animation: fx-beam var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) var(--dsh-claude-duration-swap-gap) forwards;
 }
 .stage[data-play="surge"] .halo {
   border: 2.5px solid var(--fx-high);
   box-shadow: 0 0 16px var(--fx-mid);
-  animation: fx-ring-lg 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fx-ring-lg var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 .stage[data-play="surge"] .halo2 {
   border: 2px solid var(--fx-mid);
-  animation: fx-ring-lg 740ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
+  animation: fx-ring-lg var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) var(--dsh-claude-duration-instant) forwards;
 }
 .stage[data-play="surge"] .spark {
   background: var(--fx-high);
   box-shadow: 0 0 8px var(--fx-mid);
-  animation: fx-spark 600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fx-spark var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 
 /* APEX: top-rung dual radiant ring + crown sparks (slider-local, pairs with dot matrix) */
 .stage[data-play="apex"] .halo {
   border: 2.5px solid var(--fx-apex);
   box-shadow: 0 0 18px color-mix(in srgb, var(--fx-apex) 78%, transparent), 0 0 6px var(--fx-apex-core);
-  animation: fx-ring-lg 700ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fx-ring-lg var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 .stage[data-play="apex"] .halo2 {
   border: 2px solid var(--fx-apex-core);
   box-shadow: 0 0 12px color-mix(in srgb, var(--fx-apex) 52%, transparent);
-  animation: fx-ring-lg 780ms cubic-bezier(0.16, 1, 0.3, 1) 85ms forwards;
+  animation: fx-ring-lg var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) var(--dsh-claude-duration-swap-gap) forwards;
 }
 .stage[data-play="apex"] .spark {
   background: var(--fx-apex-core);
   box-shadow: 0 0 9px var(--fx-apex);
-  animation: fx-spark 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fx-spark var(--dsh-claude-duration-step) var(--dsh-claude-ease-settle) forwards;
 }
 
 @keyframes fx-rest-in {
@@ -330,15 +288,14 @@ export function createEffortTierFx() {
       clearTimer = 0
     }
     stage.removeAttribute('data-play')
+    host.removeAttribute('data-effort-fx')
   }
 
   function play(tier: EffortTier, centerX: number) {
     clear()
     if (motionReduced() || pageHidden()) return
-    const resolved = resolveEffortBrandTheme()
-    host.setAttribute('data-brand', resolved.brand)
-    host.setAttribute('data-theme', resolved.theme)
     host.style.setProperty('--bx', `${Math.round(centerX)}px`)
+    host.setAttribute('data-effort-fx', tier)
 
     cancelStartFrame = requestFrame({
       write() {
@@ -351,6 +308,7 @@ export function createEffortTierFx() {
     clearTimer = setTimeout(() => {
       clearTimer = 0
       stage.removeAttribute('data-play')
+      host.removeAttribute('data-effort-fx')
     }, TIER_FX_CLEAR_MS)
   }
 

@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-09",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复输入时重复折叠已关闭模型弹层与光标探针触发全页重排引起的卡顿，并将品牌 SVG 内部引用改写为实例唯一标识避免隐藏前面行后裁剪错位，同时修复模型名前缀与品牌标志贴近的问题",
+  "en": "Fix composer typing stalls caused by re-folding closed model popovers and body-level caret probes, scope internal SVG references per row instance so hidden leading rows no longer break clipPath rendering, and add spacing between vendor name prefixes and brand lockups"
+}

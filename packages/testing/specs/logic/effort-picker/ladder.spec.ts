@@ -12,7 +12,7 @@
  */
 import { expect, test } from 'vitest'
 import fc from 'fast-check'
-import { effortSteps, effortTier, effortTint, isRankedEffort, orderEffortIds, visibleReasoning } from '@dsh-claude-style/client/pure'
+import { effortSteps, effortTier, effortTint, isRankedEffort, orderEffortIds, sliderEffortSteps, visibleReasoning } from '@dsh-claude-style/client/pure'
 import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
 import type { EffortLadder } from '@dsh-claude-style/client/pure'
 
@@ -130,9 +130,55 @@ test('visibleReasoning hides non-default off on DeepSeek routes while keeping of
   expect(visibleReasoning('anthropic', { defaultEffort: 'high', efforts }).efforts.map(item => item.id)).toEqual(['off', 'medium', 'high'])
 })
 
+test('sliderEffortSteps keeps Default off the track while tracking unpinned vs concrete selections', () => {
+  const unpinned = sliderEffortSteps(ladder([['high', 'High'], ['low', 'Low'], ['medium', 'Medium'], ['max', 'Max']], undefined))
+  expect(unpinned.steps.map(s => s.id)).toEqual(['low', 'medium', 'high', 'max'])
+  expect(unpinned.hasDefaultChoice).toBe(true)
+  expect(unpinned.isDefault).toBe(true)
+  expect(unpinned.index).toBe(-1)
+
+  const picked = sliderEffortSteps(ladder([['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['max', 'Max']], 'high'))
+  expect(picked.hasDefaultChoice).toBe(true)
+  expect(picked.isDefault).toBe(false)
+  expect(picked.index).toBe(2)
+
+  const withDefault = sliderEffortSteps(ladder([['low', 'Low'], ['high', 'High']], 'high', 'high'))
+  expect(withDefault.hasDefaultChoice).toBe(false)
+  expect(withDefault.isDefault).toBe(false)
+  expect(withDefault.index).toBe(1)
+})
+
+test('a hidden retained level occupies the default side instead of the first stop', () => {
+  const hiddenOff = sliderEffortSteps(ladder([['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'off'))
+  expect(hiddenOff.steps.map(s => s.id)).toEqual(['low', 'medium', 'high'])
+  expect(hiddenOff.hasDefaultChoice).toBe(true)
+  expect(hiddenOff.isDefault).toBe(true)
+  expect(hiddenOff.index).toBe(-1)
+})
+
+test('an empty ladder still offers the unpinned default', () => {
+  const empty = sliderEffortSteps(ladder([], undefined))
+  expect(empty.steps).toEqual([])
+  expect(empty.hasDefaultChoice).toBe(true)
+  expect(empty.isDefault).toBe(true)
+  expect(empty.index).toBe(-1)
+})
+
+test('the slider state carries the catalog identity of the ladder', () => {
+  const state = sliderEffortSteps({ ...ladder([['low', 'Low']], undefined), identity: 'zai/glm-5.3' })
+  expect(state.identity).toBe('zai/glm-5.3')
+})
+
 test('every reasoning rung resolves to a distinct effort animation tier', () => {
   const { steps } = effortSteps(ladder([['none', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['max', 'Max']], 'medium'), 'Default')
   expect(steps.map((_, idx) => effortTier(steps, idx))).toEqual(['rest', 'rest', 'spark', 'pulse', 'surge', 'apex'])
   expect(effortTier(steps, -1)).toBe('rest')
   expect(effortTier(steps, steps.length)).toBe('rest')
+
+  const offOnly = effortSteps(ladder([['off', 'Off']], 'Default'), 'Default').steps
+  expect(effortTier(offOnly, offOnly.length - 1)).toBe('rest')
+
+  const unrankedLast = effortSteps(ladder([['max', 'Max'], ['custom', 'Custom']], 'Default'), 'Default').steps
+  expect(unrankedLast.at(-1)?.id).toBe('custom')
+  expect(effortTier(unrankedLast, unrankedLast.length - 1)).toBe('surge')
 })

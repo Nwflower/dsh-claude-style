@@ -3,6 +3,6 @@
   "group": "improvements",
   "order": 0,
   "external": true,
-  "zh": "为推理等级滑块的每个激活档位补充隔离在 Shadow DOM 中的局部切换光环、扫光与火花动效及脉冲滑槽反馈，自动适配主题品牌与明暗色板并保持顶档五排点阵，同时将切档提交延后一帧避免首帧动效丢帧",
-  "en": "Add Shadow DOM per-tier slider burst FX and groove pulse styling for each active reasoning effort rung with automatic brand and theme palette adaptation while preserving the top-rung dot matrix, and defer host pickEffort submission by one frame so the opening transition stays smooth"
+  "zh": "为推理等级滑块的每个激活档位补充隔离在 Shadow DOM 中的局部切换光环、扫光与火花动效及脉冲滑槽反馈，自动适配主题品牌与明暗色板并保持顶档五排点阵",
+  "en": "Add Shadow DOM per-tier slider burst FX and groove pulse styling for each active reasoning effort rung with automatic brand and theme palette adaptation while preserving the top-rung dot matrix"
 }
