@@ -349,6 +349,11 @@ body[data-dsh-claude-style] .dsh-claude-model-combine {
   margin-right: 0.25em;
   vertical-align: baseline;
 }
+/* A lockup that follows a name prefix (`azure-`) needs the same separator the
+   tail gets; the margin is the gap, not a second space in the text. */
+body[data-dsh-claude-style] .dsh-claude-model-combine[data-after-head] {
+  margin-left: 0.25em;
+}
 @supports (height: 1cap) {
   body[data-dsh-claude-style] .dsh-claude-model-combine {
     height: 1cap;

@@ -15,10 +15,58 @@ export function modelCombine(brand: string | null, name: string) {
   return { id: brand, word, svg: COMBINE_SVGS[brand], at }
 }
 
+interface CombineTemplate {
+  node: HTMLSpanElement
+  scopedRefs: boolean
+}
+
+/** Cached lockup templates keyed by SVG string so repeated rows clone nodes instead of reparsing HTML. */
+const combineTemplates = new Map<string, CombineTemplate>()
+const SVG_REF_ATTRS = ['clip-path', 'fill', 'stroke', 'mask', 'filter'] as const
+const SVG_REF_SELECTOR = '[clip-path], [fill*="url(#"], [stroke*="url(#"], [mask*="url(#"], [filter*="url(#"]'
+const SVG_URL_REF_RE = /url\(#([^)]+)\)/g
+let combineSvgSerial = 0
+
+function scopeSvgIds(root: Element, suffix: string) {
+  const idMap = new Map<string, string>()
+  let dup = 0
+  for (const el of root.querySelectorAll('[id]')) {
+    const orig = el.getAttribute('id')
+    if (!orig) continue
+    if (!idMap.has(orig)) {
+      const next = `${orig}-${suffix}`
+      idMap.set(orig, next)
+      el.setAttribute('id', next)
+    } else {
+      // Upstream lockup SVGs may emit duplicate <defs> blocks with identical IDs.
+      el.setAttribute('id', `${orig}-${suffix}-d${++dup}`)
+    }
+  }
+  if (idMap.size === 0) return
+  for (const el of root.querySelectorAll(SVG_REF_SELECTOR)) {
+    for (const attr of SVG_REF_ATTRS) {
+      const value = el.getAttribute(attr)
+      if (!value || !value.includes('url(#')) continue
+      const updated = value.replace(SVG_URL_REF_RE, (full, id: string) => {
+        const next = idMap.get(id)
+        return next === undefined ? full : `url(#${next})`
+      })
+      if (updated !== value) el.setAttribute(attr, updated)
+    }
+  }
+}
+
 function combineBox(svg: string) {
-  const box = buildElement('span', 'dsh-claude-model-combine')
-  box.setAttribute('aria-hidden', 'true')
-  box.innerHTML = svg
+  let template = combineTemplates.get(svg)
+  if (template === undefined) {
+    const node = buildElement('span', 'dsh-claude-model-combine')
+    node.setAttribute('aria-hidden', 'true')
+    node.innerHTML = svg
+    template = { node, scopedRefs: svg.includes('url(#') }
+    combineTemplates.set(svg, template)
+  }
+  const box = template.node.cloneNode(true) as HTMLSpanElement
+  if (template.scopedRefs) scopeSvgIds(box, String(++combineSvgSerial))
   return box
 }
 
@@ -61,11 +109,17 @@ export function buildModelLabel(name: unknown, brand: string | null) {
     return el
   }
   const box = combineBox(mark.svg)
-  const head = mark.at === -1 ? '' : text.slice(0, mark.at)
+  // The head keeps its punctuation (`azure-`) but not a free-floating space:
+  // the gap before the lockup is the lockup's own margin, so one separator is
+  // drawn, not two.
+  const head = mark.at === -1 ? '' : text.slice(0, mark.at).replace(/\s+$/, '')
   // The word's own separator goes with the word: the lockup's margin stands in
   // for it, so the label does not end up with two gaps.
   const tail = mark.at === -1 ? text : text.slice(mark.at + mark.word.length).replace(/^[\s\-–—]+/, '')
-  if (head) el.appendChild(document.createTextNode(head))
+  if (head) {
+    el.appendChild(document.createTextNode(head))
+    box.setAttribute('data-after-head', '')
+  }
   el.appendChild(box)
   el.appendChild(document.createTextNode(tail))
   el.appendChild(buildElement('span', 'dsh-claude-model-combine-alt', text))

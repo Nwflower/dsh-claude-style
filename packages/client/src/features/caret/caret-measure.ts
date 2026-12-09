@@ -148,7 +148,7 @@ export function noteFacesLoaded(faces: Iterable<FontFace>) {
  * Measure an empty input's first line through a hidden break probe, kept outside
  * host containers and cached by copied styles and font generation.
  */
-export function caretEmptyLineBox(input: Element, probeHome: Element | null): CaretBox | null {
+export function caretEmptyLineBox(input: Element, probeHome: ParentNode | null): CaretBox | null {
   if (probeHome === null) return null
   const style = getComputedStyle(input)
   const copied = CARET_PROBE_PROPERTIES.map(name => style.getPropertyValue(name))
@@ -163,7 +163,7 @@ export function caretEmptyLineBox(input: Element, probeHome: Element | null): Ca
   return { left: inputRect.left + spot.dx, top: inputRect.top + spot.dy, height: spot.height }
 }
 
-function takeEmptyLineSpot(copied: readonly string[], probeHome: Element): CaretSpot | null {
+function takeEmptyLineSpot(copied: readonly string[], probeHome: ParentNode): CaretSpot | null {
   const probe = document.createElement('div')
   probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none'
   for (let i = 0; i < CARET_PROBE_PROPERTIES.length; i += 1) probe.style.setProperty(CARET_PROBE_PROPERTIES[i], copied[i])
@@ -181,7 +181,7 @@ function takeEmptyLineSpot(copied: readonly string[], probeHome: Element): Caret
 }
 
 /** Measure the rich surface's collapsed selection, or return null for the native caret. */
-export function caretMeasureRich(input: Element, range: Range, probeHome: Element | null): CaretReading | null {
+export function caretMeasureRich(input: Element, range: Range, probeHome: ParentNode | null): CaretReading | null {
   const rect = range.getBoundingClientRect()
   if (rect.height > 0) return { box: { left: rect.left, top: rect.top, height: rect.height }, field: null }
   const anchor = caretNearestBreak(range)
@@ -215,7 +215,7 @@ export function caretMeasureRich(input: Element, range: Range, probeHome: Elemen
  * key, styles and width (D9). End measures the previous character so a soft
  * wrap lands on the line the native caret draws after.
  */
-export function caretMeasurePlain(input: PlainSurface, endKeyed: boolean, probeHome: Element | null): CaretReading | null {
+export function caretMeasurePlain(input: PlainSurface, endKeyed: boolean, probeHome: ParentNode | null): CaretReading | null {
   if (probeHome === null) return null
   const field = DOMRect.fromRect(input.getBoundingClientRect())
   const style = getComputedStyle(input)
@@ -250,7 +250,7 @@ function takePlainSpot(
   endKeyed: boolean,
   width: number,
   copied: readonly string[],
-  probeHome: Element,
+  probeHome: ParentNode,
 ): CaretSpot | null {
   const mirror = document.createElement('div')
   mirror.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;'
