@@ -22,10 +22,21 @@ interface CombineTemplate {
 
 /** Cached lockup templates keyed by SVG string so repeated rows clone nodes instead of reparsing HTML. */
 const combineTemplates = new Map<string, CombineTemplate>()
-const SVG_REF_ATTRS = ['clip-path', 'fill', 'stroke', 'mask', 'filter'] as const
-const SVG_REF_SELECTOR = '[clip-path], [fill*="url(#"], [stroke*="url(#"], [mask*="url(#"], [filter*="url(#"]'
-const SVG_URL_REF_RE = /url\(#([^)]+)\)/g
+const SVG_REF_ATTRS = ['clip-path', 'fill', 'stroke', 'mask', 'filter', 'style', 'href', 'xlink:href'] as const
+const SVG_URL_REF_RE = /url\(\s*#([^)\s]+)\s*\)/g
+const SVG_FRAGMENT_REF_RE = /^#([^\s]+)$/
 let combineSvgSerial = 0
+
+function scopeSvgRefs(value: string, idMap: Map<string, string>): string {
+  const rewritten = value.replace(SVG_URL_REF_RE, (full, id: string) => {
+    const next = idMap.get(id)
+    return next === undefined ? full : `url(#${next})`
+  })
+  const fragment = SVG_FRAGMENT_REF_RE.exec(rewritten)
+  if (fragment === null) return rewritten
+  const next = idMap.get(fragment[1])
+  return next === undefined ? rewritten : `#${next}`
+}
 
 function scopeSvgIds(root: Element, suffix: string) {
   const idMap = new Map<string, string>()
@@ -43,15 +54,12 @@ function scopeSvgIds(root: Element, suffix: string) {
     }
   }
   if (idMap.size === 0) return
-  for (const el of root.querySelectorAll(SVG_REF_SELECTOR)) {
-    for (const attr of SVG_REF_ATTRS) {
-      const value = el.getAttribute(attr)
-      if (!value || !value.includes('url(#')) continue
-      const updated = value.replace(SVG_URL_REF_RE, (full, id: string) => {
-        const next = idMap.get(id)
-        return next === undefined ? full : `url(#${next})`
-      })
-      if (updated !== value) el.setAttribute(attr, updated)
+  for (const el of root.querySelectorAll('*')) {
+    for (const name of SVG_REF_ATTRS) {
+      const value = el.getAttribute(name)
+      if (value === null) continue
+      const updated = scopeSvgRefs(value, idMap)
+      if (updated !== value) el.setAttribute(name, updated)
     }
   }
 }
