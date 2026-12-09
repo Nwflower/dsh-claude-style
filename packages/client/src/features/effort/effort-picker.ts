@@ -1,8 +1,8 @@
-import { AUTO_POPOVER_ALL } from '../../constants'
+import { AUTO_POPOVER_ALL, QUIET_ATTR } from '../../constants'
 import { readPrefs } from '../../core/prefs'
 import { createEffortControl } from './slider'
 import type { EffortTrackBox } from './slider'
-import { sliderEffortSteps } from './ladder'
+import { effortTier, sliderEffortSteps } from './ladder'
 import { paintEffortTint } from './tint'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { CloseReason } from '@dsh-claude-style/engine/scheduler'
@@ -156,6 +156,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
       effortPop = document.createElement('div')
       effortPop.className = 'dsh-claude-popover-card dsh-claude-effort-popover'
       effortPop.setAttribute('data-dsh-claude-model-owner', owner)
+      effortPop.setAttribute(QUIET_ATTR, '')
       setMenuPopoverOpen(effortPop, false)
       effortPop.addEventListener('mouseenter', () => effortHoverIntent.cancel())
       effortPop.addEventListener('mouseleave', () => {
@@ -249,6 +250,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>, mount
     // an unpinned provider default) takes the mark off and keeps the resting ink.
     const tintIndex = ladder.isDefault || ladder.steps[ladder.index]?.id !== info.effective ? -1 : ladder.index
     paintEffortTint(button, ladder.steps, tintIndex)
+    setAttributeIfChanged(button, 'data-effort-tier', effortTier(ladder.steps, tintIndex))
     const labelEl = button.querySelector('.dsh-claude-effort-btn-label')
     if (labelEl !== null && labelEl.textContent !== info.label) labelEl.textContent = info.label
     setAttributeIfChanged(button, 'aria-label', `${copy('effortLabel')} ${info.label}`)

@@ -150,3 +150,38 @@ export function effortTint(steps: readonly EffortStep[], index: number): number 
   if (id === undefined || EFFORT_STRENGTH[id] === 0) return null
   return steps.length < 2 ? 1 : index / (steps.length - 1)
 }
+
+/** Visual animation tier for one rung of the effort ladder. */
+export type EffortTier = 'rest' | 'spark' | 'pulse' | 'surge' | 'apex'
+
+/**
+ * Resolve one rung's animation tier (`rest` -> `spark` -> `pulse` -> `surge` -> `apex`).
+ * The strongest thinking rung on multi-step ladders always claims `apex`, matching the slider's dot matrix.
+ */
+export function effortTier(steps: readonly EffortStep[], index: number): EffortTier {
+  if (index < 0 || index >= steps.length) return 'rest'
+  let apexAt = -1
+  let apexStrength = 0
+  for (let at = 0; at < steps.length; at++) {
+    const candidate = steps[at].id
+    if (candidate === undefined || !isRankedEffort(candidate)) continue
+    const strength = EFFORT_STRENGTH[candidate]
+    if (strength > apexStrength) {
+      apexStrength = strength
+      apexAt = at
+    }
+  }
+  if (steps.length > 1 && index === apexAt) return 'apex'
+  const id = steps[index].id
+  if (id === undefined || EFFORT_STRENGTH[id] === 0) return 'rest'
+  if (isRankedEffort(id)) {
+    const strength = EFFORT_STRENGTH[id]
+    if (strength <= 3) return 'spark'
+    if (strength === 4) return 'pulse'
+    return 'surge'
+  }
+  const share = steps.length < 2 ? 1 : index / (steps.length - 1)
+  if (share <= 0.34) return 'spark'
+  if (share <= 0.67) return 'pulse'
+  return 'surge'
+}

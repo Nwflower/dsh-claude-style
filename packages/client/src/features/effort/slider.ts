@@ -1,9 +1,10 @@
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { observeSize } from '@dsh-claude-style/engine/bus'
 import { MODEL_EFFORT_DEFAULT, MODEL_EFFORT_NONE } from '../../shared/model-labels'
-import { sliderEffortSteps } from './ladder'
+import { effortTier, sliderEffortSteps } from './ladder'
 import type { EffortStep } from './ladder'
 import { createEffortMatrix } from './matrix'
+import { createEffortTierFx } from './tier-fx'
 import { buildElement, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { inPagePixels } from '../../shared/page-zoom'
 import { withoutTransition } from '../../shared/motion'
@@ -67,6 +68,7 @@ export function createEffortControl(opts: {
   const ticks = buildElement('div', 'dsh-claude-effort-ticks')
   const matrix = buildElement('div', 'dsh-claude-effort-matrix')
   const knob = buildElement('div', 'dsh-claude-effort-knob')
+  const tierFx = createEffortTierFx()
 
   head.appendChild(labelEl)
   head.appendChild(valueEl)
@@ -74,12 +76,14 @@ export function createEffortControl(opts: {
   head.appendChild(defaultBtn)
   ends.appendChild(fasterEl)
   ends.appendChild(smarterEl)
-  /* Paint order is DOM order: the fill under the ticks, the matrix over
-     both, and the opaque knob on top — it covers whatever it rides over. */
+  /* Paint order is DOM order: the fill under the ticks, the matrix over both,
+     the opaque knob above them, and the Shadow DOM tierFx overlay last so its
+     rings and sparks stay visible even when the knob rests on stop 0. */
   track.appendChild(fill)
   track.appendChild(ticks)
   track.appendChild(matrix)
   track.appendChild(knob)
+  track.appendChild(tierFx.el)
   root.appendChild(head)
   root.appendChild(ends)
   root.appendChild(track)
@@ -308,7 +312,12 @@ export function createEffortControl(opts: {
    * colours the name. Everything hangs off `data-apex`; the guard keeps the
    * attribute writes — which the scheduler's observer sees — to transitions.
    */
+  function paintTier(at: number) {
+    setAttributeIfChanged(root, 'data-effort-tier', effortTier(steps, at))
+  }
+
   function paintApex(at: number) {
+    paintTier(at)
     const want = steps.length > 1 && at === steps.length - 1
     if (want === apexOn) return
     if (want && !dotMatrix.ensure(trackBox())) return
@@ -409,6 +418,7 @@ export function createEffortControl(opts: {
     if (pendingTimer !== 0) clearTimeout(pendingTimer)
     pendingTimer = setTimeout(clearPending, PENDING_ECHO_MS)
     opts.onPick(steps[index].id)
+    tierFx.play(effortTier(steps, selected), Math.round(positionFor(selected) + geometry().size / 2))
   }
 
   /** Return to the model's unpinned provider-default state (`reasoningEffort: undefined`). */
@@ -669,6 +679,7 @@ export function createEffortControl(opts: {
       document.removeEventListener('pointercancel', onRelease, true)
       if (cancelPendingFrame !== null) cancelPendingFrame()
       cancelPendingFrame = null
+      tierFx.dispose()
       nameSwap.dispose()
       moveQueued = false
       releaseCapture()

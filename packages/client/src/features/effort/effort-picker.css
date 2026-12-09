@@ -297,6 +297,15 @@ body[data-dsh-claude-style] .dsh-claude-effort-knob {
   transition: translate var(--dsh-claude-duration-move) var(--dsh-claude-ease-glide), scale var(--dsh-claude-timing-feedback), background-color var(--dsh-claude-duration-fade) var(--dsh-claude-ease-standard), box-shadow var(--dsh-claude-duration-fade) var(--dsh-claude-ease-standard);
   will-change: translate, scale;
 }
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="spark"] .dsh-claude-effort-knob {
+  box-shadow: 0 1px 4px rgba(20, 20, 19, 0.26), 0 0 0 1px color-mix(in srgb, var(--dsh-claude-effort-low, var(--dsw-alias-brand-primary)) 36%, transparent);
+}
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="pulse"] .dsh-claude-effort-knob {
+  box-shadow: 0 1px 4px rgba(20, 20, 19, 0.28), 0 0 8px color-mix(in srgb, var(--dsh-claude-effort-low, var(--dsw-alias-brand-primary)) 48%, transparent), 0 0 0 1px color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 32%, transparent);
+}
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="surge"] .dsh-claude-effort-knob {
+  box-shadow: 0 1px 6px rgba(20, 20, 19, 0.3), 0 0 12px color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 64%, transparent), 0 0 0 1px color-mix(in srgb, var(--dsh-claude-apex, #8b7ad0) 45%, transparent);
+}
 body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-effort-knob {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.4);
 }
@@ -337,6 +346,34 @@ body[data-dsh-claude-style] .dsh-claude-effort[data-default] .dsh-claude-effort-
 body[data-dsh-claude-style] .dsh-claude-effort[data-default] .dsh-claude-effort-fill {
   opacity: 0;
 }
+/* Shadow-DOM-isolated tier bursts, ripples and sparks sit above the knob. */
+body[data-dsh-claude-style] .dsh-claude-effort-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="spark"] .dsh-claude-effort-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-label-primary, #161616) 18%, transparent), color-mix(in srgb, var(--dsh-claude-effort-low, var(--dsw-alias-brand-primary)) 34%, transparent));
+}
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="pulse"] .dsh-claude-effort-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dsh-claude-effort-low, var(--dsw-alias-brand-primary)) 34%, transparent), color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 46%, transparent));
+  animation: dsh-claude-effort-pulse var(--dsh-claude-period-breathe) var(--dsh-claude-ease-in-out) infinite var(--dsh-claude-loop-play-state, running);
+}
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="surge"] .dsh-claude-effort-fill {
+  background: linear-gradient(110deg, color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 44%, transparent) 0%, color-mix(in srgb, var(--dsh-claude-apex, #8b7ad0) 62%, transparent) 50%, color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 44%, transparent) 100%);
+  background-size: 200% 100%;
+  animation: dsh-claude-effort-surge var(--dsh-claude-period-flow) var(--dsh-claude-ease-standard) infinite var(--dsh-claude-loop-play-state, running);
+}
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="surge"] .dsh-claude-effort-tick {
+  background: color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 55%, transparent);
+}
+body[data-dsh-claude-style] .dsh-claude-effort-popover:not([data-open="true"]) .dsh-claude-effort-fill,
+body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] .dsh-claude-effort-fill {
+  animation: none;
+}
+@keyframes dsh-claude-effort-pulse { 0%, 100% { filter: brightness(0.95); } 50% { filter: brightness(1.16); } }
+@keyframes dsh-claude-effort-surge { 0% { background-position: 100% 50%; } 100% { background-position: -100% 50%; } }
 
 /* The second text of the composer's seat box (features/model/seat-box.ts): one
    hit area of the row's one item, laid out by the row rather than pinned from a

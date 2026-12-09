@@ -62,4 +62,24 @@ export default spec({ page: 'effort' }, ({ test }) => {
     await reduceMotion(t)
     t.expectThat.equal(await moving(t), false, 'the field holds the frame it was drawn on after the change')
   }, { frames: true })
+
+  test('each effort rung sets its tier attribute without adding a full-screen overlay', async (t) => {
+    await openCard(t)
+    const track = await t.read.box(t.surface('effort.track'))
+    const card = t.surface('effort.card')
+    const tierAttr = t.surface.attribute('effort.tier')
+    const tiers = []
+    for (const share of [0, 1 / 3, 2 / 3, 0.97]) {
+      await t.page.mouse.click(track.left + track.width * share, track.top + track.height / 2)
+      await t.settle()
+      tiers.push(await t.read.attribute(card, tierAttr))
+    }
+    t.expectThat.equal(tiers, ['spark', 'pulse', 'surge', 'apex'], `tiers across rungs (${tiers.join(' -> ')})`)
+    const fxSelector = t.surface('effort.fx')
+    const fx = await t.read.box(fxSelector)
+    t.expectThat.equal(fx !== null
+      && fx.left >= track.left - 1 && fx.right <= track.right + 1
+      && fx.top >= track.top - 1 && fx.bottom <= track.bottom + 1, true, 'the tier stage stays inside the slider track')
+    t.expectThat.equal(await t.read.attribute(fxSelector, t.surface.attribute('effort.fx-state')), 'apex', 'the strongest rung starts its apex burst')
+  }, { frames: true })
 })
