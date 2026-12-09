@@ -466,3 +466,14 @@ html[data-windows-titlebar] body[data-dsh-claude-style][data-dsh-claude-palette=
 html[data-windows-titlebar] body[data-dsh-claude-style][data-dsh-claude-palette="claude"]:not([data-we-wallpaper])[data-dsh-claude-background-opacity] [data-dsh-claude-part~="layout-frame"] > [data-dsh-claude-part~="center-column"] {
   box-shadow: 0 calc(-1 * var(--dsh-windows-titlebar-height)) 0 0 color-mix(in srgb, var(--dsw-alias-bg-base) calc(var(--dsh-claude-background-opacity) * 100%), transparent);
 }
+
+/* A long transcript keeps every loaded host row mounted. Let Chromium skip
+   layout and paint for rows beyond the newest 500 (about 100 Turns here), so a
+   session that has run for hours stops paying for history nobody is reading.
+   The box keeps its remembered height; scrolling back renders the row in place. */
+@supports (content-visibility: auto) {
+  body[data-dsh-claude-style] .flowItem[data-chat-turn]:nth-last-child(n + 500) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 160px;
+  }
+}
