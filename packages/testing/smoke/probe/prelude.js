@@ -164,6 +164,14 @@
     nextPass: nextPass,
     surface: surface,
     attrs: attrs,
+    cardOptions: function (card) {
+      if (card === null) return []
+      var host = card.querySelector('.dsh-claude-model-sub-host')
+      if (host && host.shadowRoot) {
+        return host.shadowRoot.querySelectorAll('.dsh-claude-model-group-section:not([hidden]) .dsh-claude-model-option:not([hidden])')
+      }
+      return card.querySelectorAll('.dsh-claude-model-option:not([hidden])')
+    },
     settingsAside: settingsAside,
     pillState: pillState,
     pillSlide: pillSlide,

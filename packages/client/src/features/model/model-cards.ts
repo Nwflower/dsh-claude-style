@@ -1,4 +1,4 @@
-import { AUTO_POPOVER_ALL } from '../../constants'
+import { AUTO_POPOVER_ALL, QUIET_ATTR } from '../../constants'
 import { readPrefs } from '../../core/prefs'
 import { closestFrom } from '@dsh-claude-style/engine/dom'
 import { POPOVER_MARGIN, POPOVER_OPEN_DELAY, canOpenPopover, closeOtherPopovers, createHoverIntent, createPointerWatch, positionAnchoredPopover, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
@@ -95,10 +95,11 @@ export function createModelCards(options: {
    *  (pointerInPicker as stillInside), so reaching here means the pointer is
    *  genuinely away from both cards. */
   function closeModelIfAway() {
-    // A reader typing in the level-2 field is still using the card: the pointer
-    // leaving the box it sits in does not fold it out from under their hands.
-    // A press elsewhere and the Escape key are what close it then.
-    if (modelSub !== null && modelSub.focused()) return
+    // A reader typing in the level-2 field or toggling a group inside the sub
+    // card is still using it: shrinking the card on collapse must not fold it
+    // out from under their pointer. Pressing elsewhere or Escape closes it then.
+    if (modelSub !== null && (modelSub.focused() || modelSub.containsFocus())) return
+    if (modelSubPop !== null && modelSubPop.contains(document.activeElement)) return
     closeModelPopovers()
   }
 
@@ -110,9 +111,19 @@ export function createModelCards(options: {
 
   function closeModelPopovers() {
     cancelCloseModel()
+    // The shared registry calls every closer on each hand-off, and the host
+    // feeds the composer's focus changes through the same path. A picker that
+    // is already down has nothing to fold: forgetting it here repaints the
+    // whole model list while the reader is typing, which is the 2s stall the
+    // profile pinned on forget -> input -> render. Keep a lingering query as
+    // the one reason to fold a closed card; the close itself is already done.
+    const mainOpen = modelPop !== null && modelPop.getAttribute('data-open') === 'true'
+    const subOpen = modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true'
+    const hasQuery = modelSub !== null && modelSub.hasQuery()
+    if (!mainOpen && !subOpen && !hasQuery) return
     if (modelSub !== null) modelSub.forget()
-    if (modelPop) setMenuPopoverOpen(modelPop, false, options.trigger())
-    if (modelSubPop) setMenuPopoverOpen(modelSubPop, false)
+    if (mainOpen && modelPop !== null) setMenuPopoverOpen(modelPop, false, options.trigger())
+    if (subOpen && modelSubPop !== null) setMenuPopoverOpen(modelSubPop, false)
   }
 
   function openModelPopover() {
@@ -123,7 +134,10 @@ export function createModelCards(options: {
     // every other popover folds (the level's card hangs from the same box, so
     // leaving it up would stack two panels over one corner).
     closeOtherPopovers(popoverKey)
-    if (modelSubPop) setMenuPopoverOpen(modelSubPop, false)
+    if (modelSubPop && modelSubPop.getAttribute('data-open') === 'true') {
+      modelSub?.forget()
+      setMenuPopoverOpen(modelSubPop, false)
+    }
     // A card opening repaints from scratch: its countdowns were drawn at
     // whatever minute it was last on screen, and a closed card is not part of
     // any signature (rateSignature).
@@ -198,6 +212,7 @@ export function createModelCards(options: {
       modelPop = document.createElement('div')
       modelPop.className = 'dsh-claude-popover-card dsh-claude-model-popover'
       modelPop.setAttribute('data-dsh-claude-model-owner', owner)
+      modelPop.setAttribute(QUIET_ATTR, '')
       setMenuPopoverOpen(modelPop, false)
       modelBody = document.createElement('div')
       modelBody.className = 'dsh-claude-popover-body'
@@ -226,7 +241,10 @@ export function createModelCards(options: {
         subFoldTimer = setTimeout(() => {
           subFoldTimer = null
           if (pointerInCardBox(modelSubPop)) return
-          if (modelSubPop !== null) setMenuPopoverOpen(modelSubPop, false)
+          if (modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true') {
+            modelSub?.forget()
+            setMenuPopoverOpen(modelSubPop, false)
+          }
         }, MODEL_CLOSE_DELAY)
       })
       modelPop.addEventListener('mouseleave', scheduleCloseModel)
@@ -237,13 +255,10 @@ export function createModelCards(options: {
       modelSubPop = document.createElement('div')
       modelSubPop.className = 'dsh-claude-popover-card dsh-claude-model-popover dsh-claude-model-popover-sub'
       modelSubPop.setAttribute('data-dsh-claude-model-owner', owner)
+      modelSubPop.setAttribute(QUIET_ATTR, '')
       setMenuPopoverOpen(modelSubPop, false)
       modelSub = options.createSub()
-      // The field is pinned above the list: the reader sees what they typed
-      // while they scroll the matches under it, the way level 1 keeps its
-      // footer still. Only the body scrolls (the sheet).
-      modelSubPop.appendChild(modelSub.head)
-      modelSubPop.appendChild(modelSub.body)
+      modelSubPop.appendChild(modelSub.root)
       // The card holds the reader's typing, so a press anywhere inside it must
       // not be read as a press outside: the scheduler's own `owns` covers it.
       modelSubPop.addEventListener('mouseenter', cancelCloseModel)
@@ -281,6 +296,7 @@ export function createModelCards(options: {
     sweep() { removeStrayNodes(document, popoverSelector, [modelPop, modelSubPop]) },
     /** Take both cards out of the document and forget their nodes; the seat is the pass's to sweep. */
     dropNodes() {
+      modelSub?.release()
       removeStrayNodes(document, popoverSelector, [])
       modelPop = null
       modelSubPop = null
@@ -294,6 +310,7 @@ export function createModelCards(options: {
     dispose() {
       subIntent.cancel()
       unregisterPopover(popoverKey)
+      modelSub?.release()
       releaseCardHeight()
     },
   }

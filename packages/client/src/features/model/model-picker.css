@@ -50,11 +50,33 @@ body[data-dsh-claude-style] .dsh-claude-model-footer:empty {
    field stands off the card's edge the way its rows do. */
 body[data-dsh-claude-style] .dsh-claude-model-popover-sub {
   overflow: hidden;
+  width: min(336px, calc(var(--dsh-claude-page-width, 100vw) - 16px));
+  contain: layout style paint;
+  --dsh-claude-sub-bg: var(--dsw-alias-bg-overlay, #ffffff);
+  --dsh-claude-sub-rule-ink: var(--dsw-alias-label-secondary, #70686a);
+  --dsh-claude-sub-glow-blend: multiply;
+  --dsh-claude-sub-glow-strength: 0.42;
+  --dsh-claude-sub-color-mark: block;
+  --dsh-claude-sub-mono-mark: none;
 }
-body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-sub-body {
+body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-model-popover-sub {
+  --dsh-claude-sub-bg: var(--dsh-claude-card);
+  --dsh-claude-sub-rule-ink: var(--dsw-alias-label-caption, #b2acad);
+  --dsh-claude-sub-glow-blend: screen;
+  --dsh-claude-sub-glow-strength: 0.85;
+  --dsh-claude-sub-color-mark: none;
+  --dsh-claude-sub-mono-mark: block;
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub[data-large] {
+  height: min(520px, calc(var(--dsh-claude-page-height, 100vh) - 96px));
+  contain: strict;
+}
+body[data-dsh-claude-style] .dsh-claude-model-sub-host {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  min-width: 0;
 }
 
 /* The field clears the way transitions.dev's "Input clear with dissolve" (MIT)
@@ -661,3 +683,4 @@ body[data-dsh-claude-style] [data-dsh-claude-external-control="model-picker"] bu
   cursor: default;
   opacity: 0.5;
 }
+

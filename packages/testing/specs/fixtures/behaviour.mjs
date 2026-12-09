@@ -62,42 +62,70 @@ class PredicateError extends Error {
   }
 }
 
-/** The page readers: each takes a selector and answers what the reader sees there, as plain data. */
+/** The page readers: each takes a selector (piercing open shadow roots via Playwright locators) and answers what the reader sees there, as plain data. */
 function readers(page) {
   return {
     /** The first visible element's box in the viewport, or null where nothing matching is drawn. */
-    box: (selector) => page.evaluate((s) => {
-      for (const element of document.querySelectorAll(s)) {
+    box: (selector) => page.locator(selector).evaluateAll((elements) => {
+      for (const element of elements) {
         const rect = element.getBoundingClientRect()
         if (rect.width > 0 && rect.height > 0 && element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) {
           return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height }
         }
       }
       return null
-    }, selector),
-    count: (selector) => page.evaluate((s) => document.querySelectorAll(s).length, selector),
+    }),
+    count: (selector) => page.locator(selector).count(),
     /**
      * Every animation running on a matching element: play state and one cycle's
      * length. Iteration count is left out: an infinite one crosses the page
      * boundary as null, and a judgement reading it would answer about the transport.
      */
-    animations: (selector) => page.evaluate((s) => document.getAnimations()
-      .filter((animation) => animation.effect !== null && animation.effect.target instanceof Element && animation.effect.target.matches(s))
-      .map((animation) => {
-        const timing = animation.effect.getComputedTiming()
-        return { playState: animation.playState, duration: Number(timing.duration) }
-      }), selector),
-    overflow: (selector) => page.evaluate((s) => {
-      const element = document.querySelector(s)
+    animations: (selector) => page.locator(selector).evaluateAll((elements) => {
+      const targets = new Set(elements)
+      const roots = new Set([document])
+      for (const el of elements) {
+        const root = el.getRootNode()
+        if (root instanceof ShadowRoot || root instanceof Document) roots.add(root)
+      }
+      const list = []
+      for (const root of roots) {
+        for (const animation of root.getAnimations()) {
+          if (animation.effect !== null && animation.effect.target instanceof Element && targets.has(animation.effect.target)) {
+            const timing = animation.effect.getComputedTiming()
+            list.push({ playState: animation.playState, duration: Number(timing.duration) })
+          }
+        }
+      }
+      return list
+    }),
+    overflow: (selector) => page.locator(selector).evaluateAll((elements) => {
+      const element = elements[0] ?? null
       return element === null ? null : { scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight }
-    }, selector),
+    }),
     /** An attribute of the first match, or null. */
-    attribute: (selector, name) => page.evaluate(([s, n]) => document.querySelector(s)?.getAttribute(n) ?? null, [selector, name]),
-    text: (selector) => page.evaluate((s) => document.querySelector(s)?.innerText ?? null, selector),
-    computed: (selector, property, pseudo) => page.evaluate(([s, p, e]) => {
-      const element = document.querySelector(s)
+    attribute: (selector, name) => page.locator(selector).evaluateAll((elements, attr) => elements[0]?.getAttribute(attr) ?? null, name),
+    text: (selector) => page.locator(selector).evaluateAll((elements) => {
+      const element = elements[0] ?? null
+      if (element === null) return null
+      const collect = (node) => {
+        const parts = []
+        if (node instanceof HTMLElement && node.innerText) parts.push(node.innerText)
+        for (const descendant of [node, ...node.querySelectorAll('*')]) {
+          if (descendant.shadowRoot) {
+            for (const child of descendant.shadowRoot.children) {
+              if (child instanceof HTMLElement && child.innerText) parts.push(child.innerText)
+            }
+          }
+        }
+        return parts.join('\n').trim()
+      }
+      return collect(element)
+    }),
+    computed: (selector, property, pseudo) => page.locator(selector).evaluateAll((elements, [p, e]) => {
+      const element = elements[0] ?? null
       return element === null ? null : getComputedStyle(element, e ?? null).getPropertyValue(p)
-    }, [selector, property, pseudo]),
+    }, [property, pseudo]),
     /**
      * What a matching canvas holds, as one number: the drawn channels summed.
      * A field that plays changes it between two readings, a field that stands
@@ -106,8 +134,8 @@ function readers(page) {
      * rendering backend and change rasterized edges. The probe must leave that
      * context's rendering choices alone (D92).
      */
-    pixels: (selector) => page.evaluate((s) => {
-      const canvas = document.querySelector(s)
+    pixels: (selector) => page.locator(selector).evaluateAll((elements) => {
+      const canvas = elements[0] ?? null
       if (!(canvas instanceof HTMLCanvasElement) || canvas.width === 0 || canvas.height === 0) return null
       const snapshot = document.createElement('canvas')
       snapshot.width = canvas.width
@@ -119,7 +147,7 @@ function readers(page) {
       let sum = 0
       for (let at = 0; at < data.length; at += 4) sum += data[at] * 3 + data[at + 1] * 5 + data[at + 2] * 7 + data[at + 3]
       return sum
-    }, selector),
+    }),
   }
 }
 

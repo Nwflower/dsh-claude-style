@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-09",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "将二级模型菜单移入独立 Shadow DOM 边界隔离样式与全局监听器，大目录改用分块自然流按需挂载、固定弹层尺寸并提供一致的 8px 细圆角无箭头滚动条，同时支持空格多关键词纯脚本检索与键盘导航",
+  "en": "Isolate the second-level model picker in an open shadow root with chunked natural-flow mounting, fixed large-catalog popover bounds, matching slim scrollbars, multi-token pure JS search, and keyboard navigation"
+}

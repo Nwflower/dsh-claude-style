@@ -73,7 +73,7 @@ export default spec({ page: 'effort' }, ({ test }) => {
     t.expectThat.visible(await t.read.box(t.surface('model.sub-card')), 'the key opened the second level')
     const field = t.surface('model.search-field')
     t.expectThat.equal(await t.page.locator(field).inputValue(), '5', 'the field holds the key')
-    t.expectThat.equal(await t.page.evaluate((selector) => document.activeElement === document.querySelector(selector), field), true, 'the field holds the focus')
+    t.expectThat.equal(await t.page.locator(field).evaluate((el) => el.getRootNode().activeElement === el), true, 'the field holds the focus')
     t.expectThat.equal(await rows(t).count(), 1, 'one row answers to the key')
     t.expectThat.equal(await rowNamed(t, 'GLM-5.3').count(), 1, 'the row is the one the key names')
   })
@@ -90,7 +90,7 @@ export default spec({ page: 'effort' }, ({ test }) => {
     // The clear hands its words over the way the reader asked: motion plays the
     // dissolve, and reduced motion lands it on the spot. Either way the rows
     // are back within the flight's own length.
-    await t.page.waitForFunction((selector) => document.querySelectorAll(selector).length > 1, t.surface('model.sub-row'), { timeout: 4000 })
+    await t.page.locator(t.surface('model.sub-row')).nth(1).waitFor({ state: 'visible', timeout: 4000 })
     await t.settle()
     t.expectThat.equal(await t.page.locator(t.surface('model.search-field')).inputValue(), '', 'the field is empty')
     t.expectThat.equal(await rows(t).count(), every, 'every model is back')
@@ -115,7 +115,7 @@ export default spec({ page: 'effort' }, ({ test }) => {
     // caret is the blink the skin paints, not the browser's.
     await search(t, 'glm')
     const field = t.surface('model.search-field')
-    t.expectThat.equal(await t.page.evaluate((selector) => document.activeElement === document.querySelector(selector), field), true, 'the field holds the focus')
+    t.expectThat.equal(await t.page.locator(field).evaluate((el) => el.getRootNode().activeElement === el), true, 'the field holds the focus')
     t.expectThat.equal(await t.read.computed(field, 'caret-color'), 'rgba(0, 0, 0, 0)', 'the native caret is pressed down')
     t.expectThat.moving(await t.read.animations(t.surface('caret.layer')), 'the drawn caret blinks')
   })
@@ -153,7 +153,7 @@ export default spec({ page: 'effort' }, ({ test }) => {
     t.expectThat.visible(await t.read.box(t.surface('model.sub-card')), 'a key typed on the first level opens the second one')
     t.expectThat.equal(await t.page.locator(t.surface('model.search-field')).inputValue(), 'glm', 'the field holds the key that opened the card')
     await t.page.click(t.surface('model.search-clear'))
-    await t.page.waitForFunction((selector) => document.querySelectorAll(selector).length > 1, t.surface('model.sub-row'), { timeout: 4000 })
+    await t.page.locator(t.surface('model.sub-row')).nth(1).waitFor({ state: 'visible', timeout: 4000 })
     await t.settle()
     const secondLevel = await t.page.locator(t.surface('model.sub-row')).allInnerTexts()
     t.expectThat.equal(secondLevel.length, 3, `with the query cleared the card lists the whole catalog (${JSON.stringify(secondLevel)})`)

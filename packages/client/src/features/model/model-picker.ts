@@ -137,6 +137,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * and repaints level 1 from scratch; `createSub` builds level 2's content
    * when its card is first built.
    */
+  let positionSub: (() => void) | null = null
   const cards = createModelCards({
     popoverKey: mount.popoverKey,
     owner: mount.owner,
@@ -154,12 +155,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
         snapshot() { return modelCatalog.snapshot() },
         current() { return modelCatalog.current(modelCatalog.snapshot()) },
         signature: subSignature,
+        catalogSignature,
         onPaint() { modelLabel.publish() },
+        reposition() { positionSub?.() },
+        pickModel,
       })
     },
     anchor() { return labels.seatBox() ?? labels.trigger() },
     trigger() { return labels.trigger() },
   })
+  positionSub = () => cards.position()
 
   /**
    * The row half of the picker (packages/client/src/features/model/rows.ts): the level-1
@@ -329,15 +334,19 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * the providers level 1 lists (this card carries the rest), the rows' rates
    * and the model in force.
    */
-  function subSignature() {
+  function catalogSignature() {
     const snap = modelCatalog.snapshot()
     const groups = (snap && snap.groups) || []
-    const current = modelCatalog.current(snap)
     const sections = modelRows.levelOneSections(groups)
     const listed: string[] = []
     for (let s = 0; s < sections.length; s++) listed.push(sections[s].id)
-    let sig = `more|${listed.join(',')}|label:${modelLabel.signature()}`
-    sig += rowsSignature(groups)
+    return `more|${listed.join(',')}|label:${modelLabel.signature()}${rowsSignature(groups)}`
+  }
+
+  function subSignature() {
+    const snap = modelCatalog.snapshot()
+    const current = modelCatalog.current(snap)
+    let sig = catalogSignature()
     if (current) sig += `#${current.group.id}/${current.model.id}`
     return sig
   }
@@ -478,8 +487,15 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
      * that is shut has no anchor to re-read, so the scroll or resize costs it
      * nothing.
      */
-    reposition() {
+    reposition(reason, scrolled) {
       if (!cards.mainOpen()) return
+      if (reason === 'scroll' && scrolled.length > 0) {
+        const pop = cards.popover()
+        const subPop = cards.subPopover()
+        const insidePicker = scrolled.every(target =>
+          target instanceof Node && ((pop !== null && pop.contains(target)) || (subPop !== null && subPop.contains(target))))
+        if (insidePicker) return
+      }
       cards.position()
     },
     providers: modelCatalog.providers,

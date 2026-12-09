@@ -13,11 +13,10 @@
     await probe.onlyFor(['model-account'], async function () {
       await sleep(400)
 
-      /** The names of one card's model rows. */
+      /** The names of one card's model rows (piercing a shadow-hosted level-2 card). */
       var names = function (card) {
         var rows = []
-        if (card === null) return rows
-        var options = card.querySelectorAll('.dsh-claude-model-option')
+        var options = probe.cardOptions(card)
         for (var i = 0; i < options.length; i++) {
           var name = options[i].querySelector('.dsh-claude-model-name')
           rows.push(name === null ? '' : name.textContent)

@@ -16,8 +16,7 @@
       /** Every row one card holds, with the meter's own place in it. */
       var readRows = function (card) {
         var rows = []
-        if (card === null) return rows
-        var options = card.querySelectorAll('.dsh-claude-model-option')
+        var options = probe.cardOptions(card)
         for (var i = 0; i < options.length; i++) {
           var option = options[i]
           var meter = option.querySelector('.dsh-claude-peakrate')

@@ -38,7 +38,11 @@ export function travelCardHeight(card: HTMLElement, from: number, follow?: () =>
   card.style.height = ''
   const to = card.getBoundingClientRect().height
   // A card that keeps the size it already had needs no travel.
-  if (Math.abs(to - from) < 1 || motionReduced()) return
+  if (Math.abs(to - from) < 1) return
+  if (motionReduced()) {
+    follow?.()
+    return
+  }
   travelling = card
   followCard = follow ?? null
   const duration = motionMs('--dsh-claude-duration-resize')
