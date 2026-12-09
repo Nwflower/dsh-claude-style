@@ -42,10 +42,12 @@ export interface EffortStep {
   name: string
 }
 
-/** The reasoning metadata a ladder is read from: the levels the model offers, and the level in force. */
+/** The reasoning metadata a ladder is read from: the levels the model offers, the level in force, and the model it belongs to. */
 export interface EffortLadder {
   reasoning: { defaultEffort?: string, efforts: { id: string, name: string }[] }
   effective: string | undefined
+  /** The catalog entry this ladder belongs to; a change clears a pending echo from the previous model. */
+  identity?: string
 }
 
 /**
@@ -107,6 +109,7 @@ export interface SliderEffortState {
   index: number
   hasDefaultChoice: boolean
   isDefault: boolean
+  identity: string
 }
 
 export function sliderEffortSteps(effort: EffortLadder): SliderEffortState {
@@ -116,19 +119,20 @@ export function sliderEffortSteps(effort: EffortLadder): SliderEffortState {
   const steps = order
     .filter((id): id is string => id !== undefined)
     .map((id): EffortStep => ({ id, name: byId.get(id) ?? id }))
-  const hasDefaultChoice = effort.reasoning.defaultEffort === undefined && steps.length > 0
-  const isDefault = hasDefaultChoice && effort.effective === undefined
-  let index = -1
-  if (!isDefault && steps.length > 0) {
-    index = 0
-    for (let at = 0; at < steps.length; at++) {
-      if (steps[at].id === effort.effective) {
-        index = at
-        break
-      }
+  const hasDefaultChoice = effort.reasoning.defaultEffort === undefined
+  let found = -1
+  for (let at = 0; at < steps.length; at++) {
+    if (steps[at].id === effort.effective) {
+      found = at
+      break
     }
   }
-  return { steps, index, hasDefaultChoice, isDefault }
+  // A retained level the host hides from this ladder (for example DeepSeek's
+  // off) has no stop on the track; it belongs on the default side of the
+  // control until the reader chooses a visible level.
+  const isDefault = hasDefaultChoice && (effort.effective === undefined || found < 0)
+  const index = isDefault || steps.length === 0 ? -1 : found >= 0 ? found : 0
+  return { steps, index, hasDefaultChoice, isDefault, identity: effort.identity ?? '' }
 }
 
 /**

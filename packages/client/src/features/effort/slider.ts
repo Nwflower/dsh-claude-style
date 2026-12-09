@@ -92,6 +92,7 @@ export function createEffortControl(opts: {
   let live = -1
   let hasDefaultChoice = false
   let isDefault = false
+  let identity = ''
   let defaultLabel = ''
   /** The knob's travel, in the same pixels its translate uses. */
   let liveTravel = 0
@@ -142,19 +143,20 @@ export function createEffortControl(opts: {
   /**
    * The ladder as ordered steps, the step in force, and the words. A model
    * with no reasoning (or no catalog entry yet) resolves to an empty ladder:
-   * the slider shows with nothing to select. A missing `defaultEffort` is a
-   * real position on the track, so it leads the steps with an undefined id.
+   * the slider shows with nothing to select. A missing `defaultEffort` lives
+   * on the header toggle, so the track carries only the model's real levels.
    */
-  function state(): { steps: EffortStep[], index: number, hasDefaultChoice: boolean, isDefault: boolean, labels: EffortLabels } {
+  function state(): { steps: EffortStep[], index: number, hasDefaultChoice: boolean, isDefault: boolean, identity: string, labels: EffortLabels } {
     const effort = opts.read()
     const ladder = effort === null
-      ? { steps: [] as EffortStep[], index: -1, hasDefaultChoice: false, isDefault: false }
+      ? { steps: [] as EffortStep[], index: -1, hasDefaultChoice: false, isDefault: false, identity: '' }
       : sliderEffortSteps(effort)
     return {
       steps: ladder.steps,
       index: ladder.index,
       hasDefaultChoice: ladder.hasDefaultChoice,
       isDefault: ladder.isDefault,
+      identity: ladder.identity,
       labels: {
         label: copy('effortLabel'),
         faster: copy('effortFaster'),
@@ -600,7 +602,7 @@ export function createEffortControl(opts: {
   function update(box?: EffortTrackBox | null, snap = false) {
     passBox = box ?? null
     const next = state()
-    let changed = next.steps.length !== steps.length
+    let changed = next.steps.length !== steps.length || next.identity !== identity
     if (!changed) {
       for (let i = 0; i < next.steps.length; i++) {
         if (next.steps[i].id !== steps[i].id) { changed = true; break }
@@ -608,9 +610,10 @@ export function createEffortControl(opts: {
     }
     if (changed) {
       steps = next.steps.slice()
+      identity = next.identity
       ticksWidth = -1
-      /* A different ladder is a different question; the old commit's echo
-         will never come. */
+      /* A different ladder or model is a different question; the old commit's
+         echo will never come. */
       clearPending()
     }
     hasDefaultChoice = next.hasDefaultChoice

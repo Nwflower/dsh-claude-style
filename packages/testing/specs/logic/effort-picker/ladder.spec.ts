@@ -147,3 +147,24 @@ test('sliderEffortSteps keeps Default off the track while tracking unpinned vs c
   expect(withDefault.isDefault).toBe(false)
   expect(withDefault.index).toBe(1)
 })
+
+test('a hidden retained level occupies the default side instead of the first stop', () => {
+  const hiddenOff = sliderEffortSteps(ladder([['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], 'off'))
+  expect(hiddenOff.steps.map(s => s.id)).toEqual(['low', 'medium', 'high'])
+  expect(hiddenOff.hasDefaultChoice).toBe(true)
+  expect(hiddenOff.isDefault).toBe(true)
+  expect(hiddenOff.index).toBe(-1)
+})
+
+test('an empty ladder still offers the unpinned default', () => {
+  const empty = sliderEffortSteps(ladder([], undefined))
+  expect(empty.steps).toEqual([])
+  expect(empty.hasDefaultChoice).toBe(true)
+  expect(empty.isDefault).toBe(true)
+  expect(empty.index).toBe(-1)
+})
+
+test('the slider state carries the catalog identity of the ladder', () => {
+  const state = sliderEffortSteps({ ...ladder([['low', 'Low']], undefined), identity: 'zai/glm-5.3' })
+  expect(state.identity).toBe('zai/glm-5.3')
+})
