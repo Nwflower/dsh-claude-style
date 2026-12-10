@@ -137,14 +137,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * and repaints level 1 from scratch; `createSub` builds level 2's content
    * when its card is first built.
    */
+  let positionSub: (() => void) | null = null
   const cards = createModelCards({
     popoverKey: mount.popoverKey,
     owner: mount.owner,
     onOpen() {
       const dir = modelCatalog.directory()
       if (dir && typeof dir.load === 'function') dropHostRejection(dir.load())
-      // Repaint rows only when the catalog signature changes so large catalogs
-      // open without rebuilding unchanged DOM nodes; rate badges refresh in place.
       renderModelBody()
       modelLabel.publish()
     },
@@ -154,12 +153,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
         snapshot() { return modelCatalog.snapshot() },
         current() { return modelCatalog.current(modelCatalog.snapshot()) },
         signature: subSignature,
+        catalogSignature,
         onPaint() { modelLabel.publish() },
+        reposition() { positionSub?.() },
+        pickModel,
       })
     },
     anchor() { return labels.seatBox() ?? labels.trigger() },
     trigger() { return labels.trigger() },
   })
+  positionSub = () => cards.position()
 
   /**
    * The row half of the picker (packages/client/src/features/model/rows.ts): the level-1
@@ -329,6 +332,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * the providers level 1 lists (this card carries the rest), the rows' rates
    * and the model in force.
    */
+  function catalogSignature() {
+    const snap = modelCatalog.snapshot()
+    const groups = (snap && snap.groups) || []
+    return `${activeLocale()}|label:${modelLabel.signature()}${rowsSignature(groups)}`
+  }
+
   function subSignature() {
     const snap = modelCatalog.snapshot()
     const groups = (snap && snap.groups) || []

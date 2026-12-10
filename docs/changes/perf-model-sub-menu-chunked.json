@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-10",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "为二级模型菜单引入 JS 预索引与 32 行自然流分块按需挂载并锁定大目录弹层尺寸，全部样式走正规 CSS 构建通道且卸载行不缓存，确保滚动重挂与分钟翻转后峰谷费率徽标和提示完整更新",
+  "en": "Add pure JS pre-indexing and chunked natural-flow mounting for the second-level model picker with fixed large-catalog popover bounds through the standard CSS pipeline, dropping unmounted row caches cleanly so peak-rate badges and tooltips stay live after remount"
+}

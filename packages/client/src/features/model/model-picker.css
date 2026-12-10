@@ -50,11 +50,50 @@ body[data-dsh-claude-style] .dsh-claude-model-footer:empty {
    field stands off the card's edge the way its rows do. */
 body[data-dsh-claude-style] .dsh-claude-model-popover-sub {
   overflow: hidden;
+  width: min(336px, calc(var(--dsh-claude-page-width, 100vw) - 16px));
+  contain: layout style paint;
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub[data-large] {
+  height: min(520px, calc(var(--dsh-claude-page-height, 100vh) - 96px));
+  contain: strict;
 }
 body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-sub-body {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  contain: layout style;
+  scrollbar-width: thin;
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-sub-body::-webkit-scrollbar {
+  width: var(--dsh-scrollbar-width, 8px);
+  height: var(--dsh-scrollbar-width, 8px);
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-sub-body::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+body[data-dsh-claude-style] .dsh-claude-model-chunk {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  contain: layout style;
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-rule {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 4px 4px 3px;
+  background: var(--dsh-claude-card);
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-option[data-active="true"] {
+  background: var(--dsh-claude-hover-bg, rgba(0, 0, 0, 0.08));
+}
+body[data-dsh-claude-style]:not([data-ds-dark-theme]) .dsh-claude-model-popover-sub .dsh-claude-model-rule {
+  background: var(--dsw-alias-bg-overlay, #ffffff);
 }
 
 /* The field clears the way transitions.dev's "Input clear with dissolve" (MIT)
@@ -284,6 +323,10 @@ body[data-dsh-claude-style] .dsh-claude-model-name {
   font-size: 13px;
   font-weight: 500;
   line-height: 16px;
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* The name and the host's release tag share one line. The tag never squeezes the
    name: a long name wraps inside its own share of the line. */

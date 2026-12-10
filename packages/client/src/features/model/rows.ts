@@ -85,6 +85,18 @@ function modelDescription(ctx: HostContext, groupId: unknown, model: HostModelEn
   return typeof model.description === 'string' ? model.description : ''
 }
 
+/** A provider heading and the box its rows live in; chunked lists keep the heading and mount visible rows on demand. */
+export interface ProviderGroupShell {
+  section: HTMLElement
+  content: HTMLElement
+}
+
+/** Precomputed per-model metadata passed by chunked lists so brand/tag resolution runs once per model. */
+export interface ModelRowPrecomputed {
+  brand?: string | null
+  tag?: string | null
+}
+
 export function createModelRows(options: {
   ctx: HostContext
   pickModel: (provider: string, modelId: string) => void
@@ -174,6 +186,21 @@ export function createModelRows(options: {
     }
   }
 
+  /** Drop disconnected rows and their tooltip handles without altering paintedMinute. */
+  function pruneDisconnected() {
+    pruneRateBadges()
+    let standing = 0
+    for (let i = 0; i < painted.length; i++) {
+      const row = painted[i]!
+      if (row.item.isConnected) {
+        painted[standing++] = row
+        continue
+      }
+      dropRateBadge(row)
+    }
+    painted.length = standing
+  }
+
   /**
    * The rule that separates one provider's models from the next. The provider
    * name rides the rule itself rather than trailing the model in parentheses:
@@ -199,7 +226,7 @@ export function createModelRows(options: {
    * remembers the reader's last press per group; a group they have not pressed
    * starts from the `modelGroupsFolded` setting.
    */
-  function buildProviderGroup(group: HostModelGroup, models: HostModelEntry[], name: string, current: { group: HostModelGroup, model: HostModelEntry } | null, withDescription: boolean) {
+  function buildProviderGroupShell(group: HostModelGroup, name: string): ProviderGroupShell {
     const section = buildElement('div', 'dsh-claude-model-group-section')
     const rule = buildElement('div', 'dsh-claude-model-rule')
     const content = buildElement('div', 'dsh-claude-model-group-models')
@@ -225,22 +252,29 @@ export function createModelRows(options: {
         // next card. The card takes the new height over transitions.dev's
         // "Card resize".
         const card = section.closest<HTMLElement>('.dsh-claude-model-popover')
-        const before = card === null ? 0 : card.getBoundingClientRect().height
+        const large = card !== null && card.hasAttribute('data-large')
+        const before = card !== null && !large ? card.getBoundingClientRect().height : 0
         const shown = toggle.getAttribute('aria-expanded') !== 'true'
         writeGroupExpanded(group.id, shown)
         toggle.setAttribute('aria-expanded', String(shown))
         content.hidden = !shown
-        if (card !== null) travelCardHeight(card, before, options.reposition)
+        section.dispatchEvent(new CustomEvent('dsh-claude-model-group-toggle', { detail: { content, shown } }))
+        if (card !== null && !large) travelCardHeight(card, before, options.reposition)
       })
       rule.appendChild(toggle)
     }
     section.appendChild(rule)
+    section.appendChild(content)
+    return { section, content }
+  }
+
+  function buildProviderGroup(group: HostModelGroup, models: HostModelEntry[], name: string, current: { group: HostModelGroup, model: HostModelEntry } | null, withDescription: boolean) {
+    const shell = buildProviderGroupShell(group, name)
     for (const model of models) {
       const selected = current !== null && current.group.id === group.id && current.model.id === model.id
-      content.appendChild(buildModelOption(group, model, selected, withDescription))
+      shell.content.appendChild(buildModelOption(group, model, selected, withDescription))
     }
-    section.appendChild(content)
-    return section
+    return shell.section
   }
 
   /**
@@ -252,19 +286,20 @@ export function createModelRows(options: {
    * Every row goes through here, the current seat's included: a row built
    * anywhere else is a row that can quietly lose whatever the others carry.
    */
-  function buildModelRow(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean, onPick: () => void) {
+  function buildModelRow(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean, onPick: () => void, precomputed?: ModelRowPrecomputed) {
     // The shared row skeleton; the copy block keeps its own class, and
     // the vendor typography rides on the label inside it.
     const built = buildPopoverItem({ className: 'dsh-claude-model-option', role: 'menuitemradio', textClass: 'dsh-claude-model-copy', check: true })
     const item = built.row
     item.setAttribute('aria-checked', selected ? 'true' : 'false')
-    const brand = modelBrand(model.id, model.name)
+    const brand = precomputed && precomputed.brand !== undefined ? precomputed.brand : modelBrand(model.id, model.name)
     // The brand id is the row's styling hook — it is what gives a vendor's rows
     // their own typography (see .dsh-claude-model-name in
     // features/model/model-picker.css). The vendor's mark rides inside the
     // label's lockup. The scheduler's attributeFilter
     // does not watch data-*, so this write cannot re-trigger a pass.
     if (brand) item.setAttribute('data-brand', brand)
+    if (painted.length > 256) pruneDisconnected()
     // The row joins the meter-refresh registry with its own identity: the rate
     // badge is the one minute-sensitive part of a row, and the open and the
     // minute rollover swap the meters in place rather than rebuilding every
@@ -288,7 +323,7 @@ export function createModelRows(options: {
     line.appendChild(claimed === null
       ? buildModelLabel(name, brand)
       : buildClaimedModelLabel(name, brand, claimed))
-    const tag = releaseTag(group.id, model)
+    const tag = precomputed && precomputed.tag !== undefined ? precomputed.tag : releaseTag(group.id, model)
     if (tag !== null) line.appendChild(buildElement('span', 'dsh-claude-model-tag', tag))
     copy.appendChild(line)
     // The description belongs to level 1 only: that list is the official
@@ -326,8 +361,8 @@ export function createModelRows(options: {
   }
 
   /** One selectable model row: picking it puts that model in force. */
-  function buildModelOption(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean) {
-    return buildModelRow(group, model, selected, withDescription, () => { pickModel(group.id, model.id) })
+  function buildModelOption(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean, precomputed?: ModelRowPrecomputed) {
+    return buildModelRow(group, model, selected, withDescription, () => { pickModel(group.id, model.id) }, precomputed)
   }
 
   /**
@@ -457,12 +492,14 @@ export function createModelRows(options: {
 
   return {
     buildProviderRule,
+    buildProviderGroupShell,
     buildProviderGroup,
     buildModelOption,
     buildCurrentOption,
     buildModelCell,
     levelOneSections,
     remainingGroups,
-    refreshRates
+    refreshRates,
+    pruneDisconnected
   }
 }
