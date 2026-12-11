@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-12",
-  "group": "fixes",
-  "order": 1,
-  "external": true,
-  "zh": "会话面板支持宿主原生分节折叠，旧版宿主仍可使用皮肤提供的折叠交互",
-  "en": "Support native section folding in the session panel while retaining the skin's folding interaction for earlier hosts"
-}

@@ -2,6 +2,34 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.23.0] - 2026-12-11
+
+[中文](#cn-0.23.0) | [English](#en-0.23.0)
+
+<h3 id="cn-0.23.0">体验优化</h3>
+
+- 将无默认推理档位模型的 Default 选项从滑道最左端独立到标题栏右侧胶囊开关，未固定时滑道仅展示真实强度刻度并置空旋钮，点击胶囊可一键清除固定档位
+- 为推理等级滑块的每个激活档位补充隔离在 Shadow DOM 中的局部切换光环、扫光与火花动效及脉冲滑槽反馈，自动适配主题品牌与明暗色板并保持顶档五排点阵
+
+### 问题修复
+
+- 适配 DeepSeek Harness 0.3.0-alpha.1 的执行宿主字段与会话面板行属性，保留旧版宿主兼容，远程执行时不再重复显示本机信息，并继续把远程改动排除在本机回退检查点之外
+- 修复输入时重复折叠已关闭模型弹层与光标探针触发全页重排引起的卡顿，并将品牌 SVG 内部引用改写为实例唯一标识避免隐藏前面行后裁剪错位，同时修复模型名前缀与品牌标志贴近的问题
+- 修复「标题进入顶栏」后系统标题栏空白处不能拖动窗口的问题，标题与预设控件的外框恢复为拖拽面，按钮和菜单仍保持可点
+- 会话面板支持宿主原生分节折叠，旧版宿主仍可使用皮肤提供的折叠交互
+
+<h3 id="en-0.23.0">Improvements</h3>
+
+- Move the unpinned Default choice out of the slider track onto a header toggle pill for models without a provider defaultEffort, keeping only real reasoning strength stops on the track
+- Add Shadow DOM per-tier slider burst FX and groove pulse styling for each active reasoning effort rung with automatic brand and theme palette adaptation while preserving the top-rung dot matrix
+
+### Bug Fixes
+
+- Support the execution-host fields and session-panel row attributes in DeepSeek Harness 0.3.0-alpha.1 while preserving earlier host compatibility, avoiding duplicate local-machine rows during remote execution, and keeping remote changes out of local rewind checkpoints
+- Fix composer typing stalls caused by re-folding closed model popovers and body-level caret probes, scope internal SVG references per row instance so hidden leading rows no longer break clipPath rendering, and add spacing between vendor name prefixes and brand lockups
+- Fix the Windows caption row losing its window drag surface after enabling Header in the title bar; the title and preset boxes drag again while their controls stay clickable
+- Support native section folding in the session panel while retaining the skin's folding interaction for earlier hosts
+
 ## [0.22.9] - 2026-12-08
 
 [中文](#cn-0.22.9) | [English](#en-0.22.9)

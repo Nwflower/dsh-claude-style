@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-09",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "将无默认推理档位模型的 Default 选项从滑道最左端独立到标题栏右侧胶囊开关，未固定时滑道仅展示真实强度刻度并置空旋钮，点击胶囊可一键清除固定档位",
-  "en": "Move the unpinned Default choice out of the slider track onto a header toggle pill for models without a provider defaultEffort, keeping only real reasoning strength stops on the track"
-}
