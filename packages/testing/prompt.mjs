@@ -22,7 +22,9 @@ async function sendPrompt(page, text) {
   const openMenu = page.locator('[role="menu"]:visible, [role="dialog"]:visible').first()
   if (await openMenu.count() > 0) {
     await page.keyboard.press('Escape')
-    await openMenu.waitFor({ state: 'hidden', timeout: 5000 })
+    // A settings sheet stays up through Escape; the prompt still goes to the focused
+    // composer behind it, so this pre-pass cannot require the sheet to close.
+    await openMenu.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
   }
   // Focused by the element, not by a press at a point: on a fresh page the
   // sidebar is still settling, and a press aimed at the composer's centre

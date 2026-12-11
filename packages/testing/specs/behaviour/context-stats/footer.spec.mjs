@@ -26,6 +26,7 @@ async function reading(t) {
     const visible = line === null ? [] : [...line.children].filter(child => child.getClientRects().length > 0)
       .sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left)
     const segments = visible.map(child => (child.textContent ?? '').replace(/\s+/g, ' ').trim())
+    const tops = visible.map(child => Math.round(child.getBoundingClientRect().top))
     return {
       mode: line === null ? null : line.getAttribute(lineMark),
       detail: line === null ? null : line.getAttribute(detailMark),
@@ -34,6 +35,7 @@ async function reading(t) {
       position: line === null ? null : getComputedStyle(line).position,
       segments: visible.length,
       order: segments,
+      singleLine: new Set(tops).size === 1,
       gap: line === null ? null : getComputedStyle(line).columnGap,
       text: segments.join(' '),
       cacheLabel: label === null ? null : label.getClientRects().length,
@@ -127,7 +129,9 @@ export default spec({ page: 'stats-inline' }, ({ test }) => {
     const found = new Map()
     for (let width = 360; width <= 900; width += 5) {
       const fitted = await at(width)
-      if (fitted.mode === 'toolbar' && !found.has(fitted.detail)) {
+      // A wrapped toolbar line orders its children by row start; only a single-line
+      // sample says which detail step fits before the line gives way.
+      if (fitted.mode === 'toolbar' && fitted.singleLine && !found.has(fitted.detail)) {
         found.set(fitted.detail, fitted)
         for (const source of ['off', 'inline']) {
           await t.prefs({ statsPosition: source })
