@@ -36,13 +36,6 @@ body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .d
   right: 12px;
   transform: translateY(-50%);
 }
-/* The host hides its rail in a narrow conversation; the slot is the container
-   its rule asks, so the same rule hides this one. */
-@container (width <= 900px) {
-  body[data-dsh-claude-style] .dsh-claude-turn-rail {
-    display: none;
-  }
-}
 body[data-dsh-claude-style] .dsh-claude-turn-rail[data-fade-top] {
   mask-image: linear-gradient(transparent 0, #000 24px, #000 100%);
 }

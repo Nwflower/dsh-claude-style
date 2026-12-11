@@ -17,6 +17,8 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - 修复输入时重复折叠已关闭模型弹层与光标探针触发全页重排引起的卡顿，并将品牌 SVG 内部引用改写为实例唯一标识避免隐藏前面行后裁剪错位，同时修复模型名前缀与品牌标志贴近的问题
 - 修复「标题进入顶栏」后系统标题栏空白处不能拖动窗口的问题，标题与预设控件的外框恢复为拖拽面，按钮和菜单仍保持可点
 - 会话面板支持宿主原生分节折叠，旧版宿主仍可使用皮肤提供的折叠交互
+- 修复宿主 0.3.0-alpha.1 下消息导航轨被旧版窄栏规则隐藏的问题，宽会话中的导航标记与悬停卡片恢复显示
+- 修复搜索面板读取插件列表时因宿主要求参数对象而报错的问题，插件条目重新出现在搜索结果中
 
 <h3 id="en-0.23.0">Improvements</h3>
 
@@ -29,6 +31,8 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - Fix composer typing stalls caused by re-folding closed model popovers and body-level caret probes, scope internal SVG references per row instance so hidden leading rows no longer break clipPath rendering, and add spacing between vendor name prefixes and brand lockups
 - Fix the Windows caption row losing its window drag surface after enabling Header in the title bar; the title and preset boxes drag again while their controls stay clickable
 - Support native section folding in the session panel while retaining the skin's folding interaction for earlier hosts
+- Fix the message navigator rail hidden by the stale narrow-slot rule on host 0.3.0-alpha.1, restoring its marks and hover card in wide conversations
+- Fix the search panel's plugin listing failing when the host requires an options object, so plugin rows return to search results
 
 ## [0.22.9] - 2026-12-08
 

@@ -220,7 +220,7 @@ export interface HostPluginBundle {
   version?: string
 }
 
-/** The plugin manager's answer to `listBundles()`. */
+/** The plugin manager's answer to `listBundles({})`. */
 export interface HostBundleListAnswer {
   ok?: boolean
   error?: { message?: string }

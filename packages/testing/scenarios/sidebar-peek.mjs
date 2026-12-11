@@ -121,7 +121,29 @@ async function restOnRail(page) {
     if (box.height <= 0) return null
     return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, frameLeft: frame.getBoundingClientRect().left }
   }, PEEK, { timeout: 10000 }).then((handle) => handle.jsonValue(), () => null)
-  if (rail === null) return null
+  if (rail === null) {
+    const detail = await page.evaluate((peek) => {
+      const conversation = document.querySelector('[data-conversation-scroll]')
+      const rail = document.querySelector(peek.rail)
+      const style = rail === null ? null : getComputedStyle(rail)
+      return {
+        userRows: document.querySelectorAll('[data-chat-flow-kind="user"]').length,
+        hostRail: conversation === null ? 0 : conversation.querySelectorAll('nav').length,
+        skinRail: document.querySelectorAll(peek.rail).length,
+        centerWidth: document.querySelector(peek.center)?.getBoundingClientRect().width ?? null,
+        navs: [...(conversation?.querySelectorAll('nav') ?? [])].slice(0, 3).map(nav => ({ label: nav.getAttribute('aria-label'), className: nav.className, box: nav.getBoundingClientRect().toJSON(), marks: nav.querySelectorAll('button').length })),
+        railBox: rail?.getBoundingClientRect().toJSON() ?? null,
+        railStyle: style === null ? null : {
+          height: style.height,
+          maxHeight: style.maxHeight,
+          display: style.display,
+          viewport: style.getPropertyValue('--dsh-conversation-viewport-height'),
+          composer: style.getPropertyValue('--dsh-composer-height'),
+        },
+      }
+    }, PEEK)
+    return { missing: 'rail', ...detail }
+  }
   const x = Math.min(rail.right - 2, Math.max(rail.left + 2, rail.frameLeft + EDGE_PX - 2))
   await page.mouse.move(x, Math.round((rail.top + rail.bottom) / 2), { steps: 4 })
   await page.waitForTimeout(600)

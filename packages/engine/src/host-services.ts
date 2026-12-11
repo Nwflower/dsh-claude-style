@@ -278,7 +278,8 @@ export function profileBundles(lookup: HostServiceLookup | null | undefined): Pr
   return inventory.list().then((answer: HostInventoryAnswer) => {
     if (!answer.ok) throw new Error(answer.error?.message ?? 'the plugin inventory answered without a reason')
     if (answer.value.managementAvailable !== true) return []
-    return manager.listBundles().then((bundles: HostBundleListAnswer) => {
+    // The remote method takes one options object; a call without it is refused.
+    return manager.listBundles({}).then((bundles: HostBundleListAnswer) => {
       if (!bundles.ok) throw new Error(bundles.error?.message ?? 'the plugin manager answered without a reason')
       return bundles.value.filter((bundle) => bundle.error === undefined)
     })
