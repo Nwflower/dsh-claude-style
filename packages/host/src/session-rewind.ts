@@ -270,10 +270,10 @@ export class SessionRewind {
       this.recorders.get(session.id)?.discard()
       this.recorders.delete(session.id)
     })
-    listen('tools/pre-execute', async (exec: { agent?: { session?: HostLiveSession }, environment?: unknown }, next: () => Promise<unknown>) => {
+    listen('tools/pre-execute', async (exec: { agent?: { session?: HostLiveSession }, environment?: unknown, host?: unknown }, next: () => Promise<unknown>) => {
       const recorder = exec.agent?.session === undefined ? undefined : this.recorders.get(exec.agent.session.id)
       if (recorder !== undefined) {
-        this.mutations.set(exec as object, { recorder, remote: exec.environment !== undefined })
+        this.mutations.set(exec as object, { recorder, remote: (exec.host ?? exec.environment) !== undefined })
         await recorder.settled()
       }
       return next()
@@ -281,8 +281,8 @@ export class SessionRewind {
     const capture = async (target: unknown, actor: object | undefined): Promise<void> => {
       const entry = actor === undefined ? undefined : this.mutations.get(actor)
       if (entry === undefined) return
-      // Non-local execution environments (dsh-fs-env, 0.2.3-alpha.4) encode target keys as
-      // `<handle>\0<realpath>`; mark the turn non-restorable instead of reading the local host.
+      // Non-local execution hosts encode target keys as `<handle>\0<realpath>`;
+      // mark the turn non-restorable instead of reading the local machine.
       if (entry.remote) {
         await entry.recorder.markIncomplete('remote-environment')
         return

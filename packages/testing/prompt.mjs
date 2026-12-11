@@ -19,6 +19,11 @@ const HOST = {
 /** Type a prompt into the composer and send it, the way a reader does. */
 async function sendPrompt(page, text) {
   await page.waitForSelector(HOST.composer, { timeout: 60000 })
+  const openMenu = page.locator('[role="menu"]:visible, [role="dialog"]:visible').first()
+  if (await openMenu.count() > 0) {
+    await page.keyboard.press('Escape')
+    await openMenu.waitFor({ state: 'hidden', timeout: 5000 })
+  }
   // Focused by the element, not by a press at a point: on a fresh page the
   // sidebar is still settling, and a press aimed at the composer's centre
   // landed on the workspace control in a narrow window (the CI lane's `narrow`
@@ -28,6 +33,8 @@ async function sendPrompt(page, text) {
   // Typing needs the host's own editable surface to hold the caret; a press at
   // it is the fallback, and what landed there is read back.
   if (!await composed(page, text)) {
+    await page.keyboard.press('Escape')
+    await page.locator('[role="menu"]:visible, [role="dialog"]:visible').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
     await page.click(HOST.composer).catch(() => {})
     await page.waitForTimeout(150)
     await page.keyboard.type(text)

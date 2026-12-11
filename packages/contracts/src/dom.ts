@@ -413,9 +413,10 @@ export const SESSION_PANEL_SECTION_ATTRIBUTE = 'data-session-panel-section'
 export const SESSION_PANEL_SECTION_SELECTOR = `[${SESSION_PANEL_SECTION_ATTRIBUTE}]`
 /** A section's trailing actions slot in the host's session panel: the seat the skin's folded summary readings register into (D113). */
 export const SESSION_PANEL_ACTIONS_SLOT_SELECTOR = '[data-slot="conversation.session.panel.section.actions"]'
-/** The host environment row (`dsh-client-ui-environment`): present when remote execution environments are configured or selected, so the skin's static local-machine row yields to it (D113). */
+/** The current execution-host row (`dsh-client-ui-exec-host`), and the previous generation's attribute. */
+export const SESSION_PANEL_EXEC_HOST_ATTRIBUTE = 'data-session-panel-exec-host'
 export const SESSION_PANEL_ENVIRONMENT_ATTRIBUTE = 'data-session-panel-environment'
-export const SESSION_PANEL_ENVIRONMENT_SELECTOR = `[${SESSION_PANEL_ENVIRONMENT_ATTRIBUTE}]`
+export const SESSION_PANEL_ENVIRONMENT_SELECTOR = `:is([${SESSION_PANEL_EXEC_HOST_ATTRIBUTE}], [${SESSION_PANEL_ENVIRONMENT_ATTRIBUTE}])`
 /** The right panel publishes its expanded state before the frame starts its width transition. */
 export const RIGHTBAR_OPEN_ATTRIBUTE = 'data-sidebar-right-open'
 /** The panel chrome strip's own collapse control; present only while the panel is open. */

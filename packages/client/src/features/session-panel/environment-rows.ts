@@ -13,8 +13,8 @@ const PRESET = `[${PART_ATTR}~="header-label"]`
 /**
  * The machine the session runs on (D113): the row before the host's working
  * folder, written on the first frame because nothing has to be asked for it.
- * Hidden by CSS while `dsh-client-ui-environment` mounts its own active
- * environment row in the same section.
+ * Hidden by CSS while `dsh-client-ui-exec-host` mounts its own active
+ * execution-host row in the same section.
  */
 export function ComputerRow() {
   return h(Row, { kind: 'dsh-claude-panel-computer', mark: h(ComputerMark), title: copy('thisComputer') })

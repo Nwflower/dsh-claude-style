@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-11",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "适配 DeepSeek Harness 0.3.0-alpha.1 的执行宿主字段与会话面板行属性，保留旧版宿主兼容，远程执行时不再重复显示本机信息，并继续把远程改动排除在本机回退检查点之外",
+  "en": "Support the execution-host fields and session-panel row attributes in DeepSeek Harness 0.3.0-alpha.1 while preserving earlier host compatibility, avoiding duplicate local-machine rows during remote execution, and keeping remote changes out of local rewind checkpoints"
+}

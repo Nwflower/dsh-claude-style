@@ -216,19 +216,21 @@ export function sessionPanelScenario({ check }) {
       notes.preset = await readPreset(page)
       notes.presetLabel = { shown: await presetLabelDrawn(page) }
       notes.panel = await readPanel(page)
-      // The skin folds a section through its title row: a press folds the
-      // context section and its summary stands beside the title, a second
-      // press gives the body back (D113). The press leaves the pointer on the
-      // title row, where the host hides the trailing seat for its drag handle;
-      // the resting reading is taken with the pointer away. The section stands
-      // expanded again for the reads that follow.
-      const contextHead = page.locator(`${section('claude-style-context')} [${FOLD_HEAD}] h2`)
+      // Use the host's native fold control when present; older hosts use the
+      // skin's title-row enhancement. Read the resting state with the pointer
+      // away and leave the section expanded for the reads that follow.
+      const contextSection = section('claude-style-context')
+      const nativeContextHead = page.locator(`${contextSection} h2 [data-section-collapse]`)
+      const native = await nativeContextHead.count() > 0
+      const contextHead = native
+        ? nativeContextHead
+        : page.locator(`${contextSection} > [${FOLD_HEAD}] h2`)
       await contextHead.click()
-      await page.waitForSelector(`${section('claude-style-context')}[${FOLDED}]`, { timeout: 5000 })
+      await page.waitForSelector(native ? `${contextSection}[data-section-collapsed]` : `${contextSection}[${FOLDED}]`, { timeout: 5000 })
       await page.mouse.move(0, 0)
-      notes.sectionFold = { folded: await readPanel(page) }
+      notes.sectionFold = { native, folded: await readPanel(page) }
       await contextHead.click()
-      await page.waitForSelector(`${section('claude-style-context')}:not([${FOLDED}])`, { timeout: 5000 })
+      await page.waitForSelector(native ? `${contextSection}:not([data-section-collapsed])` : `${contextSection}:not([${FOLDED}])`, { timeout: 5000 })
       await page.mouse.move(0, 0)
       notes.sectionFold.restored = await readPanel(page)
       notes.contextBar = await readContextBar(page)
@@ -435,17 +437,22 @@ export function sessionPanelScenario({ check }) {
         check('the header\'s preset label steps aside while the panel shows and returns when it closes',
           notes.presetLabel?.shown === false && notes.closed?.preset === true,
           JSON.stringify({ shown: notes.presetLabel ?? null, closed: notes.closed ?? null })),
-        check('the skin folds the sections: a folded one carries its summary beside the title, an expanded one carries nothing',
-          SKIN_SECTIONS.every((id) => ((panel.besideTitles?.[id] ?? '') !== '') === (panel.folded?.[id] === true)) &&
-            SKIN_SECTIONS.some((id) => panel.folded?.[id] === true) &&
-            SKIN_SECTIONS.some((id) => panel.folded?.[id] !== true),
-          JSON.stringify({ besideTitles: panel.besideTitles ?? null, folded: panel.folded ?? null })),
+        check('the section readings agree with the active folding implementation',
+          notes.sectionFold?.native === true
+            ? SKIN_SECTIONS.every((id) => panel.folded?.[id] === false && (panel.besideTitles?.[id] ?? '') === '')
+            : SKIN_SECTIONS.every((id) => ((panel.besideTitles?.[id] ?? '') !== '') === (panel.folded?.[id] === true)) &&
+              SKIN_SECTIONS.some((id) => panel.folded?.[id] === true) &&
+              SKIN_SECTIONS.some((id) => panel.folded?.[id] !== true),
+          JSON.stringify({ native: notes.sectionFold?.native ?? false, besideTitles: panel.besideTitles ?? null, folded: panel.folded ?? null })),
         check('a press on the title folds the context section and a second press gives the body back',
-          notes.sectionFold?.folded?.folded?.['claude-style-context'] === true &&
-            (notes.sectionFold?.folded?.besideTitles?.['claude-style-context'] ?? '') !== '' &&
-            notes.sectionFold?.restored?.folded?.['claude-style-context'] === false &&
-            (notes.sectionFold?.restored?.besideTitles?.['claude-style-context'] ?? '') === '',
-          JSON.stringify({ folded: notes.sectionFold?.folded?.besideTitles ?? null, restored: notes.sectionFold?.restored?.besideTitles ?? null })),
+          notes.sectionFold?.native === true
+            ? notes.sectionFold.folded?.folded?.['claude-style-context'] === false &&
+              notes.sectionFold.restored?.folded?.['claude-style-context'] === false
+            : notes.sectionFold?.folded?.folded?.['claude-style-context'] === true &&
+              (notes.sectionFold?.folded?.besideTitles?.['claude-style-context'] ?? '') !== '' &&
+              notes.sectionFold?.restored?.folded?.['claude-style-context'] === false &&
+              (notes.sectionFold?.restored?.besideTitles?.['claude-style-context'] ?? '') === '',
+          JSON.stringify({ native: notes.sectionFold?.native ?? false, folded: notes.sectionFold?.folded?.besideTitles ?? null, restored: notes.sectionFold?.restored?.besideTitles ?? null })),
         check('the panel scrolls without a bar', panel.scrollbar === 0, JSON.stringify({ scrollbar: panel.scrollbar })),
         check('the context section arrives with the turn', (panel.context ?? []).length >= 2 && (panel.legend ?? []).length > 0, JSON.stringify(panel.context ?? null)),
         check('the Reduced choice leaves the context bar\'s parts uncovered: the cover collapses and the parts keep the widths of the other choice',
