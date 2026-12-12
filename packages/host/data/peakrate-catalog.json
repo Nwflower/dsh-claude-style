@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-12",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -2797,6 +2797,127 @@
       },
       "source": "https://docs.z.ai/devpack/overview",
       "verifiedAt": "2026-12-08"
+    },
+    {
+      "id": "tencent-personal-flash",
+      "slug": "tencent-personal-flash",
+      "model": "deepseek-v4.1-flash-1017",
+      "provider": "Tencent Cloud",
+      "product": "General Token Plan Personal",
+      "shortName": "TC",
+      "title": "Tencent Personal deepseek-v4.1-flash-1017 clock",
+      "subtitle": "Subscription credit pricing in your local time",
+      "kicker": "Off-peak list rates are half the peak rates",
+      "policyNote": "General Token Plan Personal only, not Hy Token Plan or pay-as-you-go. Peak input/cache/output: 40/0.8/160 credits per million; off-peak 20/0.4/80. Dec 4 00:00 to Dec 15 12:00 Beijing: flat 6/0.12/24 credits, not stacked. Tencent uses request reception time. No published recurring schedule end date.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "overrides": [
+          {
+            "period": "campaign",
+            "startAt": "2026-12-04T00:00:00+08:00",
+            "endAt": "2026-12-15T12:00:00+08:00",
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "windows": [
+              {
+                "start": "00:00",
+                "end": "00:00",
+                "allDay": true
+              }
+            ]
+          }
+        ]
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak list rate",
+          "status": "Peak list credit rate",
+          "badge": "1× peak"
+        },
+        "offPeak": {
+          "name": "Off-peak list rate",
+          "status": "Off-peak list credit rate",
+          "badge": "0.5× peak"
+        },
+        "campaign": {
+          "name": "Flat promotional rate",
+          "status": "Flat promotional credit rate",
+          "badge": "0.15× peak",
+          "tone": "special"
+        }
+      },
+      "source": "https://cloud.tencent.cn/document/product/1823/133811",
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "tencent-personal-flash-direct",
+      "slug": "tencent-personal-flash-direct",
+      "model": "deepseek/deepseek-flash",
+      "provider": "Tencent Cloud",
+      "product": "General Token Plan Personal",
+      "shortName": "TC",
+      "title": "Tencent Personal deepseek/deepseek-flash clock",
+      "subtitle": "Subscription credit pricing in your local time",
+      "kicker": "Off-peak list rates are half the peak rates",
+      "policyNote": "General Token Plan Personal only, not Hy Token Plan or pay-as-you-go. Vendor-direct Flash 1017 only. Peak input/cache/output: 40/0.8/160 credits per million; off-peak 20/0.4/80. The Dec 4 promotion does not list this ID. Tencent uses request reception time. No published recurring schedule end date.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ]
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak list rate",
+          "status": "Peak list credit rate",
+          "badge": "1× peak"
+        },
+        "offPeak": {
+          "name": "Off-peak list rate",
+          "status": "Off-peak list credit rate",
+          "badge": "0.5× peak"
+        }
+      },
+      "source": "https://cloud.tencent.cn/document/product/1823/133811",
+      "verifiedAt": "2026-12-12"
     }
   ]
 }
