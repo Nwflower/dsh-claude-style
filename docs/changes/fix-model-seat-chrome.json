@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-12",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复宿主重建输入区后模型选择器退化成浏览器默认按钮、出现多余边框和灰色背景的问题（#591）。",
+  "en": "Fix the model selector falling back to browser-default buttons with an extra border and grey fill after the host rebuilds the composer row (#591)."
+}

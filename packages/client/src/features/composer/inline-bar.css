@@ -173,6 +173,65 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="trailing"] .dsh-claude-model
      neither slides after the box. */
   text-align: right;
 }
+/* The seat's resting chrome belongs to the seat. The host can rebuild the row
+   without the trailing class the rules above were compiled from, and the two
+   controls then fall back to the browser's bordered, grey-filled buttons. These
+   rules carry the same chrome from the seat's own classes; the layout rules
+   above and model-picker.css's external seat still refine it. */
+body[data-dsh-claude-style] .dsh-claude-model-seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--dsh-claude-footer-control-height, 28px);
+  min-width: 0;
+  padding: 0;
+  border-radius: 7px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+body[data-dsh-claude-style] .dsh-claude-model-seat > :is(.dsh-claude-model-seat-model, .dsh-claude-model-seat-effort) {
+  display: inline-flex;
+  align-items: center;
+  height: var(--dsh-claude-footer-control-height, 28px);
+  min-width: 0;
+  padding: 0;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+body[data-dsh-claude-style] .dsh-claude-model-seat > .dsh-claude-model-seat-model {
+  flex: 0 1 auto;
+}
+body[data-dsh-claude-style] .dsh-claude-model-seat > .dsh-claude-model-seat-effort {
+  flex: none;
+}
+body[data-dsh-claude-style] .dsh-claude-model-seat :is(.dsh-claude-model-btn, .dsh-claude-effort-btn) {
+  display: inline-flex;
+  align-items: center;
+  height: var(--dsh-claude-footer-control-height, 28px);
+  min-width: 0;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+body[data-dsh-claude-style] .dsh-claude-model-seat .dsh-claude-model-btn {
+  max-width: 280px;
+  overflow: clip;
+}
+body[data-dsh-claude-style] .dsh-claude-model-seat .dsh-claude-model-btn-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+body[data-dsh-claude-style] .dsh-claude-model-seat .dsh-claude-model-btn > .dsh-claude-model-tag {
+  margin-left: 6px;
+}
+
 /* (The effort level's own rules live in features/effort/effort-picker.css: the
    level's button is the seat box's second text.) */
 
