@@ -28,8 +28,6 @@ import { modelComparator as compareModelOrder } from './model-order'
  */
 export const MODEL_CHEVRON_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>'
 
-export { byModelId } from './model-order'
-
 /** A provider group's fold choice outlives the card and the page (D12). */
 const GROUP_EXPANDED_KEY = 'dsh-claude-style:model-group-expanded:'
 
@@ -226,7 +224,7 @@ export function createModelRows(options: {
    * remembers the reader's last press per group; a group they have not pressed
    * starts from the `modelGroupsFolded` setting.
    */
-  function buildProviderGroupShell(group: HostModelGroup, name: string): ProviderGroupShell {
+  function buildProviderGroupShell(group: HostModelGroup, name: string, onToggle?: () => void): ProviderGroupShell {
     const section = buildElement('div', 'dsh-claude-model-group-section')
     const rule = buildElement('div', 'dsh-claude-model-rule')
     const content = buildElement('div', 'dsh-claude-model-group-models')
@@ -258,7 +256,7 @@ export function createModelRows(options: {
         writeGroupExpanded(group.id, shown)
         toggle.setAttribute('aria-expanded', String(shown))
         content.hidden = !shown
-        section.dispatchEvent(new CustomEvent('dsh-claude-model-group-toggle', { detail: { content, shown } }))
+        onToggle?.()
         if (card !== null && !large) travelCardHeight(card, before, options.reposition)
       })
       rule.appendChild(toggle)
@@ -299,7 +297,6 @@ export function createModelRows(options: {
     // label's lockup. The scheduler's attributeFilter
     // does not watch data-*, so this write cannot re-trigger a pass.
     if (brand) item.setAttribute('data-brand', brand)
-    if (painted.length > 256) pruneDisconnected()
     // The row joins the meter-refresh registry with its own identity: the rate
     // badge is the one minute-sensitive part of a row, and the open and the
     // minute rollover swap the meters in place rather than rebuilding every

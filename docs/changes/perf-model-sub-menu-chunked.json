@@ -3,6 +3,6 @@
   "group": "improvements",
   "order": 0,
   "external": true,
-  "zh": "为二级模型菜单引入 JS 预索引与 32 行自然流分块按需挂载并锁定大目录弹层尺寸，全部样式走正规 CSS 构建通道且卸载行不缓存，确保滚动重挂与分钟翻转后峰谷费率徽标和提示完整更新",
-  "en": "Add pure JS pre-indexing and chunked natural-flow mounting for the second-level model picker with fixed large-catalog popover bounds through the standard CSS pipeline, dropping unmounted row caches cleanly so peak-rate badges and tooltips stay live after remount"
+  "zh": "「更多模型」在大型目录中按需加载列表，打开和搜索更快。支持用空格分隔多个关键词，用方向键选择模型，按回车确认。滚动回到之前的模型时，费率和倒计时会同步更新。",
+  "en": "More models loads large catalogs in sections for faster opening and search. Separate search terms with spaces, use the arrow keys to choose a model, and press Enter to confirm. Rates and countdowns refresh when you scroll back to a model."
 }

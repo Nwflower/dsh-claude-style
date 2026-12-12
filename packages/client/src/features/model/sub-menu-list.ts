@@ -1,11 +1,10 @@
 import { buildElement } from '@dsh-claude-style/engine/dom'
 import { POPOVER_CHECK_SVG } from '../../shared/popover'
 import { modelGroupName } from '../../shared/provider-name'
-import { motionReduced } from '../../core/prefs'
 import { modelBrand } from './brand'
 import { copy } from './copy'
 import { releaseTag } from './release-tag'
-import { byModelId } from './rows'
+import { compareByBrand } from './model-order'
 import type { createModelRows, ProviderGroupShell } from './rows'
 import type { HostModelEntry, HostModelGroup } from '@dsh-claude-style/contracts/services'
 
@@ -16,7 +15,6 @@ const GROUP_GAP_EST = 12
 const OVERSCAN_MOUNT_PX = 1400
 const OVERSCAN_UNMOUNT_PX = 2400
 const EAGER_MOUNT_THRESHOLD = 160
-const PRUNE_THRESHOLD = 128
 
 interface IndexedModel {
   model: HostModelEntry
@@ -57,14 +55,6 @@ export interface SubMenuListOptions {
   emptyStatus: HTMLElement
   rows: ReturnType<typeof createModelRows>
   onPaint?: () => void
-  onGroupToggle?: () => void
-}
-
-function compareIndexedModels(a: IndexedModel, b: IndexedModel): number {
-  if (a.brand !== null && b.brand !== null) return a.brand < b.brand ? -1 : a.brand > b.brand ? 1 : 0
-  if (a.brand !== null) return -1
-  if (b.brand !== null) return 1
-  return byModelId(a.model, b.model)
 }
 
 function syncRowCheck(item: IndexedModel) {
@@ -87,7 +77,6 @@ function syncRowCheck(item: IndexedModel) {
  */
 export function createSubMenuList(options: SubMenuListOptions) {
   const { body, emptyStatus, rows } = options
-  const groupShells = new Map<string, { label: string, shell: ProviderGroupShell }>()
 
   let indexedGroups: IndexedGroup[] = []
   let renderedGroups: RenderedGroup[] = []
@@ -96,8 +85,6 @@ export function createSubMenuList(options: SubMenuListOptions) {
   let totalVisible = 0
   let selectedItem: IndexedModel | null = null
   let activeItemRef: IndexedModel | null = null
-  let suppressScroll = false
-  let unmountedRowDrops = 0
 
   function updateRemainingSet(groups: HostModelGroup[]): Set<string> {
     const remainingList = rows.remainingGroups(groups, rows.levelOneSections(groups))
@@ -143,26 +130,10 @@ export function createSubMenuList(options: SubMenuListOptions) {
     }
   }
 
-  function getOrCreateShell(group: HostModelGroup, label: string): ProviderGroupShell {
-    const cached = groupShells.get(group.id)
-    if (cached !== undefined && cached.label === label) return cached.shell
-    const shell = rows.buildProviderGroupShell(group, label)
-    shell.section.addEventListener('dsh-claude-model-group-toggle', (event) => {
-      const detail = (event as CustomEvent<{ shown?: boolean }>).detail
-      if (detail?.shown !== false && !motionReduced()) {
-        shell.content.removeAttribute('data-expanding')
-        void shell.content.offsetWidth
-        shell.content.setAttribute('data-expanding', 'true')
-        shell.content.addEventListener('animationend', () => {
-          shell.content.removeAttribute('data-expanding')
-        }, { once: true })
-      }
-      recomputeOffsets()
-      syncWindow()
-      options.onGroupToggle?.()
-    })
-    groupShells.set(group.id, { label, shell })
-    return shell
+  function groupToggled() {
+    clearActive()
+    recomputeOffsets()
+    syncWindow()
   }
 
   function clearChunkRefs(chunk: RenderedChunk) {
@@ -200,15 +171,13 @@ export function createSubMenuList(options: SubMenuListOptions) {
     chunk.el.textContent = ''
     chunk.mounted = false
     clearChunkRefs(chunk)
-    unmountedRowDrops += chunk.items.length
   }
 
   function chunkHoldsActive(chunk: RenderedChunk): boolean {
     return activeItemRef !== null && chunk.items.includes(activeItemRef)
   }
 
-  function syncWindow() {
-    if (renderedGroups.length === 0) return
+  function syncWindow(publish = false) {
     const viewTop = body.scrollTop
     const viewHeight = body.clientHeight || 520
     const eager = totalVisible <= EAGER_MOUNT_THRESHOLD
@@ -244,17 +213,19 @@ export function createSubMenuList(options: SubMenuListOptions) {
       }
     }
 
-    if (toMount.length === 0 && toUnmount.length === 0) return
+    if (toMount.length === 0 && toUnmount.length === 0) {
+      if (publish) options.onPaint?.()
+      return
+    }
 
     const unmountHeights: number[] = new Array(toUnmount.length)
     for (let i = 0; i < toUnmount.length; i += 1) {
       unmountHeights[i] = toUnmount[i]!.el.offsetHeight || toUnmount[i]!.height
     }
 
-    let mountedCount = 0
     for (let i = 0; i < toMount.length; i += 1) {
       const entry = toMount[i]!
-      if (mountChunk(entry.grp, entry.chunk)) mountedCount += 1
+      mountChunk(entry.grp, entry.chunk)
     }
 
     for (let i = 0; i < toUnmount.length; i += 1) {
@@ -273,29 +244,22 @@ export function createSubMenuList(options: SubMenuListOptions) {
 
     recomputeOffsets()
     if (scrollAdjust !== 0) {
-      suppressScroll = true
       body.scrollTop = Math.max(0, viewTop + scrollAdjust)
-      suppressScroll = false
     }
-    if (unmountedRowDrops >= PRUNE_THRESHOLD) {
-      unmountedRowDrops = 0
-      rows.pruneDisconnected()
-    }
-    if (mountedCount > 0) options.onPaint?.()
+    if (toUnmount.length > 0) rows.pruneDisconnected()
+    options.onPaint?.()
   }
 
   function rebuildIndex(groups: HostModelGroup[], current: { group: HostModelGroup, model: HostModelEntry } | null): number {
     clearActive()
     selectedItem = null
     const remainingIds = updateRemainingSet(groups)
-    const seenIds = new Set<string>()
     const nextGroups: IndexedGroup[] = []
     let count = 0
 
     for (let g = 0; g < groups.length; g += 1) {
       const group = groups[g]!
       if (group.models.length === 0) continue
-      seenIds.add(group.id)
       const label = modelGroupName(group.id, group.name)
       const groupSearchName = group.name || group.id
       const items: IndexedModel[] = new Array(group.models.length)
@@ -314,7 +278,7 @@ export function createSubMenuList(options: SubMenuListOptions) {
         items[m] = item
         count += 1
       }
-      items.sort(compareIndexedModels)
+      items.sort((a, b) => compareByBrand(a.model, b.model, a.brand, b.brand))
       nextGroups.push({
         group,
         label,
@@ -323,9 +287,6 @@ export function createSubMenuList(options: SubMenuListOptions) {
       })
     }
 
-    for (const key of groupShells.keys()) {
-      if (!seenIds.has(key)) groupShells.delete(key)
-    }
     indexedGroups = nextGroups
     totalCatalogModels = count
     return count
@@ -386,7 +347,6 @@ export function createSubMenuList(options: SubMenuListOptions) {
     clearRenderedRefs()
     while (body.firstChild) body.removeChild(body.firstChild)
     rows.pruneDisconnected()
-    unmountedRowDrops = 0
 
     const frag = document.createDocumentFragment()
     const nextRendered: RenderedGroup[] = []
@@ -416,9 +376,7 @@ export function createSubMenuList(options: SubMenuListOptions) {
       }
       if (matched.length === 0) continue
 
-      const shell = getOrCreateShell(grp.group, grp.label)
-      shell.section.hidden = false
-      shell.content.textContent = ''
+      const shell = rows.buildProviderGroupShell(grp.group, grp.label, groupToggled)
       const chunks: RenderedChunk[] = []
       const contentFrag = document.createDocumentFragment()
       for (let start = 0; start < matched.length; start += CHUNK_SIZE) {
@@ -451,84 +409,66 @@ export function createSubMenuList(options: SubMenuListOptions) {
     body.appendChild(frag)
 
     recomputeOffsets()
-    syncWindow()
-    if (totalVisible > EAGER_MOUNT_THRESHOLD && unmountedRowDrops > 0) {
-      unmountedRowDrops = 0
-      rows.pruneDisconnected()
-    }
+    syncWindow(true)
     return visibleCount
   }
 
-  function visibleNavigableEntries(): { grp: RenderedGroup, chunk: RenderedChunk, item: IndexedModel }[] {
-    const out: { grp: RenderedGroup, chunk: RenderedChunk, item: IndexedModel }[] = []
-    for (let g = 0; g < renderedGroups.length; g += 1) {
-      const grp = renderedGroups[g]!
-      if (grp.shell.content.hidden) continue
-      for (let c = 0; c < grp.chunks.length; c += 1) {
-        const chunk = grp.chunks[c]!
-        for (let m = 0; m < chunk.items.length; m += 1) {
-          out.push({ grp, chunk, item: chunk.items[m]! })
-        }
+  // Navigate the sorted groups directly. A single key can cross a chunk or
+  // wrap to another provider without allocating an entry per catalog model.
+  function navigationTarget(delta: -1 | 0 | 1) {
+    const groups = renderedGroups.filter(group => !group.shell.content.hidden)
+    if (groups.length === 0) return
+    const active = activeItemRef
+    if (active !== null) {
+      for (const [index, group] of groups.entries()) {
+        const current = group.items.indexOf(active)
+        if (current < 0) continue
+        const next = current + delta
+        if (next >= 0 && next < group.items.length) return { group, index: next }
+        const adjacent = groups[(index + delta + groups.length) % groups.length]!
+        return { group: adjacent, index: delta < 0 ? adjacent.items.length - 1 : 0 }
       }
     }
-    return out
+    const group = groups[delta < 0 ? groups.length - 1 : 0]!
+    return { group, index: delta < 0 ? group.items.length - 1 : 0 }
   }
 
-  function moveActive(delta: number) {
-    const list = visibleNavigableEntries()
-    if (list.length === 0) return
-    let idx = activeItemRef === null ? -1 : list.findIndex(entry => entry.item === activeItemRef)
-    idx = idx === -1 ? (delta > 0 ? 0 : list.length - 1) : (idx + delta + list.length) % list.length
-    const chosen = list[idx]!
-    if (!chosen.chunk.mounted) {
-      mountChunk(chosen.grp, chosen.chunk)
-      chosen.chunk.height = chosen.chunk.el.offsetHeight || chosen.chunk.height
+  function moveActive(delta: -1 | 1) {
+    const target = navigationTarget(delta)
+    if (!target) return
+    const { group, index } = target
+    const chunk = group.chunks[Math.floor(index / CHUNK_SIZE)]!
+    const item = group.items[index]!
+    const mounted = mountChunk(group, chunk)
+    if (mounted) {
+      chunk.height = chunk.el.offsetHeight || chunk.height
       recomputeOffsets()
     }
-    setActiveItem(chosen.item)
-    chosen.item.row?.scrollIntoView({ block: 'nearest' })
-    syncWindow()
+    setActiveItem(item)
+    item.row?.scrollIntoView({ block: 'nearest' })
+    syncWindow(mounted)
   }
 
   function activeOrFirst(hasQuery: boolean): { provider: string, modelId: string } | undefined {
-    const list = visibleNavigableEntries()
-    const hit = activeItemRef !== null
-      ? list.find(entry => entry.item === activeItemRef)
-      : (hasQuery ? list[0] : undefined)
+    if (activeItemRef === null && !hasQuery) return
+    const hit = navigationTarget(0)
     if (hit === undefined) return undefined
-    return { provider: hit.grp.group.id, modelId: hit.item.model.id }
-  }
-
-  function trimOnHide() {
-    clearActive()
-    if (totalVisible <= EAGER_MOUNT_THRESHOLD) return
-    suppressScroll = true
-    body.scrollTop = 0
-    suppressScroll = false
-    syncWindow()
-    if (unmountedRowDrops > 0) {
-      unmountedRowDrops = 0
-      rows.pruneDisconnected()
-    }
+    return { provider: hit.group.group.id, modelId: hit.group.items[hit.index]!.model.id }
   }
 
   function release() {
     clearActive()
     clearRenderedRefs()
     while (body.firstChild) body.removeChild(body.firstChild)
-    groupShells.clear()
     indexedGroups = []
     renderedGroups = []
     selectedItem = null
     totalCatalogModels = 0
     totalVisible = 0
-    unmountedRowDrops = 0
     rows.pruneDisconnected()
   }
 
-  body.addEventListener('scroll', () => {
-    if (!suppressScroll) syncWindow()
-  }, { passive: true })
+  body.addEventListener('scroll', () => syncWindow(), { passive: true })
 
   return {
     rebuildIndex,
@@ -539,7 +479,6 @@ export function createSubMenuList(options: SubMenuListOptions) {
     moveActive,
     activeOrFirst,
     clearActive,
-    trimOnHide,
     release,
     totalCount: () => totalCatalogModels,
   }

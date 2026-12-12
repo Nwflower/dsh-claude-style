@@ -111,7 +111,6 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
   /** The frame the clear's next step runs in; null between steps. */
   let frame: (() => void) | null = null
   let searchFrame: (() => void) | null = null
-  let clearTimer: ReturnType<typeof setTimeout> | undefined
   let builtCatalogKey = ''
 
   const list = createSubMenuList({
@@ -119,24 +118,12 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     emptyStatus,
     rows,
     onPaint: options.onPaint,
-    onGroupToggle() {
-      if (list.totalCount() <= LARGE_CATALOG_THRESHOLD) {
-        options.reposition?.()
-      }
-    },
   })
 
   function cancelPendingSearch() {
     if (searchFrame !== null) {
       searchFrame()
       searchFrame = null
-    }
-  }
-
-  function cancelDeferredClear() {
-    if (clearTimer !== undefined) {
-      clearTimeout(clearTimer)
-      clearTimer = undefined
     }
   }
 
@@ -165,9 +152,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
    * near the viewport so scrolling and filtering stay jitter-free.
    */
   function render() {
-    cancelDeferredClear()
     cancelPendingSearch()
-    if (body.style.display === 'none') body.style.display = ''
 
     const snap = options.snapshot()
     const groups = (snap && snap.groups) || []
@@ -176,7 +161,8 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     const signature = options.signature()
     const at = `${signature}\u0000${query}`
     if (at === painted) return
-    const searched = query !== lastQuery
+    const filterChanged = query !== lastQuery
+    const searched = filterChanged && painted !== ''
     lastQuery = query
     painted = at
     relabel()
@@ -188,17 +174,20 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     const before = searched && isOpen && !wasLarge ? card.getBoundingClientRect().height : 0
     const catalogChanged = catalogKey !== builtCatalogKey
 
-    let needFilter = catalogChanged || searched
+    let needFilter = catalogChanged || filterChanged
     if (catalogChanged) {
       builtCatalogKey = catalogKey
       list.rebuildIndex(groups, current)
     } else {
       if (list.syncRemaining(groups)) needFilter = true
       list.syncSelection(current)
-      rows.refreshRates()
+      if (!needFilter) rows.refreshRates()
     }
 
-    if (searched) body.scrollTop = 0
+    if (filterChanged) {
+      list.clearActive()
+      body.scrollTop = 0
+    }
     if (needFilter) list.applyFilter(query)
     else list.syncWindow()
 
@@ -206,7 +195,6 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     card?.toggleAttribute('data-large', isLarge)
 
     if (searched) {
-      list.clearActive()
       if (!isLarge && card !== null && before > 0) {
         travelCardHeight(card, before, options.reposition)
       } else if (!isLarge && isOpen) {
@@ -369,10 +357,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
 
   field.addEventListener('input', () => {
     if (box.hasAttribute(CLEARING_ATTR)) {
-      if (field.value === '') {
-        scheduleSearch()
-        return
-      }
+      if (field.value === '') return
       settle(false)
     }
     syncField()
@@ -380,6 +365,10 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
   })
   field.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.isComposing) return
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return
+    // Input and selection can arrive before the scheduled paint (D40).
+    if (box.hasAttribute(CLEARING_ATTR)) settle()
+    else if (searchFrame !== null) render()
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       list.moveActive(1)
@@ -411,30 +400,18 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     clearQuery()
   })
 
-  function hideBodyAndTrim() {
-    body.style.display = 'none'
-    list.trimOnHide()
-  }
-
   return {
     head,
     body,
     render,
     /** Repaint on the next call, whatever the signature says: an opening card, a new language. */
     reset() {
-      cancelDeferredClear()
-      if (body.style.display === 'none') body.style.display = ''
       painted = ''
     },
     /** Whether the field holds a query, which the first Escape takes back. */
     hasQuery() { return field.value !== '' },
     /** Whether the field holds the reader's focus, which keeps the card up. */
     focused() { return document.activeElement === field },
-    /** Whether focus sits anywhere inside the second-level card (e.g. fold button). */
-    containsFocus() {
-      const active = document.activeElement
-      return active !== null && (head.contains(active) || body.contains(active))
-    },
     /** Hand the field the reader's focus: a press on the More-models cell asks for it. */
     focus() { field.focus({ preventScroll: true }) },
     /** Take a key the reader pressed into the field, as their own typing does. */
@@ -442,28 +419,16 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     clearQuery,
     /** Fold the card's own state away: a query does not outlive the card that held it. */
     forget() {
-      cancelDeferredClear()
       cancelPendingSearch()
       emptyField(true)
       settle(false)
       releaseCardHeight()
-      // The field's words went with the fold, so the next paint is not a search.
-      lastQuery = ''
+      // lastQuery describes the retained rows until the next opening filters them.
       painted = ''
       list.clearActive()
-      const delay = motionReduced() ? 0 : motionMs('--dsh-claude-duration-exit') + 30
-      if (delay === 0) {
-        hideBodyAndTrim()
-      } else {
-        clearTimer = setTimeout(() => {
-          clearTimer = undefined
-          hideBodyAndTrim()
-        }, delay)
-      }
     },
     /** Drop the flight with the card: the feature is leaving the page. */
     release() {
-      cancelDeferredClear()
       cancelPendingSearch()
       emptyField(true)
       settle(false)

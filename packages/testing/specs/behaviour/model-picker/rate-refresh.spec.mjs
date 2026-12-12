@@ -34,6 +34,33 @@ function readJudgement(meter) {
 }
 
 export default spec({ page: 'model-meter' }, ({ test }) => {
+  test('a gateway meter returns at the current rate after scrolling through a large catalog', async (t) => {
+    await openAt(t)
+    await t.page.evaluate(() => {
+      const directory = window.__dshSmokeHost.modelDirectories.directoryFor('smoke-session')
+      const models = Array.from({ length: 320 }, (_, index) => ({ id: `extra-${index}`, name: `Extra ${index}` }))
+      directory.replaceGroups(directory.store.getSnapshot().groups.map(group =>
+        group.id === 'ocg' ? { ...group, models: [...group.models, ...models] } : group))
+    })
+    await t.settle()
+    await t.page.getByRole('menuitem', { name: 'More models' }).click()
+    const gateway = t.page.getByRole('menuitemradio', { name: 'Gateway Flash' })
+    const meter = gateway.getByRole('img')
+    await meter.waitFor({ state: 'visible' })
+    t.expectThat.equal((await readJudgement(meter)).text, '2×· 2m', 'the peak meter is visible')
+    await t.page.keyboard.press('ArrowUp')
+    await gateway.waitFor({ state: 'detached' })
+    await t.page.clock.fastForward(120000)
+    await refresh(t)
+    await t.page.keyboard.press('ArrowDown')
+    await meter.waitFor({ state: 'visible' })
+    t.expectThat.equal(await readJudgement(meter), {
+      connected: true,
+      name: 'Now Off-peak rate 1× · in 21h → Peak rate 2×',
+      text: '1×· 21h',
+    }, 'the remounted row shows and announces the new rate')
+  })
+
   test('both cards refresh the rate judgement without replacing their rows or rewriting unchanged names', async (t) => {
     await openAt(t)
     await t.page.getByRole('menuitem', { name: 'More models' }).click()

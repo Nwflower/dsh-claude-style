@@ -120,9 +120,10 @@ export function createModelLabel(options: {
       bridge.publish(sinkId, { sessionId: currentSessionId(ctx), locale: activeLocale(), cells })
     },
     /** Whether a contribution stands, and which: what a row's paint depends on besides the catalog. */
-    signature(): string {
+    signature(selection = ''): string {
       const entry = owner()
-      return `${currentSessionId(ctx) ?? ''}:${bridge.revision(MODEL_LABEL_SLOT_KEY)}:${invalidations}:${entry?.options.id ?? ''}`
+      // Only a contributed label consumes selected as a render prop.
+      return `${currentSessionId(ctx) ?? ''}:${bridge.revision(MODEL_LABEL_SLOT_KEY)}:${invalidations}:${entry?.options.id ?? ''}${entry ? selection : ''}`
     },
     /**
      * A registration change the bridge's own subscription cannot see (a host

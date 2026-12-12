@@ -98,7 +98,6 @@ export function createModelCards(options: {
     // A reader typing in the level-2 field or toggling a group inside the sub
     // card is still using it: shrinking the card on collapse must not fold it
     // out from under their pointer. Pressing elsewhere or Escape closes it then.
-    if (modelSub !== null && (modelSub.focused() || modelSub.containsFocus())) return
     if (modelSubPop !== null && modelSubPop.contains(document.activeElement)) return
     closeModelPopovers()
   }
@@ -124,6 +123,12 @@ export function createModelCards(options: {
     if (subOpen && modelSubPop !== null) setMenuPopoverOpen(modelSubPop, false)
   }
 
+  function foldSubMenu() {
+    if (modelSubPop?.getAttribute('data-open') !== 'true') return
+    modelSub?.forget()
+    setMenuPopoverOpen(modelSubPop, false)
+  }
+
   function openModelPopover() {
     const trigger = options.trigger()
     if (!canOpenPopover(trigger)) return
@@ -132,10 +137,7 @@ export function createModelCards(options: {
     // every other popover folds (the level's card hangs from the same box, so
     // leaving it up would stack two panels over one corner).
     closeOtherPopovers(popoverKey)
-    if (modelSubPop && modelSubPop.getAttribute('data-open') === 'true') {
-      modelSub?.forget()
-      setMenuPopoverOpen(modelSubPop, false)
-    }
+    foldSubMenu()
     // A card opening repaints from scratch: its countdowns were drawn at
     // whatever minute it was last on screen, and a closed card is not part of
     // any signature (rateSignature).
@@ -239,10 +241,7 @@ export function createModelCards(options: {
         subFoldTimer = setTimeout(() => {
           subFoldTimer = null
           if (pointerInCardBox(modelSubPop)) return
-          if (modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true') {
-            modelSub?.forget()
-            setMenuPopoverOpen(modelSubPop, false)
-          }
+          foldSubMenu()
         }, MODEL_CLOSE_DELAY)
       })
       modelPop.addEventListener('mouseleave', scheduleCloseModel)

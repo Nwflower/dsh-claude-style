@@ -11,6 +11,7 @@
  */
 import { afterEach, expect, test } from 'vitest'
 import { createModelRows, createSubMenuList } from '@dsh-claude-style/client/mechanisms'
+import { createHoverIntent } from '@dsh-claude-style/client/pure'
 import type { HostModelEntry, HostModelGroup } from '@dsh-claude-style/contracts/services'
 import { cleanups, createSlotHost, runCleanups } from '../../fixtures/slot-host'
 
@@ -30,13 +31,7 @@ function buildCatalog(count: number): HostModelGroup[] {
   ]
 }
 
-function setupList(
-  groups: HostModelGroup[],
-  options: {
-    onRate?: (provider: string, modelId: string) => void
-    badgeText?: () => string
-  } = {},
-) {
+function setupList(groups: HostModelGroup[]) {
   const host = createSlotHost('sess-chunk')
   const body = document.createElement('div')
   body.style.height = '320px'
@@ -46,34 +41,19 @@ function setupList(
   emptyStatus.hidden = true
   document.body.appendChild(body)
 
-  const hoverStub = {
-    scheduleOpen() {},
-    scheduleClose() {},
-    cancel() {},
-    pending: () => false,
-    dispose() {},
-  } as unknown as Parameters<typeof createModelRows>[0]['subHoverIntent']
+  const openSub = () => { body.hidden = false }
+  const closeSub = () => { body.hidden = true }
+  const subHoverIntent = createHoverIntent(openSub, closeSub, 0, 0)
+  cleanups.push(subHoverIntent.cancel)
 
   const rows = createModelRows({
     ctx: host.ctx,
     pickModel() {},
-    subHoverIntent: hoverStub,
-    isSubOpen: () => true,
-    closeSub() {},
-    openSub() {},
-    rate(provider, modelId) {
-      options.onRate?.(provider, modelId)
-      return null
-    },
-    label: options.badgeText === undefined
-      ? undefined
-      : (group, model) => {
-          if (group.id !== 'openrouter' || model.id !== 'model-000') return null
-          const span = document.createElement('span')
-          span.className = 'rate-snapshot'
-          span.textContent = `${model.name} ${options.badgeText!()}`
-          return span
-        },
+    subHoverIntent,
+    isSubOpen: () => !body.hidden,
+    closeSub,
+    openSub,
+    rate: () => null,
   })
   const list = createSubMenuList({ body, emptyStatus, rows })
   cleanups.push(() => list.release())
@@ -86,23 +66,14 @@ function setupList(
 
 test('mounts only the viewport window for large catalogs and rebuilds unmounted rows cleanly on remount', () => {
   const groups = buildCatalog(240)
-  let currentBadge = '2x · 2h 44m'
-  const rateCalls: string[] = []
-  const { body, rows, list } = setupList(groups, {
-    onRate(provider, modelId) {
-      if (provider === 'openrouter' && modelId === 'model-000') rateCalls.push(currentBadge)
-    },
-    badgeText: () => currentBadge,
-  })
+  const { body, list } = setupList(groups)
 
   const mountedInitially = body.querySelectorAll('[role="menuitemradio"]')
   expect(mountedInitially.length).toBeGreaterThan(0)
   expect(mountedInitially.length).toBeLessThan(240)
-  expect(rateCalls).toEqual(['2x · 2h 44m'])
 
   const firstRowBefore = body.querySelector('[role="menuitemradio"][aria-label="Model 000"]')
   expect(firstRowBefore).not.toBeNull()
-  expect(firstRowBefore!.querySelector('.rate-snapshot')?.textContent).toBe('Model 000 2x · 2h 44m')
 
   // Scroll past unmount overscan so top chunks unmount and are discarded.
   body.scrollTop = body.scrollHeight
@@ -110,18 +81,12 @@ test('mounts only the viewport window for large catalogs and rebuilds unmounted 
   expect(body.querySelector('[role="menuitemradio"][aria-label="Model 239"]')).not.toBeNull()
   expect(body.querySelector('[role="menuitemradio"][aria-label="Model 000"]')).toBeNull()
 
-  // Simulate rate rollover and pruning while row 000 is detached, then scroll back up.
-  currentBadge = '1x · 1h 59m'
-  rows.pruneDisconnected()
-  rows.refreshRates()
   body.scrollTop = 0
   body.dispatchEvent(new Event('scroll'))
 
   const firstRowAfter = body.querySelector('[role="menuitemradio"][aria-label="Model 000"]')
   expect(firstRowAfter).not.toBeNull()
   expect(firstRowAfter).not.toBe(firstRowBefore)
-  expect(rateCalls).toEqual(['2x · 2h 44m', '1x · 1h 59m'])
-  expect(firstRowAfter!.querySelector('.rate-snapshot')?.textContent).toBe('Model 000 1x · 1h 59m')
 
   // Selection updates mounted rows in place without rebuilding them.
   list.syncSelection({ group: groups[1]!, model: groups[1]!.models[0]! })
@@ -137,6 +102,9 @@ test('filters across all groups with space-separated tokens and mounts off-scree
   list.moveActive(-1)
   const lastRow = body.querySelector('[role="menuitemradio"][aria-label="Model 239"]')
   expect(lastRow).not.toBeNull()
+  expect(list.activeOrFirst(false)).toEqual({ provider: 'openrouter', modelId: 'model-239' })
+  list.moveActive(1)
+  expect(list.activeOrFirst(false)).toEqual({ provider: 'openrouter', modelId: 'model-000' })
 
   const hitCount = list.applyFilter('openrouter 123')
   expect(hitCount).toBe(1)
