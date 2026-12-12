@@ -137,14 +137,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * and repaints level 1 from scratch; `createSub` builds level 2's content
    * when its card is first built.
    */
+  let positionSub: (() => void) | null = null
   const cards = createModelCards({
     popoverKey: mount.popoverKey,
     owner: mount.owner,
     onOpen() {
       const dir = modelCatalog.directory()
       if (dir && typeof dir.load === 'function') dropHostRejection(dir.load())
-      // Repaint rows only when the catalog signature changes so large catalogs
-      // open without rebuilding unchanged DOM nodes; rate badges refresh in place.
       renderModelBody()
       modelLabel.publish()
     },
@@ -154,12 +153,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
         snapshot() { return modelCatalog.snapshot() },
         current() { return modelCatalog.current(modelCatalog.snapshot()) },
         signature: subSignature,
+        catalogSignature,
         onPaint() { modelLabel.publish() },
+        reposition() { positionSub?.() },
+        pickModel,
       })
     },
     anchor() { return labels.seatBox() ?? labels.trigger() },
     trigger() { return labels.trigger() },
   })
+  positionSub = () => cards.position()
 
   /**
    * The row half of the picker (packages/client/src/features/model/rows.ts): the level-1
@@ -252,6 +255,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     }
     modelBodySig = sig
     while (modelBody.firstChild) modelBody.removeChild(modelBody.firstChild)
+    // A new section is detached until its last row is built. Prune only between paints.
+    modelRows.pruneDisconnected()
 
     // A seat whose data is still in flight must not blank a picker that
     // already has a list. The host marks the directory `selecting` for the
@@ -324,11 +329,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     return true
   }
 
-  /**
-   * What level 2's rows read as, in one string the card's own paint compares:
-   * the providers level 1 lists (this card carries the rest), the rows' rates
-   * and the model in force.
-   */
+  function catalogSignature() {
+    const snap = modelCatalog.snapshot()
+    const groups = (snap && snap.groups) || []
+    const current = modelCatalog.current(snap)
+    const label = modelLabel.signature(current ? `#${current.group.id}/${current.model.id}` : '')
+    return `${activeLocale()}|fold:${readPrefs().modelGroupsFolded}|label:${label}${rowsSignature(groups)}`
+  }
+
   function subSignature() {
     const snap = modelCatalog.snapshot()
     const groups = (snap && snap.groups) || []
@@ -336,8 +344,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     const sections = modelRows.levelOneSections(groups)
     const listed: string[] = []
     for (let s = 0; s < sections.length; s++) listed.push(sections[s].id)
-    let sig = `more|${listed.join(',')}|label:${modelLabel.signature()}`
-    sig += rowsSignature(groups)
+    let sig = `more|${listed.join(',')}|${catalogSignature()}`
     if (current) sig += `#${current.group.id}/${current.model.id}`
     return sig
   }

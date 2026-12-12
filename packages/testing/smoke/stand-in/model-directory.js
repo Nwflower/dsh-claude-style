@@ -127,6 +127,11 @@
   var directory = {
     /** How long the host's enumeration round trip takes, in milliseconds. */
     echoDelay: 0,
+    replaceGroups: function (next) {
+      groups = next
+      snapshot = { status: 'ready', current: snapshot.current, groups: groups }
+      emit()
+    },
     load: function () { return Promise.resolve() },
     select: function (selection) {
       var answer = { status: 'ready', current: seatFor(selection), groups: groups }
