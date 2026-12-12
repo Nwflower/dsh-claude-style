@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-12",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复浅色主题下思考流式输出时标题背景呈纯白色横条的问题，并修复输入法组合期间占位提示与拼音候选文字重叠的问题（#592）。",
+  "en": "Fix the thinking row's sticky header painting a white band while reasoning streams in the light theme, and hide the composer hint during an input-method composition so it no longer overlaps the candidate text (#592)."
+}

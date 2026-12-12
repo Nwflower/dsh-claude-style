@@ -1,5 +1,5 @@
 import { COMPOSER_ATTR, COMPOSER_HIDDEN_ATTR, HOME_LAYOUT_STUDIO, MOBILE_PORTRAIT_ATTR, PART_ATTR, STAMPED_PART_ATTR, TRANSCRIPT_ATTR } from '../../constants'
-import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { conversationColumn } from '@dsh-claude-style/engine/chat-dom'
@@ -28,6 +28,9 @@ export interface ComposerHandle extends FeatureHandle {
   isStudioHome(): boolean
   isChatHidden(): boolean
 }
+
+/** On a card whose editor is part-way through an input-method composition. */
+const COMPOSING_CARD_ATTR = 'data-dsh-claude-composing'
 
 /**
  * The composer's own layout: one feature for the whole input area.
@@ -348,6 +351,19 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const card of next) portraitCards.add(card)
   }
 
+  /**
+   * Mark each card whose editor is composing. The host hides its own hint
+   * through the hint's sibling position only; the skin's stand-in and a rebuilt
+   * hint can sit elsewhere, so the stylesheet reads the mark on the card and
+   * hides every hint it holds for that span.
+   */
+  function syncComposing(found: readonly HTMLElement[]) {
+    for (const card of found) {
+      const composing = card.querySelector(`${COMPOSER_INPUT_SELECTOR}[${COMPOSER_COMPOSING_ATTRIBUTE}]`) !== null
+      if (composing !== card.hasAttribute(COMPOSING_CARD_ATTR)) card.toggleAttribute(COMPOSING_CARD_ATTR, composing)
+    }
+  }
+
   function syncComposer() {
     readState()
     const found = cards.all()
@@ -355,6 +371,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     syncVariant(found)
     document.body.toggleAttribute(COMPOSER_ATTR, active)
     syncMobilePortrait(found)
+    syncComposing(found)
     syncAttachments(found)
     // Before the draft mark: the draft mark reads the host's own hint, and
     // the skin's stand-in must have left the card before that reading.
@@ -412,7 +429,8 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * `observeMatches` listens without `beforePaint`, so on a large batch it
    * is a task late and the card this batch mounted is not in its list yet.
    */
-  const stopMutations = subscribeMutations(document.body, { childList: true, characterData: true, subtree: true, beforePaint: true }, (records) => {
+  const stopMutations = subscribeMutations(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: [COMPOSER_COMPOSING_ATTRIBUTE], beforePaint: true }, (records) => {
+    if (records.some(record => record.type === 'attributes')) syncComposing(cards.all())
     // A third-party control can change its content width without moving the
     // card or the row, so their ResizeObserver alone cannot see it. Text nodes
     // have no parentElement on EventTarget, hence the explicit parent read.
@@ -531,7 +549,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     chatHidden = false
     for (const card of portraitCards) card.removeAttribute(MOBILE_PORTRAIT_ATTR)
     portraitCards.clear()
-    const marks = ['data-composer-variant', ATTACHED_ATTR, ATTACHMENT_TILE_ATTR, DRAFT_EMPTY_ATTR, CONTROL_ATTR, HIDDEN_ATTR, STAMPED_PART_ATTR]
+    const marks = ['data-composer-variant', ATTACHED_ATTR, ATTACHMENT_TILE_ATTR, DRAFT_EMPTY_ATTR, COMPOSING_CARD_ATTR, CONTROL_ATTR, HIDDEN_ATTR, STAMPED_PART_ATTR]
     for (const mark of marks) {
       for (const marked of document.querySelectorAll(`[${mark}]`)) marked.removeAttribute(mark)
     }
