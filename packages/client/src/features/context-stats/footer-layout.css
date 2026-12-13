@@ -28,6 +28,8 @@ body[data-dsh-claude-style] .dsh-claude-footer-seat[data-dsh-claude-footer-align
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-dock"][data-dsh-claude-holds~="footer-below"] {
   display: flex;
   align-items: center;
+  /* InputBar centers its children, so the dock needs the card width for auto margins to work (D113). */
+  inline-size: min(100%, var(--dsh-composer-card-max-width, 100%));
 }
 
 body[data-dsh-claude-style] [data-dsh-claude-footer-line] {
