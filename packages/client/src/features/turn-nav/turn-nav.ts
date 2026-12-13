@@ -5,7 +5,7 @@ import { conversationSessionId, findConversationSession } from '@dsh-claude-styl
 import { readPrefs, subscribePrefs } from '../../core/prefs'
 import { createTurnNavHost } from '../../shared/turn-nav-host'
 import type { TurnCurrentReading, TurnItem } from '../../shared/turn-nav-host'
-import { buildElement, closestFrom } from '@dsh-claude-style/engine/dom'
+import { buildElement, closestFrom, createStamp } from '@dsh-claude-style/engine/dom'
 import { POPOVER_CLOSE_DELAY, closeOtherPopovers, createHoverIntent, registerPopover, unregisterPopover } from '../../shared/popover'
 import { inPageBox } from '../../shared/page-zoom'
 import { createTurnNavJump } from './turn-nav-jump'
@@ -62,6 +62,7 @@ function movesReading(rail: HTMLElement, target: EventTarget) {
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** On the host's rail while the skin's rail stands in for it: the stylesheet hides it, keeping its layout. */
   const TURN_NAV_REPLACED_ATTR = 'data-dsh-claude-turn-nav-replaced'
+  const slotStamp = createStamp('data-dsh-claude-turn-nav-slot')
   /** On the skin's rail while the card is open over it: its marks step back. */
   const TURN_NAV_OPEN_ATTR = 'data-dsh-claude-turn-nav-open'
   const TURN_NAV_POPOVER = 'turnNav'
@@ -147,6 +148,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       railMaxHeight = -1
       current = -1
     }
+    slotStamp.mark(slot)
     if (built.rail.parentElement !== slot) slot.appendChild(built.rail)
     return true
   }
@@ -154,6 +156,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** Take the skin's rail away and give the host's back. */
   function unmountRail() {
     closeCard()
+    slotStamp.release()
     if (hostRail !== null) hostRail.removeAttribute(TURN_NAV_REPLACED_ATTR)
     hostRail = null
     mounted?.rail.remove()
