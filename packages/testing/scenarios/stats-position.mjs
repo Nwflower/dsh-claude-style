@@ -85,6 +85,8 @@ const readFit = (page) => Promise.race([
       const reading = {
         card: width,
         line: line === null ? null : Math.round(line.getBoundingClientRect().width * 100) / 100,
+        rightAligned: card !== null && line !== null && line.getBoundingClientRect().right === card.getBoundingClientRect().right,
+        unclipped: line !== null && line.scrollWidth <= line.clientWidth,
         figures: groups.filter((group) => group.getClientRects().length > 0).length,
       }
       if (width !== heldWidth) {
@@ -167,6 +169,7 @@ function statsPositionScenario({ check }) {
       '- id: ui-skin-claude-style',
       '  config:',
       '    statsPosition: inline',
+      '    statsFooterAlign: right',
       '    statsFooterCounts: true',
       '    statsFooterSpeed: true',
       '    statsFooterCost: false',
@@ -181,10 +184,9 @@ function statsPositionScenario({ check }) {
       const state = await readPosition(page)
       const wide = await readFit(page)
       const linePanel = await readLinePanel(page)
-      // A card narrower than the whole line: the line gives up steps until it
-      // fits, and takes them back when the room returns. A ladder that never
-      // stops holds the main thread, so each reading is bounded.
-      await page.setViewportSize({ width: 390, height: 900 })
+      // The first step only hides the cache label. Go narrow enough to fold
+      // the two token directions into a single figure (D113).
+      await page.setViewportSize({ width: 320, height: 900 })
       const tight = await readFit(page)
       await page.setViewportSize({ width: 1280, height: 900 })
       const roomy = await readFit(page)
@@ -217,6 +219,9 @@ function statsPositionScenario({ check }) {
         check('opening and closing on hover stays the meter\'s path: a pointer resting on the figures leaves the panel down',
           linePanel !== null && linePanel.hoverOpened === false,
           JSON.stringify(linePanel === null ? null : linePanel.hoverOpened)),
+        check('the right-aligned statistics line follows the card edge without clipping',
+          [wide, tight, roomy].every(box => box?.rightAligned && box.unclipped),
+          JSON.stringify({ wide, tight, roomy })),
         check('a narrow card shortens the line until it fits, and the page keeps answering',
           tight !== null && tight.line !== null && tight.line <= tight.card && wide !== null && tight.figures < wide.figures,
           JSON.stringify({ wide, tight })),
