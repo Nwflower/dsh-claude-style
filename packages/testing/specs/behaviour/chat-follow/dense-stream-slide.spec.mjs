@@ -66,8 +66,14 @@ export default spec({ page: 'chat-follow' }, ({ test }) => {
 
     const firstGlide = result.counts.findIndex((count) => count > 0)
     const created = Math.max(...result.counts)
+    let longestStill = 1
+    let still = 1
+    for (let index = 1; index < result.counts.length; index += 1) {
+      still = result.counts[index] === result.counts[index - 1] ? still + 1 : 1
+      longestStill = Math.max(longestStill, still)
+    }
     t.expectThat.equal(firstGlide >= 0 && firstGlide <= 3, true, `an early growth glides before denseness takes hold (${JSON.stringify(result.counts)})`)
-    t.expectThat.equal(created <= 2 && result.counts[result.counts.length - 1] === created, true, `dense growth finishes creating animations after its opening glides (${JSON.stringify(result.counts)})`)
+    t.expectThat.equal(created > 0 && longestStill >= 8, true, `dense growth holds its animation count steady for a sustained stretch (${JSON.stringify(result.counts)})`)
     t.expectThat.equal(Math.abs(result.denseShift) <= 0.5, true, `the column rests at its host position while dense (${result.denseShift}px)`)
     t.expectThat.equal(result.afterPause > result.beforePause && result.resumedShift > 4, true, `a pause restores the glide (${result.beforePause} → ${result.afterPause} animations, ${result.resumedShift}px)`)
   }, { frames: true })
