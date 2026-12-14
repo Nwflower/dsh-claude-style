@@ -119,6 +119,13 @@ export default {
     check('a reader holding the conversation keeps the growth the host\'s pin pushed up, and nothing slides',
       Number.isFinite(hold.gap) && hold.gap >= bound('followHoldGrowthPx') && hold.slides === 0,
       JSON.stringify(hold))
+    // The reader's own message (#596): the host's jump to it stands, and the
+    // growth after the submission window leaves the page at the end.
+    const submission = follow.submission || {}
+    check('a message the reader sent keeps the host\'s jump, and later growth stays at the end',
+      Number.isFinite(submission.gap) && submission.gap <= AT_END_PX &&
+        Number.isFinite(submission.laterGap) && submission.laterGap <= AT_END_PX,
+      JSON.stringify(submission))
   },
   caret(r) {
     basicChecks(r)

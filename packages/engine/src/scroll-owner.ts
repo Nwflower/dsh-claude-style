@@ -479,6 +479,11 @@ function noteSubmission(records: MutationRecord[]) {
     }
     if (hasSubmissionNode(record.addedNodes) || hasSubmissionNode(record.removedNodes)) {
       submissionHoldUntil = performance.now() + SUBMISSION_HOLD_MS
+      // The reader's own message takes the conversation to its end, so the hold
+      // on the history they were reading ends with the send and the host's jump
+      // stands (holdGrowth, features/chat-follow).
+      const scroller = conversationScroller()
+      if (scroller !== null) releaseReader(scroller)
       return
     }
   }

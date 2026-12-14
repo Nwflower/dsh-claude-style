@@ -198,6 +198,25 @@ test('the reader\'s own message arms the submission hold and leaves the follow a
   expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
 })
 
+test('the reader\'s own message ends a hold on the history they were reading', async () => {
+  setMotion(MOTION_FULL)
+  join()
+  const scroller = scrollBox(CONVERSATION_SCROLL_SELECTOR)
+  wheelAwayHolds(scroller)
+  scroller.scrollTop = 400
+  await settledScroll(scroller)
+  expect(readerHolds(scroller)).toBe(true)
+  expect(readerScrollPosition(scroller)).toBe(400)
+  scroller.append(userRow())
+  await nextFrame()
+  await nextFrame()
+  expect(submissionHolds()).toBe(true)
+  expect(readerHolds(scroller)).toBe(false)
+  expect(readerScrollPosition(scroller)).toBeNull()
+  expect(scroller.hasAttribute(READER_HOLD_ATTR)).toBe(false)
+  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
+})
+
 test('a hold armed by one conversation does not follow the reader into the next', async () => {
   setMotion(MOTION_FULL)
   join()

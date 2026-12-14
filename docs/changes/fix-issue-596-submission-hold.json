@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-14",
+  "group": "fixes",
+  "order": 1,
+  "external": true,
+  "zh": "发送新消息时结束读者对历史位置的持有，宿主的跟随跳转不再被旧阅读位置写回，后续流式增长保持在会话末尾（#596）。",
+  "en": "End the reader's hold on the history when they send a message, so the host's jump to the tail is no longer overwritten by the old reading position and later streaming growth stays at the end (#596)."
+}

@@ -302,12 +302,14 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
    * position the reader held moves one growth per burst. The slide is refused
    * while the reader holds, so this is the one writer left for it. A position
    * away from the end is the reader's own and stays where the reader put it.
+   * The reader's own message stands this write down: the host's jump to it is
+   * deliberate (submissionHeld).
    */
   const holdGrowth = (flow: HTMLElement, previousScrollTop: number | null, readerMoved: boolean) => {
     const scroller = flow.closest(CONVERSATION_SCROLL_SELECTOR)
     if (scroller === null || flow.closest(FOLLOWING_TAIL_SELECTOR) === null) return
     if (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 0.5) return
-    if (foldBusy()) return
+    if (foldBusy() || submissionHeld()) return
     // New travel since the previous growth belongs to the reader and is kept.
     // Otherwise restore the position the previous growth actually ended at:
     // an older absolute record could belong to another layout epoch.
