@@ -5,6 +5,7 @@ import { readerScrollPosition, readerScrollRevision, SCROLL_EASE_LEAD_PX, writeS
 import { FOLLOW_HOLD_ATTR } from '../../constants'
 import { motionReduced } from '../../core/prefs'
 import { motionEase, motionEaseAt, motionMs } from '../../shared/motion'
+import { initialStreamArrival, nextStreamArrival } from './stream-arrival'
 
 /** Content is streaming: the host writes both marks, and only then is there a follow to lose. */
 const FOLLOW_RUNNING_SELECTOR = STREAMING_SELECTOR + ', ' + SHIMMER_SELECTOR
@@ -12,14 +13,16 @@ const FOLLOW_RUNNING_SELECTOR = STREAMING_SELECTOR + ', ' + SHIMMER_SELECTOR
 /** The curve the stream's slide travels on; its own reading of it has to match (shared/motion.ts). */
 const GLIDE_TOKEN = '--dsh-claude-ease-glide'
 
-// ---------- the stream slide (D95) ----------
+// ---------- the stream slide (D116) ----------
 //
 // While work is streaming and the reader is at the end, the host follows by
 // writing the end outright the moment content grows, so the text above the
 // last line would be pushed up in one frame on every burst. The host's write
 // stands; in the same frame, before it paints, the column is put back down by
 // the growth and slid to rest on the compositor. No position is written and
-// no layout is asked for: the host's follow stays on through the stream.
+// no layout is asked for: the host's follow stays on through the stream. When
+// growth arrives too densely for a glide to show, the host's position stands
+// until the output slows (D116).
 
 /** The slide as the guard asks for it; every variable of the slide stays in this file's closure. */
 export interface StreamSlide {
@@ -61,9 +64,10 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
   let lastScrollTop: number | null = null
   /** The held position's revision at that batch: new travel alone may use the owner's absolute position. */
   let lastReaderRevision = 0
-  /** When the last growth arrived, and the smoothed gap before it: the pace a slide is timed to (D95). */
+  /** When the last growth arrived. */
   let grewAt = 0
-  let grewEvery = 0
+  /** The smoothed gap before it and whether that pace skips the glide (D116). */
+  let arrival = initialStreamArrival
   /** The slide running now: the column's, the counter-slides on stuck chrome, the distance they started from, and their duration. */
   let glide: { column: Animation, counters: Animation[], from: number, duration: number } | null = null
   /** The column the hold mark (FOLLOW_HOLD_ATTR) is on, or null while no door holds it. */
@@ -72,7 +76,7 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
   /**
    * The live turn's own row and thinking rows, kept current by the bus (D40):
    * the stream slide counter-slides both the bottom waiting row and any top-stuck
-   * expanded thinking header so neither jumps while the column glides (D95).
+   * expanded thinking header so neither jumps while the column glides (D116).
    */
   const runningRows = observeMatches<HTMLElement>(CHAT_RUNNING_SELECTOR)
   /**
@@ -141,12 +145,12 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
     if (linear <= 0) return glide.from
     // The curve the animation paints with, not the linear share of its
     // duration: with the two mixed up, every restart re-inflates the distance
-    // the frame before it had already travelled (D95).
+    // the frame before it had already travelled (D116).
     return glide.from * (1 - motionEaseAt(GLIDE_TOKEN, linear))
   }
 
   /**
-   * How long this slide may run (D95). A piece of an answer arriving at a
+   * How long this slide may run (D116). A piece of an answer arriving at a
    * provider's pace lands well inside the slide token, and a slide still moving
    * when the next piece lands starts its restart from a distance it had not paid
    * back yet: the column is drawn further below the tail with every piece until
@@ -157,11 +161,11 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
    */
   const slideDuration = () => {
     const longest = motionMs('--dsh-claude-duration-slide')
-    if (grewEvery === 0) return longest
-    return Math.min(longest, Math.max(grewEvery, 1))
+    if (arrival.every === 0) return longest
+    return Math.min(longest, Math.max(arrival.every, 1))
   }
 
-  /** Expanded thinking headers currently stuck against the outer scroller's top edge (D95). */
+  /** Expanded thinking headers currently stuck against the outer scroller's top edge (D116). */
   const stuckThinkHeaders = (flow: HTMLElement, scroller: Element | null): HTMLElement[] => {
     if (scroller === null) return []
     const found: HTMLElement[] = []
@@ -192,7 +196,7 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
    * Put the column back down by this frame's growth and slide it to rest.
    *
    * One replace-mode animation at a time: an additive one stays off the
-   * compositor (D95), so a new growth restarts from the distance still carried
+   * compositor (D116), so a new growth restarts from the distance still carried
    * — up to the longest stretch a slide carries, so a burst is glided as far as
    * that and no farther. Its length follows the pace the pieces arrive at, so
    * the distance carried never outgrows one piece. The live turn's row is pinned
@@ -272,9 +276,9 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
     lastScrollTop = null
     lastReaderRevision = 0
     // A new column is a new conversation: the pace the old one streamed at is
-    // no reading of how fast this one's pieces arrive (D95).
+    // no reading of how fast this one's pieces arrive (D116).
     grewAt = 0
-    grewEvery = 0
+    arrival = initialStreamArrival
     if (flow === null) return
     stopSize = observeSize(flow, onResize, { afterHost: true })
   }
@@ -351,11 +355,11 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
         grew = delta
         // A faster arrival bounds this slide at once; smoothing a shorter gap
         // would carry the old pause into the new stream and let offsets build
-        // up. Slower arrivals still ease toward their own pace (D95).
+        // up. Slower arrivals still ease toward their own pace (D116).
         const now = performance.now()
         if (grewAt > 0) {
           const gap = now - grewAt
-          grewEvery = grewEvery === 0 ? gap : Math.min(gap, grewEvery * 0.6 + gap * 0.4)
+          arrival = nextStreamArrival(arrival, gap)
         }
         grewAt = now
       }
@@ -381,6 +385,12 @@ export function createStreamSlide(options: { foldBusy: () => boolean, submission
       return
     }
     if (!slideWanted(flow)) return
+    if (arrival.dense) {
+      // Consecutive frames leave no gap for a glide to show, while restarting
+      // the whole-column layer every frame keeps its rendering cost alive.
+      stopSlide()
+      return
+    }
     if (moved < 0) stopSlide()
     if (moved > 0) startSlide(flow, scroller, moved)
   }

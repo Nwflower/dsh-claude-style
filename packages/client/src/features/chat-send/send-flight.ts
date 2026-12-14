@@ -200,7 +200,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const gap = Math.max(Math.abs(here.top - there.top), Math.abs(here.left - there.left), Math.abs(here.height - there.height))
     // The host's follow pins the tail on every growth while a turn streams, so
     // the row rides up the screen each frame without moving in the transcript
-    // (D95). Judging its stillness by the screen top would reset the stable
+    // (D116). Judging its stillness by the screen top would reset the stable
     // count every frame and hold the flight — and the slide it stands down —
     // open for the whole ceiling. Read the row's own place in layout space
     // instead: the scroll offset is added back, in the page's own pixels, so

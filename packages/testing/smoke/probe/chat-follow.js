@@ -1,7 +1,7 @@
 /**
  * The capped body's catch-up and the stream glide (packages/client/src/features/chat-follow/):
  * the capped body walks to its end, and the growth a fast answer brings is slid
- * to rest instead of jumping a frame (D95).
+ * to rest instead of jumping a frame (D116).
  */
 (function () {
   var probe = window.__dshSmokeProbe
@@ -142,7 +142,7 @@
         if (cappedContent !== null) cappedContent.style.height = '900px'
         r.chatFollow.catchUp = await recordWalk(bodyGap, bodyWalking)
       }
-      // The stream slide (chat-follow.ts, D95): with the host's own streaming mark
+      // The stream slide (chat-follow.ts, D116): with the host's own streaming mark
       // on the page and its follow on, the growth the host's pin pushed up is put
       // back down by the column's own offset and slid to rest, while the position
       // stays at the end. The live turn's row, the flow's last, stands still.
