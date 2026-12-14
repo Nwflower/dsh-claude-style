@@ -62,6 +62,7 @@ export { indexModelCopy, modelIdentity, resolveModelBrand, resolveModelCopy } fr
 export { default as MODEL_COPY_DOCUMENT } from '../data/model-descriptions.json'
 export { levelOneSections } from './features/model/level-one'
 export { byModelId, modelComparator } from './features/model/model-order'
+export { releaseTag } from './features/model/release-tag'
 export { buildRateBadge, rateDetail, rateName } from './features/peakrate/badge'
 export { matchProfile } from './features/peakrate/match'
 export { currentRate, forgetRates, formatCountdown } from './features/peakrate/schedule'

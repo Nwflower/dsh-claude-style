@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-14",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复模型发布标签写死为 1017 的问题，改为读取宿主下发的 badge 字段，模型切换到新的日期快照后标签随之更新，同时保留旧宿主的 1017 兜底。",
+  "en": "Fix the model release tag being pinned to 1017 by reading the badge the host publishes, so the tag follows the model onto its new dated snapshot, with the old 1017 kept as a fallback for a host that sends none."
+}

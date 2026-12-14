@@ -4,6 +4,7 @@ import { modelGroupName } from '../../shared/provider-name'
 import { modelBrand } from './brand'
 import { copy } from './copy'
 import { releaseTag } from './release-tag'
+import { activeLocale } from '../../core/i18n'
 import { compareByBrand } from './model-order'
 import type { createModelRows, ProviderGroupShell } from './rows'
 import type { HostModelEntry, HostModelGroup } from '@dsh-claude-style/contracts/services'
@@ -152,7 +153,7 @@ export function createSubMenuList(options: SubMenuListOptions) {
       // Always build a fresh row so peakrate registers live badges/tooltips on remount.
       const row = rows.buildModelOption(grp.group, item.model, item.selected, false, {
         brand: item.brand,
-        tag: releaseTag(grp.group.id, item.model),
+        tag: releaseTag(grp.group.id, item.model, activeLocale()),
       })
       item.row = row
       item.check = row.querySelector('.dsh-claude-popover-check')

@@ -303,6 +303,22 @@ export interface HostModelEntry {
   /** The host's own description line, which the plugin's copy document overrides when it has one. */
   description?: string
   reasoning?: HostModelReasoning
+  /**
+   * The host's own release marker for this model: a short label the vendor
+   * publishes alongside the model (a dated snapshot, a promotion). The host
+   * renders it itself, so the skin reads the same marker rather than
+   * guessing one from the model id.
+   */
+  badge?: HostModelBadge
+}
+
+/**
+ * The host's release marker: the label's text, either one literal string or one
+ * translation per language, and the tone the host paints it in.
+ */
+export interface HostModelBadge {
+  text: string | Record<string, string>
+  tone?: string
 }
 
 /** How a model reasons: its default effort, and the efforts it offers. */

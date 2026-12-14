@@ -19,6 +19,7 @@ import { releaseSwappingText, setSwappingText } from '../../shared/swapping-text
 import { loadModelCopy } from '../../shared/model-copy'
 import { thirdPartyHoldsSeat } from './seat-ledger'
 import { releaseTag } from './release-tag'
+import { activeLocale } from '../../core/i18n'
 import { copy } from './copy'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './model-picker.manifest'
@@ -238,7 +239,7 @@ export function createSeatLabels(options: SeatLabelOptions) {
     // way the host's own label draws it (release-tag.ts). The label's swap
     // touches the label element alone, so the tag stands beside it and follows
     // the model in force.
-    const seatTag = current === null ? null : releaseTag(current.group.id, current.model)
+    const seatTag = current === null ? null : releaseTag(current.group.id, current.model, activeLocale())
     let seatTagEl = modelBtn.querySelector<HTMLElement>('.dsh-claude-model-tag')
     if (seatTag === null) {
       seatTagEl?.remove()

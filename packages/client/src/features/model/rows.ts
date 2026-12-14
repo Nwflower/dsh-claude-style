@@ -1,7 +1,7 @@
 import { AUTO_POPOVER_ALL } from '../../constants'
 import { levelOneSections as selectLevelOneSections } from './level-one'
 import { readPrefs } from '../../core/prefs'
-import { localized } from '../../core/i18n'
+import { activeLocale, localized } from '../../core/i18n'
 import { buildClaimedModelLabel, buildModelLabel, modelBrand } from './brand'
 import { modelCopy, resolveModelCopy } from '../../shared/model-copy'
 import { releaseTag } from './release-tag'
@@ -320,7 +320,7 @@ export function createModelRows(options: {
     line.appendChild(claimed === null
       ? buildModelLabel(name, brand)
       : buildClaimedModelLabel(name, brand, claimed))
-    const tag = precomputed && precomputed.tag !== undefined ? precomputed.tag : releaseTag(group.id, model)
+    const tag = precomputed && precomputed.tag !== undefined ? precomputed.tag : releaseTag(group.id, model, activeLocale())
     if (tag !== null) line.appendChild(buildElement('span', 'dsh-claude-model-tag', tag))
     copy.appendChild(line)
     // The description belongs to level 1 only: that list is the official
