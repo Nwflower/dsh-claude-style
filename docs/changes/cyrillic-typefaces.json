@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-14",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "主题字体补充西里尔字形，俄语等西里尔文案不再回退到 CJK 字体",
+  "en": "Theme typefaces gain Cyrillic cuts so Russian and other Cyrillic text keeps its Latin look instead of falling back to a CJK face"
+}
