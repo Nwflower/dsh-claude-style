@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-14",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "模型选择器与输入区座位标签改为直接读取宿主模型目录的 badge 字段并按界面语言解析，移除过时的硬编码 1017 标识，并补充 deepseek-v4.1-flash-1214 价格别名",
-  "en": "Read model selector and seat tags directly from the host model catalog badge in the active shell locale, removing the hardcoded 1017 tag, and add the deepseek-v4.1-flash-1214 pricing alias"
-}

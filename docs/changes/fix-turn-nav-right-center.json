@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-13",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "消息导航选择「右侧居中」时贴近聊天区右边缘，列表向聊天区内展开，避免窗口左侧裁切（#593）。",
-  "en": "Keep the right-center message navigator at the right edge of the chat and open its list inward so it stays visible in windowed mode (#593)."
-}

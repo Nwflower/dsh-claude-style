@@ -2,6 +2,38 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.23.1] - 2026-12-14
+
+[中文](#cn-0.23.1) | [English](#en-0.23.1)
+
+<h3 id="cn-0.23.1">体验优化</h3>
+
+- 升级开发依赖并完成 DeepSeek Harness 0.3.0-rc.2 的兼容性验证，现有宿主选择器、会话面板与消息操作保持可用
+- 「更多模型」在大型目录中按需加载列表，打开和搜索更快。支持用空格分隔多个关键词，用方向键选择模型，按回车确认。滚动回到之前的模型时，费率和倒计时会同步更新。
+
+### 问题修复
+
+- 修复浅色主题下思考流式输出时标题背景呈纯白色横条的问题，并修复输入法组合期间占位提示与拼音候选文字重叠的问题（#592）。
+- 模型选择器与输入区座位标签改为直接读取宿主模型目录的 badge 字段并按界面语言解析，移除过时的硬编码 1017 标识，并补充 deepseek-v4.1-flash-1214 价格别名
+- 修复宿主重建输入区后模型选择器退化成浏览器默认按钮、出现多余边框和灰色背景的问题（#591）。
+- 对话统计栏选择「独立成行」或因宽度不足换行时，可按「水平位置」设置在输入卡片下方靠左、居中或靠右显示（#594）。
+- 消息导航选择「右侧居中」时贴近聊天区右边缘，列表向聊天区内展开，避免窗口左侧裁切（#593）。
+- 发送新消息时结束读者对历史位置的持有，宿主的跟随跳转不再被旧阅读位置写回，后续流式增长保持在会话末尾（#596）。
+
+<h3 id="en-0.23.1">Improvements</h3>
+
+- Upgrade development dependencies and verify compatibility with DeepSeek Harness 0.3.0-rc.2 across the existing host selectors, session panel and message actions
+- More models loads large catalogs in sections for faster opening and search. Separate search terms with spaces, use the arrow keys to choose a model, and press Enter to confirm. Rates and countdowns refresh when you scroll back to a model.
+
+### Bug Fixes
+
+- Fix the thinking row's sticky header painting a white band while reasoning streams in the light theme, and hide the composer hint during an input-method composition so it no longer overlaps the candidate text (#592).
+- Read model selector and seat tags directly from the host model catalog badge in the active shell locale, removing the hardcoded 1017 tag, and add the deepseek-v4.1-flash-1214 pricing alias
+- Fix the model selector falling back to browser-default buttons with an extra border and grey fill after the host rebuilds the composer row (#591).
+- Honor left, center and right alignment across the input card when the conversation statistics bar occupies its own row or wraps below the toolbar (#594).
+- Keep the right-center message navigator at the right edge of the chat and open its list inward so it stays visible in windowed mode (#593).
+- End the reader's hold on the history when they send a message, so the host's jump to the tail is no longer overwritten by the old reading position and later streaming growth stays at the end (#596).
+
 ## [0.23.0] - 2026-12-11
 
 [中文](#cn-0.23.0) | [English](#en-0.23.0)

@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-14",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "升级开发依赖并完成 DeepSeek Harness 0.3.0-rc.2 的兼容性验证，现有宿主选择器、会话面板与消息操作保持可用",
-  "en": "Upgrade development dependencies and verify compatibility with DeepSeek Harness 0.3.0-rc.2 across the existing host selectors, session panel and message actions"
-}

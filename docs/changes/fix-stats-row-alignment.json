@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-13",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "对话统计栏选择「独立成行」或因宽度不足换行时，可按「水平位置」设置在输入卡片下方靠左、居中或靠右显示（#594）。",
-  "en": "Honor left, center and right alignment across the input card when the conversation statistics bar occupies its own row or wraps below the toolbar (#594)."
-}
