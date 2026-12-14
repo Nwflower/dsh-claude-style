@@ -224,7 +224,6 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
   /** Where a user's own faces live; resolved per request, so a file added while the host runs is served. */
   const userFontsDir = () => pluginPath(ctx, 'fonts')
   const assetsDir = join(root, 'lib', 'assets')
-  const { sendFile, sendAsset } = createStaticFiles(ctx, PACKAGE_NAME, assetsDir)
 
   scope.effect(() => {
     const disposers: (() => void)[] = []
@@ -243,6 +242,8 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
       return
     }
     const ownsUsage = sharedUsage === undefined
+    const staticFiles = createStaticFiles(ctx, PACKAGE_NAME, assetsDir)
+    const { sendFile, sendAsset } = staticFiles
     const usage = sharedUsage ?? createUsage(ctx)
     const sessionSearch = createSessionSearch(ctx)
     const peakrate = createPeakRate(ctx)
@@ -523,6 +524,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         ['session search', () => sessionSearch.dispose()],
         ['session panel', () => sessionPanel.dispose()],
         ['session rewind', () => sessionRewind.dispose()],
+        ['static files', () => staticFiles.dispose()],
       ]
       // Isolate every service and route disposer so one failure never leaves
       // remaining services or HTTP routes registered (D12).

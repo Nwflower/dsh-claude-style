@@ -48,6 +48,10 @@ const LOCAL_SOURCE = 'local'
 const USAGE_TTL_MS = 30 * 1000
 /** How much longer than its own length a slow pass keeps the next one off. */
 const SLOW_PASS_FACTOR = 2
+/** Cap scope/workspace slots retained in memory so arbitrary workspace queries stay bounded. */
+const MAX_SLOTS = 32
+/** Cap live incremental fold cursors retained in memory across concurrently open sessions. */
+const MAX_LIVE_CURSORS = 64
 
 /**
  * The least stretch a pass that took `durationMs` leaves before the next one
@@ -147,10 +151,21 @@ export function createUsage(ctx: DshContext) {
   function slotFor(scope: HomeSessionScope, workspaceId: string) {
     const key = scope === HOME_SESSION_SCOPE_WORKSPACE ? `${scope}:${workspaceId}` : scope
     let slot = slots.get(key)
-    if (slot === undefined) {
-      slot = { state: null, pending: null, nextAt: 0 }
+    if (slot !== undefined) {
+      slots.delete(key)
       slots.set(key, slot)
+      return slot
     }
+    if (slots.size >= MAX_SLOTS) {
+      for (const [oldKey, oldSlot] of slots) {
+        if (oldSlot.pending === null) {
+          slots.delete(oldKey)
+          break
+        }
+      }
+    }
+    slot = { state: null, pending: null, nextAt: 0 }
+    slots.set(key, slot)
     return slot
   }
 
@@ -216,6 +231,11 @@ export function createUsage(ctx: DshContext) {
       const cursor = createSessionFoldCursor()
       advanceSessionFold(cursor, events)
       if (live !== null && liveSeq !== null && cursor.nextSeq !== null) {
+        liveCursors.delete(log.id)
+        if (liveCursors.size >= MAX_LIVE_CURSORS) {
+          const oldest = liveCursors.keys().next().value
+          if (oldest !== undefined) liveCursors.delete(oldest)
+        }
         liveCursors.set(log.id, { storedName: log.storedName, cursor })
       } else {
         liveCursors.delete(log.id)

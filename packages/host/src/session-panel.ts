@@ -35,6 +35,8 @@ import type { PanelRoundState } from './session-panel-round.js'
 const KEPT_SESSIONS = 32
 /** How long a built answer is reused before the host folds again. */
 const ANSWER_TTL_MS = 1200
+/** Closed sessions cannot mutate without reopening live or emitting session/event. */
+const CLOSED_ANSWER_TTL_MS = 5 * 60_000
 
 /** The session-query service, in the members this module reads. */
 interface SessionQueryReader {
@@ -70,7 +72,6 @@ interface Entry {
   /** The latest human-input round and call ownership across polls. */
   round: PanelRoundState
   loading: Promise<SessionPanelValue> | null
-  touchedAt: number
 }
 
 /** One session panel service: a folded answer per session. */
@@ -103,13 +104,13 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
   }
 
   function remember(sessionId: string, entry: Entry) {
+    entries.delete(sessionId)
     entries.set(sessionId, entry)
-    if (entries.size <= KEPT_SESSIONS) return
-    const oldest = [...entries.entries()]
-      .filter(([id]) => id !== sessionId)
-      .sort((left, right) => left[1].touchedAt - right[1].touchedAt)[0]
-    if (oldest === undefined) return
-    entries.delete(oldest[0])
+    while (entries.size > KEPT_SESSIONS) {
+      const oldest = entries.keys().next().value
+      if (oldest === undefined || oldest === sessionId) break
+      entries.delete(oldest)
+    }
   }
 
   function observe(sessionId: string): Promise<SessionObservation> {
@@ -167,7 +168,6 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       }
       entry.value = value
       entry.at = Date.now()
-      entry.touchedAt = Date.now()
       return value
     } finally {
       releaseObservation(observation)
@@ -177,15 +177,17 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
   async function get(sessionId: string, fresh = false): Promise<SessionPanelValue> {
     const held = entries.get(sessionId)
     if (held !== undefined) {
-      held.touchedAt = Date.now()
-      if (held.loading !== null) {
+      remember(sessionId, held)
+      while (held.loading !== null) {
         if (!fresh) return await held.loading
         await held.loading.catch(() => undefined)
       }
       if (!fresh && held.at > 0) {
-        if (Date.now() - held.at < ANSWER_TTL_MS) return held.value
+        const age = Date.now() - held.at
+        if (age < ANSWER_TTL_MS) return held.value
         const liveSeq = liveSeqOf(sessionId)
         if (liveSeq !== null && liveSeq === held.cursor + 1) return held.value
+        if (liveSeq === null && stopEvents !== null && age < CLOSED_ANSWER_TTL_MS) return held.value
       }
     }
     const entry: Entry = held ?? {
@@ -195,7 +197,6 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       context: createPanelContext(),
       round: createPanelRound(),
       loading: null,
-      touchedAt: Date.now(),
     }
     remember(sessionId, entry)
     const work = build(sessionId, entry)
@@ -203,7 +204,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     try {
       return await work
     } finally {
-      entry.loading = null
+      if (entry.loading === work) entry.loading = null
     }
   }
 

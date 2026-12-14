@@ -73,6 +73,8 @@ export function createStaticFiles(ctx: DshContext, packageName: string, assetsDi
       const stat = statSync(path)
       const cached = fileCache.get(path)
       if (cached !== undefined && cached.mtimeMs === stat.mtimeMs && cached.ctimeMs === stat.ctimeMs && cached.size === stat.size) {
+        fileCache.delete(path)
+        fileCache.set(path, cached)
         return cached.body
       }
       const body = readFileSync(path)
@@ -137,7 +139,11 @@ export function createStaticFiles(ctx: DshContext, packageName: string, assetsDi
 
   function readCachedRaw(stored: string): Buffer | null {
     const cached = rawCache.get(stored)
-    if (cached !== undefined) return cached
+    if (cached !== undefined) {
+      rawCache.delete(stored)
+      rawCache.set(stored, cached)
+      return cached
+    }
     const body = readFileOrNull(stored)
     if (body === null) return null
     lruSet(rawCache, stored, body, RAW_LIMIT)
@@ -175,7 +181,10 @@ export function createStaticFiles(ctx: DshContext, packageName: string, assetsDi
     // is served rather than missing. Cached: the same few sheets are asked
     // for again on every reload of a page that never got them compressed.
     let body = unpressed.get(name)
-    if (body === undefined) {
+    if (body !== undefined) {
+      unpressed.delete(name)
+      unpressed.set(name, body)
+    } else {
       const compressed = readCachedRaw(join(assetsDir, `${name}.br`))
       if (compressed === null) {
         res.writeHead(404)
@@ -193,5 +202,12 @@ export function createStaticFiles(ctx: DshContext, packageName: string, assetsDi
     return true
   }
 
-  return { sendFile, sendAsset }
+  function dispose() {
+    manifestCache = null
+    rawCache.clear()
+    unpressed.clear()
+    fileCache.clear()
+  }
+
+  return { sendFile, sendAsset, dispose }
 }

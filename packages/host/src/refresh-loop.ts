@@ -17,30 +17,46 @@ export interface RefreshLoop {
   stop(): void
 }
 
+/** Cooldown before passive reads retry a source that failed to answer. */
+const DEFAULT_FAILED_RETRY_MS = 5 * 60 * 1000
+
 export function createRefreshLoop(options: {
   refreshMs: number
   idleMs: number
+  /** How long passive stale reads back off after a failed refresh. */
+  retryAfterFailureMs?: number
   fetch: () => Promise<boolean>
   /** When the caller's current document was fetched; a restored cache counts. */
   fetchedAt: () => number
   disposed: () => boolean
 }): RefreshLoop {
   let lastAskedAt = 0
+  let lastFailedAt = 0
   let timer: ReturnType<typeof setInterval> | undefined
   let refreshing: Promise<boolean> | null = null
 
   function refresh(): Promise<boolean> {
-    refreshing ??= options.fetch().finally(() => { refreshing = null })
+    refreshing ??= options.fetch().then((ok) => {
+      lastFailedAt = ok ? 0 : Date.now()
+      return ok
+    }, (error) => {
+      lastFailedAt = Date.now()
+      throw error
+    }).finally(() => { refreshing = null })
     return refreshing
   }
 
   function refreshIfStale(): void {
     if (options.disposed() || refreshing !== null) return
-    if (Date.now() - options.fetchedAt() <= options.refreshMs) return
+    const now = Date.now()
+    if (now - options.fetchedAt() <= options.refreshMs) return
+    const retryMs = options.retryAfterFailureMs ?? DEFAULT_FAILED_RETRY_MS
+    if (lastFailedAt > 0 && now - lastFailedAt < retryMs) return
     void refresh()
   }
 
   function stop(): void {
+    lastFailedAt = 0
     if (timer === undefined) return
     clearInterval(timer)
     timer = undefined

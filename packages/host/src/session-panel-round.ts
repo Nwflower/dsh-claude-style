@@ -13,6 +13,8 @@ import { panelArguments } from './session-panel-event.js'
 const IMAGE_EXT = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i
 const DOCUMENT_EXT = /\.(?:md|markdown|txt|pdf|docx?|xlsx?|pptx?|csv|json|jsonl|yaml|yml|html?)$/i
 const WRITE_TOOLS = new Set(['write', 'edit', 'str_replace_editor'])
+/** Upper bound on in-flight tool calls kept across rounds in case a call never settles. */
+const MAX_TRACKED_CALLS = 512
 
 interface RoundCall {
   round: number
@@ -72,6 +74,11 @@ export function foldPanelRound(state: PanelRoundState, events: readonly PanelEve
       const args = panelArguments(data.arguments)
       const written = WRITE_TOOLS.has(String(data.name)) && args !== null
         ? text(args.path) ?? text(args.file_path) ?? text(args.target_file) ?? text(args.filePath) : null
+      state.calls.delete(id)
+      if (state.calls.size >= MAX_TRACKED_CALLS) {
+        const oldest = state.calls.keys().next().value
+        if (oldest !== undefined) state.calls.delete(oldest)
+      }
       state.calls.set(id, { round: state.round, written })
       continue
     }
@@ -88,6 +95,7 @@ export function foldPanelRound(state: PanelRoundState, events: readonly PanelEve
     if (event.type === 'tool/result') {
       const id = text(data.message?.source?.callId)
       const call = id === null ? undefined : state.calls.get(id)
+      if (id !== null) state.calls.delete(id)
       if (call === undefined || data.error !== undefined || data.message?.isError === true) continue
       if (call.round === state.round && call.written !== null) rememberOutput(state, call.written, 'written', directory)
     }
