@@ -2134,7 +2134,7 @@
       "title": "Pareto Flash normal-week pricing clock",
       "subtitle": "Published weekly schedule; holiday dates unverified",
       "kicker": "Normal weekday peak is 2× off-peak · holiday exceptions unverified",
-      "policyNote": "Exact API model ID: deepseek/deepseek-v4.1-flash. Self-serve prepaid accounts need credits. Pricing is determined when Pareto accepts the request. Pareto says some public holidays are off-peak all day but does not publish their dates or calendar: this clock shows only the normal weekly schedule and can overstate peak pricing on those holidays. Do not reuse another provider’s holiday list; check the dashboard on holidays. Current promotional rates are 30% below DeepSeek reference, not an additional discount to multiply into this clock. No published effective instant or promo end date.",
+      "policyNote": "Exact API model ID: deepseek/deepseek-v4.1-flash. Self-serve prepaid accounts need credits. Pricing is determined when Pareto accepts the request. Pareto says some public holidays are off-peak all day but does not publish their dates or calendar: this clock shows only the normal weekly schedule and can overstate peak pricing on those holidays. Do not reuse another provider’s holiday list; check the dashboard on holidays. Current promotional rates are 55% below DeepSeek reference, not an additional discount to multiply into this clock. No published effective instant or promo end date.",
       "schedule": {
         "timeZone": "UTC",
         "peakDays": [1, 2, 3, 4, 5],
@@ -2146,7 +2146,7 @@
         "offDayName": "Weekend",
         "sourceTitle": "Normal weekly peak hours (UTC):",
         "sourceWindows": "01:00–04:00 · 06:00–10:00",
-        "sourceNote": "Monday–Friday UTC; other hours off-peak · unspecified public-holiday exceptions are NOT encoded · request acceptance determines price · current promo USD per 1M input/cache/output: off-peak 0.105/0.0021/0.42 vs peak 0.21/0.0042/0.84 · regular prices also keep the 2:1 ratio · no published effective date or end date"
+        "sourceNote": "Monday–Friday UTC; other hours off-peak · unspecified public-holiday exceptions are NOT encoded · request acceptance determines price · current promo USD per 1M input/cache/output: off-peak 0.0675/0.00135/0.27 vs peak 0.135/0.0027/0.54 · regular prices also keep the 2:1 ratio · no published effective date or end date"
       },
       "periods": {
         "peak": {
@@ -2494,7 +2494,7 @@
       "title": "Sference chat pricing clock",
       "subtitle": "Request arrival pricing in your local time",
       "kicker": "Half-price chat requests overnight",
-      "policyNote": "Automatic 50% discount for chat requests arriving daily 22:00–06:00 Europe/Berlin, following daylight saving. Arrival, not completion, determines pricing. Priority retains its premium; Batch API and decisions models are not discounted further. Sference’s published UTC conversion has alternated between 21:00–05:00 and 21:01–05:01, while its stated Berlin hours are unchanged. This clock follows the Berlin hours; verify exact boundary-minute billing with Sference. No published end date.",
+      "policyNote": "Automatic 50% discount for chat requests arriving daily 22:00–06:00 Europe/Berlin, following daylight saving. Arrival, not completion, determines pricing. Priority retains its premium; Batch API and decisions models are not discounted further. Sference’s published UTC conversion has alternated between 21:00–05:00 and 21:01–05:01, while its stated Berlin hours are unchanged. The detailed billing docs confirm the Berlin window and its UTC equivalents: 21:00–05:00 in winter, 20:00–04:00 in summer. This clock follows those billing docs. No published end date.",
       "schedule": {
         "timeZone": "Europe/Berlin",
         "peakDays": [
@@ -2526,7 +2526,7 @@
           "badge": "0.5× standard"
         }
       },
-      "source": "https://sference.com/",
+      "source": "https://sference.com/docs/pricing",
       "verifiedAt": "2026-11-22"
     },
     {
