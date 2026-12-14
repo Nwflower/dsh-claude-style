@@ -146,9 +146,8 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="trailing"] .dsh-claude-model
   white-space: nowrap;
   cursor: pointer;
 }
-/* The official Flash model's release tag rides beside the name inside the
-   trigger; the button carries no gap of its own (model-picker.css draws the
-   tag). */
+/* A model's catalog badge rides beside the name inside the trigger; the button
+   carries no gap of its own (model-picker.css draws the tag). */
 body[data-dsh-claude-style] [data-dsh-claude-part~="trailing"] .dsh-claude-model-btn > .dsh-claude-model-tag {
   margin-left: 6px;
 }

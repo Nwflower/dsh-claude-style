@@ -21,6 +21,7 @@ import { copy } from './copy'
 import { createModelCards } from './model-cards'
 import { createModelFooter } from './model-footer'
 import { createModelLabel } from './model-label'
+import { releaseTag } from './release-tag'
 import { createSeatLabels } from './seat-labels'
 
 /** What the effort picker and the settings page read off the model picker (ui.model). */
@@ -218,15 +219,22 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * four-digit-model string.
    */
   let rowsSignatureGroups: HostModelGroup[] | null = null
+  let rowsSignatureLocale = ''
   let rowsSignatureText = ''
   function rowsSignature(groups: HostModelGroup[]) {
-    if (groups !== rowsSignatureGroups) {
+    const locale = activeLocale(ctx)
+    if (groups !== rowsSignatureGroups || locale !== rowsSignatureLocale) {
       let sig = ''
       for (let g = 0; g < groups.length; g++) {
         sig += `;${groups[g].id}:`
-        for (let m = 0; m < groups[g].models.length; m++) sig += `${m === 0 ? '' : ','}${groups[g].models[m].id}=${groups[g].models[m].name}`
+        for (let m = 0; m < groups[g].models.length; m++) {
+          const model = groups[g].models[m]
+          const tag = releaseTag(model, ctx)
+          sig += `${m === 0 ? '' : ','}${model.id}=${model.name}${tag === null ? '' : `[${tag}]`}`
+        }
       }
       rowsSignatureGroups = groups
+      rowsSignatureLocale = locale
       rowsSignatureText = sig
     }
     return rowsSignatureText
@@ -354,7 +362,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * the model mark. Read from the cards' callbacks and the handle below, all of
    * which run after this assignment.
    */
-  const labels = createSeatLabels({ mount, ui, cards, modelCatalog, slots: () => slots })
+  const labels = createSeatLabels({ ctx, mount, ui, cards, modelCatalog, slots: () => slots })
 
   /**
    * The pass's write: the seat first, then level 1's paint from the same

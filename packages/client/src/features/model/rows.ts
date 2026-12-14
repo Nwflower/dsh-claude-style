@@ -89,10 +89,9 @@ export interface ProviderGroupShell {
   content: HTMLElement
 }
 
-/** Precomputed per-model metadata passed by chunked lists so brand/tag resolution runs once per model. */
+/** Precomputed per-model metadata passed by chunked lists so brand resolution runs once per model. */
 export interface ModelRowPrecomputed {
   brand?: string | null
-  tag?: string | null
 }
 
 export function createModelRows(options: {
@@ -313,14 +312,14 @@ export function createModelRows(options: {
     // the row's own contents spell neither of the two.
     item.setAttribute('aria-label', name)
     const line = buildElement('span', 'dsh-claude-model-line')
-    // A plugin may own the row's words: the host's inline model label renders
-    // where the model's name stands, and the vendor lockup stays beside it. The
-    // release tag is the skin's own metadata and keeps its place.
+    // A plugin may own the row's words: the host's inline model label replaces
+    // both the model's name and its catalog badge (receiving `model.badge` in
+    // its owner props), while the vendor lockup stays beside it.
     const claimed = options.label === undefined ? null : options.label(group, model, selected)
     line.appendChild(claimed === null
       ? buildModelLabel(name, brand)
       : buildClaimedModelLabel(name, brand, claimed))
-    const tag = precomputed && precomputed.tag !== undefined ? precomputed.tag : releaseTag(group.id, model)
+    const tag = claimed === null ? releaseTag(model, ctx) : null
     if (tag !== null) line.appendChild(buildElement('span', 'dsh-claude-model-tag', tag))
     copy.appendChild(line)
     // The description belongs to level 1 only: that list is the official

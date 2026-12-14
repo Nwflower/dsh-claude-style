@@ -33,6 +33,7 @@ const ALIASES = {
   // the undated id, and a catalogue row for the dated one carries a single
   // tier, which would bill every hour at the peak rate.
   'deepseek-v4.1-flash-1017': 'deepseek-flash',
+  'deepseek-v4.1-flash-1214': 'deepseek-flash',
   'deepseek-v4-pro-0813': 'deepseek-v4-pro',
   'deepseek-chat': 'deepseek-flash',
   'deepseek-reasoner': 'deepseek-flash',

@@ -30,9 +30,9 @@ export default {
     check('the picker draws level 1 with the seat\'s own row under the list',
       levelOne.length === 3 && one['V4.1 Flash'] !== undefined && one['Kimi K3'] !== undefined && one['GLM-5.3'] !== undefined,
       JSON.stringify(levelOne.map((row) => row.name)))
-    check('the official Flash row carries the host\'s 1017 release tag, and the other rows do not',
-      one['V4.1 Flash'] !== undefined && one['V4.1 Flash'].text.includes('1017') &&
-        one['Kimi K3'] !== undefined && !one['Kimi K3'].text.includes('1017'),
+    check('the badged Flash row carries its host catalog badge, and rows without a badge do not',
+      one['V4.1 Flash'] !== undefined && one['V4.1 Flash'].text.includes('1214') &&
+        one['Kimi K3'] !== undefined && !one['Kimi K3'].text.includes('1214'),
       JSON.stringify({
         flash: one['V4.1 Flash'] === undefined ? null : one['V4.1 Flash'].text,
         kimi: one['Kimi K3'] === undefined ? null : one['Kimi K3'].text,
@@ -84,8 +84,8 @@ export default {
         picker.back !== undefined && picker.back.trigger === true && picker.back.hostMarked === true,
       JSON.stringify(picker))
     const seat = r.modelSeat || {}
-    check('the seat\'s own line carries the tag with the Flash model in force, on a neutral plate and ink',
-      seat.text !== null && seat.text.includes('V4.1 Flash') && seat.text.includes('1017') &&
+    check('the seat\'s own line carries the catalog badge with the Flash model in force, on a neutral plate and ink',
+      seat.text !== null && seat.text.includes('V4.1 Flash') && seat.text.includes('1214') &&
         seat.tagBg !== null && seat.tagBg !== 'rgba(0, 0, 0, 0)' && neutral(seat.tagBg) && neutral(seat.tagColor),
       JSON.stringify(seat))
     const external = r.externalControls || {}
