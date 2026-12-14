@@ -471,16 +471,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   registerPopover(TURN_NAV_POPOVER, closeCard)
 
-  let lastPosition = readPrefs().turnNavPosition
-  const offPrefs = subscribePrefs((next) => {
-    if (next.turnNavPosition === lastPosition) return
-    lastPosition = next.turnNavPosition
+  const offPrefs = subscribePrefs(() => {
+    // A page-scale change moves the height the rail's max-height resolves from; measure it in the next read.
+    railMaxHeight = -1
     if (hostRail !== null) scheduleRefresh()
   })
 
   /**
    * Both pass and scroll-refresh read the native position before skin writes.
-   * A newly mounted rail gets its own resolved height on the next refresh.
+   * The resolved height is measured only when a layout change cleared it; a
+   * scroll cannot move it, and reading it every frame forced that layout (D40).
    */
   function readNavigation(): NavigationReading | null {
     const session = findConversationSession()
@@ -490,8 +490,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const items = host.turnItems(sessionId)
     const current = host.readCurrent(found, items, currentReading)
     const own = mounted === null ? null : mounted.rail
-    let maxHeight = -1
-    if (own !== null && own.isConnected && hostRail === found && own.parentElement === found.parentElement) {
+    let maxHeight = railMaxHeight
+    if (maxHeight < 0 && own !== null && own.isConnected && hostRail === found && own.parentElement === found.parentElement) {
       const limit = Number.parseFloat(getComputedStyle(own).maxHeight)
       maxHeight = Number.isFinite(limit) ? limit : Infinity
     }
@@ -560,7 +560,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     reposition(reason, scrolled) {
       const rail = hostRail
       if (rail === null) return
-      if (reason === 'scroll' && !scrolled.some(target => movesReading(rail, target))) return
+      if (reason === 'scroll') {
+        if (!scrolled.some(target => movesReading(rail, target))) return
+      } else {
+        // A resize or composer change can move the height the stylesheet resolves; the next read measures it.
+        railMaxHeight = -1
+      }
       scheduleRefresh()
     },
   }

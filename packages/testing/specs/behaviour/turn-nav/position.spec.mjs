@@ -1,7 +1,9 @@
 /**
  * The conversation navigator's position preference: top left (default), left
  * center, and right center move the rail, flip the card and dashes cleanly on
- * the right edge, and keep pointer steering aligned with the rail's side.
+ * the right edge, and keep pointer steering aligned with the rail's side. Its
+ * measurements survive a streamed scroll and are renewed when a layout change
+ * moves them.
  *
  * @capability turn-nav
  * @features turn-nav
@@ -151,6 +153,49 @@ async function openCard(t) {
   await t.settle()
 }
 
+async function waitFrames(t, frames = 3) {
+  await t.page.evaluate((count) => new Promise((resolve) => {
+    let left = count
+    const step = () => {
+      left -= 1
+      if (left <= 0) resolve()
+      else requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }), frames)
+}
+
+/** Count the rail-height and host-count reads the skin makes; a scroll must add none. */
+async function installReadCounters(t, railSelector) {
+  await t.page.evaluate((rail) => {
+    const originalStyle = window.getComputedStyle.bind(window)
+    const scrollHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')
+    const reads = { style: 0, scrollHeight: 0 }
+    window.__turnNavReads = reads
+    window.getComputedStyle = (element, pseudo) => {
+      if (element instanceof Element && element.closest(rail) !== null) reads.style += 1
+      return originalStyle(element, pseudo)
+    }
+    Object.defineProperty(Element.prototype, 'scrollHeight', {
+      configurable: true,
+      get() {
+        if (this instanceof Element && this.closest('nav') !== null) reads.scrollHeight += 1
+        return scrollHeight.get.call(this)
+      },
+    })
+    window.__turnNavRestoreReads = () => {
+      window.getComputedStyle = originalStyle
+      Object.defineProperty(Element.prototype, 'scrollHeight', scrollHeight)
+      delete window.__turnNavReads
+      delete window.__turnNavRestoreReads
+    }
+  }, railSelector)
+}
+
+async function restoreReadCounters(t) {
+  await t.page.evaluate(() => { window.__turnNavRestoreReads() })
+}
+
 export default spec({ page: 'turn-nav' }, ({ test }) => {
   test('all three positions place the rail, align dashes and flip the card cleanly while switching live', async (t) => {
     const positionAttr = t.surface.attribute('turn-nav.position')
@@ -221,6 +266,60 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
     t.expectThat.equal(right.rightOffset, 12, 'the rail stays at the chat edge when the gutter collapses')
     t.expectThat.equal(right.cardOpen, 'true', 'hovering the right rail opens the card')
     t.expectThat.equal(right.cardInsideChat, true, 'the card opens inside the narrow chat')
+  })
+
+  test('a scroll reuses the rail measurements and still follows the host current mark', async (t) => {
+    await installReadCounters(t, t.surface('turn-nav.rail'))
+    try {
+      await mountConversation(t, { sessionId: 'smoke-nav', count: 5, current: 4 })
+      const measured = await t.page.evaluate(() => ({ ...window.__turnNavReads }))
+      t.expectThat.equal(measured.style > 0, true, 'mount measured the rail height')
+      t.expectThat.equal(measured.scrollHeight > 0, true, 'mount measured the host rail count')
+
+      const moved = await t.page.evaluate(async ({ scrollAttr, railSelector, markSelector, currentAttr }) => {
+        const phase = document.querySelector('[data-test-turn-nav]')
+        const scroller = phase.querySelector(`[${scrollAttr}]`)
+        const marks = phase.querySelectorAll('nav button')
+        marks[4].removeAttribute('aria-current')
+        marks[2].setAttribute('aria-current', 'true')
+        scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        const skin = phase.querySelector(railSelector)
+        const skinMarks = [...skin.querySelectorAll(markSelector)]
+        const current = skin.querySelector(`${markSelector}[${currentAttr}]`)
+        return { index: skinMarks.indexOf(current), reads: { ...window.__turnNavReads } }
+      }, {
+        scrollAttr: CONVERSATION_SCROLL_ATTR,
+        railSelector: t.surface('turn-nav.rail'),
+        markSelector: t.surface('turn-nav.rail-mark'),
+        currentAttr: t.surface.attribute('turn-nav.current'),
+      })
+
+      t.expectThat.equal(moved.index, 2, 'a scroll still follows the host current mark')
+      t.expectThat.equal(moved.reads.style, measured.style, 'a scroll does not read the rail height again')
+      t.expectThat.equal(moved.reads.scrollHeight, measured.scrollHeight, 'a scroll does not read the host rail count again')
+    } finally {
+      await restoreReadCounters(t)
+    }
+  })
+
+  test('a resize remeasures a rail clipped by the composer', async (t) => {
+    await mountConversation(t, { sessionId: 'smoke-nav', count: 5, current: 4 })
+    await t.page.evaluate(() => {
+      document.querySelector('[data-test-turn-nav]').style.setProperty('--dsh-composer-height', '500px')
+      window.dispatchEvent(new Event('resize'))
+    })
+    await waitFrames(t)
+    await t.settle()
+    const clipped = await t.page.evaluate((railSelector) => {
+      const rail = document.querySelector(railSelector)
+      return {
+        height: Math.round(rail.getBoundingClientRect().height),
+        transform: rail.firstElementChild.style.transform,
+      }
+    }, t.surface('turn-nav.rail'))
+    t.expectThat.equal(clipped.height, 36, 'the rail takes the height the new band gives it')
+    t.expectThat.equal(clipped.transform, 'translateY(-84px)', 'the current mark is brought into the clipped rail')
   })
 
   test('pointer steering freezes over the text side on both left-center and right-center', async (t) => {

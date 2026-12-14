@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-15",
-  "group": "fixes",
-  "order": 1,
-  "external": true,
-  "zh": "高吞吐模型连续输出长思考时，聊天区滚动动画在密集增长阶段改用宿主直接跟随，停止逐片重建整列动画，输出放慢或停顿后恢复平滑滑动。",
-  "en": "When a high-throughput model streams long reasoning, chat-area scrolling animation now follows the host directly during dense growth instead of rebuilding a whole-column animation for every piece, and resumes gliding after output slows or pauses."
-}

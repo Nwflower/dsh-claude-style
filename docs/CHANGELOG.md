@@ -2,6 +2,20 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.23.2] - 2026-12-14
+
+[中文](#cn-0.23.2) | [English](#en-0.23.2)
+
+<h3 id="cn-0.23.2">问题修复</h3>
+
+- 高吞吐模型连续输出长思考时，聊天区滚动动画在密集增长阶段改用宿主直接跟随，停止逐片重建整列动画，输出放慢或停顿后恢复平滑滑动。
+- 流式输出滚动时，消息导航复用已经确认的轨道高度与标记数量，只在窗口、输入区或页面缩放变化后重新测量，减少持续滚动期间的同步布局（#602）。
+
+<h3 id="en-0.23.2">Bug Fixes</h3>
+
+- When a high-throughput model streams long reasoning, chat-area scrolling animation now follows the host directly during dense growth instead of rebuilding a whole-column animation for every piece, and resumes gliding after output slows or pauses.
+- During streamed scrolling the message navigator reuses the rail height and mark count it has already confirmed, measuring again only after a window, composer or page-scale change, so sustained scrolling no longer forces repeated synchronous layout (#602).
+
 ## [0.23.1] - 2026-12-14
 
 [中文](#cn-0.23.1) | [English](#en-0.23.1)
