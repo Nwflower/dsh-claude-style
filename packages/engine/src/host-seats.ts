@@ -177,6 +177,31 @@ function closeSessionWatch() {
  * page that gives the skin back keeps no body subscription behind. A later
  * generation invalidates kept seats and opens its own watch on its first read.
  */
+/** A cache that holds DOM nodes and can release them when the skin hands the page back. */
+interface SeatReset {
+  reset(): void
+}
+
+/** Weak so per-install and short-lived caches are not kept alive by the registry itself. */
+const seatResets: WeakRef<SeatReset>[] = []
+
+export function registerSeatReset(reset: SeatReset) {
+  seatResets.push(new WeakRef(reset))
+}
+
+/** Release every live cache's nodes and drop the registrations whose cache was collected. */
+function resetSeats() {
+  let live = 0
+  for (let index = 0; index < seatResets.length; index += 1) {
+    const reference = seatResets[index]!
+    const cache = reference.deref()
+    if (cache === undefined) continue
+    cache.reset()
+    seatResets[live++] = reference
+  }
+  seatResets.length = live
+}
+
 export function closeHostSeats() {
   seatWatch?.stop()
   seatWatch = null
@@ -189,6 +214,7 @@ export function closeHostSeats() {
   matchEpoch += 1
   childSeatEpoch += 1
   anyChildEpoch += 1
+  resetSeats()
   closeSessionWatch()
 }
 
@@ -196,61 +222,89 @@ export function closeHostSeats() {
  * The first match of `selector`, resolved once and kept while it stays the first match (D40): repeated batches reuse it, and the document is queried again only when the host replaced the element or mounted one before it. An answer of "nothing matched" is kept for the rest of the batch and retried after a later one; one body watch serves every cached seat, and closeHostSeats drops it with the generation. Exported for the seats one feature alone reads.
  */
 export function cacheFirstMatch<T extends Element>(selector: string | (() => string)) {
-  let kept: T | null = null
-  let answered = false
-  let seenEpoch = -1
-  let seenGeneration = -1
-  let seenQuery = ''
-  let verifiedEpoch = -1
-  let verifiedSiblings: Element[] = []
+  const state: SeatReset & {
+    kept: T | null
+    answered: boolean
+    seenEpoch: number
+    seenGeneration: number
+    seenQuery: string
+    verifiedEpoch: number
+    verifiedSiblings: Element[]
+  } = {
+    kept: null,
+    answered: false,
+    seenEpoch: -1,
+    seenGeneration: -1,
+    seenQuery: '',
+    verifiedEpoch: -1,
+    verifiedSiblings: [],
+    reset() {
+      this.kept = null
+      this.answered = false
+      this.seenEpoch = -1
+      this.seenGeneration = -1
+      this.seenQuery = ''
+      this.verifiedEpoch = -1
+      this.verifiedSiblings = []
+    },
+  }
+  registerSeatReset(state)
   return () => {
     const query = typeof selector === 'function' ? selector() : selector
     const meta = registerSeatSelector(query)
     openMatchEpochWatch()
     syncPendingSeatMutations()
     const epoch = seatEpochOf(meta)
-    if (seenGeneration !== seatGeneration || seenQuery !== query) {
-      kept = null
-      answered = false
-      seenGeneration = seatGeneration
-      seenQuery = query
-      seenEpoch = epoch
-      verifiedEpoch = -1
-      verifiedSiblings = []
-    } else if (seenEpoch !== epoch) {
-      if (kept === null) answered = false
-      seenEpoch = epoch
+    if (state.seenGeneration !== seatGeneration || state.seenQuery !== query) {
+      state.kept = null
+      state.answered = false
+      state.seenGeneration = seatGeneration
+      state.seenQuery = query
+      state.seenEpoch = epoch
+      state.verifiedEpoch = -1
+      state.verifiedSiblings = []
+    } else if (state.seenEpoch !== epoch) {
+      if (state.kept === null) state.answered = false
+      state.seenEpoch = epoch
     }
-    if (kept !== null && kept.isConnected && kept.matches(query)) {
-      if (verifiedEpoch === epoch && sameEarlierSiblings(kept, verifiedSiblings)) return kept
-      if (noEarlierMatch(kept, query)) {
-        verifiedEpoch = epoch
-        verifiedSiblings = earlierSiblingsOf(kept)
-        return kept
+    if (state.kept !== null && state.kept.isConnected && state.kept.matches(query)) {
+      if (state.verifiedEpoch === epoch && sameEarlierSiblings(state.kept, state.verifiedSiblings)) return state.kept
+      if (noEarlierMatch(state.kept, query)) {
+        state.verifiedEpoch = epoch
+        state.verifiedSiblings = earlierSiblingsOf(state.kept)
+        return state.kept
       }
     }
-    if (kept === null && answered) return null
-    kept = document.querySelector<T>(query)
-    answered = true
-    verifiedEpoch = epoch
-    verifiedSiblings = kept === null ? [] : earlierSiblingsOf(kept)
-    return kept
+    if (state.kept === null && state.answered) return null
+    state.kept = document.querySelector<T>(query)
+    state.answered = true
+    state.verifiedEpoch = epoch
+    state.verifiedSiblings = state.kept === null ? [] : earlierSiblingsOf(state.kept)
+    return state.kept
   }
 }
 
 /** Compute one host lookup at most once per mutation batch, invalidated across generations (D40). */
 function cachePerBatch<T>(read: () => T) {
-  let kept: T | undefined
-  let seenEpoch = -1
-  let seenGeneration = -1
+  const state: SeatReset & { kept: T | undefined, seenEpoch: number, seenGeneration: number } = {
+    kept: undefined,
+    seenEpoch: -1,
+    seenGeneration: -1,
+    reset() {
+      this.kept = undefined
+      this.seenEpoch = -1
+      this.seenGeneration = -1
+    },
+  }
+  registerSeatReset(state)
   return (): T => {
     openMatchEpochWatch()
-    if (seenGeneration !== seatGeneration || seenEpoch !== matchEpoch) {
-      kept = read()
-      seenGeneration = seatGeneration
-      seenEpoch = matchEpoch
+    if (state.seenGeneration !== seatGeneration || state.seenEpoch !== matchEpoch) {
+      state.kept = read()
+      state.seenGeneration = seatGeneration
+      state.seenEpoch = matchEpoch
     }
-    return kept as T
+    return state.kept as T
   }
 }
 

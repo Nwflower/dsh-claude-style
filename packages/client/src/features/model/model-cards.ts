@@ -26,6 +26,8 @@ export function createModelCards(options: {
   /** Independent registry identity for a picker mounted outside the composer. */
   popoverKey?: string
   owner?: string
+  /** Called right after both cards leave the document so row-owned tooltips release too. */
+  onDrop?: () => void
 }) {
   const popoverKey = options.popoverKey ?? 'model'
   const owner = options.owner ?? 'composer'
@@ -299,6 +301,7 @@ export function createModelCards(options: {
     dropNodes() {
       modelSub?.release()
       removeStrayNodes(document, popoverSelector, [])
+      options.onDrop?.()
       modelPop = null
       modelSubPop = null
       modelBody = null

@@ -162,6 +162,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     },
     anchor() { return labels.seatBox() ?? labels.trigger() },
     trigger() { return labels.trigger() },
+    onDrop() { modelRows.pruneDisconnected() },
   })
   positionSub = () => cards.position()
 
@@ -187,6 +188,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
         if (peakrate === undefined) return null
         return peakrate.badge(provider, modelId)
       },
+      rateEpoch: () => ui.peakrate?.epoch() ?? 0,
       /** Both cards hang above the seat: a fold's new height moves their top. */
       reposition: () => cards.position(),
       /** The host's inline model label, when a plugin owns the rows' words. */
@@ -405,11 +407,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * kept label answer drops here, so the pass below paints the rows the new
    * ledger calls for.
    */
+  let stopSlotsChanged: (() => void) | null = null
   if (typeof ctx.on === 'function') {
-    ctx.effect(() => ctx.on!('slots/changed', () => {
+    stopSlotsChanged = ctx.on('slots/changed', () => {
       modelLabel.invalidate()
       ui.schedule?.()
-    }), 'dsh-claude-style: model seat ledger')
+    })
   }
 
   // One sweep of this generation's strays, before the first pass: a document
@@ -517,6 +520,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       cards.dispose()
       modelFooter.dispose()
       modelLabel.dispose()
+      if (stopSlotsChanged !== null) {
+        stopSlotsChanged()
+        stopSlotsChanged = null
+      }
       if (slotsFiber !== null) slotsFiber.dispose()
     }
   }

@@ -155,9 +155,27 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     }
   }
 
+  /** Timestamp of the last global activity dispatch so high-frequency pointermove sweeps throttle cleanly. */
+  let lastActivityAt = 0
+  const POINTER_MOVE_ACTIVITY_MS = 250
+
   /** The reader is at the page: every feature with an `onActivity` hears it. */
   function onGlobalActivity() {
-    dispatch('onActivity')
+    lastActivityAt = performance.now()
+    for (let i = 0; i < features.length; i += 1) {
+      const handle = handleOf(features[i]!)
+      if (handle === undefined || typeof handle.onActivity !== 'function') continue
+      try {
+        handle.onActivity()
+      } catch (error) {
+        reportError(error)
+      }
+    }
+  }
+
+  function onGlobalPointerMove() {
+    if (performance.now() - lastActivityAt < POINTER_MOVE_ACTIVITY_MS) return
+    onGlobalActivity()
   }
 
   function onGlobalPointerDown(e: PointerEvent) {
@@ -211,7 +229,7 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   }
 
   document.addEventListener('pointerdown', onGlobalPointerDown)
-  document.addEventListener('pointermove', onGlobalActivity, { passive: true })
+  document.addEventListener('pointermove', onGlobalPointerMove, { passive: true })
   document.addEventListener('keydown', onGlobalKeyDown, true)
   document.addEventListener('input', onComposerInput, true)
   document.addEventListener('compositionend', onComposerInput, true)
@@ -347,10 +365,17 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   function contentOnly(records: MutationRecord[]) {
     const column = findConversationScroller()
     if (column === null) return false
-    for (const record of records) {
-      if (!column.contains(record.target)) return false
-      for (const added of record.addedNodes) {
-        if (!column.contains(added)) return false
+    let lastTarget: Node | null = null
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]!
+      const target = record.target
+      if (target !== lastTarget) {
+        if (!column.contains(target)) return false
+        lastTarget = target
+      }
+      const addedNodes = record.addedNodes
+      for (let j = 0; j < addedNodes.length; j += 1) {
+        if (!column.contains(addedNodes[j]!)) return false
       }
     }
     return true
@@ -473,7 +498,7 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     stopCardSize = null
     observedCard = null
     document.removeEventListener('pointerdown', onGlobalPointerDown)
-    document.removeEventListener('pointermove', onGlobalActivity)
+    document.removeEventListener('pointermove', onGlobalPointerMove)
     document.removeEventListener('keydown', onGlobalKeyDown, true)
     document.removeEventListener('input', onComposerInput, true)
     document.removeEventListener('compositionend', onComposerInput, true)

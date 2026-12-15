@@ -33,7 +33,7 @@ export function pruneRemoved(items: Set<Element>, removed: RemovedNodes): boolea
   const hasConnected = removed.connected.size > 0
   let changed = false
   for (const item of items) {
-    const gone = item.isConnected ? hasConnected && hasAncestor(item, removed.connected) : hasAncestor(item, removed.all)
+    const gone = !item.isConnected || (hasConnected && hasAncestor(item, removed.connected))
     if (!gone) continue
     items.delete(item)
     changed = true

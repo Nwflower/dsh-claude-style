@@ -1,6 +1,6 @@
 import { CHAT_FLOW_SELECTOR, FLOW_KIND_ATTRIBUTE, MESSAGE_BUBBLE_SELECTOR, PENDING_STEERING_SELECTOR, STEERING_ROW_KIND, SUBMISSION_ECHO_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { resolveColour } from './colour'
-import { findConversationScroller } from './host-seats'
+import { findConversationScroller, registerSeatReset } from './host-seats'
 
 /** Chat DOM helpers over host-owned literals (D3); skin-owned marks remain with their features. */
 /** The keys that scroll the viewport; the same set the host reads. */
@@ -9,12 +9,17 @@ export const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'
 /** The host scroller, shared with `host-seats.ts` so every caller reads one cache (D9, D40). */
 export const conversationScroller = findConversationScroller
 
-/** Cache the column for stream frames; session replacement invalidates it through `isConnected`. */
-let column: HTMLElement | null = null
+/** Cache the column for stream frames; session replacement and teardown release it immediately. */
+const columnCache = {
+  element: null as HTMLElement | null,
+  reset() { this.element = null },
+}
+registerSeatReset(columnCache)
 
 export function conversationColumn() {
-  if (column === null || !column.isConnected) column = document.querySelector<HTMLElement>(CHAT_FLOW_SELECTOR)
-  return column
+  const column = columnCache.element
+  if (column === null || !column.isConnected) columnCache.element = document.querySelector<HTMLElement>(CHAT_FLOW_SELECTOR)
+  return columnCache.element
 }
 
 /**
