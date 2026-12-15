@@ -72,6 +72,8 @@ interface Entry {
   /** The latest human-input round and call ownership across polls. */
   round: PanelRoundState
   loading: Promise<SessionPanelValue> | null
+  /** Bumped by each session event so a fold started before it cannot make its answer fresh. */
+  revision: number
 }
 
 /** One session panel service: a folded answer per session. */
@@ -134,7 +136,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     return typeof seq === 'number' && Number.isFinite(seq) ? seq : null
   }
 
-  async function build(sessionId: string, entry: Entry): Promise<SessionPanelValue> {
+  async function build(sessionId: string, entry: Entry, revision: number): Promise<SessionPanelValue> {
     const observation = await observe(sessionId)
     try {
       const projections = (observation.projections?.values ?? {}) as PanelProjections
@@ -167,7 +169,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
         outputs: [...entry.round.outputs].reverse(),
       }
       entry.value = value
-      entry.at = Date.now()
+      if (entry.revision === revision) entry.at = Date.now()
       return value
     } finally {
       releaseObservation(observation)
@@ -197,9 +199,10 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       context: createPanelContext(),
       round: createPanelRound(),
       loading: null,
+      revision: 0,
     }
     remember(sessionId, entry)
-    const work = build(sessionId, entry)
+    const work = build(sessionId, entry, entry.revision)
     entry.loading = work
     try {
       return await work
@@ -217,7 +220,10 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       const entry = entries.get(id)
       // The next ask folds the events that moved; the kept answer is reused
       // until then.
-      if (entry !== undefined) entry.at = 0
+      if (entry !== undefined) {
+        entry.at = 0
+        entry.revision += 1
+      }
     })
     stopEvents = typeof off === 'function' ? (off as () => void) : null
   }

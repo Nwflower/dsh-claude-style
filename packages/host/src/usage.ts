@@ -156,13 +156,18 @@ export function createUsage(ctx: DshContext) {
       slots.set(key, slot)
       return slot
     }
-    if (slots.size >= MAX_SLOTS) {
-      for (const [oldKey, oldSlot] of slots) {
-        if (oldSlot.pending === null) {
-          slots.delete(oldKey)
+    // Prefer an idle slot, but keep the map bounded even when every cached
+    // scope is computing: an evicted pass still answers its own callers.
+    while (slots.size >= MAX_SLOTS) {
+      let victim = slots.keys().next().value
+      if (victim === undefined) break
+      for (const [key, candidate] of slots) {
+        if (candidate.pending === null) {
+          victim = key
           break
         }
       }
+      slots.delete(victim)
     }
     slot = { state: null, pending: null, nextAt: 0 }
     slots.set(key, slot)
@@ -199,6 +204,8 @@ export function createUsage(ctx: DshContext) {
           advanceSessionFold(cached.cursor, live.snapshotEvents(cached.cursor.nextSeq))
           cached.cursor.nextSeq = liveSeq
         }
+        liveCursors.delete(log.id)
+        liveCursors.set(log.id, cached)
         sessions.set(log.storedName, {
           fingerprint: { size: log.size, mtimeMs: log.mtimeMs },
           days: cloneFoldedDays(cached.cursor.days),
@@ -232,9 +239,10 @@ export function createUsage(ctx: DshContext) {
       advanceSessionFold(cursor, events)
       if (live !== null && liveSeq !== null && cursor.nextSeq !== null) {
         liveCursors.delete(log.id)
-        if (liveCursors.size >= MAX_LIVE_CURSORS) {
+        while (liveCursors.size >= MAX_LIVE_CURSORS) {
           const oldest = liveCursors.keys().next().value
-          if (oldest !== undefined) liveCursors.delete(oldest)
+          if (oldest === undefined) break
+          liveCursors.delete(oldest)
         }
         liveCursors.set(log.id, { storedName: log.storedName, cursor })
       } else {
