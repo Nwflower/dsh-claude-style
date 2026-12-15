@@ -284,10 +284,10 @@ export function install() {
     })
   }
 
-  const stopHidden = subscribeMutations(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] }, onHiddenFlip)
+  const stopHidden = subscribeMutations(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'], skipQuiet: true }, onHiddenFlip)
   // Register beforePaint cached-height stamping ahead of onArrivals so small synchronous batches skip re-measuring cached rows.
-  const stopCachedArrivals = subscribeMutations(document.body, { subtree: true, childList: true, beforePaint: true }, onCachedArrivals)
-  const stopArrivals = subscribeMutations(document.body, { subtree: true, childList: true }, onArrivals)
+  const stopCachedArrivals = subscribeMutations(document.body, { subtree: true, childList: true, beforePaint: true, skipQuiet: true }, onCachedArrivals)
+  const stopArrivals = subscribeMutations(document.body, { subtree: true, childList: true, skipQuiet: true }, onArrivals)
   collect()
 
   return () => {

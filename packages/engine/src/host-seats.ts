@@ -177,6 +177,13 @@ function closeSessionWatch() {
  * page that gives the skin back keeps no body subscription behind. A later
  * generation invalidates kept seats and opens its own watch on its first read.
  */
+/** Callbacks registered by cached seat closures and chat-dom so closeHostSeats releases detached DOM refs immediately. */
+const seatResetters: (() => void)[] = []
+
+export function registerSeatReset(reset: () => void) {
+  seatResetters.push(reset)
+}
+
 export function closeHostSeats() {
   seatWatch?.stop()
   seatWatch = null
@@ -189,6 +196,7 @@ export function closeHostSeats() {
   matchEpoch += 1
   childSeatEpoch += 1
   anyChildEpoch += 1
+  for (let i = 0; i < seatResetters.length; i += 1) seatResetters[i]!()
   closeSessionWatch()
 }
 
@@ -203,6 +211,12 @@ export function cacheFirstMatch<T extends Element>(selector: string | (() => str
   let seenQuery = ''
   let verifiedEpoch = -1
   let verifiedSiblings: Element[] = []
+  seatResetters.push(() => {
+    kept = null
+    answered = false
+    verifiedEpoch = -1
+    verifiedSiblings = []
+  })
   return () => {
     const query = typeof selector === 'function' ? selector() : selector
     const meta = registerSeatSelector(query)
@@ -243,6 +257,10 @@ function cachePerBatch<T>(read: () => T) {
   let kept: T | undefined
   let seenEpoch = -1
   let seenGeneration = -1
+  seatResetters.push(() => {
+    kept = undefined
+    seenEpoch = -1
+  })
   return (): T => {
     openMatchEpochWatch()
     if (seenGeneration !== seatGeneration || seenEpoch !== matchEpoch) {

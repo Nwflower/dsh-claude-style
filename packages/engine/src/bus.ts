@@ -1,4 +1,4 @@
-import { knownBatchShape, selectBatchRecords } from './batch-select'
+import { knownBatchShape, normalizeAttributeFilter, selectBatchRecords } from './batch-select'
 import type { MutationOptions, MutationSubscription } from './batch-select'
 import { compileMatchPlan, compileSelectorPredicate, dispatchMatchedElement, pruneRemoved, scanPlanAdditions } from './match-plan'
 import type { BatchAdditions, MatchPlan, MatchTarget, RemovedNodes } from './match-plan'
@@ -88,10 +88,10 @@ function scheduleDispatch() {
 
 function selectedRecords(subscription: MutationSubscription, records: MutationRecord[]): MutationRecord[] {
   const selected = selectBatchRecords(subscription, records)
-  // One batch answers every subscriber with the same additions, so a feature
-  // reading them (batchAdditions) does not walk the records a second time.
+  // Link selected slices back to their raw batch so `batchAdditions` computes
+  // additions lazily at most once per batch, never on batches nobody scans.
   if (selected.length > 0) {
-    if (!additionsByBatch.has(selected)) additionsByBatch.set(selected, additionsOf(records))
+    if (selected !== records && !batchOriginBySelected.has(selected)) batchOriginBySelected.set(selected, records)
     const matchAudience = matchAudienceByBatch.get(records)
     if (matchAudience !== undefined && !matchAudienceByBatch.has(selected)) matchAudienceByBatch.set(selected, matchAudience)
     const markerAudience = markerAudienceByBatch.get(records)
@@ -226,7 +226,12 @@ function refreshMutationObserver(joining?: MutationSubscription) {
 }
 
 function addSubscription(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void, excludeFromPending = true) {
-  const subscription: MutationSubscription = { target, options, callback }
+  const subscription: MutationSubscription = {
+    target,
+    options,
+    callback,
+    normalizedFilter: normalizeAttributeFilter(options.attributeFilter),
+  }
   mutationSubscriptions.push(subscription)
   mutationSubscriptionSet.add(subscription)
   refreshMutationObserver(excludeFromPending ? subscription : undefined)
@@ -252,6 +257,7 @@ export function subscribeDynamicMutations(target: Node, options: MutationOptions
     updateFilter(filter: string[]) {
       if (!mutationSubscriptionSet.has(subscription)) return
       subscription.options.attributeFilter = filter
+      subscription.normalizedFilter = normalizeAttributeFilter(filter)
       refreshMutationObserver()
     },
     stop: () => removeSubscription(subscription),
@@ -304,16 +310,18 @@ function byDocumentOrder(left: Element, right: Element) {
   return 0
 }
 
+const batchOriginBySelected = new WeakMap<MutationRecord[], MutationRecord[]>()
 const additionsByBatch = new WeakMap<MutationRecord[], BatchAdditions>()
 const summarySources = new WeakMap<BatchAdditions, MutationRecord[]>()
 const summaryRemoved = new WeakMap<BatchAdditions, RemovedNodes>()
 
 /** Gather the batch's element additions once; a carrier the batch also added is left to its carrier's walk. */
 function additionsOf(records: MutationRecord[]): BatchAdditions {
-  const known = additionsByBatch.get(records)
+  const origin = batchOriginBySelected.get(records) ?? records
+  const known = additionsByBatch.get(origin)
   if (known !== undefined) return known
-  const shape = knownBatchShape(records)
-  const source = shape !== undefined ? shape.childList : records
+  const shape = knownBatchShape(origin)
+  const source = shape !== undefined ? shape.childList : origin
   const added: Element[] = []
   const placedParents: (Element | null)[] = []
   const addedAt = new Map<Element, number>()
@@ -353,7 +361,7 @@ function additionsOf(records: MutationRecord[]): BatchAdditions {
     }
   }
   const summary: BatchAdditions = { added, topAdded, addedAt, placedParents, removed }
-  additionsByBatch.set(records, summary)
+  additionsByBatch.set(origin, summary)
   if (removed) summarySources.set(summary, source)
   return summary
 }
@@ -619,6 +627,7 @@ function syncMarkerWatcher(joining = false) {
     return
   }
   markerSubscription.options.attributeFilter = attributeFilter
+  markerSubscription.normalizedFilter = normalizeAttributeFilter(attributeFilter)
   refreshMutationObserver()
 }
 
