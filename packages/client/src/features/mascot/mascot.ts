@@ -1,11 +1,22 @@
-import { MASCOT_CRAB, MASCOT_DEEPY, MASCOT_SCOPE_ALL, MASCOT_WHALEGIRL } from '../../constants'
+import { MASCOT_BRAND, MASCOT_CRAB, MASCOT_DEEPY, MASCOT_MODEL, MASCOT_PACK, MASCOT_SCOPE_ALL, MASCOT_WHALEGIRL } from '../../constants'
 import { readPrefs, resolveMascot } from '../../core/prefs'
 import { createMascotCrab } from './crab'
 import { createMascotWhaleGirl } from './whale-girl'
 import { createMascotWhale } from './whale'
+import { resolvePack } from '@dsh-claude-style/contracts/mascot-packs'
+import { createMascotPlayer } from './mascot-player'
+import { packCharacter } from './pack-player'
+import { createRotation } from './pack-motion'
+import { getCatalogue, getPack, packChange } from './pack-store'
+import type { Catalogue } from './pack-store'
+import { createModelCatalog } from '../../shared/model-catalog'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './mascot.manifest'
+
+function samePlayback(a: Catalogue, b: Catalogue) {
+  return JSON.stringify([a.packs, a.options]) === JSON.stringify([b.packs, b.options])
+}
 
 /**
  * The mascot on the composer: Claude Code's pixel crab
@@ -25,10 +36,65 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const crab = createMascotCrab(ctx, ui)
   const whale = createMascotWhale(ctx, ui)
   const whaleGirl = createMascotWhaleGirl(ctx, ui)
+  const models = createModelCatalog({ ctx, schedule: () => ui.schedule?.() })
+  const rotations = new Map<string, ReturnType<typeof createRotation>>()
+  let external: ReturnType<typeof createMascotPlayer> | undefined
+  let catalogue: Catalogue | undefined
+  let requested = ''
+  let revision = 0
+  let disposed = false
+  let failed = ''
+
+  function setCatalogue(next: Catalogue) {
+    if (disposed) return
+    const matches = catalogue && samePlayback(catalogue, next)
+    catalogue = next
+    if (matches && external) return
+    failed = requested = ''
+    revision++
+    sync()
+  }
+  function onChange(event: Event) { setCatalogue((event as CustomEvent<Catalogue>).detail) }
+  window.addEventListener(packChange, onChange)
+  void getCatalogue().then(data => { if (!catalogue) setCatalogue(data) }, () => {
+    if (!disposed && !catalogue) console.warn('[dsh-claude-style] Local mascot catalogue unavailable')
+  })
 
   function sync() {
     const prefs = readPrefs()
-    const mascot = resolveMascot(prefs)
+    let mascot = resolveMascot(prefs)
+    if (mascot === MASCOT_MODEL) { models.directory(); models.warm() }
+    else models.reset()
+    const selection = !catalogue ? undefined : mascot === MASCOT_MODEL
+      ? resolvePack(catalogue.options, catalogue.packs, models.snapshot()?.current?.model ?? '')
+      : mascot === MASCOT_PACK ? catalogue.packs.find(pack => pack.id === catalogue!.options.id) : undefined
+    const wanted = selection ? selection.id + '/' + selection.rev : ''
+    if (!selection || failed === wanted) {
+      if (requested) { revision++; requested = '' }
+      external?.dispose()
+      external = undefined
+    } else if (wanted !== requested && catalogue) {
+      requested = wanted
+      const ticket = ++revision
+      const options = catalogue.options
+      const unavailable = () => {
+        if (disposed || revision !== ticket) return
+        failed = wanted
+        sync()
+      }
+      void getPack(selection).then(pack => {
+        if (disposed || revision !== ticket) return
+        external?.dispose()
+        const rotation = rotations.get(pack.id) ?? createRotation()
+        rotations.set(pack.id, rotation)
+        external = createMascotPlayer(ctx, ui, packCharacter(pack, options, unavailable, rotation))
+        sync()
+      }, unavailable)
+    }
+    if (mascot === MASCOT_PACK || mascot === MASCOT_MODEL) {
+      if (!external) mascot = resolveMascot({ ...prefs, mascot: MASCOT_BRAND })
+      else external.sync(prefs.mascotScope === MASCOT_SCOPE_ALL)
+    }
     const conversation = prefs.mascotScope === MASCOT_SCOPE_ALL
     if (mascot === MASCOT_CRAB) crab.sync(conversation)
     else crab.release()
@@ -39,6 +105,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   }
 
   function onActivity() {
+    external?.onActivity()
     crab.onActivity()
     whale.onActivity()
     whaleGirl.onActivity()
@@ -47,6 +114,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   ui.mascot = { sync, onActivity, skipOnContentOnly: true }
 
   return () => {
+    disposed = true
+    window.removeEventListener(packChange, onChange)
+    models.reset()
+    external?.dispose()
     crab.dispose()
     whale.dispose()
     whaleGirl.dispose()

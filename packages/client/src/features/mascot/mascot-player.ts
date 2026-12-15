@@ -11,9 +11,13 @@ import { buildElement, createStamp, setAttributeIfChanged } from '@dsh-claude-st
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './mascot.manifest'
+import type { makeMotion } from './pack-motion'
 
 /** One animation's sheet: its frame count, its crop box `[x, y, width, height]` in logical pixels, and its still frame. */
 export interface MascotSheet {
+  frozen?: boolean
+  advance?: boolean
+  order?: number[]
   frames: number
   box: number[]
   still: number
@@ -36,9 +40,18 @@ export interface MascotSheets {
  * built from the name, and the build reads the marks the stylesheets key on
  * off this type (scripts/build/source-tree.mjs).
  */
-export type MascotName = 'crab' | 'deepy' | 'whalegirl'
+export type MascotName = 'crab' | 'deepy' | 'whalegirl' | 'pack'
 
 export interface MascotCharacter {
+  custom?: {
+    motion: ReturnType<typeof makeMotion>
+    ready(index: number): boolean
+    failed(index: number): boolean
+    display(index: number, root: HTMLElement, sound: boolean, audioClip: string): void
+    size: number
+    id: string
+    silence(): void
+  }
   name: MascotName
   sheets: Record<string, MascotSheet>
   frameMs: number
@@ -90,6 +103,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
   let standingStack: HTMLElement | null = null
   const SHEETS = character.sheets
   const FRAME_MS = character.frameMs
+  const custom = character.custom
 
   let root: HTMLElement | null = null
   let sprite: HTMLElement | null = null
@@ -127,6 +141,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
         stage.timer = null
       }
       if (stage.animation !== null) stage.animation.pause()
+      custom?.silence()
       return
     }
     if (stage.animation !== null && !still()) stage.animation.play()
@@ -140,11 +155,19 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
   /** @returns the new root; the sprite and the strip are set beside it. */
   function build() {
     const built = buildElement('span', PREFIX)
+    if (custom) {
+      built.style.setProperty('--dsh-claude-pack-scale', String(custom.size / 100))
+      built.setAttribute('data-pack', custom.id)
+    }
     built.setAttribute('aria-hidden', 'true')
     sprite = buildElement('span', `${PREFIX}-sprite`)
     strip = buildElement('span', `${PREFIX}-strip`)
     sprite.appendChild(strip)
-    built.appendChild(sprite)
+    if (custom) {
+      const crop = buildElement('span', 'dsh-claude-pack-crop')
+      crop.appendChild(sprite)
+      built.appendChild(crop)
+    } else built.appendChild(sprite)
     const hit = buildElement('span', `${PREFIX}-hit`)
     hit.addEventListener('pointerdown', onPressStart)
     hit.addEventListener('pointermove', onPressMove)
@@ -276,7 +299,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
       stage.animation = null
     }
     const sheet = SHEETS[key]
-    if (still()) {
+    if (sheet.frozen || still()) {
       strip.style.transform = frameOffset(sheet, sheet.still)
       return
     }
@@ -291,15 +314,17 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     } else {
       duration = sheet.durs.reduce((sum, ms) => sum + ms, 0)
       let at = 0
-      for (let frame = 0; frame < sheet.frames; frame++) {
-        keyframes.push({ offset: at / duration, transform: frameOffset(sheet, frame), easing: 'steps(1)' })
+      for (let frame = 0; frame < sheet.durs.length; frame++) {
+        keyframes.push({ offset: at / duration, transform: frameOffset(sheet, sheet.order?.[frame] ?? frame), easing: 'steps(1)' })
         at += sheet.durs[frame]
       }
     }
-    keyframes.push({ offset: 1, transform: frameOffset(sheet, mode === 'loop' ? 0 : sheet.frames - 1) })
+    const loop = mode === 'loop' && !sheet.advance
+    const edge = loop ? sheet.order?.[0] ?? 0 : sheet.order?.at(-1) ?? sheet.frames - 1
+    keyframes.push({ offset: 1, transform: frameOffset(sheet, edge) })
     const playing = strip.animate(keyframes, {
       duration,
-      iterations: mode === 'loop' ? Infinity : 1,
+      iterations: loop ? Infinity : 1,
       fill: 'forwards',
     })
     if (pageHidden()) playing.pause()
@@ -329,8 +354,21 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
       finish(stage.current.key, now)
     }
     const next = decideStage(stage, now, stage.level, surroundings())
-    const switching = stage.current === null || next.key !== stage.current.key || (stage.reaction !== null && stage.reaction.fresh)
-    const settled = switchSettles(stage, next, now)
+    const selection = custom?.motion.select(next, stage, now, custom.ready, still(), custom.failed)
+    if (selection === null) {
+      schedule(now, false)
+      return
+    }
+    if (custom && selection) {
+      SHEETS[next.key] = selection.sheet
+      custom.display(selection.index, root, !selection.sheet.frozen && !still(), selection.audioClip)
+      show(root, strip, next, now)
+      if (selection.preload !== undefined) custom.ready(selection.preload)
+      schedule(now, false)
+      return
+    }
+    const switching = !custom && (stage.current === null || next.key !== stage.current.key || (stage.reaction !== null && stage.reaction.fresh))
+    const settled = !!custom || switchSettles(stage, next, now)
     if (switching && settled) {
       if (sheets.ready(next.key)) show(root, strip, next, now)
       // A once animation whose sheet never came counts as played, so the
@@ -346,7 +384,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
         stage.animation.cancel()
         stage.animation = null
         strip.style.transform = frameOffset(SHEETS[stage.current.key], SHEETS[stage.current.key].still)
-      } else if (!still() && stage.animation === null) {
+      } else if (!still() && stage.animation === null && !SHEETS[stage.current.key].frozen) {
         play(strip, stage.current.key, stage.current.mode)
         const playing = stage.animation as Animation | null
         if (playing !== null && stage.current.mode === 'loop') {
@@ -373,7 +411,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     style.setProperty('--dsh-claude-mascot-cell-w', String(cellWidth))
     style.setProperty('--dsh-claude-mascot-columns', String(sheet.columns ?? 8))
     style.setProperty('--dsh-claude-mascot-strip-h', String(cellHeight * Math.ceil(sheet.frames / (sheet.columns ?? 8))))
-    setAttributeIfChanged(root, 'data-animation', next.key)
+    if (!custom) setAttributeIfChanged(root, 'data-animation', next.key)
     play(strip, next.key, next.mode)
     if (!root.hasAttribute('data-ready')) root.setAttribute('data-ready', '')
   }
@@ -386,7 +424,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     if (stage.timer !== null) clearTimeout(stage.timer)
     stage.timer = null
     if (pageHidden()) return
-    const at = nextDecisionAt(stage, now, waitSettle, playMs)
+    const at = Math.min(nextDecisionAt(stage, now, waitSettle, playMs), custom?.motion.deadline(now, still()) ?? Infinity)
     if (at === Infinity) return
     stage.timer = setTimeout(() => {
       stage.timer = null
@@ -472,6 +510,8 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
 
   /** The page shows no stand: the mascot leaves it, and its reading stops. */
   function release() {
+    custom?.motion.reset()
+    custom?.silence()
     if (stage.timer !== null) clearTimeout(stage.timer)
     if (stage.animation !== null) stage.animation.cancel()
     bubble.leave()

@@ -16,6 +16,7 @@ import { hostSound } from './host-half-sound.mjs'
 import { hostPanel } from './host-half-panel.mjs'
 import { hostSearch, said } from './host-half-search.mjs'
 import { hostBrand } from './host-half-brand.mjs'
+import { hostMascotPacks } from './host-half-mascot-packs.mjs'
 import { hostCache } from './host-half-cache.mjs'
 import { hostStaticFiles } from './host-half-static.mjs'
 
@@ -101,6 +102,7 @@ async function hostHalf() {
       const logos = typeof accepted.brandingPresets?.get === 'function' ? accepted.brandingPresets.get() : accepted.brandingPresets
       check('the Config accepts structured scheme and logo records', JSON.stringify(schemes) === JSON.stringify(structured.paletteSchemes) && JSON.stringify(logos) === JSON.stringify(structured.brandingPresets), 'nested YAML records stay intact')
       await hostBrand({ host, request, browser, home: scratchHome })
+      await hostMascotPacks({ host, request, browser, crossSite, home: scratchHome })
     }
     await hostSound({ host, request, browser, crossSite })
 

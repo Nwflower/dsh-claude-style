@@ -65,6 +65,8 @@
     "packages/client/src/features/composer-markdown/LICENSE-dompurify",
     "packages/client/src/features/composer-markdown/LICENSE-katex",
     "packages/client/src/features/composer-markdown/LICENSE-marked-katex-extension",
+    "packages/client/src/features/mascot/LICENSE-fflate",
+    "docs/MASCOT-PACKS.md",
     "docs/THIRD_PARTY_NOTICES.md"
   ],
   "keywords": [
@@ -116,6 +118,7 @@
     "dompurify": "^3.5.0",
     "esbuild": "0.28.2",
     "fast-check": "4.10.2",
+    "fflate": "^0.8.3",
     "jscpd": "5.3.3",
     "katex": "0.18.7",
     "marked": "^18.3.0",

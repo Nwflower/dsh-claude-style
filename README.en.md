@@ -63,6 +63,10 @@ Switch between Claude and DeepSeek styles under Theme style in plugin settings; 
   </tr>
 </table>
 
+## Local mascot packs
+
+Import a directory or ZIP under Appearance → Mascot to pin a local character or switch by model. Packs reuse existing scenes with default action rotation, ping-pong frames, clips, a shared reference height and optional audio. The plugin bundles no third-party character artwork and executes no pack code. See [Local mascot packs](docs/MASCOT-PACKS.md) for the format and storage contract.
+
 ## Installation
 
 Add the package name from the official Plugins page, or install from a terminal:

@@ -12,13 +12,14 @@
  * the browser half addresses the same names.
  */
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
-import { PEAKRATE_PATH, PRICES_PATH, ROUTE_PREFIX, SESSION_COMPACT_PATH, SESSION_COST_PATH, SESSION_DELETE_PATH, SESSION_PANEL_PATH, SESSION_SEARCH_PATH, SOUND_PATH, USAGE_PATH, USERNAME_PATH, WEBFONTS_PATH } from '@dsh-claude-style/contracts/routes'
+import { MASCOT_PACK_PATH, PEAKRATE_PATH, PRICES_PATH, ROUTE_PREFIX, SESSION_COMPACT_PATH, SESSION_COST_PATH, SESSION_DELETE_PATH, SESSION_PANEL_PATH, SESSION_SEARCH_PATH, SOUND_PATH, USAGE_PATH, USERNAME_PATH, WEBFONTS_PATH } from '@dsh-claude-style/contracts/routes'
 import { OPTIONAL_WEBFONTS } from '@dsh-claude-style/contracts/webfonts'
 import { existsSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { brandRoutes } from './brand.js'
 import { appearanceOverlayRoutes } from './appearance-overlays.js'
+import { mascotRoutes } from './mascot-routes.js'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute, DshScope } from '@dsh-claude-style/engine/node/dsh'
 import { harnessPath } from '@dsh-claude-style/engine/node/harness-home'
 import { insideRoot, packageRoot, pluginPath } from './paths.js'
@@ -515,6 +516,8 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     for (const { label, route } of sessionRewindRoutes(ctx, sessionRewind)) register(label, route)
     for (const { label, route } of brandRoutes(ctx)) register(label, route)
     const appearanceOverlays = appearanceOverlayRoutes(ctx)
+    const mascots = mascotRoutes(ctx)
+    registerGuarded('mascot packs', 'exact', MASCOT_PACK_PATH, ['GET', 'PUT', 'POST'], mascots.handler)
     register(appearanceOverlays.label, appearanceOverlays.route)
 
     return () => {

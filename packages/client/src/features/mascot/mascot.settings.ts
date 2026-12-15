@@ -8,6 +8,7 @@ import { useMotionReduced } from '../../shared/page-state'
 import { PREVIEW_CARD_CLASS, PREVIEW_PICKER_CLASS, activateOnCardKey } from '../../shared/preview-cards'
 import { ClaudeStyleSwitch } from '../../shared/settings-switch'
 import { copy } from './copy'
+import { PackSettings } from './pack-settings'
 import { CRAB_FRAME_MS, CRAB_GUTTER, CRAB_SHEETS, DEEPY_FRAME_MS, DEEPY_GUTTER, DEEPY_SHEETS, WHALE_GIRL_FRAME_MS, WHALE_GIRL_SHEETS } from './sheets'
 import type { CopyKey } from './copy'
 import type { SettingsControlsOf, SettingsRowView } from '../../core/feature'
@@ -168,8 +169,11 @@ function MascotPicker(props: SettingsRowView) {
   const follow = () => { if (!disabled) write({ mascot: MASCOT_BRAND }) }
 
   return React.createElement(
-    'div',
-    { className: `${PREVIEW_PICKER_CLASS} dsh-claude-mascot-cards`, role: 'group', 'aria-label': copy('mascotTitle') },
+    React.Fragment,
+    null,
+    React.createElement(
+      'div',
+      { className: `${PREVIEW_PICKER_CLASS} dsh-claude-mascot-cards`, role: 'group', 'aria-label': copy('mascotTitle') },
     CHARACTERS.map(spec => {
       const selected = spec.id === active
       const label = copy(spec.labelKey)
@@ -211,5 +215,7 @@ function MascotPicker(props: SettingsRowView) {
         ),
       )
     }),
+    ),
+    React.createElement(PackSettings, props),
   )
 }

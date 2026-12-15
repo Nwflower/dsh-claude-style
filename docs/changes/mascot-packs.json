@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-15",
+  "group": "new",
+  "order": 1,
+  "external": true,
+  "zh": "吉祥物支持导入本地角色包，可固定角色或跟随模型，复用现有场景、默认动作轮播与选段，并提供统一基准身高和可选音效",
+  "en": "Import local mascot packs, pin a character or follow the model, and reuse existing scenes with default action rotation, clips, a shared reference height and optional audio"
+}

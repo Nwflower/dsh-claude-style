@@ -1,0 +1,102 @@
+body[data-dsh-claude-style] .dsh-claude-pack {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% - 4px);
+  z-index: 1;
+  width: 120px;
+  height: 120px;
+  transform-origin: right bottom;
+  transform: scale(var(--dsh-claude-pack-scale, 1));
+  pointer-events: none;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-hit {
+  position: absolute;
+  inset: 18px 24px 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-crop {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 7%, black 93%, transparent),
+    linear-gradient(to bottom, transparent, black 7%, black 97%, transparent);
+  mask-composite: intersect;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-sprite {
+  transform-origin: top left;
+  transform: var(--dsh-claude-pack-fit, none);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings {
+  --dsh-claude-pack-ink: var(--dsw-alias-brand-primary, #d97757);
+  min-inline-size: 0;
+  width: 100%;
+  margin: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  padding: 14px 0 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: calc(13px * var(--dsh-claude-interface-font-scale, 1));
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings legend { padding-right: 10px; font-weight: 600; }
+body[data-dsh-claude-style] .dsh-claude-pack-line,
+body[data-dsh-claude-style] .dsh-claude-pack-settings label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings > .dsh-claude-pack-line { margin-bottom: 12px; }
+body[data-dsh-claude-style] .dsh-claude-pack-settings :is(button, input[type="range"]) {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  box-sizing: border-box;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings button {
+  padding: 7px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 9px;
+  background: var(--dsh-claude-card);
+  color: inherit;
+  cursor: pointer;
+  transition: border-color var(--dsh-claude-timing-feedback);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings button:hover { border-color: var(--dsw-alias-border-l2); }
+body[data-dsh-claude-style] .dsh-claude-pack-settings button[aria-pressed="true"] {
+  border-color: var(--dsh-claude-pack-ink);
+  background: color-mix(in srgb, var(--dsh-claude-pack-ink) 10%, var(--dsh-claude-card));
+  box-shadow: inset 0 0 0 1px var(--dsh-claude-pack-ink);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings :is(button, input):focus-visible {
+  outline: 2px solid var(--dsh-claude-pack-ink);
+  outline-offset: 2px;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings input { accent-color: var(--dsh-claude-pack-ink); }
+body[data-dsh-claude-style] .dsh-claude-pack-settings input[type="range"] { width: min(126px, 30vw); }
+body[data-dsh-claude-style] .dsh-claude-pack-settings small,
+body[data-dsh-claude-style] .dsh-claude-pack-settings [role="status"] {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.9em;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(110px, 100%), 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-grid > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 5px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-grid img { object-fit: contain; }

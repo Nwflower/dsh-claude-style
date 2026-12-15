@@ -34,6 +34,14 @@ Source: <https://github.com/UziTech/marked-katex-extension>
 
 License: MIT. The copyright and license notices are shipped in `packages/client/src/features/composer-markdown/LICENSE-marked-katex-extension`.
 
+## fflate
+
+Mascot-pack ZIP imports bundle fflate to decompress entries in the browser before the same host-side validation used for directory imports.
+
+Source: <https://github.com/101arrowz/fflate>
+
+License: MIT. The copyright and license notices are shipped in `packages/client/src/features/mascot/LICENSE-fflate`.
+
 ## dsh-chat-ux
 
 The chat area's folding (`packages/client/src/features/chat-fold/`), the token reveal (`packages/client/src/features/chat-reveal/`), the send flight (`packages/client/src/features/chat-send/`), the enhanced follow and the capped process group's follow (`packages/client/src/features/chat-follow/`) and the composer caret (`packages/client/src/features/caret/`) are ported from dsh-chat-ux; each of those features stands down while that plugin is on the page.
