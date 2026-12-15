@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-15",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "优化流式回答与消息发送期间的样式读取与帧读写相位，消除发送飞入幽灵副本触发的草稿重排与多余动画查询",
+  "en": "Optimize style reads and frame read-write phases during streaming and message sends, and stop the flying send ghost from triggering draft markdown reflows and extra animation queries"
+}

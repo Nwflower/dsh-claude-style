@@ -2,7 +2,7 @@ import { CARET_ATTR, CARET_FIELD_ATTR, CARET_HOST_ATTR, CARET_LAYER_ATTR, CARET_
 import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { readPrefs, subscribePrefs } from '../../core/prefs'
-import { caretClipToField, caretMeasurePlain, caretMeasureRich, noteFacesLoaded, noteMeasuredFamily } from './caret-measure'
+import { caretClipToField, caretMeasurePlain, caretMeasureRich, noteFacesLoaded, noteMeasuredFamily, resetMeasuredFamilies } from './caret-measure'
 import type { CaretBox, CaretReading } from './caret-measure'
 import { inPagePixels } from '../../shared/page-zoom'
 import { COMPOSER_INPUT_SELECTOR, COMPOSER_TEXTAREA_SELECTOR } from '@dsh-claude-style/contracts/dom'
@@ -45,6 +45,10 @@ interface CaretLayer {
   visible: boolean
   host: HTMLElement
   markedHost: boolean
+  /** Cached blink CSSAnimation resolved in the read phase so write never calls getAnimations() (D40). */
+  blinkAnim: CSSAnimation | null
+  lastTransform: string
+  lastHeight: string
 }
 
 /**
@@ -253,11 +257,14 @@ export function createCaretMotion(read: () => string) {
   }
 
   const hide = (layer: CaretLayer) => {
+    if (!layer.visible) return
     layer.caret.removeAttribute(CARET_VISIBLE_ATTR)
     layer.visible = false
+    layer.blinkAnim = null
   }
 
   const release = (input: HTMLElement, layer: CaretLayer) => {
+    layer.blinkAnim = null
     layer.caret.remove()
     input.removeAttribute(CARET_ATTR)
     if (layer.markedHost) layer.host.removeAttribute(CARET_HOST_ATTR)
@@ -278,6 +285,7 @@ export function createCaretMotion(read: () => string) {
       if (known.caret.isConnected) return known
       host.appendChild(known.caret)
       known.visible = false
+      known.blinkAnim = null
       return known
     }
     if (known !== undefined) {
@@ -307,7 +315,7 @@ export function createCaretMotion(read: () => string) {
       shadowScrollStops.push(() => root.removeEventListener('scroll', followPlainScroll, true))
     }
     if (input.isContentEditable) observeComposer(input)
-    const layer = { caret, visible: false, host, markedHost }
+    const layer: CaretLayer = { caret, visible: false, host, markedHost, blinkAnim: null, lastTransform: '', lastHeight: '' }
     layers.set(input, layer)
     return layer
   }
@@ -346,6 +354,19 @@ export function createCaretMotion(read: () => string) {
     scrollTop: host.scrollTop,
   })
 
+  /** Resolve the snapped transform and height strings for one caret box relative to its host. */
+  const caretGeometry = (box: CaretBox, rect: DOMRect, edge: CaretHostEdge) => {
+    // Snapped to whole pixels. The native caret sits on the pixel grid, and a
+    // box landing on a fraction gets antialiased into a grey fringe that reads
+    // as a different caret. The cost is up to half a pixel, which is invisible.
+    const left = Math.round(inPagePixels(box.left - rect.left) - edge.clientLeft + edge.scrollLeft)
+    const top = Math.round(inPagePixels(box.top - rect.top) - edge.clientTop + edge.scrollTop)
+    return {
+      transform: 'translate(' + left + 'px, ' + top + 'px)',
+      height: inPagePixels(box.height) + 'px',
+    }
+  }
+
   /**
    * Put the drawn caret on this viewport box.
    * @param hostRect - the host's box, read in the pass's read phase; null when
@@ -361,18 +382,19 @@ export function createCaretMotion(read: () => string) {
     // A rebuilt layer's host is read here, outside the pass that measured the
     // other one; the common path carries both values from its read phase.
     const edge = hostEdge ?? readHostEdge(layer.host)
-    // Snapped to whole pixels. The native caret sits on the pixel grid, and a
-    // box landing on a fraction gets antialiased into a grey fringe that reads
-    // as a different caret. The cost is up to half a pixel, which is invisible.
-    const left = Math.round(inPagePixels(box.left - rect.left) - edge.clientLeft + edge.scrollLeft)
-    const top = Math.round(inPagePixels(box.top - rect.top) - edge.clientTop + edge.scrollTop)
-
     // The frame that lands without a transition has to arrive instantly; the
     // transition comes back on the next one.
     const fresh = !layer.visible
+    const { transform, height } = caretGeometry(box, rect, edge)
     if (fresh) layer.caret.style.transitionProperty = 'none'
-    layer.caret.style.transform = 'translate(' + left + 'px, ' + top + 'px)'
-    layer.caret.style.height = inPagePixels(box.height) + 'px'
+    if (layer.lastTransform !== transform) {
+      layer.lastTransform = transform
+      layer.caret.style.transform = transform
+    }
+    if (layer.lastHeight !== height) {
+      layer.lastHeight = height
+      layer.caret.style.height = height
+    }
     if (fresh) {
       if (cancelTransitionFrame !== null) cancelTransitionFrame()
       cancelTransitionFrame = requestFrame({
@@ -382,18 +404,9 @@ export function createCaretMotion(read: () => string) {
           layer.caret.style.transitionProperty = ''
         },
       })
-    }
-    if (fresh) {
       layer.visible = true
+      layer.blinkAnim = null
       layer.caret.setAttribute(CARET_VISIBLE_ATTR, '')
-    }
-    // Every move restarts the blink: caught on the dark half of the cycle, a
-    // reader would think the caret did not keep up. Only the blink is
-    // restarted — getAnimations() also holds the travel transition this very
-    // method drives, and pulling that back would make steady typing arrive
-    // one grid step at a time.
-    for (const animation of layer.caret.getAnimations()) {
-      if (animation instanceof CSSAnimation && animation.animationName === CARET_BLINK_NAME) animation.currentTime = 0
     }
   }
 
@@ -405,6 +418,8 @@ export function createCaretMotion(read: () => string) {
     host: HTMLElement | null
     hostRect: DOMRect | null
     reading: CaretReading | null
+    /** Clipped caret viewport box resolved in the read phase (D40). */
+    box: CaretBox | null
     /** The native caret's colour, read before the mark is written (D40). */
     colour: string | null
     /** The host's padding-box border and scroll, read with the box (D40). */
@@ -433,7 +448,7 @@ interface CaretHostEdge {
     // off is absolute: the drawn caret and the mark go away together and the
     // native caret comes back. Keeping them only leaves the reader with none.
     if (read() === CARET_MOTION_OFF) {
-      plan = { off: true, target: null, host: null, hostRect: null, reading: null, colour: null, hostEdge: null, hostShape: null }
+      plan = { off: true, target: null, host: null, hostRect: null, reading: null, box: null, colour: null, hostEdge: null, hostShape: null }
       return
     }
     // An input-method composition keeps the same drawn caret width as ordinary
@@ -464,7 +479,7 @@ interface CaretHostEdge {
       target = active
     }
     if (target === null) {
-      plan = { off: false, target: null, host: null, hostRect: null, reading: null, colour: null, hostEdge: null, hostShape: null }
+      plan = { off: false, target: null, host: null, hostRect: null, reading: null, box: null, colour: null, hostEdge: null, hostShape: null }
       return
     }
     const reading = target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
@@ -478,18 +493,45 @@ interface CaretHostEdge {
     // The native caret's colour is readable only while the mark is not written
     // yet, and reading it here keeps it in the frame's read phase (D40).
     const colour = target === null || target.hasAttribute(CARET_ATTR) ? null : nativeCaretColour(target)
+    const standing = layers.get(target)
+    const hostRect = host === null ? null : host.getBoundingClientRect()
+    const hostEdge = host === null ? null : readHostEdge(host)
+    const box = reading === null ? null : (reading.field === null ? reading.box : caretClipToField(target, reading.field, reading.box))
+    // Restart the blink animation only when the caret actually moved, and do so
+    // inside the read phase while Blink's style tree is clean rather than inside
+    // write() where CSSAnimation.currentTime triggers a full style recalc (D40).
+    if (standing !== undefined && standing.visible && standing.caret.isConnected
+      && standing.host === host && hostRect !== null && hostEdge !== null && box !== null && box.height > 0) {
+      const nextGeom = caretGeometry(box, hostRect, hostEdge)
+      if (standing.lastTransform !== nextGeom.transform || standing.lastHeight !== nextGeom.height) {
+        if (standing.blinkAnim === null || standing.blinkAnim.playState === 'idle') {
+          let found: CSSAnimation | null = null
+          for (const animation of standing.caret.getAnimations()) {
+            if (animation instanceof CSSAnimation && animation.animationName === CARET_BLINK_NAME) {
+              found = animation
+              break
+            }
+          }
+          standing.blinkAnim = found
+        }
+        if (standing.blinkAnim !== null && standing.blinkAnim.playState !== 'idle') {
+          standing.blinkAnim.currentTime = 0
+        }
+      }
+    }
     plan = {
       off: false,
       target,
       host,
-      hostRect: host === null ? null : host.getBoundingClientRect(),
+      hostRect,
       reading,
+      box,
       colour,
-      hostEdge: host === null ? null : readHostEdge(host),
+      hostEdge,
       // A session switch brings a new input area, whose parent has no layer
       // yet: its style is read here, beside the box, where the write phase
       // would compute the styles of the transcript the switch just mounted.
-      hostShape: host === null || layers.get(target)?.host === host ? null : readHostShape(host),
+      hostShape: host === null || standing?.host === host ? null : readHostShape(host),
     }
   }
 
@@ -543,8 +585,7 @@ interface CaretHostEdge {
     // A plain surface's own scrolled-away part is not drawn. That is not a
     // failed measurement — the native caret is invisible there too — so the
     // mark still stands. The clip goes by the box the measurement read.
-    const reading = pending.reading
-    const box = reading.field === null ? reading.box : caretClipToField(target, reading.field, reading.box)
+    const box = pending.box
     // The layer may have been rebuilt onto another host since the read, in
     // which case its box was not read and is read here.
     if (box === null || !(box.height > 0)) {
@@ -653,7 +694,10 @@ export function install() {
   // carets blink out of phase: the entry keeps this uninstalled while that
   // plugin is on the page (the manifest).
   const motion = createCaretMotion(() => readPrefs().caretMotion)
-  const stopPrefs = subscribePrefs(() => motion.resync())
+  const stopPrefs = subscribePrefs(() => {
+    resetMeasuredFamilies()
+    motion.resync()
+  })
   // The switch installs this feature mid-session: the surface the reader is in
   // already holds the focus, and no selection event follows to draw its caret.
   motion.resync()
