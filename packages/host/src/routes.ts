@@ -90,7 +90,9 @@ const FONT_FILES = {
   'JetBrainsMonoItalicVariable.woff2': 'font/woff2',
   ...Object.fromEntries(OPTIONAL_WEBFONTS.map(face => [face.file, 'font/ttf'])),
   'InterVariable.woff2': 'font/woff2',
+  'InterCyrillicVariable.woff2': 'font/woff2',
   'NotoSerifVariable.woff2': 'font/woff2',
+  'NotoSerifCyrillicVariable.woff2': 'font/woff2',
   'ClaudeStylePixel.woff2': 'font/woff2',
 }
 /** The webfonts status route as the prefix handler sees it: its path without the registered prefix. */

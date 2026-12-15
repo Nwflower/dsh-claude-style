@@ -18,7 +18,9 @@ const SHIPPED_FONTS = [
   'JetBrainsMonoVariable.woff2',
   'JetBrainsMonoItalicVariable.woff2',
   'InterVariable.woff2',
+  'InterCyrillicVariable.woff2',
   'NotoSerifVariable.woff2',
+  'NotoSerifCyrillicVariable.woff2',
   'ClaudeStylePixel.woff2',
   'OFL.txt',
 ]
