@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-15",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "长对话流式输出时，减少历史消息和未打开面板引起的样式重算，批量读取文字颜色，并在连续慢帧时暂停逐字淡入，改善按钮响应。",
+  "en": "Keep long streams responsive by limiting style recalculation from history and unmounted panels, batching text colour reads and pausing fades during slow frames."
+}

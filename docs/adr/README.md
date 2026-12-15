@@ -44,6 +44,7 @@
 | [D114](D114-sodium-silent-switch.md) | 钠改写只适配宿主并以静默开关呈现 | D109、D78 |
 | [D115](D115-composer-renders-in-place.md) | 输入框在原位显示渲染结果，宿主编辑器的节点一个不写 |  |
 | [D116](D116-dense-stream-follow.md) | 密集流式增长直接跟随宿主位置 | D95 |
+| [D117](D117-suspend-unmounted-host-rules.md) | 组件缺席时暂停宿主的跨区域结构规则 |  |
 
 ## 作废的编号
 

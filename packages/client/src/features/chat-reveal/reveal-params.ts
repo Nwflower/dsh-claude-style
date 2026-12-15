@@ -69,6 +69,7 @@ export function createRevealState(): RevealState {
     liveContainers: [],
     cursor: 0,
     lastFrameAt: 0,
+    lastPaintAt: 0,
     slowFrames: 0,
     yieldUntil: 0,
     cancelPaintFrame: null,
@@ -93,6 +94,8 @@ export interface RevealState {
   cursor: number
   /** The last paint frame's timestamp; 0 before the first. */
   lastFrameAt: number
+  /** Last highlight update, including synchronous scans between browser frames. */
+  lastPaintAt: number
   /** Slow frames in a row; at CHAT_REVEAL_SLOW_FRAME_RUN the engine gives way. */
   slowFrames: number
   /** New characters are not queued before this moment: the main thread is busy (see the painter's yield). */

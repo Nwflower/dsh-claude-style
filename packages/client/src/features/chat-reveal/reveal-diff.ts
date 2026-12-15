@@ -13,9 +13,8 @@ import {
 } from './reveal-params'
 import type { RevealRun, RevealSnapshot, RevealState, RevealTextEntry } from './reveal-params'
 
-/** What a scan needs from the rest of the engine: the colour it publishes and the repaint it forces. */
+/** A scan paints new characters synchronously, before the browser can show them at full strength. */
 interface RevealScanHooks {
-  publishRunColor: (element: HTMLElement | null) => void
   paint: (now: number, fromFrame: boolean) => void
   accepts?: (container: Element) => boolean
 }
@@ -120,7 +119,7 @@ function commonSuffix(previous: RevealSnapshot | undefined, entries: readonly Re
  * @returns scan.
  */
 export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) {
-  const { paint, publishRunColor } = hooks
+  const { paint } = hooks
 
   /**
    * Compare the streaming containers against their last snapshots and queue
@@ -343,41 +342,24 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
       // line lights up at once" is exactly what the stagger spreads out.
       // Iteration is by code point, so a surrogate pair is one segment;
       // whitespace takes no segment of its own but still advances the offset.
-      const touchedElements = new Set<Element>()
       for (const range of addedRanges) {
         for (let index = revealEntryAt(entries, range.start); index < entries.length; index += 1) {
           const entry = entries[index]!
           if (entry.start >= range.end) break
           const begin = Math.max(range.start, entry.start)
           const end = Math.min(range.end, entry.start + entry.node.data.length)
-          const element = entry.node.parentElement
           let offset = begin
           for (const character of entry.node.data.slice(begin - entry.start, end - entry.start)) {
             if (character.trim().length === 0) {
               offset += character.length
               continue
             }
-            // One style read per element per scan: a batch of text usually
-            // lands in one or two nodes, so even a whole paragraph arriving
-            // at once costs a few reads.
-            if (element !== null && !touchedElements.has(element)) {
-              touchedElements.add(element)
-              publishRunColor(element)
-            }
             const run: RevealRun = {
               container,
               start: offset,
               length: character.length,
               bornAt: now,
-              // The element it renders in is remembered as soon as it is
-              // queued, so the synchronous paint right after does not read the
-              // colour again. One colour read is one forced style resolution,
-              // and this read would land exactly on the frame the new character
-              // was inserted and the styles just went stale. If the element really
-              // is replaced
-              // (the markdown layer rebuilding nodes) the paint's comparison
-              // still notices and the colour is written again.
-              colorElement: element,
+              colorElement: null,
             }
             state.liveRuns.push(run)
             createdRuns.push(run)
@@ -424,10 +406,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
     // painted at full strength for one frame and pressed back to faint on the
     // next, which the eye reads as a flash. So it is painted synchronously:
     // the segment exists and has its alpha immediately.
-    if (state.cancelPaintFrame !== null) {
-      state.cancelPaintFrame()
-      state.cancelPaintFrame = null
-    }
     paint(performance.now(), false)
   }
 }

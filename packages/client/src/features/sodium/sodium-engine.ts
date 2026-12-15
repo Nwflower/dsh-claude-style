@@ -2,6 +2,7 @@ import { PLUGIN_SHEET_OWNER_ATTRIBUTE, PLUGIN_SHEET_PATH_ATTRIBUTE, PLUGIN_SHEET
 import { applyRewrite, planRewrite, restoreRewrite } from '@dsh-claude-style/engine/sheet-rewrite'
 import type { RewrittenRule } from '@dsh-claude-style/engine/sheet-rewrite'
 import { SODIUM_MEMBERS } from './members'
+import { suspendAbsentRules } from './dormant'
 import type { SodiumAdapter, SodiumMember } from './members'
 
 /** One sheet the rewrite holds, under the adapter that rewrote it. */
@@ -10,6 +11,7 @@ interface HeldSheet {
   readonly member: SodiumMember
   readonly adapter: SodiumAdapter
   readonly rules: readonly RewrittenRule[]
+  readonly release?: () => RewrittenRule[]
 }
 
 /** Whether `<style>` carries the owner and sheet path (legacy `data-plugin-css` or current `data-path`) of one adapter. */
@@ -83,6 +85,7 @@ export function createSodiumEngine() {
       keepers.delete(adapter)
     }
     for (const [adapter, roles] of captured) {
+      if (adapter.maintain === undefined) continue
       const named = new Map([...roles].map(([role, names]) => [role, [...names].sort()]))
       const key = JSON.stringify([...named].sort(([a], [b]) => a < b ? -1 : 1))
       if (keepers.get(adapter)?.key === key) continue
@@ -104,7 +107,11 @@ export function createSodiumEngine() {
    */
   function sync(members: readonly SodiumMember[]) {
     if (!on) return
-    held = held.filter(({ sheet }) => sheet.ownerNode instanceof HTMLStyleElement && sheet.ownerNode.isConnected && sheet.ownerNode.sheet === sheet)
+    held = held.filter(({ sheet, release }) => {
+      if (sheet.ownerNode instanceof HTMLStyleElement && sheet.ownerNode.isConnected && sheet.ownerNode.sheet === sheet) return true
+      release?.()
+      return false
+    })
     const fresh: HeldSheet[] = []
     for (const member of members) {
       for (const adapter of member.adapters) {
@@ -118,7 +125,11 @@ export function createSodiumEngine() {
     keep([...held, ...fresh])
     // Each sheet is held as it is written: a sheet the browser refuses takes its
     // own rules back, and the sheets taken before it stay restorable.
-    for (const entry of fresh) held.push({ ...entry, rules: applyRewrite(entry.rules) })
+    for (const entry of fresh) {
+      held.push(entry.adapter.whileAbsent
+        ? { ...entry, release: suspendAbsentRules(entry.rules) }
+        : { ...entry, rules: applyRewrite(entry.rules) })
+    }
     reportLost()
   }
 
@@ -146,7 +157,7 @@ export function createSodiumEngine() {
       on = false
       // A rule another writer changed since keeps its rewritten selector, and the
       // marks come off below: from here on it matches nothing, so it is named.
-      const stranded = held.flatMap(({ adapter, rules }) => restoreRewrite(rules).map((entry) => `${adapter.sheet} · ${entry.rewritten}`))
+      const stranded = held.flatMap(({ adapter, rules, release }) => (release?.() ?? restoreRewrite(rules)).map((entry) => `${adapter.sheet} · ${entry.rewritten}`))
       held = []
       keep([])
       reportLost()
