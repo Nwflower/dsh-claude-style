@@ -7,7 +7,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { observeLayoutElements } from '@dsh-claude-style/engine/layout-elements'
 import { heldWrites, installBottomPanelFit, installRightbarFit } from '@dsh-claude-style/client/mechanisms'
-import { BOTTOM_PANEL_SELECTOR, COMPOSER_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, RIGHTBAR_PANEL_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { BOTTOM_PANEL_SELECTOR, COMPOSER_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, RIGHTBAR_HANDLE_SELECTOR, RIGHTBAR_PANEL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { hostElement } from '../../fixtures/host-markup'
 import { surfaceAttribute } from '../../fixtures/surface'
 import { frames } from '../../fixtures/frames'
@@ -104,6 +104,37 @@ test('right panel replacement restores detached widths and repeated installation
   document.body.setAttribute(zoom, '1')
   await settle()
   expect(next.style.width).toBe('600px')
+})
+
+test('a variable-sized right panel and its handle meet the scaled track and restore the latest host width', async () => {
+  document.body.setAttribute(zoom, '1.25')
+  document.body.style.zoom = '1.25'
+  const width = '--dsh-sidebar-right-panel-width'
+  const sheet = document.createElement('style')
+  sheet.textContent = `${RIGHTBAR_PANEL_SELECTOR} { position: absolute; right: 0; width: var(${width}); }`
+  const track = hostElement(RIGHTBAR_COLUMN_SELECTOR)
+  track.style.cssText = 'position:fixed;right:0;width:240px'
+  const panel = hostElement(RIGHTBAR_PANEL_SELECTOR)
+  panel.style.setProperty(width, '300px')
+  track.append(panel)
+  const handle = hostElement(RIGHTBAR_HANDLE_SELECTOR)
+  handle.style.cssText = `position:fixed;left:${document.documentElement.clientWidth - 300}px`
+  document.body.append(sheet, track, handle)
+  stops.push(installRightbarFit())
+  await settle()
+  const edge = Math.round(track.getBoundingClientRect().left)
+  expect(Math.round(panel.getBoundingClientRect().left)).toBe(edge)
+  expect(Math.round(handle.getBoundingClientRect().left)).toBe(edge)
+  panel.style.setProperty(width, '250px')
+  await settle()
+  expect(panel.getBoundingClientRect().width).toBe(250)
+  panel.style.setProperty(width, '360px')
+  await settle()
+  expect(panel.offsetWidth).toBe(track.clientWidth)
+  document.body.setAttribute(zoom, '1')
+  document.body.style.removeProperty('zoom')
+  await settle()
+  expect(panel.style.getPropertyValue(width)).toBe('360px')
 })
 
 test('a scaled bottom panel meets the side columns and composer, then restores its host edges', async () => {

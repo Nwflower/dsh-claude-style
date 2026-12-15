@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-16",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "放大或缩小页面时，右侧栏按分配的列宽显示，拖拽手柄贴合栏边，避免遮挡对话内容。",
+  "en": "At page zoom levels above or below 100%, the right sidebar fits its column and the resize handle stays on its edge, keeping the conversation visible."
+}
