@@ -9,6 +9,7 @@ const LAYOUT = 'data-dsh-claude-composer-layout'
 const FRAME = 'data-dsh-claude-composer-frame'
 const HEIGHT = '--dsh-claude-composer-toolbar-height'
 const TRAILING_MIN = '--dsh-claude-composer-trailing-min'
+const LABEL_NATURAL = '--dsh-claude-model-label-natural'
 const TRAILING = '[data-dsh-claude-part~="trailing"]'
 const HOST_MODEL_ROOT = `${MODEL_SLOT_SELECTOR} > [data-dsh-claude-part~="host-root"]`
 const HOST_MODEL_TRIGGER = `${HOST_MODEL_ROOT} > [data-dsh-claude-part~="trigger"]`
@@ -18,6 +19,15 @@ const MODEL_LABEL = `.dsh-claude-model-btn-label, ${HOST_MODEL_TRIGGER} > [data-
 function number(value: string) {
   const parsed = Number.parseFloat(value)
   return Number.isFinite(parsed) ? parsed : 0
+}
+
+/** The label's own text width; the hidden sizer already measures a swap's widest wording. */
+function labelTextWidth(element: HTMLElement): number {
+  const sizer = element.querySelector<HTMLElement>('.dsh-claude-swap-sizer')
+  if (sizer !== null) return sizer.getBoundingClientRect().width
+  const range = document.createRange()
+  range.selectNodeContents(element)
+  return range.getBoundingClientRect().width
 }
 
 function horizontalMargins(style: CSSStyleDeclaration) {
@@ -57,7 +67,8 @@ function minimumItemWidth(item: FlexItem, state: { sawLabel: boolean }): number 
   const margins = horizontalMargins(style)
   if (element.matches(MODEL_LABEL)) {
     state.sawLabel = true
-    const floor = number(style.minWidth) + (style.boxSizing === 'border-box' ? 0 : horizontalInsets(style))
+    const cap = style.minWidth.startsWith('min(') ? number(style.minWidth.slice(4)) : number(style.minWidth)
+    const floor = Math.min(cap, element.getBoundingClientRect().width) + (style.boxSizing === 'border-box' ? 0 : horizontalInsets(style))
     return floor + margins
   }
   if (element.matches(MODEL_FLEX)) return minimumFlexWidth(element, state, style) + margins
@@ -135,7 +146,7 @@ export function createComposerResponsive() {
 
   function measure() {
     if (cancel !== null || rows.size === 0) return
-    const readings: { card: HTMLElement; row: HTMLElement; layout: string; height: number; trailingMin: number | null }[] = []
+    const readings: { card: HTMLElement; row: HTMLElement; layout: string; height: number; trailingMin: number | null; labels: { element: HTMLElement; width: number }[] }[] = []
     cancel = requestFrame({
       read() {
         for (const [card, row] of rows) {
@@ -143,15 +154,21 @@ export function createComposerResponsive() {
           const width = card.clientWidth
           const inline = card.getAttribute(COMPOSER_VARIANT_ATTRIBUTE) === 'inline'
           const layout = inline ? (width <= 320 ? 'stacked' : width < 440 ? 'compact' : 'wide') : 'wide'
-          readings.push({ card, row, layout, height: row.offsetHeight, trailingMin: composerTrailingMinimum(card, row) })
+          readings.push({ card, row, layout, height: row.offsetHeight, trailingMin: composerTrailingMinimum(card, row), labels: Array.from(card.querySelectorAll<HTMLElement>(MODEL_LABEL), element => ({ element, width: labelTextWidth(element) })) })
         }
       },
       write() {
         cancel = null
         let changed = false
-        for (const { card, row, layout, height, trailingMin } of readings) {
+        for (const { card, row, layout, height, trailingMin, labels } of readings) {
           if (rows.get(card) !== row) continue
-          const minimum = trailingMin === null ? '' : `${trailingMin}px`
+          for (const { element, width } of labels) {
+            const value = String(width) + 'px'
+            if (element.style.getPropertyValue(LABEL_NATURAL) === value) continue
+            element.style.setProperty(LABEL_NATURAL, value)
+            changed = true
+          }
+          const minimum = trailingMin === null ? '' : String(trailingMin) + 'px'
           changed = changed || card.getAttribute(LAYOUT) !== layout || row.style.getPropertyValue(TRAILING_MIN) !== minimum
           setAttributeIfChanged(card, LAYOUT, layout)
           if (trailingMin === null) row.style.removeProperty(TRAILING_MIN)

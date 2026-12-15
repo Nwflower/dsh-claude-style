@@ -5,6 +5,7 @@
  * slot contents squeeze its actual name to zero; nested groups can overflow.
  */
 import { beforeAll, expect, test } from 'vitest'
+import { PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { page } from 'vitest/browser'
 import { setSwappingText } from '@dsh-claude-style/client/mechanisms'
 import { pageCleanups } from '../../fixtures/page'
@@ -157,6 +158,22 @@ test('wide default and long/short name round trips do not retain a wrapped heigh
   sameGeometry(initial, geometry(view))
   view.resize(480); view.setPressure(240); await frames(); core(view)
   view.setPressure(0); view.resize(1200); await frames(); core(view); sameGeometry(initial, geometry(view)); sameRelease()
+})
+
+test('a short model name takes its own width beside a right-hand control', async () => {
+  const view = mount({ width: 1200 }); view.host.setAttribute(PHASE_ATTRIBUTE, 'active'); view.responsive.measure(); await frames(); core(view)
+  const settle = async () => { for (let i = 0; i < 100 && view.label.children.length > 2; i += 1) await new Promise(resolve => setTimeout(resolve, 25)); view.responsive.measure(); await frames(); await frames() }
+  const short = 'K3.1 Pro'
+  setSwappingText(view.label, short); await settle(); core(view, short)
+  const text = intrinsic(view.label, short, view.zoom)
+  const shown = visibleBox(view.label, view.model).width
+  expect(shown).toBeGreaterThanOrEqual(text - 0.5)
+  expect(shown).toBeLessThanOrEqual(text + 1)
+  expect(shown).toBeLessThan(intrinsic(view.label, '0000000000', view.zoom) - 1)
+  const long = 'Unusually-long-provider-model-identifier-with-release-suffix'
+  setSwappingText(view.label, long); await settle(); core(view, long)
+  expect(visibleBox(view.label, view.model).width).toBeGreaterThan(intrinsic(view.label, '0000000000', view.zoom) + 1)
+  setSwappingText(view.label, 'DeepSeek-V4.1-Flash'); await settle(); core(view)
 })
 
 test('a foreign effective root remains in its original contents anchor through pressure changes', async () => {

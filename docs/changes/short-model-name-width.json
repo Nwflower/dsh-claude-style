@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-15",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "模型名称不足十个字符时，模型座位按实际文字宽度收缩，较长名称仍保留十字符的识别宽度。",
+  "en": "Short model names in the composer seat take their own text width, while longer names keep the ten-character recognition floor."
+}
