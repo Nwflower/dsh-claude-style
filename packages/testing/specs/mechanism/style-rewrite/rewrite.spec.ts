@@ -10,7 +10,7 @@
  * @risk With the switch on, a flow item that should collapse keeps its height or its gap, a filled one stays collapsed while the host reads the layout and the conversation's position slides back, the running line's divider shows at the wrong moment, or a rule loses to one it used to beat.
  */
 import { afterEach, expect, test } from 'vitest'
-import { CHAT_FLOW_SLOT_SELECTOR, CHAT_GROUP_PART_ATTRIBUTE, CHAT_GROUP_PART_RESPONSE, CHAT_NODE_SELECTOR, CHAT_RUNNING_SELECTOR, CHAT_STEERING_BATCH_SELECTOR, FLOW_BLOCK_SELECTOR, FLOW_KIND_ATTRIBUTE, PENDING_STEERING_SELECTOR, PLUGIN_SHEET_OWNER_ATTRIBUTE, PLUGIN_SHEET_PATH_ATTRIBUTE, PLUGIN_STYLE_PATH_ATTRIBUTE, SUBMISSION_ECHO_SELECTOR, TURN_PROCESS_ROW_KIND } from '@dsh-claude-style/contracts/dom'
+import { CHAT_FLOW_SLOT_SELECTOR, CHAT_GROUP_KEY_SELECTOR, CHAT_GROUP_PART_ATTRIBUTE, CHAT_GROUP_PART_RESPONSE, CHAT_NODE_SELECTOR, CHAT_RUNNING_SELECTOR, CHAT_STEERING_BATCH_SELECTOR, FLOW_BLOCK_SELECTOR, FLOW_KIND_ATTRIBUTE, PENDING_STEERING_SELECTOR, PLUGIN_SHEET_OWNER_ATTRIBUTE, PLUGIN_SHEET_PATH_ATTRIBUTE, PLUGIN_STYLE_PATH_ATTRIBUTE, SUBMISSION_ECHO_SELECTOR, TURN_PROCESS_ROW_KIND, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { applyRewrite, planRewrite, restoreRewrite } from '@dsh-claude-style/engine/sheet-rewrite'
 import { SODIUM_MEMBERS, keepFlowChildMark, matchesAdapterSheet } from '@dsh-claude-style/client/mechanisms'
 import { hostElement } from '../../fixtures/host-markup'
@@ -102,6 +102,9 @@ function conversation() {
     item('text', { [CHAT_GROUP_PART_ATTRIBUTE]: CHAT_GROUP_PART_RESPONSE }),
     item('node'),
     item('node', { [FLOW_KIND_ATTRIBUTE]: TURN_PROCESS_ROW_KIND }),
+    item('node', { [FLOW_KIND_ATTRIBUTE]: 'question-reply' }),
+    item('node', { [FLOW_KIND_ATTRIBUTE]: 'context' }),
+    item('node', { [FLOW_KIND_ATTRIBUTE]: USER_ROW_KIND }),
     item('node', { [FLOW_KIND_ATTRIBUTE]: 'assistant-step' }),
     steeringItem(),
     item('node', { hidden: '' }),
@@ -193,10 +196,14 @@ const NOT_RUNNING = `:not(.${RUNNING})`
 const NOT_BATCH = `:not(:has(> ${CHAT_NODE_SELECTOR} > ${CHAT_STEERING_BATCH_SELECTOR}))`
 const NOT_OPENING = `:not(${SUBMISSION_ECHO_SELECTOR}, ${PENDING_STEERING_SELECTOR})`
 const SCOPE = `:is(.${COLUMN}, ${CHAT_FLOW_SLOT_SELECTOR})`
+const RESPONSE = `.${ITEM}[${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"], ${SCOPE} > [${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"]:not([hidden]):not(:empty) + ${VISIBLE}${NOT_RUNNING}${NOT_BATCH}`
+const PROCESS_KINDS = ['compaction', 'manual-compaction', 'command', 'context', 'model-retry', 'turn-error', 'turn-max-tokens']
+const PROCESS_ROWS = PROCESS_KINDS.map(kind => `[${FLOW_KIND_ATTRIBUTE}="${kind}"]`).join(', ')
 /** The rules as the host writes them. */
 const HOST_RULES = [
   `${SCOPE} > ${SURFACE_VISIBLE} ~ ${SURFACE_VISIBLE}, .${COLUMN} > .${OLDER} + ${CHAT_FLOW_SLOT_SELECTOR} > ${SURFACE_VISIBLE} { margin-top: var(--gap, 6px) }`,
-  `.${ITEM}[${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"], ${SCOPE} > [${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"]:not([hidden]):not(:empty) + ${VISIBLE}${NOT_RUNNING}${NOT_BATCH} { --gap: 12px }`,
+  `${RESPONSE} { --gap: 12px }`,
+  `${RESPONSE}, .${ITEM}[${FLOW_KIND_ATTRIBUTE}="question-reply"], ${SCOPE} > :is(${CHAT_GROUP_KEY_SELECTOR}, .${ITEM}:is(${PROCESS_ROWS})):not([hidden]) + .${ITEM}[${FLOW_KIND_ATTRIBUTE}="${USER_ROW_KIND}"] { --gap: 12px }`,
   `.${ITEM}[${FLOW_KIND_ATTRIBUTE}="${TURN_PROCESS_ROW_KIND}"], ${SCOPE} > [${FLOW_KIND_ATTRIBUTE}="${TURN_PROCESS_ROW_KIND}"]:not(:empty, :has(> ${CHAT_NODE_SELECTOR}:empty)) + ${VISIBLE}${NOT_RUNNING}${NOT_BATCH}, ${SCOPE} > [${FLOW_KIND_ATTRIBUTE}="${TURN_PROCESS_ROW_KIND}"] + ${VISIBLE}${NOT_RUNNING}${NOT_OPENING}${NOT_BATCH} { --gap: 16px }`,
   `${EMPTY} { height: 0px }`,
 ]
@@ -215,7 +222,7 @@ function rewriteHostRules(rules: readonly string[] = HOST_RULES) {
   const planned = planRewrite(sheet, adapter)
   const roles = new Map<string, string[]>()
   for (const entry of planned) for (const [role, name] of Object.entries(entry.captured)) roles.set(role, [name])
-  cleanups.push(adapter.maintain(roles))
+  cleanups.push(adapter.maintain!(roles))
   return applyRewrite(planned)
 }
 
