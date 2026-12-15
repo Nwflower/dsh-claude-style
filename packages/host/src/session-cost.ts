@@ -212,6 +212,11 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
     pending.clear()
   })
 
+  function touchState(sessionId: string, state: CostState) {
+    states.delete(sessionId)
+    states.set(sessionId, state)
+  }
+
   function trim() {
     while (states.size > KEPT_SESSIONS) {
       const oldest = states.keys().next().value
@@ -236,7 +241,7 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
     const expected = nextSeqs.get(sessionId) ?? null
     if (seq !== null && expected !== null && seq < expected) return
     const next = applyCostEvent(state, event, document, liveBilling)
-    if (next !== state) states.set(sessionId, next)
+    touchState(sessionId, next)
     nextSeqs.set(sessionId, seq !== null ? seq + 1 : null)
     touchedAt.set(sessionId, Date.now())
   }
@@ -271,6 +276,7 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
       const expected = nextSeqs.get(sessionId) ?? null
       if (live !== null && liveSeq !== null && expected !== null) {
         if (liveSeq === expected) {
+          touchState(sessionId, held)
           touchedAt.set(sessionId, Date.now())
           return answer(held)
         }
@@ -279,14 +285,17 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
           for (const event of live.snapshotEvents(expected)) {
             state = applyCostEvent(state, event, document, liveBilling)
           }
-          states.set(sessionId, state)
+          touchState(sessionId, state)
           nextSeqs.set(sessionId, liveSeq)
           touchedAt.set(sessionId, Date.now())
           return answer(state)
         }
       } else if (touched !== undefined) {
         const ttl = stopEvents !== null && live === null ? CLOSED_STALE_MS : STALE_MS
-        if (Date.now() - touched < ttl) return answer(held)
+        if (Date.now() - touched < ttl) {
+          touchState(sessionId, held)
+          return answer(held)
+        }
       }
     }
     const running = pending.get(sessionId)
@@ -299,7 +308,7 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
         // An ask priced with other rows displaced this fold; its answer still
         // reaches its own caller and leaves the cache to the newer rows.
         if (pending.get(sessionId)?.work !== work) return answer(state)
-        states.set(sessionId, state)
+        touchState(sessionId, state)
         nextSeqs.set(sessionId, nextSeqOf(events))
         touchedAt.set(sessionId, Date.now())
         trim()
