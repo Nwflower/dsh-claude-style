@@ -35,7 +35,6 @@ export function changesOf(container: Element, records: MutationRecord[]) {
 export function scannerFor(state: RevealState) {
   const paints: number[] = []
   const scan = createRevealScanner(state, {
-    publishRunColor: () => {},
     paint: () => { paints.push(performance.now()) },
   })
   return { scan, paints }

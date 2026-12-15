@@ -101,44 +101,51 @@ function createRevealHighlights(registry: HighlightRegistry, HighlightConstructo
 }
 
 /**
- * Publish an element's own colour to CHAT_REVEAL_COLOR_VAR.
- *
- * What matters is the colour the markdown layer actually paints — a link's
- * token, a syntax token, a list marker — not what this module last wrote.
- * The computed colour is read once per element and read again only when what
- * decides it changes: the element's own class (the markdown layer recolours a
- * token by renaming its class, or by replacing the element, which is a new
- * key) and the page's light or dark theme. The read is a forced style
- * resolution, and it lands right after the host's mutation has left the styles
- * stale; reading before this check put one into every scan and into every
- * paint that met a rebuilt node, for elements whose colour had not moved.
- *
- * A value inherited from an ancestor already is its colour (bold inside a
- * paragraph, body text inside a list item), so nothing is written then: an
- * inline style is a style invalidation, and it would wake anything else on
- * the page watching style attributes.
- *
- * @returns the publisher: give it the element a segment renders in.
+ * Read the whole batch before marking any run (D107). A mark or an inline
+ * colour invalidates style; interleaving those writes with getComputedStyle
+ * can force a new resolution for every syntax token in a streamed block.
  */
 export function createRunColorPublisher() {
   /** What decided each published element's colour when it was read: the theme and the element's class. */
   const readUnder = new WeakMap<Element, string>()
 
-  return (element: HTMLElement | null) => {
-    // A detached element paints nothing and has no computed colour to keep.
-    if (element === null || !element.isConnected) return
-    const decidedBy = (document.body.hasAttribute(DARK_THEME_ATTRIBUTE) ? 'dark ' : 'light ') + (element.getAttribute('class') ?? '')
-    if (readUnder.get(element) === decidedBy) return
-    readUnder.set(element, decidedBy)
-    // The step rules name this mark as their subject (D107): the element that
-    // carries text is the only thing a highlight can be drawn on, and marking it
-    // once is what keeps each batch from re-matching the streaming block whole.
-    if (!element.hasAttribute(CHAT_REVEAL_RUN_ATTR)) element.setAttribute(CHAT_REVEAL_RUN_ATTR, '')
-    const style = window.getComputedStyle(element)
-    const color = style.color
-    if (style.getPropertyValue(CHAT_REVEAL_COLOR_VAR).trim() === color) return
-    element.style.setProperty(CHAT_REVEAL_COLOR_VAR, color)
+  return (elements: Iterable<HTMLElement>) => {
+    const theme = document.body.hasAttribute(DARK_THEME_ATTRIBUTE) ? 'dark ' : 'light '
+    // One paint only: nested formatting may inherit a colour this batch is about to publish.
+    const writes = new Map<HTMLElement, { color: string, inherited: string }>()
+    for (const element of elements) {
+      if (!element.isConnected) continue
+      const decidedBy = theme + (element.getAttribute('class') ?? '')
+      if (readUnder.get(element) === decidedBy) continue
+      readUnder.set(element, decidedBy)
+      const style = window.getComputedStyle(element)
+      writes.set(element, { color: style.color, inherited: style.getPropertyValue(CHAT_REVEAL_COLOR_VAR).trim() })
+    }
+    for (const [element, { color, inherited }] of writes) {
+      if (!element.hasAttribute(CHAT_REVEAL_RUN_ATTR)) element.setAttribute(CHAT_REVEAL_RUN_ATTR, '')
+      let base = inherited
+      if (writes.size > 1 && !element.style.getPropertyValue(CHAT_REVEAL_COLOR_VAR)) {
+        for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+          const pending = writes.get(parent)
+          if (pending !== undefined) {
+            base = pending.color
+            break
+          }
+          if (parent.style.getPropertyValue(CHAT_REVEAL_COLOR_VAR)) break
+        }
+      }
+      if (color !== base) element.style.setProperty(CHAT_REVEAL_COLOR_VAR, color)
+    }
   }
+}
+
+/**
+ * The registered highlights and their frame loop share a session lifetime (D91).
+ */
+export function createRevealRenderer(state: RevealState, registry: HighlightRegistry, HighlightConstructor: typeof Highlight) {
+  const { clearHighlights, showStep } = createRevealHighlights(registry, HighlightConstructor)
+  const paint = createRevealPainter(state, { clearHighlights, showStep, publishRunColors: createRunColorPublisher() })
+  return { clearHighlights, paint }
 }
 
 /**
@@ -157,10 +164,8 @@ export function createChatRevealEngine() {
   const state: RevealState = createRevealState()
   for (const container of document.querySelectorAll(STREAMING_SELECTOR)) state.historyContainers.add(container)
 
-  const { clearHighlights, showStep } = createRevealHighlights(registry, HighlightConstructor)
-  const publishRunColor = createRunColorPublisher()
-  const paint = createRevealPainter(state, { clearHighlights, showStep, publishRunColor })
-  const scan = createRevealScanner(state, { publishRunColor, paint, accepts: inCurrentConversation })
+  const { clearHighlights, paint } = createRevealRenderer(state, registry, HighlightConstructor)
+  const scan = createRevealScanner(state, { paint, accepts: inCurrentConversation })
   let cancelBaseline: (() => void) | null = null
   // Per session: snapshots, text nodes, ranges and pending frames end on the broadcast (D91).
   const releaseSession = () => {
