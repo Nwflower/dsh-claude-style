@@ -23,6 +23,7 @@ interface SwapState {
   sizerWidth: number | null
   unobserve: (() => void) | null
   swap: { leaving: HTMLElement, entering: HTMLElement, moving: boolean } | null
+  gapTimer: number | null
   settle: number | null
   width: number | null
   travel: number | null
@@ -35,7 +36,7 @@ const swapped = new WeakMap<HTMLElement, SwapState>()
 function stateOf(element: HTMLElement) {
   let state = swapped.get(element)
   if (state === undefined) {
-    state = { written: false, sizerWidth: null, unobserve: null, swap: null, settle: null, width: null, travel: null, frame: null }
+    state = { written: false, sizerWidth: null, unobserve: null, swap: null, gapTimer: null, settle: null, width: null, travel: null, frame: null }
     swapped.set(element, state)
   }
   return state
@@ -203,11 +204,20 @@ function startSwap(element: HTMLElement, state: SwapState, swap: NonNullable<Swa
   swap.moving = true
   swap.leaving.classList.add('is-exit')
   const gap = motionMs('--dsh-claude-duration-swap-gap')
-  if (gap > 0) window.setTimeout(() => swap.entering.classList.remove('is-enter-start'), gap)
-  else swap.entering.classList.remove('is-enter-start')
+  if (state.gapTimer !== null) window.clearTimeout(state.gapTimer)
+  if (gap > 0) {
+    state.gapTimer = window.setTimeout(() => {
+      state.gapTimer = null
+      swap.entering.classList.remove('is-enter-start')
+    }, gap)
+  } else {
+    state.gapTimer = null
+    swap.entering.classList.remove('is-enter-start')
+  }
   state.settle = window.setTimeout(() => {
     state.settle = null
     state.swap = null
+    element.removeAttribute('data-swapping')
     if (!element.isConnected) return
     swap.leaving.remove()
     holdWords(element, state)
@@ -216,11 +226,14 @@ function startSwap(element: HTMLElement, state: SwapState, swap: NonNullable<Swa
 
 /** Drop every swap, frame and timer the label has in flight, and let its box go. */
 function halt(element: HTMLElement, state: SwapState) {
+  if (state.gapTimer !== null) window.clearTimeout(state.gapTimer)
+  state.gapTimer = null
   if (state.settle !== null) window.clearTimeout(state.settle)
   state.settle = null
   state.frame?.()
   state.frame = null
   state.swap = null
+  element.removeAttribute('data-swapping')
   letGo(element, state)
 }
 
@@ -292,6 +305,7 @@ export function setSwappingText(element: HTMLElement, text: string, withShimmer 
   entering.setAttribute('aria-hidden', 'true')
   element.appendChild(entering)
   element.dataset.text = text
+  element.setAttribute('data-swapping', '')
   state.swap = { leaving, entering, moving: false }
   // The box takes the widest of the words going into it, the arriving one
   // included: nothing laid out beside the line moves while the two halves do.

@@ -66,6 +66,10 @@ body[data-dsh-claude-style] .dsh-claude-swap-copy {
     transform var(--dsh-claude-swap-duration) var(--dsh-claude-swap-ease),
     filter var(--dsh-claude-swap-duration) var(--dsh-claude-swap-ease),
     opacity var(--dsh-claude-swap-duration) var(--dsh-claude-swap-ease);
+}
+
+/* Promote swapping copies only while a swap is in flight so resting labels hold zero GPU layers. */
+body[data-dsh-claude-style] .dsh-claude-swap-label[data-swapping] .dsh-claude-swap-copy {
   will-change: transform, filter, opacity;
 }
 

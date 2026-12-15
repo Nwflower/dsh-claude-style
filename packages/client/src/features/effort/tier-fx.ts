@@ -47,7 +47,6 @@ const TIER_FX_CSS = `
   height: 130%;
   opacity: 0;
   transform: translate3d(-25%, 0, 0) skewX(-18deg);
-  will-change: transform, opacity;
 }
 .beam2 {
   position: absolute;
@@ -57,13 +56,11 @@ const TIER_FX_CSS = `
   height: 130%;
   opacity: 0;
   transform: translate3d(-30%, 0, 0) skewX(-18deg);
-  will-change: transform, opacity;
 }
 .wash {
   position: absolute;
   inset: 0;
   opacity: 0;
-  will-change: opacity;
 }
 .halo,
 .halo2 {
@@ -78,7 +75,6 @@ const TIER_FX_CSS = `
   box-sizing: border-box;
   opacity: 0;
   transform: scale(0.35);
-  will-change: transform, opacity;
 }
 .spark {
   position: absolute;
@@ -93,7 +89,17 @@ const TIER_FX_CSS = `
   box-shadow: 0 0 6px var(--fx-low);
   opacity: 0;
   transform: translate3d(0, 0, 0) scale(0.3);
+}
+/* Promote FX layers only while a tier burst plays so idle/closed popovers hold zero GPU layers. */
+.stage[data-play] .beam,
+.stage[data-play] .beam2,
+.stage[data-play] .halo,
+.stage[data-play] .halo2,
+.stage[data-play] .spark {
   will-change: transform, opacity;
+}
+.stage[data-play] .wash {
+  will-change: opacity;
 }
 
 /* REST: calm inward settle ring */

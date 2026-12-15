@@ -1,5 +1,6 @@
 import { COMPOSER_STACK, conversationSessionId, findComposerCard, findComposerSeat, findConversationSession, findHeroRoot } from '@dsh-claude-style/engine/host'
 import { motionReduced } from '../../core/prefs'
+import { pageHidden, subscribePageHidden } from '../../core/page-visibility'
 import { MASCOT_STANDING_ATTR } from '../../constants'
 import { createMascotBubble } from './mascot-bubble'
 import { createMascotSignals } from './mascot-signals'
@@ -116,6 +117,21 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
 
   const sheets = character.createSheets(onSheetReady)
   const bubble = createMascotBubble(ctx, ui)
+  // Pause the sprite's WAAPI loop and decision timer while the tab is hidden;
+  // resume and catch up immediately when visibility returns.
+  const stopVisibility = subscribePageHidden((hidden) => {
+    if (root === null) return
+    if (hidden) {
+      if (stage.timer !== null) {
+        clearTimeout(stage.timer)
+        stage.timer = null
+      }
+      if (stage.animation !== null) stage.animation.pause()
+      return
+    }
+    if (stage.animation !== null && !still()) stage.animation.play()
+    step()
+  })
 
   function onSheetReady() {
     if (root !== null) step()
@@ -286,6 +302,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
       iterations: mode === 'loop' ? Infinity : 1,
       fill: 'forwards',
     })
+    if (pageHidden()) playing.pause()
     stage.animation = playing
     if (mode !== 'once') return
     playing.finished.then(() => {
@@ -368,6 +385,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
   function schedule(now: number, waitSettle: boolean) {
     if (stage.timer !== null) clearTimeout(stage.timer)
     stage.timer = null
+    if (pageHidden()) return
     const at = nextDecisionAt(stage, now, waitSettle, playMs)
     if (at === Infinity) return
     stage.timer = setTimeout(() => {
@@ -467,6 +485,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
   }
 
   function dispose() {
+    stopVisibility()
     release()
     sheets.dispose()
     bubble.dispose()

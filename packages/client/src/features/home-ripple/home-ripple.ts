@@ -1,10 +1,10 @@
 import { DARK_THEME_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
-import { observeSize } from '@dsh-claude-style/engine/bus'
+import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { buildElement } from '@dsh-claude-style/engine/dom'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { findHeroRoot } from '@dsh-claude-style/engine/host'
 import type { FrameTask } from '@dsh-claude-style/engine/frame'
-import { HOME_LAYOUT_OFF } from '../../constants'
+import { BRAND_ATTR, HOME_LAYOUT_OFF, PALETTE_ATTR, PALETTE_CARD_ATTR, TYPEFACE_ATTR } from '../../constants'
 import { motionReduced, readPrefs } from '../../core/prefs'
 import { pageHidden, subscribePageHidden } from '../../core/page-visibility'
 import { inPageBox, inPagePixels } from '../../shared/page-zoom'
@@ -37,10 +37,14 @@ interface Mounted {
   field: GlyphField
   /** What the page's tokens resolve to, or null until it has applied them. */
   palette: FieldPalette | null
+  /** Whether theme, brand, typeface or layout changed since `palette` was last resolved. */
+  paletteDirty: boolean
   stopPresses: () => void
   stopFrames: () => void
   stopSize: () => void
   stopVisibility: () => void
+  stopTheme: () => void
+  wake: () => void
   /** The pending idle wake-up, or 0. */
   timer: number
 }
@@ -106,9 +110,9 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     current.canvas.height = Math.round(rows * RIPPLE.cellHeight * dpr)
     current.canvas.style.width = `${columns * RIPPLE.cellWidth}px`
     current.canvas.style.height = `${rows * RIPPLE.cellHeight}px`
-    current.field.dispose()
     current.waves = createWaveField(columns, rows)
-    current.field = createGlyphField(current.canvas, columns, rows, current.waves)
+    current.field.resize(columns, rows, current.waves)
+    current.paletteDirty = true
   }
 
   function mount(root: HTMLElement) {
@@ -125,10 +129,13 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       waves,
       field: createGlyphField(canvas, 0, 0, waves),
       palette: null,
+      paletteDirty: true,
       stopPresses: () => {},
       stopFrames: () => {},
       stopSize: () => {},
       stopVisibility: () => {},
+      stopTheme: () => {},
+      wake: () => {},
       timer: 0,
     }
     let previous = performance.now()
@@ -145,10 +152,11 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       frameWanted = true
       current.stopFrames = requestFrame(task)
     }
+    current.wake = wake
 
     /** Wait on a timer for the next change of characters. */
     function sleep(now: number) {
-      if (pageHidden()) return
+      if (pageHidden() || motionReduced()) return
       const period = 1000 / RIPPLE.changeRate
       current.timer = window.setTimeout(wake, period - (now % period) + 1)
     }
@@ -160,23 +168,21 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
         current.waves.advance(still ? 0 : (now - previous) / 1000)
         previous = now
         if (current.canvas.width > 0 && current.field.needsDraw(now, still)) {
-          // A page without its tokens has no colours yet; it is asked again on the next wake-up.
-          // A token that is present but unreadable fails the read outright — a permanent mistake
-          // in the token chain (D12). The failure is reported each round it happens, the count
-          // rides out a page that is still settling (the wake-ups come from the size observer
-          // and presses), and after several failed rounds the feature retires: the frame loop
-          // would otherwise throw into every wake-up forever, and a wrong colour is not one the
-          // canvas can invent its way out of. A readable read clears the count, so a chain that
-          // becomes readable (the palette applying late, a corrected colour) recovers.
-          try {
-            current.palette = readPalette(canvas)
-            failedRounds = 0
-          } catch (error) {
-            failedRounds += 1
-            reportError(error)
-            if (failedRounds >= FAILED_ROUNDS_TO_RETIRE) {
-              ui.retire('homeRipple')
-              return
+          // Cache the resolved palette across animation frames so 120Hz waves
+          // avoid calling getComputedStyle every frame; re-read only while
+          // unresolved or after theme/copy/layout invalidation (D12, D40).
+          if (current.paletteDirty || current.palette === null) {
+            try {
+              current.palette = readPalette(canvas)
+              current.paletteDirty = current.palette === null
+              failedRounds = 0
+            } catch (error) {
+              failedRounds += 1
+              reportError(error)
+              if (failedRounds >= FAILED_ROUNDS_TO_RETIRE) {
+                ui.retire('homeRipple')
+                return
+              }
             }
           }
           if (current.palette !== null) current.field.draw(now, current.palette, still)
@@ -221,6 +227,14 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       frameWanted = false
       current.stopFrames()
     })
+    current.stopTheme = subscribeMutations(document.body, {
+      attributes: true,
+      attributeFilter: [DARK_THEME_ATTRIBUTE, PALETTE_ATTR, PALETTE_CARD_ATTR, BRAND_ATTR, TYPEFACE_ATTR],
+    }, () => {
+      current.paletteDirty = true
+      current.field.invalidate()
+      wake()
+    })
     return current
   }
 
@@ -231,7 +245,10 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     mounted.stopSize()
     mounted.stopPresses()
     mounted.stopVisibility()
+    mounted.stopTheme()
     mounted.field.dispose()
+    mounted.canvas.width = 0
+    mounted.canvas.height = 0
     mounted.canvas.remove()
     mounted.root.removeAttribute(RIPPLE_ATTR)
     mounted = null
@@ -248,7 +265,16 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (mounted === null && root !== null) mounted = mount(root)
   }
 
-  ui.homeRipple = { sync, skipOnContentOnly: true }
+  ui.homeRipple = {
+    sync,
+    onCopyChange() {
+      if (mounted === null) return
+      mounted.paletteDirty = true
+      mounted.field.invalidate()
+      mounted.wake()
+    },
+    skipOnContentOnly: true,
+  }
 
   return () => {
     unmount()

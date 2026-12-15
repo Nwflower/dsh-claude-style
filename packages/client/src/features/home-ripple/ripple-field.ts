@@ -24,6 +24,8 @@ export interface GlyphField {
   busy(): boolean
   /** Ask for a draw at the next opportunity. */
   invalidate(): void
+  /** Resize the grid in place while reusing the WebGL program and glyph atlas. */
+  resize(columns: number, rows: number, waves: WaveField): void
   /** Give back the GPU resources; the canvas is free for a new field. */
   dispose(): void
 }
@@ -117,18 +119,21 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
 }
 
 /** The GPU side of one field: its program, the per-cell data texture and the glyph atlas. */
-function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number) {
+function createRenderer(canvas: HTMLCanvasElement, initialColumns: number, initialRows: number) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false })
   if (gl === null) throw new Error('home-ripple: the canvas has no webgl2 context')
   const atlasCanvas = canvas.ownerDocument.createElement('canvas')
   const atlasContext = atlasCanvas.getContext('2d')
   if (atlasContext === null) throw new Error('home-ripple: the atlas canvas has no 2d context')
-  const data = new Uint8Array(columns * rows * 4)
+  let columns = initialColumns
+  let rows = initialRows
+  let data = new Uint8Array(columns * rows * 4)
   let program: WebGLProgram
   let cellTexture: WebGLTexture
   let atlasTexture: WebGLTexture
   let uniforms: Record<string, WebGLUniformLocation | null>
   let atlasKey = ''
+  let cellTexAllocated = false
 
   function createTexture(unit: number, filter: number) {
     const texture = gl!.createTexture()
@@ -147,9 +152,13 @@ function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number
     const created = gl!.createProgram()
     if (created === null) throw new Error('home-ripple: the program could not be created')
     program = created
-    gl!.attachShader(program, compile(gl!, gl!.VERTEX_SHADER, VERTEX_SHADER))
-    gl!.attachShader(program, compile(gl!, gl!.FRAGMENT_SHADER, FRAGMENT_SHADER))
+    const vs = compile(gl!, gl!.VERTEX_SHADER, VERTEX_SHADER)
+    const fs = compile(gl!, gl!.FRAGMENT_SHADER, FRAGMENT_SHADER)
+    gl!.attachShader(program, vs)
+    gl!.attachShader(program, fs)
     gl!.linkProgram(program)
+    gl!.deleteShader(vs)
+    gl!.deleteShader(fs)
     if (!gl!.getProgramParameter(program, gl!.LINK_STATUS)) throw new Error(`home-ripple: program failed to link: ${gl!.getProgramInfoLog(program) ?? ''}`)
     gl!.useProgram(program)
     uniforms = {}
@@ -159,6 +168,7 @@ function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number
     gl!.uniform1i(uniforms.cells!, 0)
     gl!.uniform1i(uniforms.atlas!, 1)
     atlasKey = ''
+    cellTexAllocated = false
   }
 
   /** The characters set once, white on clear, one cell each, at the canvas's pixel density. */
@@ -179,6 +189,9 @@ function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number
     gl!.activeTexture(gl!.TEXTURE1)
     gl!.bindTexture(gl!.TEXTURE_2D, atlasTexture)
     gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, atlasCanvas)
+    // Release the temporary 2D canvas backing buffer once uploaded to the GPU texture.
+    atlasCanvas.width = 0
+    atlasCanvas.height = 0
     gl!.uniform2f(uniforms.atlasCell!, width, height)
     gl!.uniform1f(uniforms.glyphCount!, GLYPHS.length)
     atlasKey = key
@@ -186,8 +199,14 @@ function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number
 
   build()
   return {
-    data,
+    get data() { return data },
     build,
+    resize(nextColumns: number, nextRows: number) {
+      columns = nextColumns
+      rows = nextRows
+      data = new Uint8Array(columns * rows * 4)
+      cellTexAllocated = false
+    },
     draw(palette: FieldPalette, dpr: number) {
       buildAtlas(palette.fontFamily, dpr)
       gl.viewport(0, 0, canvas.width, canvas.height)
@@ -198,7 +217,12 @@ function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number
       gl.uniform3f(uniforms.wave!, palette.wave[0] / 255, palette.wave[1] / 255, palette.wave[2] / 255)
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, cellTexture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, columns, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
+      if (!cellTexAllocated) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, columns, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
+        cellTexAllocated = true
+      } else {
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, columns, rows, gl.RGBA, gl.UNSIGNED_BYTE, data)
+      }
       gl.clearColor(0, 0, 0, 0)
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -207,6 +231,9 @@ function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number
       gl.deleteProgram(program)
       gl.deleteTexture(cellTexture)
       gl.deleteTexture(atlasTexture)
+      atlasCanvas.width = 0
+      atlasCanvas.height = 0
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
     },
   }
 }
@@ -223,26 +250,47 @@ function createRenderer(canvas: HTMLCanvasElement, columns: number, rows: number
  * cloud's columns are computed once each as the drift reaches them, and the
  * patchwork once per grid size.
  */
-export function createGlyphField(canvas: HTMLCanvasElement, columns: number, rows: number, waves: WaveField): GlyphField {
-  const renderer = createRenderer(canvas, columns, rows)
+export function createGlyphField(canvas: HTMLCanvasElement, initialColumns: number, initialRows: number, initialWaves: WaveField): GlyphField {
+  const renderer = createRenderer(canvas, initialColumns, initialRows)
   const { cellWidth, cellHeight } = RIPPLE
-  const cells = columns * rows
+  let columns = initialColumns
+  let rows = initialRows
+  let waves = initialWaves
   /** How much of each cell a passing wave left showing, fading by the glow decay. */
-  const glow = new Float32Array(cells)
-  const patch = new Float32Array(cells)
-  const glyphs = new Uint8Array(cells)
+  let glow = new Float32Array(0)
+  let patch = new Float32Array(0)
+  let glyphs = new Uint8Array(0)
   /** The cloud's columns by absolute column index, so a drift of one cell computes one new column. */
   const cloudColumns = new Map<number, Float32Array>()
+  let activeClouds: Float32Array[] = []
   let lastTick = -1
   let lastDraw = 0
   let glowing = false
   let stale = true
 
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      patch[row * columns + column] = patchClear(column * cellWidth + cellWidth / 2, row * cellHeight + cellHeight / 2)
+  function rebuildGrid(nextColumns: number, nextRows: number, nextWaves: WaveField) {
+    columns = nextColumns
+    rows = nextRows
+    waves = nextWaves
+    const cells = columns * rows
+    glow = new Float32Array(cells)
+    patch = new Float32Array(cells)
+    glyphs = new Uint8Array(cells)
+    cloudColumns.clear()
+    activeClouds = new Array(columns)
+    lastTick = -1
+    glowing = false
+    stale = true
+    for (let row = 0; row < rows; row++) {
+      const rowOffset = row * columns
+      const y = row * cellHeight + cellHeight / 2
+      for (let column = 0; column < columns; column++) {
+        patch[rowOffset + column] = patchClear(column * cellWidth + cellWidth / 2, y)
+      }
     }
   }
+
+  rebuildGrid(columns, rows, waves)
 
   // The browser may take the context away; it gives it back on request, and the field draws again from scratch.
   function onContextLost(event: Event) { event.preventDefault() }
@@ -261,7 +309,8 @@ export function createGlyphField(canvas: HTMLCanvasElement, columns: number, row
     let column = cloudColumns.get(absolute)
     if (column === undefined) {
       column = new Float32Array(rows)
-      for (let row = 0; row < rows; row++) column[row] = cloudClear(absolute * cellWidth + cellWidth / 2, row * cellHeight + cellHeight / 2)
+      const x = absolute * cellWidth + cellWidth / 2
+      for (let row = 0; row < rows; row++) column[row] = cloudClear(x, row * cellHeight + cellHeight / 2)
       cloudColumns.set(absolute, column)
     }
     return column
@@ -269,6 +318,10 @@ export function createGlyphField(canvas: HTMLCanvasElement, columns: number, row
 
   return {
     invalidate() { stale = true },
+    resize(nextColumns, nextRows, nextWaves) {
+      renderer.resize(nextColumns, nextRows)
+      rebuildGrid(nextColumns, nextRows, nextWaves)
+    },
     busy: () => waves.active() || glowing,
     needsDraw(now, still) {
       return stale || waves.active() || glowing || tickAt(now, still) !== lastTick
@@ -277,30 +330,40 @@ export function createGlyphField(canvas: HTMLCanvasElement, columns: number, row
       const tick = tickAt(now, still)
       if (tick !== lastTick) {
         for (let row = 0; row < rows; row++) {
-          for (let column = 0; column < columns; column++) glyphs[row * columns + column] = glyphIndex(column, row, tick)
+          const rowOffset = row * columns
+          for (let column = 0; column < columns; column++) glyphs[rowOffset + column] = glyphIndex(column, row, tick)
         }
       }
       const drift = Math.floor((still ? 0 : now / 1000) * RIPPLE.cloudDrift / cellWidth)
       for (const absolute of cloudColumns.keys()) if (absolute < drift) cloudColumns.delete(absolute)
+      for (let column = 0; column < columns; column++) activeClouds[column] = cloudColumn(column + drift)
       const decay = Math.exp(-Math.min((now - lastDraw) / 1000, 0.1) / RIPPLE.glowDecay)
       const idleAlpha = palette.dark ? RIPPLE.idleAlphaDark : RIPPLE.idleAlphaLight
       const { data } = renderer
+      const heights = waves.height
+      const waveGain = RIPPLE.waveGain
+      const glowAlpha = RIPPLE.glowAlpha
+      const waveAlpha = RIPPLE.waveAlpha
 
       let brightest = 0
-      for (let column = 0; column < columns; column++) {
-        const clouds = cloudColumn(column + drift)
-        for (let row = 0; row < rows; row++) {
-          const cell = row * columns + column
-          const strength = Math.tanh(RIPPLE.waveGain * Math.abs(waves.height[cell]!))
-          const shown = Math.max(glow[cell]! * decay, strength)
+      // Traverse row-major so TypedArray accesses stay sequential across cache lines.
+      for (let row = 0; row < rows; row++) {
+        const rowOffset = row * columns
+        for (let column = 0; column < columns; column++) {
+          const cell = rowOffset + column
+          const h = heights[cell]!
+          const strength = h === 0 ? 0 : Math.tanh(waveGain * (h < 0 ? -h : h))
+          const prevGlow = glow[cell]! * decay
+          const shown = prevGlow > strength ? prevGlow : strength
           const lit = shown < 0.01 ? 0 : shown
           glow[cell] = lit
-          let alpha = idleAlpha * clouds[row]!
+          let alpha = idleAlpha * activeClouds[column]![row]!
           if (lit > 0) {
-            brightest = Math.max(brightest, lit)
-            alpha = Math.min(1, alpha + patch[cell]! * (lit * RIPPLE.glowAlpha + strength * RIPPLE.waveAlpha))
+            if (lit > brightest) brightest = lit
+            const boost = alpha + patch[cell]! * (lit * glowAlpha + strength * waveAlpha)
+            alpha = boost > 1 ? 1 : boost
           }
-          const at = cell * 4
+          const at = cell << 2
           data[at] = glyphs[cell]!
           data[at + 1] = alpha < INVISIBLE_ALPHA ? 0 : Math.round(alpha * 255)
           data[at + 2] = lit > 0 ? Math.round(strength * 255) : 0
@@ -315,6 +378,8 @@ export function createGlyphField(canvas: HTMLCanvasElement, columns: number, row
     dispose() {
       canvas.removeEventListener('webglcontextlost', onContextLost)
       canvas.removeEventListener('webglcontextrestored', onContextRestored)
+      cloudColumns.clear()
+      activeClouds = []
       renderer.dispose()
     },
   }
