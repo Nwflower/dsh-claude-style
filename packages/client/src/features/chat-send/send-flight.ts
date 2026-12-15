@@ -142,6 +142,9 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // the stand-in must not lag on the row it is handing over to.
     activeFlight.measure = measureFlight(activeFlight)
     followTarget(activeFlight)
+    // The transform written above invalidates that reading's box of the stand-in;
+    // the next tick must measure again before reusing it for the arrival check.
+    activeFlight.measure = null
   }
   /** Stops the row watch; set only while a flight is in the air. */
   let stopRowWatch: (() => void) | null = null

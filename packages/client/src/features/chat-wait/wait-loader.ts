@@ -579,6 +579,8 @@ export function resyncWaitLoader(loader: HTMLElement) {
   if (state === undefined) return
   cancelPendingHandOver(state)
   dropHandOver(state)
+  // Cancelled hand-over completions must not place their old lane over this resync.
+  state.handOvers += 1
   if (motionReduced()) {
     state.motion = STILL_MOTION
     place(loader, STILL_MOTION, null)
