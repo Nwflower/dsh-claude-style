@@ -10,12 +10,16 @@ export const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'
 export const conversationScroller = findConversationScroller
 
 /** Cache the column for stream frames; session replacement and teardown release it immediately. */
-let column: HTMLElement | null = null
-registerSeatReset(() => { column = null })
+const columnCache = {
+  element: null as HTMLElement | null,
+  reset() { this.element = null },
+}
+registerSeatReset(columnCache)
 
 export function conversationColumn() {
-  if (column === null || !column.isConnected) column = document.querySelector<HTMLElement>(CHAT_FLOW_SELECTOR)
-  return column
+  const column = columnCache.element
+  if (column === null || !column.isConnected) columnCache.element = document.querySelector<HTMLElement>(CHAT_FLOW_SELECTOR)
+  return columnCache.element
 }
 
 /**
