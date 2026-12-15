@@ -295,6 +295,8 @@ body[data-dsh-claude-style] .dsh-claude-effort-knob {
      back to (an unset value is `none`, which does not interpolate). */
   scale: 1;
   transition: translate var(--dsh-claude-duration-move) var(--dsh-claude-ease-glide), scale var(--dsh-claude-timing-feedback), background-color var(--dsh-claude-duration-fade) var(--dsh-claude-ease-standard), box-shadow var(--dsh-claude-duration-fade) var(--dsh-claude-ease-standard);
+}
+body[data-dsh-claude-style] .dsh-claude-effort-popover[data-open="true"] .dsh-claude-effort-knob {
   will-change: translate, scale;
 }
 body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="spark"] .dsh-claude-effort-knob {

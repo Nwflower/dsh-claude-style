@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-15",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "优化首页水波纹 WebGL 资源复用与调色板缓存，收窄闲置合成层并在页面不可见时暂停背景动效",
+  "en": "Cache the home-ripple palette and reuse WebGL resources across resizes, narrow idle compositor layers, and pause background animations while the page is hidden"
+}

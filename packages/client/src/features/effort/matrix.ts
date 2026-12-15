@@ -3,7 +3,7 @@ import { buildElement } from '@dsh-claude-style/engine/dom'
 import { resolveColour } from '@dsh-claude-style/engine/colour'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { pageHidden, subscribePageHidden } from '../../core/page-visibility'
-import { arrivalGlow, arrivalPhase, arrivalRise, composeBlockColour, flashAt, flowAt, solveField } from './matrix-field'
+import { arrivalGlow, arrivalPhase, arrivalRise, flashAt, flowAt, solveField } from './matrix-field'
 import type { Channels, FieldGrid } from './matrix-field'
 import type { FrameTask } from '@dsh-claude-style/engine/frame'
 
@@ -40,13 +40,17 @@ export function createEffortMatrix(matrix: HTMLElement) {
   let grid: FieldGrid | null = null
   let accent: Channels | null = null
   let flash: Channels | null = null
+  /** Precomputed 256-step accent→flash CSS rgb() strings so draw() allocates nothing per block. */
+  let paletteStrings: string[] = []
+  let paletteKey = ''
+  /** Cached ancestor containers so playing() skips repeated closest() walks per animation frame. */
+  let cachedCard: HTMLElement | null = null
+  let cachedPopover: HTMLElement | null = null
   /** When the field was lit, in ms; 0 while it is not playing. */
   let enteredAt = 0
   let cancelFrame: (() => void) | null = null
   /** The motion choice the grid was drawn under, so a change of it is the only one that redraws. */
   let still = motionReduced()
-  /** One block's colour, written in place so a frame allocates nothing. */
-  const shade: Channels = [0, 0, 0]
 
   /**
    * One token as channels. A missing token or a value the canvas cannot paint
@@ -65,23 +69,38 @@ export function createEffortMatrix(matrix: HTMLElement) {
     const style = getComputedStyle(matrix)
     accent = tone(style, ACCENT_TOKEN)
     flash = tone(style, FLASH_TOKEN)
+    const nextKey = `${accent[0]},${accent[1]},${accent[2]}|${flash[0]},${flash[1]},${flash[2]}`
+    if (nextKey === paletteKey) return
+    paletteKey = nextKey
+    paletteStrings = new Array<string>(256)
+    for (let i = 0; i <= 255; i += 1) {
+      const share = i / 255
+      const r = Math.round(accent[0] + (flash[0] - accent[0]) * share)
+      const g = Math.round(accent[1] + (flash[1] - accent[1]) * share)
+      const b = Math.round(accent[2] + (flash[2] - accent[2]) * share)
+      paletteStrings[i] = `rgb(${r} ${g} ${b})`
+    }
   }
 
   /** Whether the field should be playing: lit, open, on screen, and motion allowed. */
   function playing() {
     if (motionReduced() || pageHidden()) return false
-    const card = matrix.closest<HTMLElement>('.dsh-claude-effort')
-    if (card === null || !card.hasAttribute('data-apex')) return false
-    const popover = matrix.closest<HTMLElement>('.dsh-claude-effort-popover')
-    return popover !== null && popover.getAttribute('data-open') === 'true'
+    if (cachedCard === null || !cachedCard.isConnected) cachedCard = matrix.closest<HTMLElement>('.dsh-claude-effort')
+    if (cachedCard === null || !cachedCard.hasAttribute('data-apex')) return false
+    if (cachedPopover === null || !cachedPopover.isConnected) cachedPopover = matrix.closest<HTMLElement>('.dsh-claude-effort-popover')
+    return cachedPopover !== null && cachedPopover.getAttribute('data-open') === 'true'
   }
 
   /** Paint one block at whole device-pixel edges, its corners the 1px radius the blocks carried. */
-  function paintBlock(ctx: CanvasRenderingContext2D, block: { x: number; y: number; size: number }, dpr: number) {
-    const radius = Math.min(Math.max(1, Math.round(dpr)), block.size / 2)
+  function paintBlock(ctx: CanvasRenderingContext2D, block: { x: number; y: number; size: number }, radius: number) {
     ctx.beginPath()
     ctx.roundRect(block.x, block.y, block.size, block.size, radius)
     ctx.fill()
+  }
+
+  function blockRadius(field: FieldGrid) {
+    const first = field.blocks[0]
+    return first === undefined ? 0 : Math.min(Math.max(1, Math.round(field.dpr)), first.size / 2)
   }
 
   /** Draw one frame of the field; `now` in ms, the clock the stylesheet's animations ran on. */
@@ -89,14 +108,25 @@ export function createEffortMatrix(matrix: HTMLElement) {
     if (context === null || grid === null || accent === null || flash === null) return
     const t = (now - enteredAt) / 1000
     context.clearRect(0, 0, grid.widthDev, grid.heightDev)
+    const radius = blockRadius(grid)
+    if (radius === 0) return
+    let lastStyle = ''
     for (const block of grid.blocks) {
       const phase = arrivalPhase(t, block.entrance)
       const rise = arrivalRise(phase)
       if (rise === 0) continue
-      composeBlockColour(accent, flash, flashAt(block, t), arrivalGlow(phase), flowAt(block, t), shade)
+      const flashShare = flashAt(block, t)
+      const glow = arrivalGlow(phase)
+      const flow = flowAt(block, t)
+      const over = glow + flow - glow * flow
+      const mix = flashShare + over - flashShare * over
+      const style = paletteStrings[Math.round(mix * 255)]!
       context.globalAlpha = block.fade * rise
-      context.fillStyle = `rgb(${Math.round(shade[0])} ${Math.round(shade[1])} ${Math.round(shade[2])})`
-      paintBlock(context, block, grid.dpr)
+      if (style !== lastStyle) {
+        context.fillStyle = style
+        lastStyle = style
+      }
+      paintBlock(context, block, radius)
     }
     context.globalAlpha = 1
   }
@@ -105,11 +135,13 @@ export function createEffortMatrix(matrix: HTMLElement) {
   function drawStill() {
     if (context === null || grid === null || accent === null) return
     context.clearRect(0, 0, grid.widthDev, grid.heightDev)
-    context.fillStyle = `rgb(${accent[0]} ${accent[1]} ${accent[2]})`
+    const radius = blockRadius(grid)
+    if (radius === 0) return
+    context.fillStyle = paletteStrings[0] ?? `rgb(${accent[0]} ${accent[1]} ${accent[2]})`
     for (const block of grid.blocks) {
       if (block.fade === 0) continue
       context.globalAlpha = block.fade
-      paintBlock(context, block, grid.dpr)
+      paintBlock(context, block, radius)
     }
     context.globalAlpha = 1
   }
@@ -216,11 +248,19 @@ export function createEffortMatrix(matrix: HTMLElement) {
       }
       stopPrefs()
       stopVisibility()
-      if (canvas !== null) canvas.remove()
+      if (canvas !== null) {
+        canvas.width = 0
+        canvas.height = 0
+        canvas.remove()
+      }
       canvas = null
       context = null
       grid = null
       gridSig = ''
+      cachedCard = null
+      cachedPopover = null
+      paletteStrings = []
+      paletteKey = ''
       enteredAt = 0
     },
   }
