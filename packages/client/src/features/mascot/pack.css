@@ -29,74 +29,78 @@ body[data-dsh-claude-style] .dsh-claude-pack-sprite {
   transform-origin: top left;
   transform: var(--dsh-claude-pack-fit, none);
 }
+/* The pack settings stand in the mascot block under the character cards.
+   Their hierarchy borrows the settings page's own pieces: the subfield row
+   (settings.css), its segmented choice and button plates (shared/segment-control.css,
+   settings.css) and its preview-card shell (settings-cards.css). This sheet
+   keeps only what is specific to the pack controls. */
 body[data-dsh-claude-style] .dsh-claude-pack-settings {
-  --dsh-claude-pack-ink: var(--dsw-alias-brand-primary, #d97757);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-inline-size: 0;
   width: 100%;
-  margin: 12px 0 0;
+  margin: 4px 0 0;
+  padding: 16px 0 0;
   border: 0;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-  padding: 14px 0 0;
+  border-top: 0.5px solid var(--dsh-claude-divider, var(--dsw-alias-border-l2));
   color: var(--dsw-alias-label-primary);
   font-size: calc(13px * var(--dsh-claude-interface-font-scale, 1));
 }
-body[data-dsh-claude-style] .dsh-claude-pack-settings legend { padding-right: 10px; font-weight: 600; }
-body[data-dsh-claude-style] .dsh-claude-pack-line,
-body[data-dsh-claude-style] .dsh-claude-pack-settings label {
+body[data-dsh-claude-style] .dsh-claude-pack-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 8px;
 }
-body[data-dsh-claude-style] .dsh-claude-pack-settings > .dsh-claude-pack-line { margin-bottom: 12px; }
-body[data-dsh-claude-style] .dsh-claude-pack-settings :is(button, input[type="range"]) {
-  min-width: 0;
-  max-width: 100%;
-  font: inherit;
-  box-sizing: border-box;
+body[data-dsh-claude-style] .dsh-claude-pack-settings .dsh-claude-pack-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
 }
-body[data-dsh-claude-style] .dsh-claude-pack-settings button {
-  padding: 7px 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 9px;
-  background: var(--dsh-claude-card);
-  color: inherit;
+body[data-dsh-claude-style] .dsh-claude-pack-avatar {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"] {
+  width: min(148px, 30vw);
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
   cursor: pointer;
-  transition: border-color var(--dsh-claude-timing-feedback);
 }
-body[data-dsh-claude-style] .dsh-claude-pack-settings button:hover { border-color: var(--dsw-alias-border-l2); }
-body[data-dsh-claude-style] .dsh-claude-pack-settings button[aria-pressed="true"] {
-  border-color: var(--dsh-claude-pack-ink);
-  background: color-mix(in srgb, var(--dsh-claude-pack-ink) 10%, var(--dsh-claude-card));
-  box-shadow: inset 0 0 0 1px var(--dsh-claude-pack-ink);
+body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background-image: linear-gradient(to right, var(--dsw-alias-brand-primary) 0 var(--dsh-claude-pack-share, 0%), color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent) var(--dsh-claude-pack-share, 0%) 100%);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-brand-primary);
+  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.3);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size-value {
+  color: var(--dsw-alias-label-secondary);
+  font-size: calc(12px * var(--dsh-claude-interface-font-scale, 1));
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 body[data-dsh-claude-style] .dsh-claude-pack-settings :is(button, input):focus-visible {
-  outline: 2px solid var(--dsh-claude-pack-ink);
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
-body[data-dsh-claude-style] .dsh-claude-pack-settings input { accent-color: var(--dsh-claude-pack-ink); }
-body[data-dsh-claude-style] .dsh-claude-pack-settings input[type="range"] { width: min(126px, 30vw); }
-body[data-dsh-claude-style] .dsh-claude-pack-settings small,
-body[data-dsh-claude-style] .dsh-claude-pack-settings [role="status"] {
-  display: block;
-  margin-top: 6px;
-  font-size: 0.9em;
-  color: var(--dsw-alias-label-secondary);
-}
-body[data-dsh-claude-style] .dsh-claude-pack-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(110px, 100%), 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-body[data-dsh-claude-style] .dsh-claude-pack-grid > button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 10px 5px;
-  border-radius: 12px;
-  overflow-wrap: anywhere;
-}
-body[data-dsh-claude-style] .dsh-claude-pack-grid img { object-fit: contain; }

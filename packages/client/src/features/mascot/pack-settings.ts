@@ -2,6 +2,10 @@ import * as React from 'react'
 import { MASCOT_BRAND, MASCOT_MODEL, MASCOT_PACK } from '../../constants'
 import type { PackOptions, PackSummary } from '@dsh-claude-style/contracts/mascot-packs'
 import type { SettingsRowView } from '../../core/feature'
+import { PREVIEW_CARD_CLASS, PREVIEW_PICKER_CLASS, SettingsSubField } from '../../shared/preview-cards'
+import { ClaudeStyleSegmentGroup } from '../../shared/segment-group'
+import { SEGMENT_CLASS } from '../../shared/segment-control'
+import { ClaudeStyleSwitch } from '../../shared/settings-switch'
 import { copy } from './copy'
 import { assetUrl, getCatalogue, packChange, publish, saveOptions } from './pack-store'
 import type { Catalogue } from './pack-store'
@@ -69,24 +73,35 @@ export function PackSettings({ prefs, write, disabled }: SettingsRowView) {
       else adopt(result)
     })
   }
-  const button = (label: string, run: () => void, selected = false, ariaLabel?: string) =>
-    h('button', { type: 'button', onClick: run, 'aria-pressed': selected, 'aria-label': ariaLabel }, label)
-  return h('fieldset', { className: 'dsh-claude-pack-settings', disabled: busy || disabled },
-    h('legend', null, copy('packTitle')),
-    h('div', { className: 'dsh-claude-pack-line' },
-      button(copy('packTheme'), () => write({ mascot: MASCOT_BRAND }), prefs.mascot === MASCOT_BRAND),
-      button(copy('packModel'), () => write({ mascot: MASCOT_MODEL }), prefs.mascot === MASCOT_MODEL),
-    ),
-    catalogue?.packs.length ? h('div', { className: 'dsh-claude-pack-grid', 'aria-label': copy('packCustom') },
+  const modeButton = (label: string, run: () => void, selected: boolean) =>
+    h('button', {
+      type: 'button', className: SEGMENT_CLASS, onClick: run,
+      'data-active': selected ? '' : undefined,
+      'aria-pressed': selected ? 'true' : 'false',
+    }, label)
+  const actionButton = (label: string, run: () => void) =>
+    h('button', { type: 'button', className: 'dsh-claude-settings-button', onClick: run }, label)
+  const switchOff = busy || disabled
+  return h('fieldset', { className: 'dsh-claude-pack-settings', disabled: switchOff, 'aria-label': copy('packTitle') },
+    h(SettingsSubField, {
+      title: copy('packTitle'),
+      desc: catalogue !== undefined && catalogue.packs.length === 0 ? copy('packEmpty') : undefined,
+    },
+    h(ClaudeStyleSegmentGroup, { label: copy('packTitle') },
+      modeButton(copy('packTheme'), () => write({ mascot: MASCOT_BRAND }), prefs.mascot === MASCOT_BRAND),
+      modeButton(copy('packModel'), () => write({ mascot: MASCOT_MODEL }), prefs.mascot === MASCOT_MODEL),
+    )),
+    catalogue?.packs.length ? h('div', { className: `${PREVIEW_PICKER_CLASS} dsh-claude-pack-grid`, role: 'group', 'aria-label': copy('packCustom') },
       catalogue.packs.map(pack => h('button', {
-        type: 'button', key: pack.id, className: 'dsh-claude-pack-choice',
+        type: 'button', key: pack.id, className: `${PREVIEW_CARD_CLASS} dsh-claude-pack-choice`,
         onClick: () => void action(() => pin(pack)),
-        'aria-pressed': prefs.mascot === MASCOT_PACK && pack.id === options?.id,
+        'data-active': prefs.mascot === MASCOT_PACK && pack.id === options?.id ? '' : undefined,
+        'aria-pressed': prefs.mascot === MASCOT_PACK && pack.id === options?.id ? 'true' : 'false',
         'aria-label': copy('packSelect') + ' · ' + pack.name,
       },
-        h('img', { alt: '', src: assetUrl(pack, 'avatar'), width: 48, height: 48, loading: 'lazy' }),
-        h('span', null, pack.name),
-        h('small', null, copy('packCount', { count: pack.count })),
+        h('img', { className: 'dsh-claude-pack-avatar', alt: '', src: assetUrl(pack, 'avatar'), width: 48, height: 48, loading: 'lazy' }),
+        h('span', { className: 'dsh-claude-settings-card-label' }, pack.name),
+        h('span', { className: 'dsh-claude-settings-row-desc' }, copy('packCount', { count: pack.count })),
       )),
     ) : null,
     h('input', { type: 'file', accept: '.zip', hidden: true, ref: zip, onChange: upload }),
@@ -97,28 +112,33 @@ export function PackSettings({ prefs, write, disabled }: SettingsRowView) {
         element?.setAttribute('webkitdirectory', '')
       },
     }),
-    h('div', { className: 'dsh-claude-pack-line' },
-      button(copy('packFolder'), () => folder.current?.click()),
-      button(copy('packImport'), () => zip.current?.click()),
-      button(copy('packReload'), () => void action(async () => adopt(await getCatalogue('refresh')))),
+    h('div', { className: 'dsh-claude-pack-actions' },
+      actionButton(copy('packFolder'), () => folder.current?.click()),
+      actionButton(copy('packImport'), () => zip.current?.click()),
+      actionButton(copy('packReload'), () => void action(async () => adopt(await getCatalogue('refresh')))),
     ),
-    active && options ? h('div', { className: 'dsh-claude-pack-line' },
-      h('label', null, copy('packSize'),
-        h('input', {
-          type: 'range', min: 60, max: 160, step: 5, value: size,
-          onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSize(Number(event.target.value)),
-          onPointerUp: () => void action(() => save({ ...options, size })),
-          onKeyUp: () => { if (options.size !== size) void action(() => save({ ...options, size })) },
-        }),
-        `${size}% · ${Math.round(size * PACK_BASE_HEIGHT / 100)} px`,
+    active && options ? h(React.Fragment, null,
+      h(SettingsSubField, { title: copy('packSize') },
+        h('div', { className: 'dsh-claude-pack-size' },
+          h('input', {
+            type: 'range', min: 60, max: 160, step: 5, value: size,
+            'aria-label': copy('packSize'),
+            style: { '--dsh-claude-pack-share': `${size - 60}%` } as React.CSSProperties,
+            onChange: (event: React.ChangeEvent<HTMLInputElement>) => setSize(Number(event.target.value)),
+            onPointerUp: () => void action(() => save({ ...options, size })),
+            onKeyUp: () => { if (options.size !== size) void action(() => save({ ...options, size })) },
+          }),
+          h('span', { className: 'dsh-claude-pack-size-value' }, `${size}% · ${Math.round(size * PACK_BASE_HEIGHT / 100)} px`),
+        ),
       ),
-      h('label', null,
-        h('input', { type: 'checkbox', checked: options.sound, onChange: () => void action(() => save({ ...options, sound: !options.sound })) }),
-        copy('packSound'),
+      h(SettingsSubField, { title: copy('packSound') },
+        h(ClaudeStyleSwitch, {
+          on: options.sound, disabled: switchOff, label: copy('packSound'),
+          onPick: (next: boolean) => void action(() => save({ ...options, sound: next })),
+        }),
       ),
     ) : null,
-    catalogue && !catalogue.packs.length ? h('small', null, copy('packEmpty')) : null,
-    catalogue?.problems.length ? h('small', null, copy('packMissing') + ' · ' + catalogue.problems.join(', ')) : null,
-    h('span', { role: 'status' }, busy ? copy('packLoading') : status),
+    catalogue?.problems.length ? h('small', { className: 'dsh-claude-settings-error' }, copy('packMissing') + ' · ' + catalogue.problems.join(', ')) : null,
+    h('span', { role: 'status', className: 'dsh-claude-settings-row-desc' }, busy ? copy('packLoading') : status),
   )
 }
