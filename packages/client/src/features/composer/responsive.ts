@@ -28,15 +28,20 @@ function horizontalInsets(style: CSSStyleDeclaration) {
   return number(style.paddingLeft) + number(style.paddingRight) + number(style.borderLeftWidth) + number(style.borderRightWidth)
 }
 
+interface FlexItem {
+  element: HTMLElement
+  style: CSSStyleDeclaration
+}
+
 /** The children that really take a flex seat; slot anchors themselves draw no box. */
-function flexItems(container: HTMLElement): HTMLElement[] {
-  const items: HTMLElement[] = []
-  for (const child of Array.from(container.children)) {
+function flexItems(container: HTMLElement): FlexItem[] {
+  const items: FlexItem[] = []
+  for (let child = container.firstElementChild; child !== null; child = child.nextElementSibling) {
     if (!(child instanceof HTMLElement)) continue
     const style = getComputedStyle(child)
     if (style.display === 'none' || style.position === 'absolute' || style.position === 'fixed') continue
     if (style.display === 'contents') items.push(...flexItems(child))
-    else items.push(child)
+    else items.push({ element: child, style })
   }
   return items
 }
@@ -47,20 +52,19 @@ function flexItems(container: HTMLElement): HTMLElement[] {
  * model's nested flex boxes need their contents summed; every other effective
  * item has a fixed width.
  */
-function minimumItemWidth(item: HTMLElement, state: { sawLabel: boolean }): number {
-  const style = getComputedStyle(item)
+function minimumItemWidth(item: FlexItem, state: { sawLabel: boolean }): number {
+  const { element, style } = item
   const margins = horizontalMargins(style)
-  if (item.matches(MODEL_LABEL)) {
+  if (element.matches(MODEL_LABEL)) {
     state.sawLabel = true
     const floor = number(style.minWidth) + (style.boxSizing === 'border-box' ? 0 : horizontalInsets(style))
     return floor + margins
   }
-  if (item.matches(MODEL_FLEX)) return minimumFlexWidth(item, state) + margins
-  return item.getBoundingClientRect().width + margins
+  if (element.matches(MODEL_FLEX)) return minimumFlexWidth(element, state, style) + margins
+  return element.getBoundingClientRect().width + margins
 }
 
-function minimumFlexWidth(container: HTMLElement, state: { sawLabel: boolean }): number {
-  const style = getComputedStyle(container)
+function minimumFlexWidth(container: HTMLElement, state: { sawLabel: boolean }, style = getComputedStyle(container)): number {
   const items = flexItems(container)
   const gap = number(style.columnGap) * Math.max(0, items.length - 1)
   return horizontalInsets(style) + gap + items.reduce((sum, item) => sum + minimumItemWidth(item, state), 0)

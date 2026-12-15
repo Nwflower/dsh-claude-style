@@ -1,6 +1,6 @@
-import { COMPOSER_ATTR, COMPOSER_HIDDEN_ATTR, HOME_LAYOUT_STUDIO, MOBILE_PORTRAIT_ATTR, PART_ATTR, STAMPED_PART_ATTR, TRANSCRIPT_ATTR } from '../../constants'
+import { COMPOSER_ATTR, COMPOSER_HIDDEN_ATTR, HOME_LAYOUT_STUDIO, MOBILE_PORTRAIT_ATTR, PART_ATTR, QUIET_ATTR, STAMPED_PART_ATTR, TRANSCRIPT_ATTR } from '../../constants'
 import { COMPOSER_ATTACHMENT_RAIL_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_FILE_INPUT_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_VIEW_CONTEXT, CONVERSATION_VIEW_STATS, CONVERSATION_VIEW_TRAJECTORY, MOBILE_PORTRAIT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { batchAdditions, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { conversationColumn } from '@dsh-claude-style/engine/chat-dom'
 import { COMPOSER_STACK, closestComposerCard, conversationSessionId, conversationViewPreference, findAccessTrigger, findComposerRowIn, findPageComposerSeat, findConversationScroller, findConversationSession, findHeroRoot, observeComposerCards, observeComposerPlaceholders } from '@dsh-claude-style/engine/host'
@@ -364,9 +364,11 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
   }
 
+  const liveCards = () => cards.all().filter(card => card.closest(`[${QUIET_ATTR}]`) === null)
+
   function syncComposer() {
     readState()
-    const found = cards.all()
+    const found = liveCards()
     heroCard = hero ? found.find(card => card.closest(SIDEBAR_CHAT_SELECTOR) === null) ?? null : null
     syncVariant(found)
     document.body.toggleAttribute(COMPOSER_ATTR, active)
@@ -401,17 +403,19 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * cards inside an added node. The batch's own records name them, so the
    * document is never walked for them (D9).
    */
-  function addedCards(records: readonly MutationRecord[]) {
-    const cards = new Set<HTMLElement>()
-    for (const record of records) {
-      for (const node of record.addedNodes) {
-        if (!(node instanceof Element)) continue
-        const owner = node.closest<HTMLElement>(COMPOSER_CARD_SELECTOR)
-        if (owner !== null) cards.add(owner)
-        for (const card of node.querySelectorAll<HTMLElement>(COMPOSER_CARD_SELECTOR)) cards.add(card)
+  function addedCards(records: MutationRecord[]) {
+    const summary = batchAdditions(records)
+    const found = new Set<HTMLElement>()
+    const top = summary.topAdded
+    for (let i = 0; i < top.length; i += 1) {
+      const node = top[i]!
+      const owner = node.closest<HTMLElement>(COMPOSER_CARD_SELECTOR)
+      if (owner !== null) found.add(owner)
+      if (node.childElementCount > 0) {
+        for (const card of node.querySelectorAll<HTMLElement>(COMPOSER_CARD_SELECTOR)) found.add(card)
       }
     }
-    return [...cards]
+    return [...found]
   }
 
   /**
@@ -429,17 +433,45 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * `observeMatches` listens without `beforePaint`, so on a large batch it
    * is a task late and the card this batch mounted is not in its list yet.
    */
-  const stopMutations = subscribeMutations(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: [COMPOSER_COMPOSING_ATTRIBUTE], beforePaint: true }, (records) => {
-    if (records.some(record => record.type === 'attributes')) syncComposing(cards.all())
+  const stopMutations = subscribeMutations(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: [COMPOSER_COMPOSING_ATTRIBUTE], skipQuiet: true, beforePaint: true }, (records) => {
+    const currentCards = liveCards()
+    if (records.some(record => record.type === 'attributes')) syncComposing(currentCards)
     // A third-party control can change its content width without moving the
-    // card or the row, so their ResizeObserver alone cannot see it. Text nodes
-    // have no parentElement on EventTarget, hence the explicit parent read.
-    const controlsChanged = records.some(record => {
-      const target = record.target
-      const element = target instanceof Element ? target : target.parentElement
-      return element !== null && element.closest(TRAILING_SELECTOR) !== null
-    })
+    // card or the row, so their ResizeObserver alone cannot see it. Short-circuit
+    // records outside every known composer card so streaming chat traffic pays no
+    // selector walk.
+    let controlsChanged = false
+    if (currentCards.length > 0) {
+      for (let i = 0; i < records.length; i += 1) {
+        const target = records[i]!.target
+        const element = target instanceof Element ? target : target.parentElement
+        if (element === null) continue
+        let insideCard = false
+        for (let j = 0; j < currentCards.length; j += 1) {
+          if (currentCards[j]!.contains(element)) {
+            insideCard = true
+            break
+          }
+        }
+        if (insideCard && element.closest(TRAILING_SELECTOR) !== null) {
+          controlsChanged = true
+          break
+        }
+      }
+    }
     if (controlsChanged) responsive.measure()
+    // Streaming batches confined to the conversation flow cannot mount a composer card.
+    const flow = conversationColumn()
+    let mayHaveCard = false
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]!
+      if (record.addedNodes.length === 0) continue
+      if (flow === null || !flow.contains(record.target)) {
+        mayHaveCard = true
+        break
+      }
+    }
+    if (!mayHaveCard) return
     const pending = addedCards(records).filter(card => !markedForPaint(card))
     if (pending.length === 0) return
     readState()
@@ -488,7 +520,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   function openFilePicker(event: KeyboardEvent) {
     if (event.key.toLowerCase() !== 'u' || event.ctrlKey === event.metaKey || event.altKey || event.shiftKey || event.isComposing) return
-    const found = cards.all()
+    const found = liveCards()
     const rememberedHero = heroCard !== null && heroCard.isConnected ? heroCard : null
     const card = closestComposerCard(event.target) ?? rememberedHero ?? found.find(item => item.closest(SIDEBAR_CHAT_SELECTOR) === null) ?? found[0]
     const input = card?.querySelector<HTMLInputElement>(COMPOSER_FILE_INPUT_SELECTOR)
@@ -504,9 +536,13 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   ui.composer = {
     sync: syncComposer,
+    get skipOnContentOnly() {
+      // Skip streaming-only passes once the conversation root's transcript mark already reflects the column's presence (D40).
+      return transcriptRoot !== null && transcriptRoot.isConnected && transcriptRoot.hasAttribute(TRANSCRIPT_ATTR) === (active && conversationColumn() !== null)
+    },
     isHero() { return hero },
     heroCard() { return heroCard },
-    cards() { return cards.all() },
+    cards() { return liveCards() },
     isActive() { return active },
     isStudioHome() { return studioHome },
     /** Whether the composer is restyled but the chat tab is not up, as of this pass. */
@@ -549,6 +585,8 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     chatHidden = false
     for (const card of portraitCards) card.removeAttribute(MOBILE_PORTRAIT_ATTR)
     portraitCards.clear()
+    markedTiles.clear()
+    heldNodes.clear()
     const marks = ['data-composer-variant', ATTACHED_ATTR, ATTACHMENT_TILE_ATTR, DRAFT_EMPTY_ATTR, COMPOSING_CARD_ATTR, CONTROL_ATTR, HIDDEN_ATTR, STAMPED_PART_ATTR]
     for (const mark of marks) {
       for (const marked of document.querySelectorAll(`[${mark}]`)) marked.removeAttribute(mark)

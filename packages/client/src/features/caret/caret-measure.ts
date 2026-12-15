@@ -113,13 +113,20 @@ let faceGeneration = 0
  * the mount.
  */
 const measuredFamilies = new Set<string>()
+let notedSurfaces = new WeakSet<Element>()
 
 function familyNames(list: string) {
   return list.split(',').map(name => name.trim().replace(/^["']|["']$/g, '').toLowerCase())
 }
 
 export function noteMeasuredFamily(surface: Element) {
+  if (notedSurfaces.has(surface)) return
+  notedSurfaces.add(surface)
   measuredFamilies.add(getComputedStyle(surface).fontFamily)
+}
+
+export function resetMeasuredFamilies() {
+  notedSurfaces = new WeakSet<Element>()
 }
 
 /**
@@ -141,6 +148,7 @@ export function noteFacesLoaded(faces: Iterable<FontFace>) {
   if (!named) return false
   faceGeneration += 1
   emptyLineSpots.clear()
+  notedSurfaces = new WeakSet<Element>()
   return true
 }
 

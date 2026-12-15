@@ -16,7 +16,7 @@ import type { RevealState } from './reveal-params'
 interface RevealPaintHooks {
   clearHighlights: () => void
   showStep: (step: number, ranges: StaticRange[]) => void
-  publishRunColor: (element: HTMLElement | null) => void
+  publishRunColors: (elements: Iterable<HTMLElement>) => void
 }
 
 /**
@@ -27,7 +27,7 @@ interface RevealPaintHooks {
  * @returns paint.
  */
 export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks) {
-  const { clearHighlights, publishRunColor, showStep } = hooks
+  const { clearHighlights, publishRunColors, showStep } = hooks
 
   /**
    * The main thread is full: the segments in hand are settled, and new
@@ -103,6 +103,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
     let kept = 0
     let lastContainer: Element | null = null
     let lastEntryIndex = 0
+    let colorElements: HTMLElement[] | null = null
     for (let index = 0; index < state.liveRuns.length; index += 1) {
       const run = state.liveRuns[index]
       if (run === undefined) continue
@@ -146,7 +147,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       }
       const element = firstEntry.node.parentElement
       if (element !== run.colorElement) {
-        publishRunColor(element)
+        if (element !== null) (colorElements ??= []).push(element)
         run.colorElement = element
       }
 
@@ -163,6 +164,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       bucket.push(segment)
     }
     state.liveRuns.length = kept
+    if (colorElements !== null) publishRunColors(colorElements)
     for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) {
       const list = buckets[step] ?? []
       const ranges = list.map(segment => new StaticRange({
