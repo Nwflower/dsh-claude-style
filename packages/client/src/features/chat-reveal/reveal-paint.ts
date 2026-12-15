@@ -16,7 +16,7 @@ import type { RevealState } from './reveal-params'
 interface RevealPaintHooks {
   clearHighlights: () => void
   showStep: (step: number, ranges: StaticRange[]) => void
-  publishRunColor: (element: HTMLElement | null) => void
+  publishRunColors: (elements: Iterable<HTMLElement>) => void
 }
 
 /**
@@ -27,7 +27,7 @@ interface RevealPaintHooks {
  * @returns paint.
  */
 export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks) {
-  const { clearHighlights, publishRunColor, showStep } = hooks
+  const { clearHighlights, publishRunColors, showStep } = hooks
 
   /**
    * The main thread is full: the segments in hand are settled, and new
@@ -42,6 +42,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
     state.yieldUntil = performance.now() + CHAT_REVEAL_YIELD_MS
     state.slowFrames = 0
     state.lastFrameAt = 0
+    state.lastPaintAt = 0
     state.liveRuns.length = 0
     clearHighlights()
   }
@@ -61,7 +62,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
    *     repaint a scan does: only these gaps say whether the main thread is busy.
    */
   const paint = (now: number, fromFrame: boolean) => {
-    state.cancelPaintFrame = null
+    if (fromFrame) state.cancelPaintFrame = null
     if (state.liveRuns.length === 0) {
       clearHighlights()
       return
@@ -71,14 +72,19 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
     // undrawn stretch is subtracted from every segment's age so they continue
     // their own fade after the page comes back, rather than all expiring in
     // one frame.
-    const previousFrameAt = state.lastFrameAt
-    state.lastFrameAt = now
-    const gap = previousFrameAt === 0 ? 0 : now - previousFrameAt
-    // Several slow frames in a row are a full main thread, not one long task:
-    // give way. A multi-second blank is a hidden page — nobody is watching,
-    // which is not being busy.
-    if (fromFrame && gap > CHAT_REVEAL_SLOW_FRAME_MS && gap < CHAT_REVEAL_HIDDEN_GAP_MS) state.slowFrames += 1
-    else if (fromFrame && gap > 0) state.slowFrames = 0
+    const previousPaintAt = state.lastPaintAt
+    state.lastPaintAt = now
+    const gap = previousPaintAt === 0 ? 0 : now - previousPaintAt
+    // Only browser frames measure responsiveness. A synchronous scan just
+    // before every frame would otherwise hide a continuous run of slow frames.
+    if (fromFrame) {
+      const interval = state.lastFrameAt === 0 ? 0 : now - state.lastFrameAt
+      state.lastFrameAt = now
+      state.slowFrames = interval > CHAT_REVEAL_SLOW_FRAME_MS && interval < CHAT_REVEAL_HIDDEN_GAP_MS ? state.slowFrames + 1 : 0
+    } else if (state.cancelPaintFrame === null) {
+      state.lastFrameAt = 0
+      state.slowFrames = 0
+    }
     if (state.slowFrames >= CHAT_REVEAL_SLOW_FRAME_RUN) {
       revealYield()
       return
@@ -92,7 +98,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
         // flatten the order the clock set and let a later character outrun an
         // earlier one, so it only rises to now at the soonest.
         const startedAt = run.bornAt
-        run.bornAt = startedAt <= previousFrameAt ? startedAt + unspent : Math.max(startedAt, now)
+        run.bornAt = startedAt <= previousPaintAt ? startedAt + unspent : Math.max(startedAt, now)
       }
     }
     /** The segment each step has already drawn this frame; a following segment that touches it is merged in. */
@@ -101,6 +107,8 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
     for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) buckets.push([])
     /** Live segments are compacted in place: splice would move every later element, and a batch of thousands is quadratic. */
     let kept = 0
+    // Frame-local: newly drawn runs and remapped ranges share one colour pass.
+    const colors = new Set<HTMLElement>()
     let lastContainer: Element | null = null
     let lastEntryIndex = 0
     for (let index = 0; index < state.liveRuns.length; index += 1) {
@@ -146,7 +154,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       }
       const element = firstEntry.node.parentElement
       if (element !== run.colorElement) {
-        publishRunColor(element)
+        if (element !== null) colors.add(element)
         run.colorElement = element
       }
 
@@ -163,6 +171,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       bucket.push(segment)
     }
     state.liveRuns.length = kept
+    if (colors.size > 0) publishRunColors(colors)
     for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) {
       const list = buckets[step] ?? []
       const ranges = list.map(segment => new StaticRange({
@@ -173,8 +182,8 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       }))
       showStep(step, ranges)
     }
-    if (state.liveRuns.length > 0) scheduleFrame()
-    else clearHighlights()
+    if (state.liveRuns.length === 0) clearHighlights()
+    else if (state.cancelPaintFrame === null) scheduleFrame()
   }
 
   return paint
