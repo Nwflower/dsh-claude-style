@@ -13,9 +13,8 @@ import {
 } from './reveal-params'
 import type { RevealRun, RevealSnapshot, RevealState, RevealTextEntry } from './reveal-params'
 
-/** What a scan needs from the rest of the engine: the colour it publishes and the repaint it forces. */
+/** A scan paints new characters synchronously, before the browser can show them at full strength. */
 interface RevealScanHooks {
-  publishRunColors: (elements: Iterable<HTMLElement>) => void
   paint: (now: number, fromFrame: boolean) => void
   accepts?: (container: Element) => boolean
 }
@@ -120,7 +119,7 @@ function commonSuffix(previous: RevealSnapshot | undefined, entries: readonly Re
  * @returns scan.
  */
 export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) {
-  const { paint, publishRunColors } = hooks
+  const { paint } = hooks
 
   /**
    * Compare the streaming containers against their last snapshots and queue
@@ -172,8 +171,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
     const yielding = now < state.yieldUntil
     /** The segments this scan created, grouped so the stagger can be handed out per batch. */
     const createdRuns: RevealRun[] = []
-    /** Per scan: elements receiving new runs, published together once after collecting so reads precede writes (D40). */
-    const touchedElements = new Set<HTMLElement>()
     for (const container of containers) {
       const batchStart = createdRuns.length
       const previous = state.textSnapshots.get(container)
@@ -351,28 +348,18 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
           if (entry.start >= range.end) break
           const begin = Math.max(range.start, entry.start)
           const end = Math.min(range.end, entry.start + entry.node.data.length)
-          const element = entry.node.parentElement
           let offset = begin
           for (const character of entry.node.data.slice(begin - entry.start, end - entry.start)) {
             if (character.trim().length === 0) {
               offset += character.length
               continue
             }
-            if (element !== null) touchedElements.add(element)
             const run: RevealRun = {
               container,
               start: offset,
               length: character.length,
               bornAt: now,
-              // The element it renders in is remembered as soon as it is
-              // queued, so the synchronous paint right after does not read the
-              // colour again. One colour read is one forced style resolution,
-              // and this read would land exactly on the frame the new character
-              // was inserted and the styles just went stale. If the element really
-              // is replaced
-              // (the markdown layer rebuilding nodes) the paint's comparison
-              // still notices and the colour is written again.
-              colorElement: element,
+              colorElement: null,
             }
             state.liveRuns.push(run)
             createdRuns.push(run)
@@ -412,7 +399,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
       }
       state.cursor = Math.min(start, latest)
     }
-    if (touchedElements.size > 0) publishRunColors(touchedElements)
     if (createdRuns.length === 0) return
     // A new character has to carry the faintest step within the same frame.
     // Scheduling a paint waits for the next rendering step, and this scan can
@@ -420,10 +406,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
     // painted at full strength for one frame and pressed back to faint on the
     // next, which the eye reads as a flash. So it is painted synchronously:
     // the segment exists and has its alpha immediately.
-    if (state.cancelPaintFrame !== null) {
-      state.cancelPaintFrame()
-      state.cancelPaintFrame = null
-    }
     paint(performance.now(), false)
   }
 }

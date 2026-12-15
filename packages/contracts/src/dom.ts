@@ -7,6 +7,7 @@ import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
 
 /** One per flow block: a new block means this piece of the stream moved on. */
 export const FLOW_BLOCK_SELECTOR = '[data-chat-flow-key]'
+export const CHAT_GROUP_KEY_SELECTOR = '[data-chat-group-key]'
 export const CHAT_FLOW_SELECTOR = '[data-chat-flow]'
 /**
  * The node a flow item renders its one message into. The host's flow rules
@@ -341,6 +342,7 @@ export const MODAL_DIALOG_SELECTOR = '[role="dialog"][aria-modal="true"]'
 export const FOREGROUND_SELECTOR = `${MODAL_DIALOG_SELECTOR}, [role="menu"]`
 /** The host's menu card and its list, which the skin injects a row into. */
 export const MENU_ROLE_SELECTOR = '[role="menu"]'
+export const MENU_ITEM_ROLE_SELECTOR = '[role="menuitem"]'
 /**
  * A host menu card with a search field (ui-primitives Menu.tsx, since
  * 0.2.3-alpha.1): the card answers `data-menu-popup` instead of `role="menu"`,
@@ -384,6 +386,8 @@ export const SLOT_ITEM_ATTRIBUTE = 'data-slot-item'
 export const SLOT_ITEM_SELECTOR = `[${SLOT_ITEM_ATTRIBUTE}]`
 /** Error boundary wrapper rendered when a slot registrant throws. */
 export const SLOT_ERROR_ATTRIBUTE = 'data-slot-error'
+export const GENERAL_GROUP_SLOT_SELECTOR = '[data-slot="settings.general.group"]'
+export const PANEL_ACTIVITIES_SELECTOR = '[data-session-panel-activities]'
 /** `dsh-client-ui-subagent` embedded conversation column, including its composer. */
 export const SIDEBAR_CHAT_SELECTOR = '[data-sidebar-chat]'
 /** Slot anchors delimit part-walk regions, avoiding document-wide queries (D3). */

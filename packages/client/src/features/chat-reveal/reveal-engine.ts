@@ -101,107 +101,51 @@ function createRevealHighlights(registry: HighlightRegistry, HighlightConstructo
 }
 
 /**
- * Publish an element's own colour to CHAT_REVEAL_COLOR_VAR.
- *
- * What matters is the colour the markdown layer actually paints — a link's
- * token, a syntax token, a list marker — not what this module last wrote.
- * The computed colour is read once per element and read again only when what
- * decides it changes: the element's own class (the markdown layer recolours a
- * token by renaming its class, or by replacing the element, which is a new
- * key) and the page's light or dark theme. The read is a forced style
- * resolution, and it lands right after the host's mutation has left the styles
- * stale; reading before this check put one into every scan and into every
- * paint that met a rebuilt node, for elements whose colour had not moved.
- *
- * A value inherited from an ancestor already is its colour (bold inside a
- * paragraph, body text inside a list item), so nothing is written then: an
- * inline style is a style invalidation, and it would wake anything else on
- * the page watching style attributes.
- *
- * @returns the publisher: give it the element a segment renders in.
+ * Read the whole batch before marking any run (D107). A mark or an inline
+ * colour invalidates style; interleaving those writes with getComputedStyle
+ * can force a new resolution for every syntax token in a streamed block.
  */
-interface RunColorPending {
-  element: HTMLElement
-  color: string
-  needsColor: boolean
-}
-
-/**
- * Two-phase colour publisher: read computed colours before writing inline custom
- * properties so multi-element batches resolve style once instead of thrashing per node (D40).
- */
-function createRunColorPhases() {
+export function createRunColorPublisher() {
   /** What decided each published element's colour when it was read: the theme and the element's class. */
   const readUnder = new WeakMap<Element, string>()
 
-  const read = (elements: Iterable<HTMLElement | null>): RunColorPending[] => {
-    const darkPrefix = document.body.hasAttribute(DARK_THEME_ATTRIBUTE) ? 'dark ' : 'light '
-    const pending: RunColorPending[] = []
+  return (elements: Iterable<HTMLElement>) => {
+    const theme = document.body.hasAttribute(DARK_THEME_ATTRIBUTE) ? 'dark ' : 'light '
+    // One paint only: nested formatting may inherit a colour this batch is about to publish.
+    const writes = new Map<HTMLElement, { color: string, inherited: string }>()
     for (const element of elements) {
-      // A detached element paints nothing and has no computed colour to keep.
-      if (element === null || !element.isConnected) continue
-      const decidedBy = darkPrefix + (element.getAttribute('class') ?? '')
+      if (!element.isConnected) continue
+      const decidedBy = theme + (element.getAttribute('class') ?? '')
       if (readUnder.get(element) === decidedBy) continue
       readUnder.set(element, decidedBy)
-      // Read before writing CHAT_REVEAL_RUN_ATTR: the mark only keys ::highlight()
-      // rules, never `color`, so reading first avoids invalidating style per node.
       const style = window.getComputedStyle(element)
-      const color = style.color
-      pending.push({
-        element,
-        color,
-        needsColor: style.getPropertyValue(CHAT_REVEAL_COLOR_VAR).trim() !== color,
-      })
+      writes.set(element, { color: style.color, inherited: style.getPropertyValue(CHAT_REVEAL_COLOR_VAR).trim() })
     }
-    return pending
-  }
-
-  const write = (pending: readonly RunColorPending[]) => {
-    if (pending.length === 0) return
-    const written = pending.length > 1 ? new WeakMap<Element, string>() : null
-    for (const entry of pending) {
-      const { element, color, needsColor } = entry
-      if (!element.isConnected) continue
-      // The step rules name this mark as their subject (D107): the element that
-      // carries text is the only thing a highlight can be drawn on, and marking it
-      // once is what keeps each batch from re-matching the streaming block whole.
+    for (const [element, { color, inherited }] of writes) {
       if (!element.hasAttribute(CHAT_REVEAL_RUN_ATTR)) element.setAttribute(CHAT_REVEAL_RUN_ATTR, '')
-      if (!needsColor) continue
-      let inherited = false
-      if (written !== null) {
-        for (let ancestor = element.parentElement; ancestor !== null; ancestor = ancestor.parentElement) {
-          const ancestorColor = written.get(ancestor)
-          if (ancestorColor === undefined) continue
-          inherited = ancestorColor === color
-          break
+      let base = inherited
+      if (writes.size > 1 && !element.style.getPropertyValue(CHAT_REVEAL_COLOR_VAR)) {
+        for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {
+          const pending = writes.get(parent)
+          if (pending !== undefined) {
+            base = pending.color
+            break
+          }
+          if (parent.style.getPropertyValue(CHAT_REVEAL_COLOR_VAR)) break
         }
       }
-      if (inherited) continue
-      element.style.setProperty(CHAT_REVEAL_COLOR_VAR, color)
-      written?.set(element, color)
+      if (color !== base) element.style.setProperty(CHAT_REVEAL_COLOR_VAR, color)
     }
   }
-
-  return { read, write }
 }
 
 /**
- * Publish a batch of elements' colours to CHAT_REVEAL_COLOR_VAR in two phases:
- * read computed colours before writing any reveal mark or inline property so a
- * multi-element streaming batch resolves styles once instead of thrashing per node (D40).
+ * The registered highlights and their frame loop share a session lifetime (D91).
  */
-export function createRunColorBatcher() {
-  const phases = createRunColorPhases()
-  return (elements: Iterable<HTMLElement | null>) => {
-    phases.write(phases.read(elements))
-  }
-}
-
-export function createRunColorPublisher() {
-  const publishBatch = createRunColorBatcher()
-  return (element: HTMLElement | null) => {
-    publishBatch([element])
-  }
+export function createRevealRenderer(state: RevealState, registry: HighlightRegistry, HighlightConstructor: typeof Highlight) {
+  const { clearHighlights, showStep } = createRevealHighlights(registry, HighlightConstructor)
+  const paint = createRevealPainter(state, { clearHighlights, showStep, publishRunColors: createRunColorPublisher() })
+  return { clearHighlights, paint }
 }
 
 /**
@@ -220,52 +164,13 @@ export function createChatRevealEngine() {
   const state: RevealState = createRevealState()
   for (const container of document.querySelectorAll(STREAMING_SELECTOR)) state.historyContainers.add(container)
 
-  const { clearHighlights, showStep } = createRevealHighlights(registry, HighlightConstructor)
-  const colorPhases = createRunColorPhases()
-  /** Queued elements awaiting a frame read-phase getComputedStyle pass; emptied every frame and on session switch (D40). */
-  const pendingColorElements: HTMLElement[] = []
-  const queuedColorElements = new WeakSet<Element>()
-  let resolvedColors: RunColorPending[] = []
-  let cancelColorFrame: (() => void) | null = null
-  const scheduleRunColors = (elements: Iterable<HTMLElement>) => {
-    let added = false
-    for (const element of elements) {
-      if (!element.isConnected) continue
-      // Stamp the subject mark immediately so step 0 paints via inherited/currentColor
-      // without waiting for getComputedStyle, while deferring style resolution to frame read() (D40).
-      if (!element.hasAttribute(CHAT_REVEAL_RUN_ATTR)) element.setAttribute(CHAT_REVEAL_RUN_ATTR, '')
-      if (queuedColorElements.has(element)) continue
-      queuedColorElements.add(element)
-      pendingColorElements.push(element)
-      added = true
-    }
-    if (!added || cancelColorFrame !== null) return
-    cancelColorFrame = requestFrame({
-      read() {
-        const batch = pendingColorElements.splice(0)
-        for (let i = 0; i < batch.length; i += 1) queuedColorElements.delete(batch[i]!)
-        resolvedColors = colorPhases.read(batch)
-      },
-      write() {
-        cancelColorFrame = null
-        const batch = resolvedColors
-        resolvedColors = []
-        colorPhases.write(batch)
-      },
-    })
-  }
-  const paint = createRevealPainter(state, { clearHighlights, showStep, publishRunColors: scheduleRunColors })
-  const scan = createRevealScanner(state, { publishRunColors: scheduleRunColors, paint, accepts: inCurrentConversation })
+  const { clearHighlights, paint } = createRevealRenderer(state, registry, HighlightConstructor)
+  const scan = createRevealScanner(state, { paint, accepts: inCurrentConversation })
   let cancelBaseline: (() => void) | null = null
   // Per session: snapshots, text nodes, ranges and pending frames end on the broadcast (D91).
   const releaseSession = () => {
     cancelBaseline?.()
     cancelBaseline = null
-    cancelColorFrame?.()
-    cancelColorFrame = null
-    for (let i = 0; i < pendingColorElements.length; i += 1) queuedColorElements.delete(pendingColorElements[i]!)
-    pendingColorElements.length = 0
-    resolvedColors = []
     state.cancelPaintFrame?.()
     Object.assign(state, createRevealState())
     clearHighlights()
