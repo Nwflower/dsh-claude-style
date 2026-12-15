@@ -1,5 +1,6 @@
-import { CHAT_FLOW_SLOT_SELECTOR, CHAT_GROUP_PART_ATTRIBUTE, CHAT_GROUP_PART_RESPONSE, CHAT_NODE_SELECTOR, CHAT_RUNNING_SELECTOR, CHAT_STEERING_BATCH_SELECTOR, FLOW_BLOCK_SELECTOR, FLOW_KIND_ATTRIBUTE, PENDING_STEERING_SELECTOR, SUBMISSION_ECHO_SELECTOR, TURN_PROCESS_ROW_KIND } from '@dsh-claude-style/contracts/dom'
+import { CHAT_FLOW_SLOT_SELECTOR, CHAT_GROUP_KEY_SELECTOR, CHAT_GROUP_PART_ATTRIBUTE, CHAT_GROUP_PART_RESPONSE, CHAT_NODE_SELECTOR, CHAT_RUNNING_SELECTOR, CHAT_STEERING_BATCH_SELECTOR, FLOW_BLOCK_SELECTOR, FLOW_KIND_ATTRIBUTE, PENDING_STEERING_SELECTOR, SUBMISSION_ECHO_SELECTOR, TURN_PROCESS_ROW_KIND, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { keepFlowChildMark } from './flow-items'
+import { DORMANT_ADAPTERS } from './dormant'
 import type { SelectorRewrite } from '@dsh-claude-style/engine/sheet-rewrite'
 import { firstShape, selectorShape } from './selector-shape'
 
@@ -19,7 +20,9 @@ export interface SodiumAdapter extends SelectorRewrite {
   /** Package-relative stylesheet path emitted by client module loaders via `data-path`. */
   readonly modulePath?: string
   /** Keep the rewritten rules' attributes true; the returned function removes them. */
-  maintain(captured: ReadonlyMap<string, readonly string[]>): () => void
+  maintain?(captured: ReadonlyMap<string, readonly string[]>): () => void
+  /** D117: suspend only while all captured root classes are absent. */
+  readonly whileAbsent?: boolean
 }
 
 /** The mark the rewritten flow rules read (flow-items.ts). */
@@ -81,7 +84,16 @@ function gapRule(complexes: readonly string[]) {
 /** The gap above every visible item after the first, and above the first one after older turns. */
 const GAP = gapRule([`${SCOPE} > ${SURFACE_VISIBLE} ~ ${SURFACE_VISIBLE}`, `.{column} > .{older} + ${FLOW} > ${SURFACE_VISIBLE}`])
 /** The wider gap after a step's output. */
-const GAP_AFTER_RESPONSE = gapRule([`.{item}[${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"]`, `${SCOPE} > [${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"]:not([hidden]):not(:empty) + ${VISIBLE}${NOT_RUNNING}${NOT_BATCH}`])
+const RESPONSE = [`.{item}[${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"]`, `${SCOPE} > [${CHAT_GROUP_PART_ATTRIBUTE}="${CHAT_GROUP_PART_RESPONSE}"]:not([hidden]):not(:empty) + ${VISIBLE}${NOT_RUNNING}${NOT_BATCH}`]
+// The client CSS bundler can coalesce the adjacent 12px rules. Match the whole
+// list (D114), leaving its already keyed question and user rows intact.
+const PROCESS_ROWS = ['compaction', 'manual-compaction', 'command', 'context', 'model-retry', 'turn-error', 'turn-max-tokens']
+  .map(kind => `[${FLOW_KIND_ATTRIBUTE}="${kind}"]`).join(', ')
+const RESPONSE_WITH_BUBBLES = [
+  ...RESPONSE,
+  `.{item}[${FLOW_KIND_ATTRIBUTE}="question-reply"]`,
+  `${SCOPE} > :is(${CHAT_GROUP_KEY_SELECTOR}, .{item}:is(${PROCESS_ROWS})):not([hidden]) + .{item}[${FLOW_KIND_ATTRIBUTE}="${USER_ROW_KIND}"]`,
+]
 /** The widest gap, after a turn's process group. */
 const GAP_AFTER_PROCESS = gapRule([
   `.{item}[${FLOW_KIND_ATTRIBUTE}="${TURN_PROCESS_ROW_KIND}"]`,
@@ -94,10 +106,10 @@ const CHAT_FLOW: SodiumAdapter = {
   owner: '@deepseek-ai/dsh-client-ui-chat',
   sheet: '@deepseek-ai/dsh-client-ui-chat/ChatView.module.css',
   modulePath: 'src/client/chat/ChatView.module.css',
-  rewrite: firstShape([GAP, GAP_AFTER_RESPONSE, GAP_AFTER_PROCESS]),
+  rewrite: firstShape([GAP, gapRule(RESPONSE), gapRule(RESPONSE_WITH_BUBBLES), GAP_AFTER_PROCESS]),
   maintain: (captured) => keepFlowChildMark(captured.get('column') ?? [], FLOW_CHILD_ATTR),
 }
 
 export const SODIUM_MEMBERS: readonly SodiumMember[] = [
-  { id: 'DeepSeek Harness', adapters: [CHAT_FLOW] },
+  { id: 'DeepSeek Harness', adapters: [CHAT_FLOW, ...DORMANT_ADAPTERS] },
 ]
