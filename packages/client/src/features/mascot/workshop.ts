@@ -7,6 +7,8 @@ import type { Catalogue } from './pack-store'
 import { PackEditor } from './pack-editor'
 import { Studio } from './studio'
 import type { StudioTab } from './studio'
+import { createEditSync } from './edit-sync'
+import type { EditSync } from './edit-sync'
 
 const launch = 'dsh-claude-style:open-workshop'
 let initial: StudioTab = 'discover'
@@ -39,7 +41,7 @@ function ActionWorkshop() {
   const [pack, setPack] = React.useState<Pack>()
   const [message, tell] = React.useState('')
   const [failed, fail] = React.useState(false)
-  const version = React.useRef(0)
+  const edits = React.useRef<EditSync | null>(null)
   React.useEffect(() => {
     let live = true
     let received = false
@@ -70,16 +72,18 @@ function ActionWorkshop() {
 
   // The controller outlives the tab long enough to notify the player on the last response.
   function commit(request: ReturnType<typeof saveEdit>) {
-    const ticket = ++version.current
+    const tracker = edits.current ??= createEditSync()
+    const ticket = tracker.begin()
     tell(copy('packSaving'))
     void request.then(({ options }) => {
-      if (ticket !== version.current) return
+      const outcome = tracker.settled(ticket)
+      if (outcome === 'stale') return
       publish({ ...source, options })
-      tell(copy('packApply'))
+      tell(copy(outcome === 'saved' ? 'packApply' : 'packSaveError'))
     }, async () => {
-      if (ticket !== version.current) return
+      if (!tracker.rejected(ticket)) return
       const saved = await getCatalogue().catch(() => undefined)
-      if (ticket !== version.current) return
+      if (!tracker.recovered(ticket)) return
       if (saved) publish(saved)
       else fail(true)
       tell(copy('packSaveError'))
