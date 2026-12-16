@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-16",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
       "id": "deepseek-v4",
       "slug": "deepseek",
       "provider": "DeepSeek",
-      "model": "V4.1 Flash 1017 / V4 Pro 0813",
+      "model": "V4.1 Flash 1214 / V4 Pro 0813",
       "product": "API",
       "shortName": "DS",
       "title": "DeepSeek Flash / Pro pricing clock",
@@ -91,7 +91,7 @@
         "offDayName": "Weekend",
         "sourceTitle": "Peak hours (UTC):",
         "sourceWindows": "01:00–04:00 · 06:00–10:00",
-        "sourceNote": "Mon–Fri except Chinese public holidays · weekends and public holidays are fully off-peak · the current pricing table lists V4.1 Flash 1017 and V4 Pro 0813 at separate prices, both with a 2× peak/off-peak ratio · retired V4 Flash and Vision IDs route to V4.1 Flash 1017 · the older Sep 10 release notice conflicts with the current table on Pro routing, so do not assume Pro requests are billed at Flash prices · no published end date"
+        "sourceNote": "Mon–Fri except Chinese public holidays · weekends and public holidays are fully off-peak · the current pricing table lists V4.1 Flash 1214 and V4 Pro 0813 at separate prices, both with a 2× peak/off-peak ratio · retired V4 Flash and Vision IDs route to V4.1 Flash 1214 · use deepseek-flash for Flash and deepseek-v4-pro for Pro · no published end date"
       },
       "periods": {
         "peak": {
@@ -108,8 +108,8 @@
         }
       },
       "source": "https://api-docs.deepseek.com/quick_start/pricing/",
-      "verifiedAt": "2026-10-02",
-      "policyNote": "Direct DeepSeek API Flash 1017 and V4 Pro 0813 are separately priced in the current table, both with a 2:1 peak/off-peak ratio. An older Pro-routing notice conflicts with the separately listed Pro prices; do not assume Pro calls are billed at Flash prices. Only this provider’s Chinese public-holiday exception is applied. No published end date."
+      "verifiedAt": "2026-12-15",
+      "policyNote": "Direct DeepSeek API Flash 1214 and V4 Pro 0813 are separately priced in the current table, both with a 2:1 peak/off-peak ratio. Use deepseek-flash and deepseek-v4-pro respectively. USD per 1M input/cache/output (peak vs off-peak): Flash 0.30/0.006/1.20 vs 0.15/0.003/0.60; Pro 1.32/0.044/3.96 vs 0.66/0.022/1.98. Only this provider’s Chinese public-holiday exception is applied. No published end date."
     },
     {
       "id": "codex-reset",
@@ -2134,7 +2134,7 @@
       "title": "Pareto Flash normal-week pricing clock",
       "subtitle": "Published weekly schedule; holiday dates unverified",
       "kicker": "Normal weekday peak is 2× off-peak · holiday exceptions unverified",
-      "policyNote": "Exact API model ID: deepseek/deepseek-v4.1-flash. Self-serve prepaid accounts need credits. Pricing is determined when Pareto accepts the request. Pareto says some public holidays are off-peak all day but does not publish their dates or calendar: this clock shows only the normal weekly schedule and can overstate peak pricing on those holidays. Do not reuse another provider’s holiday list; check the dashboard on holidays. Current promotional rates are 55% below DeepSeek reference, not an additional discount to multiply into this clock. No published effective instant or promo end date.",
+      "policyNote": "Exact API model IDs: deepseek/deepseek-v4.1-flash and deepseek/deepseek-v4.1-flash-1214. Self-serve prepaid accounts need credits. Pricing is determined when Pareto accepts the request. Pareto says some public holidays are off-peak all day but does not publish their dates or calendar: this clock shows only the normal weekly schedule and can overstate peak pricing on those holidays. Do not reuse another provider’s holiday list; check the dashboard on holidays. Current promotional rates are 55% below DeepSeek reference, not an additional discount to multiply into this clock. No published effective instant or promo end date.",
       "schedule": {
         "timeZone": "UTC",
         "peakDays": [1, 2, 3, 4, 5],
@@ -2167,6 +2167,8 @@
     },
     {
       "id": "openrouter-tencent-hy3",
+      "enabled": false,
+      "disabledReason": "OpenRouter reports no serving providers since 2026-12-11; the endpoint catalog is empty.",
       "slug": "openrouter-hy3-tencent",
       "provider": "OpenRouter",
       "model": "Hy3 · Tencent FP8 route",
@@ -2212,6 +2214,8 @@
     },
     {
       "id": "openrouter-tencent-hy4-preview",
+      "enabled": false,
+      "disabledReason": "OpenRouter reports no serving providers since 2026-12-09; the endpoint catalog is empty.",
       "slug": "openrouter-hy4-preview-tencent",
       "provider": "OpenRouter",
       "model": "Hy4 Preview · Tencent FP8 route",
@@ -2310,7 +2314,7 @@
       "title": "OpenRouter Alibaba Flash route pricing clock",
       "subtitle": "Route-specific API pricing in your local time",
       "kicker": "50% off token prices during daily off-peak hours",
-      "policyNote": "Applies only to OpenRouter model deepseek/deepseek-v4.1-flash on endpoint alibaba, not other OpenRouter routes or Alibaba’s direct API. Pin provider.only to [\"alibaba\"] and set provider.allow_fallbacks=false. Daily UTC 00:00–14:00 peak, 14:00–00:00 off-peak, including weekends and holidays. Endpoint metadata gives inclusive starts/exclusive ends. USD per 1M input/cache/output: peak 0.21/0.021/0.84; off-peak 0.105/0.0105/0.42. These are token rates, not total account charges. Billing-time boundary semantics and effective/end dates are not published by this metadata; check current route prices and actual usage charges.",
+      "policyNote": "Applies only to OpenRouter model deepseek/deepseek-v4.1-flash on endpoint alibaba, not other OpenRouter routes or Alibaba’s direct API. Pin provider.only to [\"alibaba\"] and set provider.allow_fallbacks=false. Daily UTC 00:00–14:00 peak, 14:00–00:00 off-peak, including weekends and holidays. Endpoint metadata gives inclusive starts/exclusive ends. USD per 1M input/cache/output: peak 0.18/0.0036/0.72; off-peak 0.09/0.0018/0.36. These are token rates, not total account charges. Billing-time boundary semantics and effective/end dates are not published by this metadata; check current route prices and actual usage charges.",
       "routing": {
         "only": [
           "alibaba"
@@ -2343,7 +2347,60 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints",
-      "verifiedAt": "2026-11-10"
+      "verifiedAt": "2026-12-15"
+    },
+    {
+      "id": "bumo-deepseek",
+      "slug": "bumo",
+      "provider": "Bumo Router",
+      "model": "DeepSeek Flash / V4 Pro",
+      "product": "Online API · listed models only",
+      "shortName": "BR",
+      "title": "Bumo Router DeepSeek pricing clock",
+      "subtitle": "Bumo Router API pricing hours in your local time",
+      "kicker": "50% off peak token prices outside weekday peak hours",
+      "policyNote": "Applies on router.bumo.cc to deepseek/deepseek-flash (also aliased as mo), deepseek/deepseek-v4-pro, deepseek/deepseek-flash-discount, deepseek/deepseek-v4-pro-discount and deepseek/deepseek-v4.1-flash-1214-discount. CNY per 1M input/cache read/output, peak vs off-peak: Flash 2/0.04/8 vs 1/0.02/4; Pro 9/0.30/27 vs 4.50/0.15/13.50; Flash discount 1.20/0.024/4.80 vs 0.60/0.012/2.40; Pro discount 5.85/0.195/17.55 vs 2.925/0.0975/8.775; Flash 1214 discount 1.40/0.028/5.60 vs 0.70/0.014/2.80. No separate public-holiday exception, billing boundary rule or cutoff published in the catalog.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "windowName": "peak",
+        "offDayName": "Weekend",
+        "sourceTitle": "Weekday peak hours (UTC+8):",
+        "sourceWindows": "09:00–12:00 · 14:00–18:00",
+        "sourceNote": "Public model catalog time_tiers · Monday–Friday UTC+8; weekends and other hours off-peak · only the listed DeepSeek routes"
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak rate",
+          "status": "Peak rate is active now",
+          "badge": "2×",
+          "detail": "2× the off-peak rate for the same model ID."
+        },
+        "offPeak": {
+          "name": "Off-peak rate",
+          "status": "Off-peak rate is active now",
+          "badge": "0.5× peak",
+          "detail": "Half the peak input, cache-read and output rates for the same model ID."
+        }
+      },
+      "source": "https://router.bumo.cc/v1/models",
+      "verifiedAt": "2026-12-16"
     },
     {
       "id": "turing-weekday",
