@@ -30,7 +30,13 @@ function labelTextWidth(element: HTMLElement): number {
   return range.getBoundingClientRect().width
 }
 
-function horizontalMargins(style: CSSStyleDeclaration) {
+function horizontalMargins({ element, style }: FlexItem) {
+  // The auto margin before the activity slot absorbs spare space. Counting its
+  // resolved pixels would feed the previous layout back into the minimum.
+  if (element.matches(`${TRAILING} > :nth-child(2)`)) {
+    const start = element.computedStyleMap?.().get('margin-inline-start')
+    if (start === undefined || start.toString() === 'auto') return number(style.marginInlineEnd)
+  }
   return number(style.marginLeft) + number(style.marginRight)
 }
 
@@ -64,7 +70,7 @@ function flexItems(container: HTMLElement): FlexItem[] {
  */
 function minimumItemWidth(item: FlexItem, state: { sawLabel: boolean }): number {
   const { element, style } = item
-  const margins = horizontalMargins(style)
+  const margins = horizontalMargins(item)
   if (element.matches(MODEL_LABEL)) {
     state.sawLabel = true
     const cap = style.minWidth.startsWith('min(') ? number(style.minWidth.slice(4)) : number(style.minWidth)

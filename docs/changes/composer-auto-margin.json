@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-16",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复同时显示麦克风和右侧插件控件时，打开会话后模型选择和上下文圆环持续向左移动的问题",
+  "en": "Keep the model picker and context meter from drifting left when a conversation opens with the microphone and right-side plugin controls visible."
+}

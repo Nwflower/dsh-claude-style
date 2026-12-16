@@ -5,7 +5,7 @@
  * slot contents squeeze its actual name to zero; nested groups can overflow.
  */
 import { beforeAll, expect, test } from 'vitest'
-import { PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_ACTIVITY_SLOT_SELECTOR, PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { page } from 'vitest/browser'
 import { setSwappingText } from '@dsh-claude-style/client/mechanisms'
 import { pageCleanups } from '../../fixtures/page'
@@ -14,7 +14,8 @@ import { crowdingMount, frames, LAYOUT, TOOLBAR, type CrowdedComposer } from './
 
 beforeAll(async () => { await page.viewport(1280, 1000) })
 
-const mount = crowdingMount(pageCleanups())
+const cleanups = pageCleanups()
+const mount = crowdingMount(cleanups)
 
 /** Browser evidence only: intersect all clipping ancestors and the actual hit plate. */
 function visibleBox(element: HTMLElement, plate: HTMLElement = element) {
@@ -159,6 +160,27 @@ test('wide default and long/short name round trips do not retain a wrapped heigh
   view.resize(480); view.setPressure(240); await frames(); core(view)
   view.setPressure(0); view.resize(1200); await frames(); core(view); sameGeometry(initial, geometry(view)); sameRelease()
 })
+
+for (const direction of ['ltr', 'rtl']) {
+  test(`a ${direction} model row releases spare space before the microphone when a control shrinks`, async () => {
+    const view = mount({ width: 1000, direction })
+    const active = surfaceAttribute('composer.active')
+    document.body.setAttribute(active, '')
+    cleanups.push(() => document.body.removeAttribute(active))
+    view.host.setAttribute(PHASE_ATTRIBUTE, 'active')
+    view.activity.querySelector(CONVERSATION_ACTIVITY_SLOT_SELECTOR)!.append(view.activityButton)
+    setSwappingText(view.label, 'K3.1 Pro')
+    await expect.poll(() => view.label.children.length).toBeLessThanOrEqual(2)
+    view.responsive.measure()
+    await frames()
+    expect(view.activityButton.checkVisibility()).toBe(true)
+    const initial = geometry(view)
+    view.setPressure(160); await frames()
+    expect(view.pressure.checkVisibility()).toBe(true)
+    view.setPressure(0); await frames()
+    sameGeometry(initial, geometry(view))
+  })
+}
 
 test('a short model name takes its own width beside a right-hand control', async () => {
   const view = mount({ width: 1200 }); view.host.setAttribute(PHASE_ATTRIBUTE, 'active'); view.responsive.measure(); await frames(); core(view)
