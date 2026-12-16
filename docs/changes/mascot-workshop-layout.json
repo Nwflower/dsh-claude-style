@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-16",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "角色工坊的发现角色与我的角色页面铺满侧栏内容区，角色卡片在宽栏中横向排列信息与操作，导入工具和安装目标分别归入统一的操作行与页脚，保留 Gemini 的专属配色。",
+  "en": "Mascot Workshop aligns Discover and Installed with the sidebar content width, places pack details and actions on one row in wide panels, and groups import tools and the installation target into a consistent action row and footer while keeping Gemini's own colours."
+}

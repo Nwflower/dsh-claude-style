@@ -40,10 +40,8 @@ body[data-dsh-claude-style] .dsh-claude-studio > .dsh-claude-workshop {
 }
 body[data-dsh-claude-style] .dsh-claude-studio-content {
   overflow: auto;
-  padding: 16px;
+  padding: 16px 16px 24px;
   width: 100%;
-  max-width: 620px;
-  margin-inline: auto;
   box-sizing: border-box;
   overflow-wrap: anywhere;
 }
@@ -128,7 +126,7 @@ body[data-dsh-claude-style] .dsh-claude-studio-credits div span { margin-right: 
 body[data-dsh-claude-style] .dsh-claude-studio-credits summary { cursor: pointer; }
 body[data-dsh-claude-style] .dsh-claude-studio-credits footer {
   border-top: 1px solid var(--studio-line);
-  padding: 12px 0 16px;
+  padding: 12px 0 0;
   margin-top: 10px;
   justify-content: space-between;
 }
@@ -150,7 +148,20 @@ body[data-dsh-claude-style] .dsh-claude-studio-content button[data-primary=true]
 body[data-dsh-claude-style] .dsh-claude-studio-content button:hover { border-color: var(--studio-accent); }
 body[data-dsh-claude-style] .dsh-claude-studio > nav button:disabled,
 body[data-dsh-claude-style] .dsh-claude-studio-content button:disabled { cursor: default; opacity: .6; }
-body[data-dsh-claude-style] .dsh-claude-studio-download button { width: 100%; margin-bottom: 8px; }
+body[data-dsh-claude-style] .dsh-claude-studio-feature > .dsh-claude-studio-buttons,
+body[data-dsh-claude-style] .dsh-claude-studio-download,
+body[data-dsh-claude-style] .dsh-claude-studio-pack > .dsh-claude-studio-buttons {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--studio-line);
+}
+body[data-dsh-claude-style] .dsh-claude-studio-download button {
+  width: auto;
+  min-width: min(240px, 100%);
+  max-width: 100%;
+  margin-bottom: 8px;
+}
+body[data-dsh-claude-style] .dsh-claude-studio-library-tools button { min-width: 88px; }
 body[data-dsh-claude-style] .dsh-claude-studio-progress > div { justify-content: space-between; }
 body[data-dsh-claude-style] .dsh-claude-studio-progress progress {
   width: 100%;
@@ -160,7 +171,35 @@ body[data-dsh-claude-style] .dsh-claude-studio-progress progress {
 }
 body[data-dsh-claude-style] .dsh-claude-studio-content [role=alert] { color: var(--dsw-alias-state-error); }
 body[data-dsh-claude-style] .dsh-claude-studio-empty { text-align: center; padding: 36px 0; }
-body[data-dsh-claude-style] .dsh-claude-studio-target { text-align: center; margin: 14px auto; }
+body[data-dsh-claude-style] .dsh-claude-studio-footer {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--studio-line);
+}
+body[data-dsh-claude-style] .dsh-claude-studio-footer > p { margin: 0; }
+body[data-dsh-claude-style] .dsh-claude-studio-target { text-align: left; margin: 0; }
+@container studio (min-width: 640px) {
+  body[data-dsh-claude-style] .dsh-claude-studio-pack {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 16px 20px;
+  }
+  body[data-dsh-claude-style] .dsh-claude-studio-pack > .dsh-claude-studio-item {
+    flex: 1 1 240px;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+  body[data-dsh-claude-style] .dsh-claude-studio-pack > .dsh-claude-studio-buttons {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
 @container studio (max-width: 365px) {
   body[data-dsh-claude-style] .dsh-claude-studio > nav { gap: 12px; padding-inline: 10px; }
   body[data-dsh-claude-style] .dsh-claude-studio-content { padding: 10px; }

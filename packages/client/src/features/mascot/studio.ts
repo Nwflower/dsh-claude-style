@@ -139,7 +139,7 @@ export function Studio({ tab, setTab, editor }: Props) {
   }
   const discovery = tab === 'discover'
   const amount = copy('packCount', { count: gemini.count }) + ' · ' + copy('studioSounds', { count: gemini.sounds })
-  const browse = h('article', { className: 'dsh-claude-studio-card' },
+  const browse = h('article', { className: 'dsh-claude-studio-card dsh-claude-studio-feature' },
     h('div', { className: 'dsh-claude-studio-hero' },
       h('div', null, h('small', null, '01   /   ABOUTME PETS'),
         h('h2', null, h('img', { src: vendorImages('vendor-gemini', 'light')?.mark?.url, alt: '' }), 'Gemini'),
@@ -156,7 +156,7 @@ export function Studio({ tab, setTab, editor }: Props) {
     !packs.length && h('section', { className: 'dsh-claude-studio-empty' },
       h('strong', null, copy('packEmpty')), h('p', null, copy('studioLibraryEmpty')),
       button(copy('studioDiscover'), () => change('discover'), busy, true)),
-    packs.map(pack => h('article', { key: pack.id, className: 'dsh-claude-studio-card' },
+    packs.map(pack => h('article', { key: pack.id, className: 'dsh-claude-studio-card dsh-claude-studio-pack' },
       h('div', { className: 'dsh-claude-studio-item' },
         h('img', { alt: '', width: 72, height: 72, src: assetUrl(pack, 'avatar') }),
         h('div', null, h('strong', null, pack.name), h('small', null, copy('packCount', { count: pack.count }),
@@ -170,7 +170,7 @@ export function Studio({ tab, setTab, editor }: Props) {
             tell(copy('studioRemoved'))
           }))))),
     ),
-    h('div', { className: 'dsh-claude-studio-buttons' },
+    h('div', { className: 'dsh-claude-studio-buttons dsh-claude-studio-library-tools' },
       h('input', { hidden: true, type: 'file', accept: '.zip', ref: zip, onChange: upload }),
       h('input', { hidden: true, type: 'file', multiple: true, ref: folder, onChange: upload }),
       button(copy('packFolder'), () => {
@@ -190,7 +190,8 @@ export function Studio({ tab, setTab, editor }: Props) {
     tab === 'actions' && active ? editor : h('div', { className: 'dsh-claude-studio-content' },
       !data ? !failed && h('p', null, copy('packLoading')) : discovery ? browse : library,
       progress && h(Transfer, { progress, stop: () => controller.current?.abort() }),
-      message && h('p', { role: failed ? 'alert' : 'status' }, message),
-      h('small', { className: 'dsh-claude-studio-target' }, copy('studioTarget'))),
+      h('footer', { className: 'dsh-claude-studio-footer' },
+        message && h('p', { role: failed ? 'alert' : 'status' }, message),
+        h('small', { className: 'dsh-claude-studio-target' }, copy('studioTarget')))),
   )
 }
