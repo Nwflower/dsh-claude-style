@@ -517,7 +517,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     for (const { label, route } of brandRoutes(ctx)) register(label, route)
     const appearanceOverlays = appearanceOverlayRoutes(ctx)
     const mascots = mascotRoutes(ctx)
-    registerGuarded('mascot packs', 'exact', MASCOT_PACK_PATH, ['GET', 'PUT', 'POST'], mascots.handler)
+    registerGuarded('mascot packs', 'exact', MASCOT_PACK_PATH, ['GET', 'PUT', 'POST', 'PATCH', 'DELETE'], mascots.handler)
     register(appearanceOverlays.label, appearanceOverlays.route)
 
     return () => {

@@ -185,7 +185,7 @@ function stillOfVisibleRows(rows: HTMLElement, scroller: HTMLElement | null) {
   return still
 }
 
-export function ClaudeStyleSettingsSection(props: { embed?: boolean }) {
+export function ClaudeStyleSettingsSection(props: { embed?: boolean; close?: () => void }) {
   const state = React.useState(readPrefs())
   const prefs = state[0]
   const setPrefs = state[1]
@@ -378,6 +378,7 @@ export function ClaudeStyleSettingsSection(props: { embed?: boolean }) {
   }
 
   const view: SettingsView = {
+    close: props.close,
     prefs,
     write,
     controls: SETTINGS_CONTROLS,

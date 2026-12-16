@@ -22,6 +22,7 @@ export interface PackOptions {
 }
 export interface PackSummary {
   id: string
+  sourceVersion?: string
   name: string
   models: string[]
   count: number
@@ -136,4 +137,42 @@ export function clipFor(pack: Pack, options: PackOptions, action: PackAction): P
   const clip = options.clips[pack.id]?.[action.id] ?? pack.defaultClips?.[action.id]
   const length = cycleLength(action)
   return validClip(clip, length) && (clip[0] > 0 || clip[1] < length) ? clip : undefined
+}
+
+export type SceneEdit =
+  | { op: 'reset' }
+  | { op: 'select'; action: string; checked: boolean }
+  | { op: 'trim'; action: string; clip?: PackClip }
+
+export type WorkshopEdit = SceneEdit & { state: PackState; id: string; rev: string }
+
+/** Apply a single intent to the current file, never replace an unrelated scene from an old tab. */
+export function editScene(pack: Pack, options: PackOptions, edit: WorkshopEdit): PackOptions | null {
+  const { state, id, rev } = edit
+  if (pack.id !== id || rev !== pack.rev || !PACK_STATES.includes(state)) return null
+  const next = normalizeOptions(options)
+  const pool = poolFor(pack, next, state)
+  if (edit.op === 'reset') {
+    delete next.pools[id]?.[state]
+  } else {
+    const action = pack.actions.find(a => a.id === edit.action)
+    if (!action) return null
+    if (edit.op === 'select' && typeof edit.checked === 'boolean') {
+      const actions = new Set(pool.actions)
+      if (edit.checked) actions.add(action.id)
+      else actions.delete(action.id)
+      const own = next.pools[id] ??= {}
+      own[state] = { actions: [...actions] }
+    } else if (edit.op === 'trim') {
+      const length = cycleLength(action)
+      const clip = edit.clip
+      if (clip !== undefined && !validClip(clip, length)) return null
+      // Full playback must remain distinguishable from inheriting a pack's trim.
+      const base = pack.defaultClips?.[action.id] ?? [0, length]
+      const range: PackClip = clip ?? [0, length]
+      if (range[0] === base[0] && range[1] === base[1]) delete next.clips[id]?.[action.id]
+      else next.clips[id] = { ...next.clips[id], [action.id]: range }
+    } else return null
+  }
+  return normalizeOptions(next)
 }

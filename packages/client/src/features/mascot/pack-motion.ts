@@ -53,7 +53,7 @@ export function frameOrder(action: PackAction, pose?: string, clip?: PackClip) {
   }
   return frames.slice(start).concat(frames.slice(0, start))
 }
-function playbackTimes(action: PackAction) {
+export function playbackTimes(action: PackAction) {
   const times = [0]
   for (const index of frameOrder(action)) times.push(times[times.length - 1] + (action.durs?.[index] ?? 1000 / action.fps))
   return times

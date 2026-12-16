@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { normalizeOptions, packId } from '@dsh-claude-style/contracts/mascot-packs'
+import { editScene, normalizeOptions, packId } from '@dsh-claude-style/contracts/mascot-packs'
+import type { WorkshopEdit } from '@dsh-claude-style/contracts/mascot-packs'
 import { MASCOT_PACK_PATH } from '@dsh-claude-style/contracts/routes'
 import type { DshContext, DshRequest, DshResponse } from '@dsh-claude-style/engine/node/dsh'
 import { readJsonBody, readRequestBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
@@ -21,8 +22,25 @@ function clearStage(stage: string, files: string[], directories: string[]) {
   if (lstatSync(stage, { throwIfNoEntry: false })?.isDirectory()) rmdirSync(stage)
 }
 
+/** Revision checks and renames run together; keep the previous files out of catalogue scans. */
+function archiveGemini(root: string, revision: string) {
+  const current = join(root, 'gemini')
+  if (!lstatSync(root).isDirectory() || !lstatSync(current).isDirectory()) throw new Error('Missing Gemini')
+  const { summary } = readPack(current, 'gemini')
+  if (revision !== summary.rev || !summary.sourceVersion) throw new Error('Gemini changed')
+  const backup = mkdtempSync(join(root, '.backup-'))
+  const archived = join(backup, 'gemini')
+  try {
+    renameSync(current, archived)
+  } catch (error) {
+    rmdirSync(backup)
+    throw error
+  }
+  return () => { renameSync(archived, current); rmdirSync(backup) }
+}
+
 /** The browser unpacks ZIPs. Directory and archive uploads share this bounded media boundary. */
-async function importPack(root: string, req: DshRequest) {
+async function importPack(root: string, req: DshRequest, replace: string | null) {
   const type = req.headers['content-type'] ?? ''
   if (!type.startsWith('multipart/form-data;')) throw new Error('Expected a mascot folder')
   const body = await readRequestBody(req, MAX_IMPORT + 1024 * 1024)
@@ -58,10 +76,17 @@ async function importPack(root: string, req: DshRequest) {
     const manifest = JSON.parse(readFileSync(safePath(stage, 'manifest.json'), 'utf8'))
     const id = manifest.id
     if (!packId(id)) throw new Error('Invalid mascot id')
-    readPack(stage, id, true)
+    const { summary } = readPack(stage, id, true)
     const path = join(root, id)
-    if (lstatSync(path, { throwIfNoEntry: false })) throw new Error('This mascot id already exists')
-    renameSync(stage, path)
+    if (replace === null && lstatSync(path, { throwIfNoEntry: false })) throw new Error('This mascot id already exists')
+    if (replace !== null && !summary.sourceVersion) throw new Error('Unknown Gemini version')
+    const restore = replace === null ? undefined : archiveGemini(root, replace)
+    try {
+      renameSync(stage, path)
+    } catch (error) {
+      restore?.()
+      throw error
+    }
     installed = true
     return id
   } finally {
@@ -98,15 +123,32 @@ export function mascotRoutes(ctx: DshContext) {
   }
   const catalogue = (res: DshResponse, added?: string) => {
     if (!scanned || added) scan()
-    sendJson(res, 200, { ok: true, packs: [...cache.values()].map(entry => entry.summary), options: options(), problems, added })
+    sendJson(res, 200, { ok: true, singlePool: true, packs: [...cache.values()].map(entry => entry.summary), options: options(), problems, added })
   }
 
   async function handle(req: DshRequest, res: DshResponse) {
-    if (req.method === 'PUT') {
+    const query = new URL(req.url ?? '/', 'http://local').searchParams
+    if (req.method === 'DELETE') {
+      try {
+        archiveGemini(root, query.get('rev') ?? '')
+      } catch {
+        // Another client may have removed or upgraded the pack while the confirmation was open.
+        return sendJson(res, 409, { ok: false, error: 'Gemini changed' })
+      }
+      scan()
+      return catalogue(res)
+    }
+    if (req.method === 'PUT' || req.method === 'PATCH') {
       const data = await readJsonBody(req, res, MAX_PREFS)
       if (!data.ok) return
       if (!data.value || typeof data.value !== 'object' || Array.isArray(data.value)) return sendJson(res, 400, { ok: false })
-      const value = normalizeOptions({ ...options(), ...data.value })
+      const edit = data.value as WorkshopEdit
+      if (req.method === 'PATCH' && !scanned) scan()
+      const pack = cache.get(edit.id)?.pack
+      const value = req.method === 'PUT'
+        ? normalizeOptions({ ...options(), ...data.value })
+        : pack && editScene(pack, options(), edit)
+      if (!value) return sendJson(res, 400, { ok: false })
       const bytes = Buffer.from(JSON.stringify(value))
       if (bytes.length > MAX_PREFS) return sendJson(res, 413, { ok: false })
       writeAtomicFile(prefs, bytes)
@@ -117,7 +159,7 @@ export function mascotRoutes(ctx: DshContext) {
       mkdirSync(root, { recursive: true, mode: 0o700 })
       if (!lstatSync(root).isDirectory()) throw new Error('Invalid mascot root')
       try {
-        const added = await importPack(root, req)
+        const added = await importPack(root, req, query.get('replace'))
         catalogue(res, added)
       } catch (error) {
         sendJson(res, 400, {
@@ -127,7 +169,6 @@ export function mascotRoutes(ctx: DshContext) {
       }
       return
     }
-    const query = new URL(req.url ?? '/', 'http://local').searchParams
     const id = query.get('id')
     if (id === null && query.has('refresh')) scan()
     if (id === null) return catalogue(res)

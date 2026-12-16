@@ -79,8 +79,9 @@ export function readPack(dir: string, id: string, strict = false) {
     hash.update(bytes)
     return JSON.parse(bytes.toString('utf8'))
   }
-  const avatar = readFileSync(safePath(dir, 'avatar.webp'))
-  safeFile(safePath(dir, 'avatar.webp'), 12 * 1024 * 1024)
+  const avatarPath = safePath(dir, 'avatar.webp')
+  safeFile(avatarPath, 12 * 1024 * 1024)
+  const avatar = readFileSync(avatarPath)
   mediaFormat(avatar, 'avatar.webp')
   hash.update(avatar)
   const manifest = json('manifest.json')
@@ -162,6 +163,8 @@ export function readPack(dir: string, id: string, strict = false) {
   const models = (Array.isArray(manifest.models) ? manifest.models as unknown[] : [id.replace(/-pet$/, '')]).filter(
     (value): value is string => typeof value === 'string' && !!value.trim() && value.length <= 100,
   ).map(value => value.trim())
-  const summary = { id, name: String(manifest.name || id).slice(0, 60), models, count: actions.length, rev: hash.digest('hex').slice(0, 16) }
+  const sourceVersion = id === 'gemini' && manifest.source === 'https://github.com/hunmer/aboutme-pets' &&
+    typeof manifest.version === 'string' && /^[0-9a-f]{10}$/.test(manifest.version) ? manifest.version : undefined
+  const summary = { id, sourceVersion, name: String(manifest.name || id).slice(0, 60), models, count: actions.length, rev: hash.digest('hex').slice(0, 16) }
   return { summary, pack: { ...summary, actions, defaults, neutralId, defaultClips: Object.fromEntries(cuts) } satisfies Pack, files }
 }

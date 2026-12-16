@@ -406,6 +406,10 @@ The Deepy pixel whale sprite sheets under `packages/assets/src/mascot/` (and pre
 
 Source: <https://github.com/wp3171216237>
 
+## Gemini workshop preview
+
+The preview `packages/assets/src/mascot/gemini-preview.webp` uses character artwork from [lokicorvus/crosspet](https://github.com/lokicorvus/crosspet) and the original avatar from [hunmer/aboutme-pets](https://github.com/hunmer/aboutme-pets/tree/df864c0c7db75857854740b301f6677e50d0b29c/pets/gemini). The preview image is shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), separately from the code license. Retain attribution, use only for non-commercial purposes and share adaptations under the same terms. The full sheets and sound files are fetched separately on request.
+
 ## Bundled Open-Source Typefaces (SIL OFL 1.1)
 
 The package ships seven font files under `lib/fonts/` (copied from `packages/assets/src/fonts/` together with `packages/assets/src/fonts/OFL.txt`):

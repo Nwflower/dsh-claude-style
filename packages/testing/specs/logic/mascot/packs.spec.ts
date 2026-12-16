@@ -7,7 +7,7 @@ import { expect, test } from 'vitest'
 // @ts-expect-error -- Vite exposes binary fixtures as URLs in browser specs.
 import falseSizeUrl from '../../fixtures/mascot/false-size.zip?url'
 import { createRotation, frameOrder, freshStage, makeMotion, measurePackBand, packPlacement, PACK_BASE_HEIGHT, PACK_SIDE, unzip } from '@dsh-claude-style/client/pure'
-import { defaultOptions, normalizeOptions, poolFor, resolvePack } from '@dsh-claude-style/contracts/mascot-packs'
+import { clipFor, defaultOptions, editScene, normalizeOptions, poolFor, resolvePack } from '@dsh-claude-style/contracts/mascot-packs'
 import type { Pack, PackAction } from '@dsh-claude-style/contracts/mascot-packs'
 function action(id: string): PackAction {
   return { id, name: id, category: '', mode: 'loop', width: 160, height: 200, frames: 4, columns: 4, still: 0, fps: 12, audio: false }
@@ -29,6 +29,25 @@ test('saved empty scenes survive normalization and invalid action names are remo
   expect(options.pools.alpha.thinking?.actions).toEqual([])
   expect(poolFor(pack, options, 'idle').actions).toEqual(['rest'])
   expect(normalizeOptions(JSON.parse(JSON.stringify(options)))).toEqual(options)
+})
+test('the workshop distinguishes a full-length override from a pack trim across scenes', () => {
+  const source: Pack = { ...pack, defaultClips: { rest: [1, 3] } }
+  const target = { id: pack.id, rev: pack.rev, state: 'idle', action: 'rest', op: 'trim' } as const
+  const full = editScene(source, defaultOptions(), target)!
+  expect(clipFor(source, full, pack.actions[0])).toBeUndefined()
+  const inherited = editScene(source, full, { ...target, state: 'thinking', clip: [1, 3] })!
+  expect(inherited.clips.alpha?.rest).toBeUndefined()
+  expect(clipFor(source, inherited, pack.actions[0])).toEqual([1, 3])
+  expect(clipFor(source, full, pack.actions[0])).toBeUndefined()
+})
+test('the workshop rejects unknown actions and preserves other scene defaults', () => {
+  const target = { id: pack.id, rev: pack.rev, state: 'idle', op: 'select', checked: true } as const
+  const options = defaultOptions()
+  expect(editScene(pack, options, { ...target, action: 'unknown' })).toBeNull()
+  const next = editScene(pack, options, { ...target, action: 'type' })!
+  expect(poolFor(pack, next, 'idle').actions).toEqual(['rest', 'type'])
+  expect(next.pools.alpha.thinking).toBeUndefined()
+  expect(options.pools).toEqual({})
 })
 test('every shuffle round is a permutation and does not repeat across its boundary', () => {
   for (const count of [2, 3, 13]) {

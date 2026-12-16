@@ -4,6 +4,16 @@
 
 Import one directory or ZIP under **Claude Style → Appearance → Mascot**. Select a card to pin its character, or choose **Follow model** to match keywords against the current model ID. Unmatched models use the theme character. Built-in characters, palette choices and placement settings remain available.
 
+## 角色工坊 · Mascot Workshop
+
+在「外观 → 吉祥物」选择「打开角色工坊」。右侧栏不可用时，工坊在设置内展开。「我的角色」支持本地目录和 ZIP。「动作配置」里可以按场景勾选动作，取消全部勾选会停用该场景的动作。点击画面后，拖动时间轴两端可截取片段。同一角色的同一动作共用选段。「重置当前场景」保留选段，预览内可单独恢复全段或包内默认选段。
+
+「发现角色」展示随插件提供的 Gemini 预览头像。点击下载后，支持 Web Crypto 和 OffscreenCanvas 的浏览器从 GitHub 获取约 205 MiB 的[固定版本素材](https://github.com/hunmer/aboutme-pets/tree/df864c0c7db75857854740b301f6677e50d0b29c/pets/gemini)，逐个核对 SHA-256，转换后安装到当前连接的 DSH。请使用 HTTPS 或本机回环地址。下载和转换可以取消，浏览器可能保留已校验的缓存供重试。更新和卸载会将旧包移到角色目录下的 `.backup-*/gemini`，保留偏好设置。素材的署名和使用限制见[第三方声明](THIRD_PARTY_NOTICES.md#gemini-workshop-preview)。
+
+Open **Mascot Workshop** under Appearance → Mascot. It opens in the right sidebar or inside Settings if the sidebar is unavailable. Import local packs under Installed. In Actions, select one or several actions per trigger, or clear the trigger. Click a preview to trim the action for every scene using it. Resetting a trigger preserves shared trims.
+
+Discover includes a Gemini preview portrait. Only an explicit download fetches the pinned media from GitHub. Use a browser with Web Crypto and OffscreenCanvas over HTTPS or localhost. It verifies each file, converts the sheets and sends the pack to the connected DSH host. Cancelling may leave verified files in the browser cache for retries. Updates and uninstall archive the old pack under `.backup-*/gemini` and preserve preferences.
+
 ## 数据目录 · Storage
 
 - `$DSH_HOME/dsh-claude-style/mascots/<id>/` 保存解包后的静态数据。
