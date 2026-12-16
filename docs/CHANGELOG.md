@@ -2,6 +2,18 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.23.4] - 2026-12-16
+
+[中文](#cn-0.23.4) | [English](#en-0.23.4)
+
+<h3 id="cn-0.23.4">体验优化</h3>
+
+- 升级开发依赖并完成 DeepSeek Harness 0.3.0-rc.3 的兼容性验证，现有宿主选择器、会话面板、权限审批与消息操作保持可用
+
+<h3 id="en-0.23.4">Improvements</h3>
+
+- Upgrade development dependencies and verify compatibility with DeepSeek Harness 0.3.0-rc.3 across the existing host selectors, session panel, approval cards and message actions
+
 ## [0.23.3] - 2026-12-16
 
 [中文](#cn-0.23.3) | [English](#en-0.23.3)
