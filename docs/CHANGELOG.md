@@ -2,6 +2,52 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.23.3] - 2026-12-16
+
+[中文](#cn-0.23.3) | [English](#en-0.23.3)
+
+<h3 id="cn-0.23.3">新增功能</h3>
+
+- 吉祥物支持导入本地角色包，可固定角色或跟随模型，复用现有场景、默认动作轮播与选段，并提供统一基准身高和可选音效
+- 在「角色工坊」查看 Gemini 的素材来源与许可，按需下载、转换和安装角色包，在右侧栏管理角色并配置动作
+
+### 体验优化
+
+- 优化首页水波纹 WebGL 资源复用与调色板缓存，收窄闲置合成层并在页面不可见时暂停背景动效
+- 收敛 Host 端缓存与轮询开销，数据源离线时不再随每个会话事件重试，已关闭会话复用面板结果
+- 角色工坊的发现角色与我的角色页面铺满侧栏内容区，角色卡片在宽栏中横向排列信息与操作，导入工具和安装目标分别归入统一的操作行与页脚，保留 Gemini 的专属配色。
+- 优化流式回答与消息发送期间的样式读取与帧读写相位，消除发送飞入幽灵副本触发的草稿重排与多余动画查询
+- 减少页面观察分发与模型选择器、文件行合并的内存滞留和重复计算，流式输出时跳过与内容无关的刷新
+- 角色包设置改用主题设置页的统一控件风格，标题说明、分段选择、按钮与卡片布局和现有设置保持一致
+
+### 问题修复
+
+- 主题字体补充西里尔字形，俄语等西里尔文案不再回退到 CJK 字体
+- 放大或缩小页面时，右侧栏按分配的列宽显示，拖拽手柄贴合栏边，避免遮挡对话内容。
+- 模型名称不足十个字符时，模型座位按实际文字宽度收缩，较长名称仍保留十字符的识别宽度。
+- 长对话流式输出时，减少历史消息和未打开面板引起的样式重算，批量读取文字颜色，并在连续慢帧时暂停逐字淡入，改善按钮响应。
+
+<h3 id="en-0.23.3">New Features</h3>
+
+- Import local mascot packs, pin a character or follow the model, and reuse existing scenes with default action rotation, clips, a shared reference height and optional audio
+- Open Mascot Workshop to review Gemini's credits and license, download and install on demand, and manage characters and actions in the sidebar
+
+### Improvements
+
+- Cache the home-ripple palette and reuse WebGL resources across resizes, narrow idle compositor layers, and pause background animations while the page is hidden
+- Bound host-side caches and polling, stop retrying an offline source on every session event, and reuse the panel answer of a closed session
+- Mascot Workshop aligns Discover and Installed with the sidebar content width, places pack details and actions on one row in wide panels, and groups import tools and the installation target into a consistent action row and footer while keeping Gemini's own colours.
+- Optimize style reads and frame read-write phases during streaming and message sends, and stop the flying send ghost from triggering draft markdown reflows and extra animation queries
+- Reduce page-observation dispatch work and memory retention in the model picker and file row merge, and skip content-unrelated passes while streaming
+- Restyle mascot pack settings with the theme's settings vocabulary so headings, segmented choices, buttons and card layout match the existing page
+
+### Bug Fixes
+
+- Theme typefaces gain Cyrillic cuts so Russian and other Cyrillic text keeps its Latin look instead of falling back to a CJK face
+- At page zoom levels above or below 100%, the right sidebar fits its column and the resize handle stays on its edge, keeping the conversation visible.
+- Short model names in the composer seat take their own text width, while longer names keep the ten-character recognition floor.
+- Keep long streams responsive by limiting style recalculation from history and unmounted panels, batching text colour reads and pausing fades during slow frames.
+
 ## [0.23.2] - 2026-12-14
 
 [中文](#cn-0.23.2) | [English](#en-0.23.2)

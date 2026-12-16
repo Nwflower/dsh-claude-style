@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-15",
-  "group": "improvements",
-  "order": 2,
-  "external": true,
-  "zh": "角色包设置改用主题设置页的统一控件风格，标题说明、分段选择、按钮与卡片布局和现有设置保持一致",
-  "en": "Restyle mascot pack settings with the theme's settings vocabulary so headings, segmented choices, buttons and card layout match the existing page"
-}

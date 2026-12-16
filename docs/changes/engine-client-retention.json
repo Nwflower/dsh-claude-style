@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-15",
-  "group": "improvements",
-  "order": 1,
-  "external": true,
-  "zh": "减少页面观察分发与模型选择器、文件行合并的内存滞留和重复计算，流式输出时跳过与内容无关的刷新",
-  "en": "Reduce page-observation dispatch work and memory retention in the model picker and file row merge, and skip content-unrelated passes while streaming"
-}

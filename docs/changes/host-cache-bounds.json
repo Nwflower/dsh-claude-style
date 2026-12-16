@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-15",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "收敛 Host 端缓存与轮询开销，数据源离线时不再随每个会话事件重试，已关闭会话复用面板结果",
-  "en": "Bound host-side caches and polling, stop retrying an offline source on every session event, and reuse the panel answer of a closed session"
-}
