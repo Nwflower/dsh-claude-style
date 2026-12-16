@@ -242,9 +242,32 @@ export function hostUiWorkspace(lookup: HostServiceLookup | null | undefined): H
   return (lookup?.get('uiWorkspace') as HostUiWorkspaceService | undefined) ?? null
 }
 
+function hostRightPane(lookup: HostServiceLookup): HostValue {
+  return lookup.get('sidebarRight')
+}
+
+/** A singleton page in the same session pane that hosts files and terminals. */
+export function registerRightPage(ctx: HostContext, id: string, title: () => string, component: unknown,
+  connect: (open: () => boolean) => () => void) {
+  return ctx.inject?.(['slots', 'sidebarRight', 'sidebarRightTabs'], scope => {
+    const slots = hostSlots(scope)
+    const tabs = scope.get('sidebarRightTabs')
+    const sidebar = hostRightPane(scope)
+    if (!slots || !tabs?.register || !sidebar?.openTab) return
+    const name = 'sidebar.right.pane.tab'
+    scope.effect(() => tabs.register({ id, kind: id, title }), id)
+    scope.effect(() => slots.inject(name, () => slots.register({ name, key: id }, component)), id)
+    scope.effect(() => connect(() => {
+      if (!sidebar.mounted?.getSnapshot()) return false
+      sidebar.openTab(id, { destination: 'sidebar' })
+      return true
+    }), id)
+  })
+}
+
 /** Open a file in the host's preview through its canonical resource address (D3, D113). */
 export function openHostFile(lookup: HostServiceLookup, sessionId: string, directory: string | undefined, path: string): void {
-  const sidebar = lookup.get('sidebarRight') as { openResource(address: string): unknown } | undefined
+  const sidebar = hostRightPane(lookup)
   if (typeof sidebar?.openResource !== 'function') throw new Error('the host has no file preview controller')
   sidebar.openResource(fileAddressFor(sessionId, directory, path))
 }

@@ -7,6 +7,9 @@ import { resolvePack } from '@dsh-claude-style/contracts/mascot-packs'
 import { createMascotPlayer } from './mascot-player'
 import { packCharacter } from './pack-player'
 import { createRotation } from './pack-motion'
+import { registerRightPage } from '@dsh-claude-style/engine/host'
+import { Workshop, connectWorkshop } from './workshop'
+import { copy } from './copy'
 import { getCatalogue, getPack, packChange } from './pack-store'
 import type { Catalogue } from './pack-store'
 import { createModelCatalog } from '../../shared/model-catalog'
@@ -33,6 +36,7 @@ function samePlayback(a: Catalogue, b: Catalogue) {
  * mascot is ever on the page.
  */
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
+  const workshop = registerRightPage(ctx, 'dsh-claude-style-mascot-workshop', () => copy('packWorkshop'), Workshop, connectWorkshop)
   const crab = createMascotCrab(ctx, ui)
   const whale = createMascotWhale(ctx, ui)
   const whaleGirl = createMascotWhaleGirl(ctx, ui)
@@ -115,6 +119,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   return () => {
     disposed = true
+    workshop?.dispose()
     window.removeEventListener(packChange, onChange)
     models.reset()
     external?.dispose()

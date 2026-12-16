@@ -11,8 +11,15 @@ import { assetUrl, getCatalogue, packChange, publish, saveOptions } from './pack
 import type { Catalogue } from './pack-store'
 import { importFiles } from './pack-import'
 import { PACK_BASE_HEIGHT } from './pack-geometry'
+import { openWorkshop, Workshop } from './workshop'
+import type { StudioTab } from './studio'
 const h = React.createElement
-export function PackSettings({ prefs, write, disabled }: SettingsRowView) {
+export function PackSettings({ prefs, write, disabled, close }: SettingsRowView) {
+  const [editing, edit] = React.useState<StudioTab>()
+  function launch(tab: StudioTab) {
+    if (close && openWorkshop(tab)) close()
+    else edit(editing === tab ? undefined : tab)
+  }
   const [catalogue, setCatalogue] = React.useState<Catalogue>()
   const [busy, setBusy] = React.useState(false)
   const [status, setStatus] = React.useState('')
@@ -90,6 +97,7 @@ export function PackSettings({ prefs, write, disabled }: SettingsRowView) {
     h(ClaudeStyleSegmentGroup, { label: copy('packTitle') },
       modeButton(copy('packTheme'), () => write({ mascot: MASCOT_BRAND }), prefs.mascot === MASCOT_BRAND),
       modeButton(copy('packModel'), () => write({ mascot: MASCOT_MODEL }), prefs.mascot === MASCOT_MODEL),
+      active && modeButton(copy('packFixed'), () => void action(() => pin(active)), prefs.mascot === MASCOT_PACK),
     )),
     catalogue?.packs.length ? h('div', { className: `${PREVIEW_PICKER_CLASS} dsh-claude-pack-grid`, role: 'group', 'aria-label': copy('packCustom') },
       catalogue.packs.map(pack => h('button', {
@@ -113,6 +121,8 @@ export function PackSettings({ prefs, write, disabled }: SettingsRowView) {
       },
     }),
     h('div', { className: 'dsh-claude-pack-actions' },
+      actionButton(copy(editing === 'discover' ? 'packHide' : 'studioOpen'), () => launch('discover')),
+      active && actionButton(editing === 'actions' ? copy('packHide') : copy('packActions') + ' · ' + active.name, () => launch('actions')),
       actionButton(copy('packFolder'), () => folder.current?.click()),
       actionButton(copy('packImport'), () => zip.current?.click()),
       actionButton(copy('packReload'), () => void action(async () => adopt(await getCatalogue('refresh')))),
@@ -140,5 +150,6 @@ export function PackSettings({ prefs, write, disabled }: SettingsRowView) {
     ) : null,
     catalogue?.problems.length ? h('small', { className: 'dsh-claude-settings-error' }, copy('packMissing') + ' · ' + catalogue.problems.join(', ')) : null,
     h('span', { role: 'status', className: 'dsh-claude-settings-row-desc' }, busy ? copy('packLoading') : status),
+    editing && h('div', { className: 'dsh-claude-workshop-inline' }, h(Workshop, { start: editing, key: editing })),
   )
 }

@@ -300,6 +300,9 @@ async function main() {
     claimed.add(entry.file)
     whaleGirlUrls[name] = entry.url
   }
+  const geminiPreview = plan.entries.get('mascot/gemini-preview.webp')
+  if (!geminiPreview) throw new Error('Missing Gemini workshop preview')
+  claimed.add(geminiPreview.file)
   checkClaimed(plan, claimed)
 
   const tokenDoc = loadTokens(SRC)
@@ -339,6 +342,7 @@ async function main() {
     // Idle sheet alone for the settings card preview so the settings chunk carries no other crab animations.
     CRAB_IDLE_SHEET_URL: crab.idle,
     DEEPY_SHEET_URLS: deepyUrls,
+    GEMINI_PREVIEW_URL: geminiPreview.url,
     WHALE_GIRL_SHEET_URLS: whaleGirlUrls,
     // The motion tokens, by name: the browser half reads the same table the token
     // stylesheet carries, so a duration cannot differ between CSS and a Web Animations call (D9).

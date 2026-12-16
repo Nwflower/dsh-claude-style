@@ -1,0 +1,351 @@
+body[data-dsh-claude-style] .dsh-claude-workshop {
+  --dsh-claude-pack-ink: var(--dsw-alias-brand-primary, #d97757);
+  min-inline-size: 0;
+  width: 100%;
+  margin: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  padding: 14px 0 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: calc(13px * var(--dsh-claude-interface-font-scale, 1));
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop legend {
+  padding-right: 10px;
+  font-weight: 600;
+}
+
+body[data-dsh-claude-style] .dsh-claude-pack-line,
+body[data-dsh-claude-style] .dsh-claude-workshop label,
+body[data-dsh-claude-style] .dsh-claude-pack-picked,
+body[data-dsh-claude-style] .dsh-claude-pack-picked > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop > .dsh-claude-pack-line {
+  margin-bottom: 12px;
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop :is(button, select, input[type="number"], input[type="text"], input[type="search"]) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 9px;
+  background: var(--dsh-claude-card);
+  color: inherit;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop :is(button,select) {
+  cursor: pointer;
+  transition: border-color var(--dsh-claude-timing-feedback);
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop :is(button,select):hover {
+  border-color: var(--dsw-alias-border-l2);
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop button[aria-pressed="true"],
+body[data-dsh-claude-style] .dsh-claude-workshop .dsh-claude-pack-choice[data-selected="true"],
+body[data-dsh-claude-style] .dsh-claude-workshop .dsh-claude-pack-save {
+  border-color: var(--dsh-claude-pack-ink);
+  background: color-mix(in srgb, var(--dsh-claude-pack-ink) 10%, var(--dsh-claude-card));
+  box-shadow: inset 0 0 0 1px var(--dsh-claude-pack-ink);
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop :is(button,select,input):focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+  outline-offset: 2px;
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop input { accent-color: var(--dsh-claude-pack-ink); }
+body[data-dsh-claude-style] .dsh-claude-workshop input[type="number"] { width: 66px; }
+body[data-dsh-claude-style] .dsh-claude-workshop input[type="range"] { width: min(126px, 30vw); }
+body[data-dsh-claude-style] .dsh-claude-workshop input:is([type="text"], [type="search"]) { flex: 1 1 120px; }
+body[data-dsh-claude-style] .dsh-claude-workshop small,
+body[data-dsh-claude-style] .dsh-claude-workshop [role="status"] {
+  font-size: 0.9em;
+  color: var(--dsw-alias-label-secondary);
+}
+
+body[data-dsh-claude-style] .dsh-claude-pack-trim {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-trim > div {
+  display: grid;
+  gap: 8px;
+  flex: 1 1 225px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-timeline {
+  position: relative;
+  margin: 12px 14px;
+  height: 6px;
+  background: var(--dsw-alias-border-l2);
+  border-radius: 4px;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-interval {
+  position: absolute;
+  height: 100%;
+  background: color-mix(in srgb, var(--dsh-claude-pack-ink) 40%, transparent);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-interval > span {
+  display: block;
+  height: 100%;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-interval > span::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--dsh-claude-pack-ink);
+}
+body[data-dsh-claude-style] .dsh-claude-workshop input[type="range"].dsh-claude-pack-edge {
+  position: absolute;
+  left: -14px;
+  top: -12px;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  height: 30px;
+  width: calc(100% + 14px);
+  max-width: none;
+  background: transparent;
+  pointer-events: none;
+  touch-action: none;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop input[type="range"].dsh-claude-pack-edge:last-child { left: 0; }
+body[data-dsh-claude-style] .dsh-claude-pack-edge::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  cursor: ew-resize;
+  width: 14px;
+  height: 28px;
+  border-radius: 4px;
+  background: linear-gradient(var(--dsh-claude-card), var(--dsh-claude-card)) center / 2px 14px no-repeat var(--dsh-claude-pack-ink);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-edge::-moz-range-thumb {
+  pointer-events: auto;
+  cursor: ew-resize;
+  width: 14px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--dsh-claude-pack-ink);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-preview {
+  display: block;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+body[data-dsh-claude-style] .dsh-claude-workshop-inline {
+  height: min(76vh, 800px);
+  min-height: 420px;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop.dsh-claude-pack-settings {
+  container: workshop / inline-size;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  line-height: 1.45;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop :is(button, select, input) {
+  color-scheme: inherit;
+  line-height: 1.3;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop button:disabled { opacity: .5; cursor: default; }
+body[data-dsh-claude-style] .dsh-claude-workshop > header,
+body[data-dsh-claude-style] .dsh-claude-workshop-row,
+body[data-dsh-claude-style] .dsh-claude-workshop-pager,
+body[data-dsh-claude-style] .dsh-claude-workshop-filters,
+body[data-dsh-claude-style] .dsh-claude-workshop-choices {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop > header {
+  padding: 9px 12px;
+  gap: 9px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+body[data-dsh-claude-style] .dsh-claude-workshop > header img { object-fit: contain; }
+body[data-dsh-claude-style] .dsh-claude-workshop > header strong { font-size: 1.15em; }
+body[data-dsh-claude-style] .dsh-claude-workshop [role="alert"] { color: var(--dsw-alias-label-primary); font-weight: 600; }
+body[data-dsh-claude-style] .dsh-claude-workshop > header [role="status"],
+body[data-dsh-claude-style] .dsh-claude-workshop-row > button:last-child { margin-left: auto; }
+body[data-dsh-claude-style] .dsh-claude-workshop > header [role="status"] { color: var(--dsh-claude-pack-ink); }
+body[data-dsh-claude-style] .dsh-claude-workshop-body {
+  display: flex;
+  flex: 1;
+  min-height: 420px;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-body nav {
+  display: none;
+  overflow-y: auto;
+  width: 158px;
+  border-right: 1px solid var(--dsw-alias-border-l1);
+  padding: 0 10px 12px;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-body nav strong {
+  display: block;
+  margin: 16px 8px 6px;
+  font-size: .9em;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-body nav button {
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  background: transparent;
+  border-color: transparent;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-count {
+  flex: none;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: .94em;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-body nav button[aria-pressed="true"] .dsh-claude-workshop-count {
+  color: var(--dsh-claude-pack-ink);
+  font-weight: 600;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  overflow: auto;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-main > :is(div, small, details):not(.dsh-claude-workshop-grid) { flex-shrink: 0; }
+body[data-dsh-claude-style] .dsh-claude-workshop-main > div:first-child strong { display: none; font-size: 1.3em; }
+body[data-dsh-claude-style] .dsh-claude-workshop-main > div:first-child select { flex: 1; }
+body[data-dsh-claude-style] .dsh-claude-workshop-main > .dsh-claude-workshop-row button { padding: 6px 9px; }
+body[data-dsh-claude-style] .dsh-claude-workshop-filters select { flex: 0 1 38%; }
+body[data-dsh-claude-style] .dsh-claude-workshop-grid {
+  flex: 1 1 0;
+  display: grid;
+  min-height: 162px;
+  overflow-y: auto;
+  grid-template-columns: repeat(auto-fill, minmax(min(138px, 100%), 1fr));
+  align-content: start;
+  gap: 8px;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-grid article {
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsh-claude-card);
+  overflow: hidden;
+  min-width: 0;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-grid article[data-selected="true"] {
+  border-color: var(--dsh-claude-pack-ink);
+  background: color-mix(in srgb, var(--dsh-claude-pack-ink) 9%, var(--dsh-claude-card));
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-grid article > button {
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  width: 100%;
+  font-weight: 550;
+  position: relative;
+  border: 0;
+  background: transparent;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-grid article[data-selected="true"] > button { background: transparent; }
+body[data-dsh-claude-style] .dsh-claude-workshop-grid article > button:hover { background: color-mix(in srgb, var(--dsh-claude-pack-ink) 9%, transparent); }
+body[data-dsh-claude-style] .dsh-claude-workshop-choices label span {
+  text-overflow: ellipsis;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-grid article > button small {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  border-radius: 5px;
+  background: var(--dsh-claude-card);
+  padding: 2px 5px;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-choices {
+  justify-content: space-evenly;
+  gap: 0;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-choices label {
+  padding: 8px;
+  gap: 6px;
+  min-width: 0;
+  font-size: .96em;
+  cursor: pointer;
+  justify-content: center;
+  flex: 1;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-choices label:has(:checked) { color: var(--dsh-claude-pack-ink); font-weight: 600; }
+body[data-dsh-claude-style] .dsh-claude-workshop-choices input { flex-shrink: 0; margin: 0; width: 15px; height: 15px; }
+body[data-dsh-claude-style] .dsh-claude-workshop-choices input[type="checkbox"] { appearance: auto; }
+body[data-dsh-claude-style] .dsh-claude-workshop-pager { justify-content: center; gap: 18px; font-variant-numeric: tabular-nums; }
+body[data-dsh-claude-style] .dsh-claude-workshop-more { font-size: .95em; }
+body[data-dsh-claude-style] .dsh-claude-workshop-more summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }
+body[data-dsh-claude-style] .dsh-claude-workshop-more label { margin: 10px 0; }
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog {
+  width: min(430px, 95vw);
+  max-height: 94vh;
+  box-sizing: border-box;
+  border-radius: 18px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsh-claude-card);
+  color: var(--dsw-alias-label-primary);
+  padding: 0;
+  margin: auto;
+}
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog::backdrop { background: rgb(0 0 0 / 42%); backdrop-filter: blur(4px); }
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog > div { padding: 16px; display: grid; gap: 12px; }
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog .dsh-claude-pack-trim { flex-direction: column; justify-content: center; }
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog .dsh-claude-pack-trim > div { flex: none; width: 100%; }
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog .dsh-claude-pack-trim strong { text-align: center; }
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog .dsh-claude-pack-trim small { text-align: center; }
+body[data-dsh-claude-style] .dsh-claude-workshop-dialog .dsh-claude-workshop-choices { padding: 4px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+@container workshop (min-width: 760px) {
+  body[data-dsh-claude-style] .dsh-claude-workshop-body nav { display: block; }
+  body[data-dsh-claude-style] .dsh-claude-workshop-main { padding: 16px 20px; }
+  body[data-dsh-claude-style] .dsh-claude-workshop-main > div:first-child strong { display: block; }
+  body[data-dsh-claude-style] .dsh-claude-workshop-main > div:first-child select { display: none; }
+  body[data-dsh-claude-style] .dsh-claude-workshop-filters select { flex: 0 1 165px; }
+}
+@container workshop (max-width: 320px) {
+  body[data-dsh-claude-style] .dsh-claude-workshop-main { padding: 8px; gap: 6px; }
+  body[data-dsh-claude-style] .dsh-claude-workshop-main > .dsh-claude-workshop-row button { font-size: .9em; padding: 5px 6px; }
+}

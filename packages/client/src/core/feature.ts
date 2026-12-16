@@ -131,6 +131,7 @@ export interface FeatureRowPeer {
 }
 
 export interface SettingsRowView {
+  close?: () => void
   prefs: Prefs
   write(patch: Partial<Prefs>): void
   disabled: boolean

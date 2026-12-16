@@ -41,6 +41,7 @@ export type SettingsControls = ReturnType<typeof createSettingsControls>
 
 /** What a tab's rows are built from on every render of the page (settings.ts). */
 export interface SettingsView {
+  close?: () => void
   prefs: Prefs
   write(patch: Partial<Prefs>): void
   controls: SettingsControls
@@ -205,7 +206,7 @@ function featureRowParts(feature: Feature, row: FeatureSettingsRow, view: Settin
   const own = row.control === undefined ? undefined : ROW_CONTROLS[feature.id]?.[row.control]
   const sides = row.switch
   const control = own !== undefined
-    ? React.createElement(own, { prefs: view.prefs, write: view.write, disabled: off })
+    ? React.createElement(own, { prefs: view.prefs, write: view.write, disabled: off, close: view.close })
     : spec.type === 'boolean'
       ? controls.toggle(stored !== false, write, off)
       : sides !== undefined
