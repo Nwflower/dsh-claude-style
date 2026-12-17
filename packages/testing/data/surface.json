@@ -5,6 +5,7 @@
     { "id": "model.release-tag", "selector": ".dsh-claude-model-tag", "feature": "model", "sees": "the secondary model release tag, which yields before the model identity in tight toolbars" },
     { "id": "model.combine", "selector": ".dsh-claude-model-combine", "feature": "model", "sees": "the vendor lockup on a model row, which stays beside the words a plugin contributes through the host label slot" },
     { "id": "composer.frame", "attribute": "data-dsh-claude-composer-frame", "feature": "composer", "sees": "the structurally verified main native phase frame owned by the active composer; only its active phase clips accidental outer scrolling while the inner transcript keeps its native scroll" },
+    { "id": "composer.active", "attribute": "data-dsh-claude-composer-active", "feature": "composer", "sees": "the skin arranging the composer controls on the current page" },
     { "id": "composer.responsive-toolbar", "attribute": "data-dsh-claude-composer-toolbar", "feature": "composer", "sees": "the actual composer toolbar whose measured height anchors send and stop controls" },
     { "id": "composer.responsive-layout", "attribute": "data-dsh-claude-composer-layout", "feature": "composer", "sees": "the input card choosing a wide, compact or stacked toolbar from its own width" },
     { "id": "composer.bottom-gap", "attribute": "data-dsh-claude-composer-gap", "feature": "composer", "sees": "the reader's chosen room under the conversation composer: compact, the host's own, or roomy" },

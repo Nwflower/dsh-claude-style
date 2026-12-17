@@ -2,10 +2,11 @@
  * @capability composer-crowding
  * @features composer, model, effort
  * @risk A nonempty model button can show only its release tag while plugin
- * slot contents squeeze its actual name to zero; nested groups can overflow.
+ * slot contents squeeze its actual name to zero; nested groups can overflow,
+ * or an allocated auto margin feeds the trailing minimum and drifts the controls.
  */
 import { beforeAll, expect, test } from 'vitest'
-import { PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_ACTIVITY_SLOT_SELECTOR, PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { page } from 'vitest/browser'
 import { setSwappingText } from '@dsh-claude-style/client/mechanisms'
 import { pageCleanups } from '../../fixtures/page'
@@ -14,7 +15,8 @@ import { crowdingMount, frames, LAYOUT, TOOLBAR, type CrowdedComposer } from './
 
 beforeAll(async () => { await page.viewport(1280, 1000) })
 
-const mount = crowdingMount(pageCleanups())
+const cleanups = pageCleanups()
+const mount = crowdingMount(cleanups)
 
 /** Browser evidence only: intersect all clipping ancestors and the actual hit plate. */
 function visibleBox(element: HTMLElement, plate: HTMLElement = element) {
@@ -186,3 +188,78 @@ test('a foreign effective root remains in its original contents anchor through p
     expect(view.modelSlot.getBoundingClientRect().width).toBe(0)
   }
 })
+
+function activeView(options: { width: number; direction?: string; zoom?: number }) {
+  const view = mount(options)
+  const active = surfaceAttribute('composer.active')
+  document.body.setAttribute(active, '')
+  cleanups.push(() => document.body.removeAttribute(active))
+  view.host.setAttribute(PHASE_ATTRIBUTE, 'active')
+  view.activity.querySelector(CONVERSATION_ACTIVITY_SLOT_SELECTOR)!.append(view.activityButton)
+  setSwappingText(view.label, 'K3.1 Pro')
+  return view
+}
+
+async function settledActiveView(view: CrowdedComposer) {
+  await expect.poll(() => view.label.children.length).toBeLessThanOrEqual(2)
+  view.responsive.measure()
+  await frames()
+}
+
+function moved(left: number[][], right: number[][]) {
+  return left.some((box, index) => box.some((value, axis) => Math.abs(right[index][axis] - value) > 0.05))
+}
+
+const activeCases = [
+  { direction: 'ltr', zoom: 1, width: 700, pressure: 240 },
+  { direction: 'rtl', zoom: 1, width: 700, pressure: 240 },
+  { direction: 'ltr', zoom: 1.25, width: 1000, pressure: 160 },
+  { direction: 'rtl', zoom: 1.25, width: 1000, pressure: 160 },
+]
+
+for (const { direction, zoom, width, pressure } of activeCases) {
+  test(`${direction} ${zoom}: an active composer with the microphone visible settles and restores after pressure`, async () => {
+    const view = activeView({ width, direction, zoom })
+    await settledActiveView(view)
+    expect(view.activityButton.checkVisibility()).toBe(true)
+    usable(view.activityButton, view)
+    core(view, 'K3.1 Pro')
+    if (zoom !== 1) expect(geometry(view).flat().some(value => Math.abs(value - Math.round(value)) > 0.01)).toBe(true)
+    const initial = geometry(view)
+    let previous = geometry(view)
+    for (let frame = 0; frame < 8; frame += 1) {
+      await frames(1)
+      const next = geometry(view)
+      sameGeometry(previous, next)
+      previous = next
+    }
+    view.setPressure(pressure); await frames(); core(view, 'K3.1 Pro')
+    expect(view.pressure.checkVisibility()).toBe(true)
+    expect(view.activityButton.checkVisibility()).toBe(true)
+    usable(view.activityButton, view)
+    expect(moved(initial, geometry(view))).toBe(true)
+    view.setPressure(0); await frames(); core(view, 'K3.1 Pro')
+    sameGeometry(initial, geometry(view))
+    expect(view.activityButton.checkVisibility()).toBe(true)
+  })
+}
+
+for (const direction of ['ltr', 'rtl']) {
+  test(`${direction}: the selector fallback excludes the auto margin without CSS Typed OM`, async () => {
+    // D92: remove only the browser API a real browser can lack for this fallback path.
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, 'computedStyleMap')
+    Object.defineProperty(Element.prototype, 'computedStyleMap', { configurable: true, value: undefined })
+    try {
+      const view = activeView({ width: 1000, direction, zoom: 1.25 })
+      await settledActiveView(view)
+      const initial = geometry(view)
+      view.setPressure(160); await frames()
+      view.setPressure(0); await frames()
+      sameGeometry(initial, geometry(view))
+      expect(view.activityButton.checkVisibility()).toBe(true)
+    } finally {
+      if (original === undefined) Reflect.deleteProperty(Element.prototype, 'computedStyleMap')
+      else Object.defineProperty(Element.prototype, 'computedStyleMap', original)
+    }
+  })
+}
