@@ -5,7 +5,7 @@
  * generated sheet hides and sizes the source lines by position, and each
  * rendered block follows the first line of its source through a CSS anchor.
  */
-import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_SCROLL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { findComposerInput, observeComposerCards } from '@dsh-claude-style/engine/host'
@@ -133,6 +133,22 @@ function isEmptyDraft(lines: readonly DraftLine[]) {
 /** Exclude inert or quiet chrome clones (such as the send-flight ghost card) from live draft rendering. */
 function isLiveCard(card: HTMLElement) {
   return !card.inert && card.closest(`[${QUIET_ATTR}], [inert]`) === null
+}
+
+/** The input's scroll position before this frame's sheet write, when the composer scrolls. */
+interface DraftScroll {
+  element: HTMLElement
+  top: number
+  /** Whether the scroll position was within one line of the draft's end, so the reader was following its tail. */
+  atEnd: boolean
+}
+
+function draftScroll(input: HTMLElement): DraftScroll | null {
+  const scroller = input.closest(COMPOSER_SCROLL_SELECTOR)
+  if (!(scroller instanceof HTMLElement)) return null
+  const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight)
+  const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+  return { element: scroller, top: scroller.scrollTop, atEnd: gap <= (Number.isFinite(lineHeight) ? lineHeight : 0) + 1 }
 }
 
 function readDraft(input: HTMLElement, hasPlaced: boolean): DraftRead {
@@ -398,6 +414,7 @@ export function install() {
         const batch = [...pending]
         pending.clear()
         const deferred: HTMLElement[] = []
+        const scrolls: DraftScroll[] = []
         let sheetDirty = false
         for (const card of batch) {
           if (!reads.has(card)) {
@@ -411,12 +428,21 @@ export function install() {
               remove(card)
               sheetDirty = true
             }
-          } else if (render(card, read)) {
-            sheetDirty = true
+          } else {
+            const scroll = draftScroll(read.input)
+            if (scroll !== null) scrolls.push(scroll)
+            if (render(card, read)) sheetDirty = true
           }
         }
         reads.clear()
-        if (sheetDirty) writeSheet()
+        if (sheetDirty) {
+          writeSheet()
+          // A generated rule resizes the source before the rendered view is measured, and the browser clamps scrollTop while that shorter layout exists. Restore the position the reader had; a reader following the draft's end stays there.
+          for (const scroll of scrolls) {
+            if (!scroll.element.isConnected) continue
+            scroll.element.scrollTop = scroll.atEnd ? scroll.element.scrollHeight : scroll.top
+          }
+        }
         for (const card of deferred) schedule(card)
       },
     })

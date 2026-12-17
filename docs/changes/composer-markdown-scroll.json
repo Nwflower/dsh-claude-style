@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-17",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复从剪贴板粘贴的单文本节点多段草稿末尾连续按 Shift+Enter 时输入区滚动跳回顶部、光标仍停在末尾的问题，原位渲染切换前后恢复滚动容器的位置，跟随草稿末尾的读者保持在底部，主动上滚的读者保留原位置。",
+  "en": "Fix the composer scrolling back to the top after Shift+Enter at the end of a pasted multi-paragraph draft whose text shares one text node by restoring the scroll position around in-place rendering changes, keeping a reader following the draft at its end and leaving an upward-scrolled reader where they are."
+}
