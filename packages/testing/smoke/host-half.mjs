@@ -23,6 +23,9 @@ import { hostStaticFiles } from './host-half-static.mjs'
 import { fakeHost, request } from './host-harness.mjs'
 import { hostRewind } from './host-half-rewind.mjs'
 import { hostProperties } from './host-half-properties.mjs'
+import { hostSessionDisposal } from './host-half-session-disposal.mjs'
+import { hostSessionDisposalSharing } from './host-half-session-disposal-sharing.mjs'
+import { hostSessionDisposalDomain } from './host-half-session-disposal-domain.mjs'
 
 /**
  * lib/host/index.js applied to a fake cordis context.
@@ -181,6 +184,9 @@ async function hostHalf() {
       JSON.stringify({ status: settled.status, body: settled.body, registry: realRegistry }))
   }
 
+  await hostSessionDisposal({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
+  await hostSessionDisposalSharing({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
+  await hostSessionDisposalDomain({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostUsage({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSearch({ mod, fakeHost, request, browser, crossSite, scratchHome })
   await hostCache()

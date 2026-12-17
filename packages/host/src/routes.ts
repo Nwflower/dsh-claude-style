@@ -33,7 +33,8 @@ import { billingRowsOf, createSessionCost } from './session-cost.js'
 import { createSessionPanel } from './session-panel.js'
 import { compactSession } from './session-compact.js'
 import { SESSION_ID_RE, sessionDirectoryName } from './session-name.js'
-import type { HostSessionEntry, HostSessionsService, HostWorkspaceRegistry } from './host-services.js'
+import { sessionIsArchived, sessionIsLive, watchSessionHandles, type SessionWatch } from './session-disposal.js'
+import type { HostWorkspaceRegistry } from './host-services.js'
 import { createUsage, type UsageService } from './usage.js'
 import type { HostConfigSource } from './session-rewind-config.js'
 import { SessionRewind } from './session-rewind.js'
@@ -104,30 +105,6 @@ const DELETE_BODY_MAX = 4096
 const SOUND_BODY_MAX = 1024
 
 /**
- * Whether the host holds this session open right now.
- *
- * A live session's log is being appended to, so its directory must not be removed
- * under the writer. A sessions service that offers no way to read its live set
- * answers "live": an unreadable set cannot authorize the deletion.
- */
-function sessionIsLive(ctx: DshContext, sessionId: string): boolean {
-  const sessions = ctx.get('sessions') as HostSessionsService<string | HostSessionEntry> | null | undefined
-  // A host with no sessions service holds nothing open.
-  if (sessions === null || sessions === undefined) return false
-  if (typeof sessions.get === 'function') {
-    const found = sessions.get(sessionId)
-    return found !== undefined && found !== null
-  }
-  if (typeof sessions.list === 'function') {
-    const listed = sessions.list()
-    if (Array.isArray(listed)) {
-      return listed.some((item) => (typeof item === 'string' ? item : item?.id ?? item?.sessionId) === sessionId)
-    }
-  }
-  return true
-}
-
-/**
  * Drop one id from the workspace registry's archive set, durably.
  *
  * The registry is read at request time because it mounts with the workspace domain
@@ -154,8 +131,15 @@ async function unarchiveSession(ctx: DshContext, sessionId: string) {
  * answers success too: the unarchive resolves without writing for an id it does
  * not hold, so the entry leaves the set and the row does not come back on the
  * next reload.
+ *
+ * A live session is refused. The one release path is an archived session with
+ * no host-reported activity whose captured AgentHandle can be disposed: the
+ * session-controller loses that handle when it resumes an archived conversation,
+ * leaving the registry registration behind after the reader closes it. The
+ * occupancy check runs again after the disposal await, so a concurrent resume
+ * still observes the 409 path.
  */
-async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse, peer?: DshPeerScope) {
+async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse, watch: SessionWatch, peer?: DshPeerScope) {
   if (fenceRefused(ctx, req, res, peer)) return
   const body = await readJsonBody(req, res, DELETE_BODY_MAX)
   if (!body.ok) return
@@ -165,9 +149,28 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
     sendJson(res, 400, { ok: false, error: 'invalid session id' })
     return
   }
+  // The watch may be rebound to another AgentRegistry while the body was read.
+  const disposal = watch.disposal
   // The id is looked up under the name the storage holds it under, never under
   // its own spelling: `:` and `@` in a plugin-generated id are escaped there.
   const storedName = sessionDirectoryName(sessionId)
+  // Join an in-flight release before looking at liveness: its disposal may
+  // already have removed the live Session while its promise is still pending.
+  const priorRelease = await disposal.admitDeletion(ctx, sessionId)
+  if (priorRelease === 'failed') {
+    sendJson(res, 409, { ok: false, error: 'session is open' })
+    return
+  }
+  let usedArchivedRelease = priorRelease === 'released'
+  if (priorRelease === 'none' && sessionIsLive(ctx, sessionId)) {
+    if (!await disposal.releaseArchived(ctx, sessionId)) {
+      sendJson(res, 409, { ok: false, error: 'session is open' })
+      return
+    }
+    usedArchivedRelease = true
+  }
+  // The only release await is behind us. A concurrent resume of the same id
+  // may have won it; answer that one with the protected 409 path, never release again here.
   if (sessionIsLive(ctx, sessionId)) {
     sendJson(res, 409, { ok: false, error: 'session is open' })
     return
@@ -197,10 +200,11 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
     sendJson(res, 403, { ok: false, error: 'session directory outside the sessions root' })
     return
   }
-  // A session opened while the scan above ran is live by now, and the first
-  // check could not see it: asking again leaves only the gap between this check
-  // and the removal.
-  if (sessionIsLive(ctx, sessionId)) {
+  // This is the final gate: no await follows it. An in-flight or failed
+  // release, a live Session returned since the first gate, or the loss of the
+  // archive authorization that admitted this request all forbid the removal.
+  if (disposal.isDeletionBlocked(ctx, sessionId) || sessionIsLive(ctx, sessionId)
+    || (usedArchivedRelease && !sessionIsArchived(ctx, sessionId))) {
     sendJson(res, 409, { ok: false, error: 'session is open' })
     return
   }
@@ -254,6 +258,8 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     const sessionCost = createSessionCost(ctx, prices)
     const sessionPanel = createSessionPanel(ctx)
     const sessionRewind = new SessionRewind(ctx, config)
+    const sessionWatch = watchSessionHandles(ctx)
+    scope.effect(() => () => sessionWatch.stop())
     // The listener is what makes a total O(1) after the first read; the
     // snapshot loads on the first ask, so a reader who never opens the figures
     // never reaches the repository.
@@ -407,7 +413,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         // reach the filesystem.
         if (methodRefused(req, res, ['POST'])) return
         // A fault anywhere in the deletion answers 500 with its message.
-        void deleteSession(ctx, req, res, peer).catch((error: unknown) => routeFailure(res, error))
+        void deleteSession(ctx, req, res, sessionWatch, peer).catch((error: unknown) => routeFailure(res, error))
       },
     })
 
