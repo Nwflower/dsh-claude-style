@@ -166,8 +166,8 @@ function waitForMark(t, present) {
  * frame's callbacks before it paints, so what is read there is what the reader
  * sees in that frame.
  */
-function mountLargeBatch(t) {
-  return t.page.evaluate(([cardAttr, inputAttr, hintAttr, scrollerAttr, variantAttr, cardSelector, part]) => {
+function mountLargeBatch(t, control = 'send') {
+  return t.page.evaluate(([cardAttr, inputAttr, hintAttr, scrollerAttr, variantAttr, cardSelector, part, action]) => {
     const source = document.querySelector(cardSelector)
     const trailingClass = source.querySelector(`[${part}~="trailing"]`).className
     const primaryClass = source.querySelector(`[${part}~="composer-primary"]`).className
@@ -188,11 +188,12 @@ function mountLargeBatch(t) {
     hint.setAttribute(hintAttr, '')
     const trailing = document.createElement('div')
     trailing.className = trailingClass
-    const send = document.createElement('button')
-    send.className = primaryClass
-    send.setAttribute('aria-label', 'Send message')
-    send.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16"><path d="M8 1v14"></path></svg>'
-    trailing.append(send)
+    const primary = document.createElement('button')
+    primary.className = primaryClass
+    primary.setAttribute('aria-label', action === 'send' ? 'Send message' : 'Stop')
+    const glyph = action === 'send' ? '<path d="M8 1v14"></path>' : '<rect x="3" y="3" width="10" height="10"/>'
+    primary.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16">${glyph}</svg>`
+    trailing.append(primary)
     card.append(draft, hint, trailing)
     scroller.append(card)
     wrapper.append(scroller)
@@ -212,10 +213,43 @@ function mountLargeBatch(t) {
         })
       })
     })
-  }, [CARD_ATTR, INPUT_ATTR, HINT_ATTR, SCROLLER_ATTR, VARIANT, CARD, PART])
+  }, [CARD_ATTR, INPUT_ATTR, HINT_ATTR, SCROLLER_ATTR, VARIANT, CARD, PART, control])
+}
+
+function unmountLargeBatch(t) {
+  return t.page.evaluate(() => {
+    window.__debugBatch.wrapper.remove()
+    window.__debugBatch.sheet.remove()
+    delete window.__debugBatch
+  })
 }
 
 export default spec({ page: 'composer' }, ({ test }) => {
+  for (const control of ['send', 'stop']) {
+    test(`the inline ${control} button keeps its center when the touch target grows`, async (t) => {
+      await mountLargeBatch(t, control)
+      try {
+        const { before, after, grew } = await t.page.evaluate(([attribute, action]) => {
+          const button = window.__debugBatch.wrapper.querySelector(`button[${attribute}="${action}"]`)
+          const center = box => [(box.left + box.right) / 2, (box.top + box.bottom) / 2]
+          const normal = button.getBoundingClientRect()
+          // dsh-mobile sets both minimum dimensions on the toolbar's buttons.
+          button.style.setProperty('min-width', '44px', 'important')
+          button.style.setProperty('min-height', '44px', 'important')
+          const touch = button.getBoundingClientRect()
+          return {
+            before: center(normal), after: center(touch),
+            grew: touch.width > normal.width && touch.height > normal.height,
+          }
+        }, [surface.attribute('composer.control'), control])
+        t.expectThat.equal(grew, true, 'the touch target grows along both axes')
+        t.expectThat.equal(after, before, 'the enlarged control stays centered at the same point')
+      } finally {
+        await unmountLargeBatch(t)
+      }
+    })
+  }
+
   test('a mounted transcript holds the composer on the scrollport\'s bottom under every phase mark', async (t) => {
     await mount(t, 'active')
     await waitForMark(t, true)
@@ -239,11 +273,7 @@ export default spec({ page: 'composer' }, ({ test }) => {
     t.expectThat.equal(frame.variant, 'inline', 'the card carries its variant in the frame it paints in')
     t.expectThat.equal(frame.radius, '18px', 'the card is drawn in the skin\'s own radius')
     t.expectThat.equal(frame.sendBackground, 'rgba(0, 0, 0, 0)', 'the send button is the ghost, not the host\'s filled one')
-    await t.page.evaluate(() => {
-      window.__debugBatch.wrapper.remove()
-      window.__debugBatch.sheet.remove()
-      delete window.__debugBatch
-    })
+    await unmountLargeBatch(t)
   })
 
   test('the question card and its settled reply are drawn in the skin\'s own look', async (t) => {

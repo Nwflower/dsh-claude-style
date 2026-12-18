@@ -329,8 +329,11 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] button[data-dsh-claude-control="stop"],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] button[data-dsh-claude-control="stop"] {
   position: absolute;
-  bottom: calc(var(--dsh-claude-composer-toolbar-height, 28px) + 12px);
-  right: 8px;
+  /* Anchor the center of the 26px control to the input line. dsh-mobile
+     expands its touch target to 44px; the extra area grows equally on both sides. */
+  bottom: calc(var(--dsh-claude-composer-toolbar-height, 28px) + 25px);
+  right: 21px;
+  translate: 50% 50%;
   top: auto;
   left: auto;
   width: 26px;
