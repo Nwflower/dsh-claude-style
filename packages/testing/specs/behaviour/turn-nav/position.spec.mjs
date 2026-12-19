@@ -263,9 +263,59 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
     await t.page.mouse.move(rail.x + rail.width / 2, rail.y + rail.height / 2)
     await t.settle()
     const right = await readGeometry(t)
-    t.expectThat.equal(right.rightOffset, 12, 'the rail stays at the chat edge when the gutter collapses')
+    t.expectThat.equal(right.rightOffset, 1, 'the narrow rail sits one pixel inside the right chat edge')
     t.expectThat.equal(right.cardOpen, 'true', 'hovering the right rail opens the card')
     t.expectThat.equal(right.cardInsideChat, true, 'the card opens inside the narrow chat')
+  })
+
+  test('a touch selection in a collapsed gutter reaches the matching native mark in all three positions', async (t) => {
+    await mountConversation(t, { sessionId: 'smoke-nav', count: 5, current: 4 })
+    await t.page.evaluate(() => {
+      const slot = document.querySelector('[data-test-slot]')
+      // The main Chat frame hides its native navigator below the gutter needed by the width handle.
+      const style = document.createElement('style')
+      style.textContent = '@container (width < 74px) { [data-test-slot] > nav { display: none } }'
+      slot.appendChild(style)
+      slot.style.width = '0px'
+      document.querySelector('[data-test-chat-frame]').style.width = '390px'
+    })
+    const rail = t.surface('turn-nav.rail')
+    const mark = t.surface('turn-nav.rail-mark')
+    for (const position of ['left-top', 'left-center', 'right-center']) {
+      await t.prefs({ turnNavPosition: position })
+      await t.settle()
+      const side = position === 'right-center' ? 'right' : 'left'
+      const geometry = await readGeometry(t)
+      t.expectThat.equal(geometry[`${side}Offset`], 1, `${position} keeps the rail at the edge`)
+      t.expectThat.equal(await t.read.computed(rail, 'width'), '28px', `${position} keeps the full touch target`)
+      t.expectThat.equal(await t.read.computed(mark, 'width', '::before'), '6px', `${position} bounds the dash width`)
+      t.expectThat.equal(await t.read.computed(mark, side, '::before'), '2px', `${position} insets the dash from the outer edge`)
+      const native = await t.page.evaluate((selector) => {
+        const nav = document.querySelector('[data-test-slot] > nav')
+        document.querySelector(selector).dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))
+        return { height: nav.firstElementChild.scrollHeight, visibility: getComputedStyle(nav).visibility }
+      }, rail)
+      t.expectThat.equal(native.height > 0, true, 'the native mark scroller remains measurable')
+      t.expectThat.equal(native.visibility, 'hidden', 'only the skin rail is visible')
+      await t.settle()
+      const opened = await readGeometry(t)
+      t.expectThat.equal(opened.cardOpen, 'true', 'touch opens the card')
+      t.expectThat.equal(opened.cardInsideChat, true, 'the card stays inside the chat')
+      const pressed = await t.page.evaluate((selector) => {
+        const nav = document.querySelector('[data-test-slot] > nav')
+        const indexes = []
+        const record = event => indexes.push(event.target.dataset.index)
+        nav.addEventListener('click', record)
+        const row = document.querySelectorAll(selector)[3]
+        row.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))
+        row.click()
+        nav.removeEventListener('click', record)
+        return indexes
+      }, t.surface('turn-nav.row'))
+      t.expectThat.equal(pressed.length, 1, 'one selection presses exactly one native mark')
+      t.expectThat.equal(pressed[0], '3', 'selecting turn four presses its native mark')
+      t.expectThat.equal((await readGeometry(t)).cardOpen, 'false', 'the card closes after touch selection')
+    }
   })
 
   test('a scroll reuses the rail measurements and still follows the host current mark', async (t) => {

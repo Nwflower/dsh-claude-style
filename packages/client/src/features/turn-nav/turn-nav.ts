@@ -121,7 +121,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     rail.setAttribute(POINTER_CLAIM_ATTR, '')
     const track = buildElement('div', 'dsh-claude-turn-rail-track')
     rail.appendChild(track)
-    rail.addEventListener('pointerenter', openCard)
+    rail.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') openCard()
+    })
+    rail.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch') openCard()
+    })
     mounted = { rail, track }
     return mounted
   }
@@ -309,8 +314,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     built.setAttribute(POINTER_CLAIM_ATTR, '')
     const rows = buildElement('div', 'dsh-claude-turn-nav-list')
     built.appendChild(rows)
-    built.addEventListener('mouseenter', () => { hoverIntent.cancel() })
-    built.addEventListener('mouseleave', () => { hoverIntent.scheduleClose() })
+    built.addEventListener('pointerenter', () => { hoverIntent.cancel() })
+    built.addEventListener('pointerleave', event => {
+      if (event.pointerType !== 'touch') hoverIntent.scheduleClose()
+    })
+    built.addEventListener('pointerdown', event => {
+      touchSelection = event.pointerType === 'touch'
+      hoverIntent.cancel()
+    })
     built.addEventListener('pointermove', onPointerMove)
     rows.addEventListener('click', onRowClick)
     rows.addEventListener('scroll', () => { if (open) setOffset(rows.scrollTop) }, { passive: true })
@@ -422,7 +433,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * the list stands still, so a row stays under the pointer to be read.
    */
   function onPointerMove(event: PointerEvent) {
-    if (!open) return
+    if (!open || event.pointerType === 'touch') return
     // Every move records its place before the shared frame is asked for: a
     // pointer that leaves the lines while the frame waits must be read where it
     // now stands, or the list scrolls away from the row about to be pressed.
@@ -462,11 +473,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   const jump = createTurnNavJump({ host, scheduleRefresh })
 
+  let touchSelection = false
   function onRowClick(event: MouseEvent) {
     const row = closestFrom(event.target, '.dsh-claude-turn-nav-row')
-    if (row === null || rowItems === null) return
+    if (!open || row === null || rowItems === null) return
     const item = rowItems[Number(row.dataset.index)]
-    if (item !== undefined) jump.jumpTo(item.turn)
+    if (item === undefined) return
+    jump.jumpTo(item.turn, touchSelection ? closeCard : undefined)
   }
 
   registerPopover(TURN_NAV_POPOVER, closeCard)

@@ -111,13 +111,14 @@ export function createTurnNavJump({ host, scheduleRefresh }: TurnNavJumpDeps) {
   }
 
   /** Press the host's mark for one turn, glide to where it lands, and line the landed turn. */
-  function jumpTo(turn: number) {
+  function jumpTo(turn: number, onTouchPressed?: () => void) {
     host.jumpToTurn(turn, (scroller, before) => {
       // A jump is the reader choosing where to read: the follow stands down the
       // way it does after his own wheel, or the next burst of output drags him
       // back to the end. Landing at the end releases the hold again.
       if (scroller !== null) holdReader(scroller)
-      glideLanding(scroller, before)
+      if (onTouchPressed === undefined) glideLanding(scroller, before)
+      else onTouchPressed()
       landing = { turn, since: Date.now() }
       // A loaded turn has landed by now; one outside the window lands when
       // its rows arrive, which a pass sees.

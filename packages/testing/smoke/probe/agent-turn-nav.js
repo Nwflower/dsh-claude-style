@@ -83,7 +83,7 @@
       navOut.rowPress = navPresses.slice()
       var landed = document.querySelector('[data-dsh-claude-turn-nav-landed]')
       navOut.rowLanding = landed === null ? null : landed.textContent
-      navCard.dispatchEvent(new MouseEvent('mouseleave'))
+      navCard.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
       await sleep(250)
       navOut.closed = { open: navCard.getAttribute('data-open'), railMarked: skinRail.hasAttribute('data-dsh-claude-turn-nav-open') }
       navPresses.length = 0
