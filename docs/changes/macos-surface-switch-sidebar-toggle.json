@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-18",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复 macOS 桌面版代码界面的聊天与代码切换按钮遮住原生侧栏开关的问题",
+  "en": "Fix the macOS desktop Chat and Code switch overlapping the native sidebar toggle in Code mode"
+}

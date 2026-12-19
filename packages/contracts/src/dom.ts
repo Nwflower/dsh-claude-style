@@ -334,6 +334,8 @@ export const SIDEBAR_BRAND_SELECTOR = '[data-slot="sidebar"] [data-dsh-claude-pa
 export const SIDEBAR_NEW_SESSION_SELECTOR = '[data-slot="sidebar"] [data-dsh-claude-part~="new-session"]'
 /** Desktop fixes this toggle into the caption strip; web keeps it in the top row. */
 export const SIDEBAR_TOGGLE_SELECTOR = '[data-slot="sidebar"] [data-dsh-claude-part~="logo-row"] > [data-dsh-claude-part~="sidebar-toggle"]'
+/** Native sidebar collapse buttons, including the unmarked caption control in DSH Desktop 0.3.0-rc.4 (D3). */
+export const NATIVE_SIDEBAR_TOGGLE_SELECTOR = '[data-sidebar-toggle]'
 /** The host's own composer is replaced by a panel of its own choice; this is that panel's seat. */
 export const CHAIN_OVERLAY_FALLBACK_ATTRIBUTE = 'data-chain-overlay-fallback'
 /** Host modals portal to `<body>`; do not assume they remain near the invoking row. */
