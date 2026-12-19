@@ -1,4 +1,5 @@
 import { CHAT_FOLLOW_ATTR } from '../../constants'
+import { observeSize } from '@dsh-claude-style/engine/bus'
 import { createStamp } from '@dsh-claude-style/engine/dom'
 import { observeComposerCards } from '@dsh-claude-style/engine/host'
 import { submissionHolds } from '@dsh-claude-style/engine/scroll-owner'
@@ -50,6 +51,17 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** What the viewport frame's read phase measured; that frame's reposition consumes it. */
   let viewportPlacement: FollowTailPlacement | null = null
   const readPlacement = () => readFollowTail(cards.all())
+  let observedStack: HTMLElement | null = null
+  let stopStackSize: (() => void) | null = null
+  function writePlacement(placement: FollowTailPlacement | null) {
+    const stack = placement?.stack ?? null
+    if (stack !== observedStack) {
+      stopStackSize?.()
+      observedStack = stack
+      stopStackSize = stack === null ? null : observeSize(stack, () => ui.schedule?.())
+    }
+    writeFollowTail(tailStamp, placement)
+  }
   document.body.setAttribute(CHAT_FOLLOW_ATTR, '')
   ui.chatFollow = {
     measure() {
@@ -62,7 +74,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     sync() {
       const placement = passPlacement
       passPlacement = null
-      writeFollowTail(tailStamp, placement)
+      writePlacement(placement)
     },
     /**
      * A resize was measured in its frame's read phase; a composer card resizing
@@ -72,13 +84,14 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       if (reason === 'scroll') return
       const placement = reason === 'resize' && viewportPlacement !== null ? viewportPlacement : readPlacement()
       viewportPlacement = null
-      writeFollowTail(tailStamp, placement)
+      writePlacement(placement)
     },
   }
   return () => {
     passPlacement = null
     viewportPlacement = null
     document.body.removeAttribute(CHAT_FOLLOW_ATTR)
+    stopStackSize?.()
     tailStamp.release()
     cards.release()
     delete ui.chatFollow

@@ -1,3 +1,4 @@
+import { COMPOSER_STACK_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { conversationScroller, findFollowTailButton } from '@dsh-claude-style/engine/chat-dom'
 import { createStamp } from '@dsh-claude-style/engine/dom'
 import { pageZoomFactor } from '../../shared/page-zoom'
@@ -27,6 +28,7 @@ function conversationComposerCard(cards: readonly HTMLElement[]) {
 /** Where the host's back-to-end button stands this frame, as a frame's read phase found it. */
 export interface FollowTailPlacement {
   button: HTMLElement
+  stack: HTMLElement | null
   left: string
   bottom: string
 }
@@ -56,10 +58,14 @@ export function readFollowTail(cards: readonly HTMLElement[]): FollowTailPlaceme
   // (shared/page-zoom.ts).
   const zoom = pageZoomFactor()
   const scrollBox = scroller.getBoundingClientRect()
+  const stack = card.card.closest<HTMLElement>(COMPOSER_STACK_SELECTOR)
+  const stackBox = stack?.getBoundingClientRect()
+  const top = stackBox !== undefined && stackBox.height > 0 ? Math.min(card.box.top, stackBox.top) : card.box.top
   return {
     button,
+    stack,
     left: `${Math.round(scrollBox.left / zoom + (scrollBox.width / zoom) / 2)}px`,
-    bottom: `${Math.round(window.innerHeight / zoom - card.box.top / zoom + FOLLOW_TAIL_AIR_PX)}px`,
+    bottom: `${Math.round((window.innerHeight - top) / zoom + FOLLOW_TAIL_AIR_PX)}px`,
   }
 }
 
