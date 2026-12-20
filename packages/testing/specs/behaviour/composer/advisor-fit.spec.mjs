@@ -64,14 +64,19 @@ function readFooter(t) {
     const effort = document.querySelector('.dshadv-effort-trigger')
     const label = trigger.querySelector('.dshadv-trigger-label')
     const paint = element => getComputedStyle(element)
+    const rowRect = row.getBoundingClientRect()
+    const toolsRect = tools.getBoundingClientRect()
+    const trailingRect = trailing.getBoundingClientRect()
+    const middle = rect => rect.top + rect.height / 2
     return {
       container: paint(row).containerType,
-      rowHeight: Math.round(row.getBoundingClientRect().height),
-      sameLine: Math.abs(tools.getBoundingClientRect().top - trailing.getBoundingClientRect().top) <= 1,
+      rowHeight: Math.round(rowRect.height),
+      sameLine: Math.abs(middle(toolsRect) - middle(trailingRect)) <= 1,
+      singleLine: rowRect.height <= Math.max(toolsRect.height, trailingRect.height) + 2,
       labelVisible: paint(label).display !== 'none',
       effortVisible: paint(effort).display !== 'none',
       effortWidth: Math.round(effort.getBoundingClientRect().width),
-      fits: trailing.getBoundingClientRect().right <= row.getBoundingClientRect().right + 1 && tools.getBoundingClientRect().right <= trailing.getBoundingClientRect().left,
+      fits: trailingRect.right <= rowRect.right + 1 && toolsRect.right <= trailingRect.left,
     }
   }, [surface('composer.row'), host('composer.trailing')])
 }
@@ -85,7 +90,7 @@ export default spec({ page: 'model-meter' }, ({ test }) => {
     t.expectThat.equal(phone.effortVisible, false, 'the compact advisor hides its separate reasoning seat')
     t.expectThat.equal(phone.effortWidth, 0, 'the hidden reasoning seat takes no room')
     t.expectThat.equal(phone.sameLine, true, 'the advisor stays on the permission line')
-    t.expectThat.equal(phone.rowHeight <= 30, true, 'the footer keeps its single-line height')
+    t.expectThat.equal(phone.singleLine, true, 'the footer keeps its single-line height')
     t.expectThat.equal(phone.fits, true, 'the trailing controls stay inside the row')
 
     await t.page.setViewportSize({ width: 1280, height: 844 })
