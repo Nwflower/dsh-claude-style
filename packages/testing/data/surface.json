@@ -56,6 +56,7 @@
     { "id": "shared.dialog-host", "selector": ".dsh-claude-dialog-host", "feature": "shared", "sees": "the body-mounted seat a dialog built on the host's Modal renders from; closing unmounts the root and takes the seat with it so the portalled mask never strands over the page" },
     { "id": "popover.open", "attribute": "data-open", "feature": "shared", "sees": "a skin menu card standing open: the stylesheet shows the card while it reads true" },
     { "id": "home.heat-grid", "selector": ".dsh-claude-home-heat", "feature": "home", "sees": "the usage panel's heat grid, one square per day" },
+    { "id": "home.panel", "selector": ".dsh-claude-home-panel", "feature": "home", "sees": "the studio home's usage dashboard card, whose content and inner controls share the page's content line" },
     { "id": "home.heat-cell", "selector": ".dsh-claude-home-heat-cell", "feature": "home", "sees": "one day's square; hovering it shows that day's tip pill" },
     { "id": "home.preview-card", "selector": ".dsh-claude-home-card", "feature": "home", "sees": "one home-layout choice in settings, drawn as the page it selects" },
     { "id": "home.preview-layout", "attribute": "data-layout", "feature": "home", "sees": "which of Off, Chat and Code a home-layout preview draws" },
