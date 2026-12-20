@@ -54,8 +54,22 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
     { seq: 4, type: 'user/message', data: { turn: 2 } },
     { seq: 5, type: 'turn/end', data: { turn: 2 } },
   ]
+  const preambleEvents = [
+    { seq: 0, type: 'permission/preset' },
+    { seq: 1, type: 'agent/inbox/spliced', data: {} },
+    { seq: 2, type: 'turn/start', data: { turn: 1 } },
+    { seq: 3, type: 'agent/inbox/spliced', data: {} },
+    { seq: 4, type: 'user/message', data: { turn: 1 } },
+    { seq: 5, type: 'turn/end', data: { turn: 1 } },
+    { seq: 6, type: 'session/title' },
+    { seq: 7, type: 'agent/inbox/spliced', data: {} },
+    { seq: 8, type: 'turn/start', data: { turn: 2 } },
+    { seq: 9, type: 'user/message', data: { turn: 2 } },
+    { seq: 10, type: 'turn/end', data: { turn: 2 } },
+  ]
   const events = {
     'session-source': sourceEvents,
+    'session-preamble': preambleEvents,
     'session-child': sourceEvents.map(event => ({ ...event })),
     'session-racy': sourceEvents.map(event => ({ ...event })),
     'session-plain': [{ seq: 0, type: 'user/message', data: { turn: 1 } }, { seq: 1, type: 'turn/start', data: { turn: 1 } }],
@@ -91,7 +105,7 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
     reads: rewindReads,
     config: hostConfig,
     loader: { entries: () => loaderEntries.values() },
-    live: ['session-source', 'session-child', 'session-racy', 'session-plain', 'session-lineage', 'session-lineage-child'],
+    live: ['session-source', 'session-child', 'session-racy', 'session-plain', 'session-lineage', 'session-lineage-child', 'session-preamble'],
     events,
     stored,
     directories: Object.fromEntries(Object.keys(events).map(id => [id, repo])),
@@ -187,6 +201,16 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
   const branch = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-child', messageSeq: 1, turn: 1 }), browser)
   check('a new branch turn cannot inherit a same-numbered parent checkpoint past the cut', JSON.parse(branch.body).value?.reason === 'missing-target', branch.body)
   events['session-child'] = inheritedEvents
+
+  const firstPreambleAnswer = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-preamble', messageSeq: 4, turn: 1 }), browser)
+  const firstPreamble = firstPreambleAnswer.status === 200 ? JSON.parse(firstPreambleAnswer.body).value : null
+  check('a first turn after prelude events falls back to the message boundary',
+    firstPreamble?.atSeq === 3, firstPreambleAnswer.body)
+  const secondPreambleAnswer = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-preamble', messageSeq: 9, turn: 2 }), browser)
+  const secondPreamble = secondPreambleAnswer.status === 200 ? JSON.parse(secondPreambleAnswer.body).value : null
+  check('a later turn keeps standalone events after the previous turn ends and stops before the inbox splice',
+    secondPreamble?.atSeq === 6 && preambleEvents[6]?.type === 'session/title' && preambleEvents[7]?.type === 'agent/inbox/spliced',
+    secondPreambleAnswer.body)
 
   const closedAnswer = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-lineage', messageSeq: 4, turn: 2 }), browser)
   const closed = closedAnswer.status === 200 ? JSON.parse(closedAnswer.body).value : null
