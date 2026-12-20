@@ -467,6 +467,10 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   overflow: visible;
   position: relative;
   z-index: 3;
+  /* The host row is a size container so controls from other plugins can make
+     their own room through @container rules. Keep that contract on the stamped
+     row when a host or mobile layout no longer carries it on its own class. */
+  container-type: inline-size;
 }
 /* On the studio home the permission label joins the page's content line at the
    input text. The row's own 4px and the trigger's 2px stay for conversations;
