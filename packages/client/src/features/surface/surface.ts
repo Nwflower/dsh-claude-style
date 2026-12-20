@@ -1,8 +1,9 @@
-import { DS_BOT_ACCOUNT_SELECTOR, DS_BOT_AGENT_ITEM_SELECTOR, DS_BOT_RETURN_SELECTOR, DS_BOT_SIDEBAR_TOP_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { DS_BOT_ACCOUNT_SELECTOR, DS_BOT_AGENT_ITEM_SELECTOR, DS_BOT_RETURN_SELECTOR, DS_BOT_SIDEBAR_TOP_SELECTOR, NATIVE_SIDEBAR_TOGGLE_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { SURFACE_STYLESHEET } from 'virtual:dsh-claude-style/generated'
 import { QUIET_ATTR, SURFACE_PLUGIN_CSS, SURFACE_STYLE_ID } from '../../constants'
 import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { desktopBand } from '@dsh-claude-style/engine/desktop-band'
+import { clearSurfaceFromToggles, type SurfaceToggleBox } from './band-clearance'
 import { cacheFirstMatch, findSidebarBrand, findSidebarRoot, findSidebarToggle, findWindowsMenu } from '@dsh-claude-style/engine/host'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { onModelCopyLoaded } from '../../shared/model-copy'
@@ -199,9 +200,19 @@ export function install() {
       const box = read()?.getBoundingClientRect()
       if (box !== undefined && box.width > 0 && box.top < band.height) clear = Math.max(clear, inPagePixels(box.right))
     }
-    const left = Math.round(inPagePixels(column.getBoundingClientRect().right) - BAND_INSET - width)
+    let left = Math.round(inPagePixels(column.getBoundingClientRect().right) - BAND_INSET - width)
+    const top = Math.round((inPagePixels(band.height) - height) / 2)
+    if (band.platform === 'darwin') {
+      const toggles: SurfaceToggleBox[] = []
+      for (const toggle of column.querySelectorAll(NATIVE_SIDEBAR_TOGGLE_SELECTOR)) {
+        const box = toggle.getBoundingClientRect()
+        if (box.width <= 0 || box.height <= 0 || getComputedStyle(toggle).visibility !== 'visible') continue
+        toggles.push({ left: inPagePixels(box.left), right: inPagePixels(box.right), top: inPagePixels(box.top), bottom: inPagePixels(box.bottom) })
+      }
+      left = clearSurfaceFromToggles(left, width, top, height, toggles, BAND_CLEARANCE)
+    }
     setProperty(LEFT_PROPERTY, `${left}px`)
-    setProperty(TOP_PROPERTY, `${Math.round((inPagePixels(band.height) - height) / 2)}px`)
+    setProperty(TOP_PROPERTY, `${top}px`)
     mark(left < clear + BAND_CLEARANCE ? 'tucked' : 'band')
   }
 
