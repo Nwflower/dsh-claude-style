@@ -209,11 +209,14 @@ Every duration, easing curve, travel distance, blur and scale reads a token from
 | `--dsh-claude-duration-pop` | `500ms` | something popping into place: the overtime badge's own pill |
 | `--dsh-claude-duration-rise` | `500ms` | a line of the home greeting rising into place |
 | `--dsh-claude-duration-stagger` | `70ms` | how far behind the piece before it a staggered piece starts: the greeting's second line |
-| `--dsh-claude-period-dot-orbit` | `2400ms` | one turn of the waiting line's loader dots that swap corners: four quarter-turns of the two pairs, which leaves every dot where it started |
-| `--dsh-claude-period-dot-cross` | `1200ms` | one round trip of the waiting line's loader dots along three tangentially offset 120-degree axes in phase, brushing past each other at the centre |
-| `--dsh-claude-duration-dot-handover-gap` | `2500ms` | the least stretch the waiting line's loader hand-over must stand before an output-end may lay down the next motion: the model outputting holds the motion, and only an output ending past this gap switches it, so quick outputs cannot flip the motion faster than this |
-| `--dsh-claude-duration-dot-morph` | `680ms` | how long a loader dot takes, once the motion it leaves has it standing still, to swirl in polar coordinates from that pose into the path of the motion taking over |
-| `--dsh-claude-duration-dot-settle` | `80ms` | the brief level-line hold after a synchronised swirl lands at the top of the wave before the dots ripple downward |
+| `--dsh-claude-period-dot-default` | `1333.3ms` | one horizontal depth-breath loop of the waiting line's corner-dots loader |
+| `--dsh-claude-period-dot-search` | `666.7ms` | one horizontal carousel loop of the waiting line's corner-dots loader |
+| `--dsh-claude-period-dot-write` | `2000ms` | one sequential double-hop loop, with squash and stretch, of the waiting line's corner-dots loader |
+| `--dsh-claude-period-dot-read` | `2000ms` | one swing along the three star axes of the waiting line's corner-dots loader |
+| `--dsh-claude-period-dot-code` | `2500ms` | four diagonal corner swaps on the waiting line's corner-dots square |
+| `--dsh-claude-period-dot-think` | `3666.7ms` | two eased turns of the waiting line's corner-dots loader on its pitching three-dimensional ring |
+| `--dsh-claude-duration-dot-hub-out` | `180ms` | how long the waiting line's corner-dots loader takes to collapse from a seam into its shared centre pose |
+| `--dsh-claude-duration-dot-hub-in` | `220ms` | how long the waiting line's corner-dots loader takes to bloom from its shared centre pose into the next motion |
 | `--dsh-claude-duration-reduced` | `0.01ms` | every skin animation and transition under the Reduced animation choice (D40) |
 | `--dsh-claude-period-status-title` | `3000ms` | the running title's strong shimmer: 15 percent rest, 70 percent travel, 15 percent rest |
 | `--dsh-claude-period-status-breathe` | `1200ms` | one opacity cycle of the sidebar's running dot, matching Claude Desktop's status-dot cadence |
@@ -234,8 +237,6 @@ Every duration, easing curve, travel distance, blur and scale reads a token from
 | `--dsh-claude-period-spin` | `850ms` | one turn of the sidebar's ongoing-conversation ring |
 | `--dsh-claude-period-landed` | `1400ms` | the mark on the turn the conversation navigator landed on |
 | `--dsh-claude-period-hold` | `840ms` | how long the reasoning window's text stands between two steps |
-| `--dsh-claude-period-dot-bounce` | `1200ms` | one full vertical wave of the waiting line's three round loader dots under the Claude brand, with each dot staggered by a sixth of this period |
-| `--dsh-claude-period-dot-line` | `1250ms` | one round trip of the waiting line's loader dots along their own lines |
 | `--dsh-claude-ease-standard` | `ease` | feedback and surfaces: the default curve |
 | `--dsh-claude-ease-out` | `ease-out` | something arriving and settling: a fold's door, content entering the chat area, the landing mark, a hint appearing and leaving |
 | `--dsh-claude-ease-enter` | `cubic-bezier(0.34, 1.3, 0.64, 1)` | a message the reader sends growing into its row: the slight overshoot as it takes its full size |
@@ -249,12 +250,10 @@ Every duration, easing curve, travel distance, blur and scale reads a token from
 | `--dsh-claude-ease-recoil` | `cubic-bezier(0.34, 3.85, 0.64, 1)` | a lifted colour disc springing back into its row once the pointer leaves, overshooting well past its place before it rests |
 | `--dsh-claude-ease-settle` | `cubic-bezier(0.22, 1, 0.36, 1)` | a surface or a page settling into place out of its anchor: menus and dialogs opening and closing, a settings page sliding, the overtime badge sliding onto its line, the greeting's lines rising, a hint travelling between colour discs, a colour disc lifting |
 | `--dsh-claude-ease-host-sweep` | `steps(48, end)` | the band across the waiting line's words and a running process group's header |
-| `--dsh-claude-ease-harmonic` | `cubic-bezier(0.37, 0, 0.63, 1)` | a loader dot walking its line or crossing its offset axis from one end to the other, its size between an end and the middle, and the radial glide of a swirl hand-over: a sine's simple harmonic, at rest at either end and fastest halfway |
-| `--dsh-claude-ease-dot-wave` | `cubic-bezier(0.45, 0, 0.55, 1)` | the vertical wave of the three round loader dots: symmetric quadratic ease-in-out with gentle holds at both turning points |
-| `--dsh-claude-ease-dot-swirl` | `cubic-bezier(0.28, 0, 0.2, 1)` | the counter-clockwise angular sweep of a loader hand-over: brisk acceleration out of departure and a long smooth unwind into the landing pose |
-| `--dsh-claude-ease-damped-out` | `cubic-bezier(0.33, 1, 0.68, 1)` | a loader dot's fade as the loader opens |
+| `--dsh-claude-ease-dot-hub-out` | `cubic-bezier(0.645, 0.045, 0.355, 1)` | the corner-dots loader's cubic ease-in-out collapse from a loop seam into the shared centre pose |
+| `--dsh-claude-ease-dot-hub-in` | `cubic-bezier(0.215, 0.61, 0.355, 1)` | the corner-dots loader's cubic ease-out bloom from the shared centre pose into the next loop |
 | `--dsh-claude-distance-nudge` | `4px` | the short offset a surface rises from, a small row's wording swap travels, and the colour disc under the pointer lifts |
-| `--dsh-claude-distance-travel` | `8px` | the waiting line's wording swap, a settings page's slide, the overtime badge's sideways slide, and both directions of the waiting line's loader dots: the lift off their floor and the reach along their own lines |
+| `--dsh-claude-distance-travel` | `8px` | the waiting line's wording swap, a settings page's slide and the overtime badge's sideways slide |
 | `--dsh-claude-distance-rise` | `12px` | how far below its place a line of the home greeting starts, and the overtime badge's upward slide |
 | `--dsh-claude-blur-soft` | `2px` | the blur words and badges pass through while they swap or pop in, and a placeholder passes through as it hands its place over |
 | `--dsh-claude-blur-enter` | `3px` | the blur a settings page or a line of the home greeting passes through as it slides or rises in |
@@ -264,7 +263,6 @@ Every duration, easing curve, travel distance, blur and scale reads a token from
 | `--dsh-claude-scale-lift` | `1.05` | the scale the colour disc under the pointer grows to as it lifts |
 | `--dsh-claude-scale-lift-falloff` | `0.45` | the share of its neighbour's lift a colour disc keeps, one disc further from the pointer |
 | `--dsh-claude-scale-dialog` | `0.96` | the scale a full-window dialog grows from and returns to |
-| `--dsh-claude-scale-dot-mid` | `0.55` | how small a loader dot is while it crosses the middle of its line; at either end it is the dot's own size, so the line motion never draws a dot larger than the bouncing one |
 | `--dsh-claude-duration-resize` | `300ms` | a surface taking a new size: the model picker's card following a fold or the list a query leaves |
 | `--dsh-claude-timing-feedback` | `var(--dsh-claude-duration-feedback) var(--dsh-claude-ease-standard)` | shorthand: a control's state change, written after the property in a transition |
 | `--dsh-claude-timing-surface` | `var(--dsh-claude-duration-surface) var(--dsh-claude-ease-standard)` | shorthand: a surface appearing, written after the property or the keyframes' name |
