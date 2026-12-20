@@ -67,16 +67,25 @@ function addRow(card: HTMLElement) {
   const row = region.box('row', region.box('tools')); card.append(row); return row
 }
 
-test('only a direct main slot phase root content chain is claimed', async () => {
+test('the main slot phase root claims its cards through native wrappers', async () => {
   for (const phase of ['hero', 'settling', 'active']) {
-    const view = mount(phase); view.responsive.sync([view.card], true); await settle()
-    expect(getComputedStyle(view.outlet).display).toBe('contents')
-    expect(view.frame.hasAttribute(FRAME)).toBe(true); unchanged(view.parents)
+    for (const structure of ['direct', 'embedded'] as const) {
+      const view = mount(phase, structure); view.responsive.sync([view.card], true); await settle()
+      expect(getComputedStyle(view.outlet).display).toBe('contents')
+      expect(view.frame.hasAttribute(FRAME)).toBe(true); unchanged(view.parents)
+      view.outlet.remove()
+    }
   }
-  for (const [phase, structure] of [['active', 'embedded'], ['active', 'no-main'], ['unknown', 'direct']] as const) {
+  for (const [phase, structure] of [['active', 'no-main'], ['unknown', 'direct']] as const) {
     const view = mount(phase, structure); view.responsive.sync([view.card], true); await settle()
     expect(view.frame.hasAttribute(FRAME)).toBe(false); unchanged(view.parents)
+    view.outlet.remove()
   }
+  const outside = mount()
+  const foreign = mount('active', 'no-main')
+  outside.responsive.sync([foreign.card], true); await settle()
+  expect(outside.frame.hasAttribute(FRAME)).toBe(false)
+  expect(foreign.frame.hasAttribute(FRAME)).toBe(false)
 })
 
 test('one root aggregates multiple cards and does not wait for a late toolbar', async () => {
@@ -108,6 +117,7 @@ test('scope off, removed cards, disconnected roots, disposal and known stale mar
   view.outlet.append(view.frame); view.responsive.sync([view.card], true)
   expect(view.frame.hasAttribute(FRAME)).toBe(true); view.responsive.dispose()
   expect(view.frame.hasAttribute(FRAME)).toBe(false); unchanged(view.parents)
+  view.outlet.remove()
   const stale = mount('unknown'); stale.frame.setAttribute(FRAME, '')
   stale.responsive.sync([stale.card], false); expect(stale.frame.hasAttribute(FRAME)).toBe(false); unchanged(stale.parents)
 })

@@ -25,6 +25,7 @@ import { pluginPath } from './paths.js'
 import { SESSION_ID_RE } from './session-name.js'
 import { rewindPeerActive } from './rewind-peer.js'
 import { RewindMaintenance } from './session-rewind-maintenance.js'
+import { forkBoundaryBeforeTurn } from './session-rewind-boundary.js'
 import { planCapturedFiles, restorePlannedFiles, verifyCapturedFiles, type PlannedFile } from './session-rewind-files.js'
 import { readRewindConfig, type HostConfigSource, type RewindRuntimeConfig } from './session-rewind-config.js'
 import {
@@ -526,7 +527,7 @@ export class SessionRewind {
     const plan: PendingPlan = {
       id,
       sessionId,
-      atSeq: messageSeq - 1,
+      atSeq: forkBoundaryBeforeTurn(events, turn) ?? messageSeq - 1,
       turn,
       laterTurns: turns.filter(candidate => candidate.number > turn).length,
       restoreAvailable: reason === '',

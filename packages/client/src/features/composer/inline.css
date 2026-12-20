@@ -465,6 +465,13 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   position: relative;
   z-index: 3;
 }
+/* On the studio home the permission label joins the page's content line at the
+   input text. The row's own 4px and the trigger's 2px stay for conversations;
+   here the row fills the distance the trigger does not, less the trigger's 2px. */
+body[data-dsh-claude-style] [data-dsh-claude-home-hero] [data-composer-card][data-composer-variant="inline"] [data-dsh-claude-part~="row"],
+body[data-dsh-claude-style] [data-dsh-claude-home-hero] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-dsh-claude-part~="row"] {
+  padding-left: calc(var(--dsh-claude-home-content-inset, 15px) - var(--dsh-claude-footer-control-pad));
+}
 /* The context-occupancy meter renders its click-open panel INSIDE the inline
    composer card, and its legend classes (`…_rows` / `…_row`) substring-match
    the toolbar-row override above — which flattened the shipped definition

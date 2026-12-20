@@ -1,0 +1,14 @@
+diff --git a/packages/client/src/features/bottom-panel-fit/bottom-panel-fit.ts b/packages/client/src/features/bottom-panel-fit/bottom-panel-fit.ts
+--- a/packages/client/src/features/bottom-panel-fit/bottom-panel-fit.ts
++++ b/packages/client/src/features/bottom-panel-fit/bottom-panel-fit.ts
+@@ -50,9 +50,6 @@ export function install() {
+       writes.restore()
+       return
+     }
+-    if (leftbar === null || rightbar === null || seat === null) {
+-      writes.restore(panel)
+-      return
+-    }
++    if (leftbar === null || rightbar === null || seat === null) return
+     const left = leftbar.getBoundingClientRect()
+     const right = rightbar.getBoundingClientRect()

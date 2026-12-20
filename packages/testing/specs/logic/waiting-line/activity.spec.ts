@@ -8,7 +8,7 @@
  * @risk The line under a running answer claims the model is writing while it thinks, names a file from another turn, or shows the host's word under the Claude brand.
  */
 import { expect, test } from 'vitest'
-import { ACTIVITY_THINKING, activityWords, openTurn, waitStart, waitingWord } from '@dsh-claude-style/client/pure'
+import { ACTIVITY_THINKING, activityChoice, activityWords, openTurn, waitStart, waitingWord } from '@dsh-claude-style/client/pure'
 import { BRAND_CLAUDE, BRAND_DEEPSEEK } from '@dsh-claude-style/contracts/prefs'
 import type { HostChatSnapshot, HostTurn } from '@dsh-claude-style/contracts/services'
 
@@ -65,6 +65,40 @@ test('a call that names no file keeps the tool state, and one still arriving nam
   const arriving = { turn: 1, phase: 'preparing', name: 'read', argsRaw: '{"file_path":"app' }
   expect(activityWords(snapshot([tooling], [command]), tooling, true)?.key).toBe('chatWaitTools')
   expect(activityWords(snapshot([tooling], [arriving]), tooling, true)?.key).toBe('chatWaitTools')
+})
+
+test('the loader follows the real activity: think, write, read, search, code or default', () => {
+  const thinking = turn(1, 'open', [step('running', ['reasoning'])])
+  expect(activityChoice(snapshot([thinking]), thinking, true).state).toBe('think')
+  const drawing = turn(1, 'open', [step('running', ['reasoning', 'tool-call'])])
+  expect(activityChoice(snapshot([drawing]), drawing, true).state).toBe('think')
+  const writing = turn(1, 'open', [step('running', ['reasoning', { kind: 'text', text: 'Answering' }])])
+  expect(activityChoice(snapshot([writing]), writing, true).state).toBe('write')
+  const waiting = turn(1, 'open', [])
+  expect(activityChoice(snapshot([waiting]), waiting, true).state).toBe('think')
+  expect(activityChoice(null, waiting, true).state).toBe('default')
+  expect(activityChoice(snapshot([waiting]), undefined, true).state).toBe('default')
+
+  const tooling = turn(1, 'open', [step('settled', ['reasoning', 'tool-call'])])
+  const cases: { call: { name: string } & Record<string, unknown>, state: string }[] = [
+    { call: { turn: 1, phase: 'start', name: 'read', argsRaw: '{"file_path":"/work/app.js"}' }, state: 'read' },
+    { call: { turn: 1, phase: 'start', name: 'write', argsRaw: '{"file_path":"/work/app.js"}' }, state: 'write' },
+    { call: { turn: 1, phase: 'start', name: 'edit', argsRaw: '{"file_path":"/work/app.js"}' }, state: 'code' },
+    { call: { turn: 1, phase: 'start', name: 'grep', argsRaw: '{"pattern":"x"}' }, state: 'search' },
+    { call: { turn: 1, phase: 'start', name: 'glob', argsRaw: '{"pattern":"**/*.ts"}' }, state: 'search' },
+    { call: { turn: 1, phase: 'start', name: 'web_search', argsRaw: '{"query":"x"}' }, state: 'search' },
+    { call: { turn: 1, phase: 'start', name: 'read_image', argsRaw: '{"path":"/work/a.png"}' }, state: 'read' },
+    { call: { turn: 1, phase: 'start', name: 'run_code', argsRaw: '{"code":"1"}' }, state: 'code' },
+    { call: { turn: 1, phase: 'start', name: 'pwsh', argsRaw: '{"command":"ls"}' }, state: 'code' },
+    { call: { turn: 1, phase: 'start', name: 'todo_write', argsRaw: '{}' }, state: 'write' },
+    { call: { turn: 1, phase: 'start', name: 'unknown_tool', argsRaw: '{}' }, state: 'default' },
+  ]
+  for (const entry of cases) {
+    expect(activityChoice(snapshot([tooling], [entry.call]), tooling, true).state, entry.call.name as string).toBe(entry.state)
+  }
+  const reading = { turn: 1, phase: 'start', name: 'read', argsRaw: '{"file_path":"/work/app.js"}' }
+  expect(activityChoice(snapshot([tooling], [reading]), tooling, false).state).toBe('read')
+  expect(activityChoice(snapshot([tooling], [reading]), tooling, false).words?.key).toBe('chatWaitTools')
 })
 
 test('reasoning that says what it is doing hands the line its own clause', () => {

@@ -1,19 +1,19 @@
 /**
- * A waiting loader the page does not display runs no CSS motion, so it takes
- * its lane in place: it reads no dot's clock and lays no fade or hand-over on
- * its dots until its row renders again.
+ * A waiting loader the page does not display pauses its Web Animations. Its
+ * pose stands still until IntersectionObserver reports the row visible again.
  *
  * @capability waiting-line
  * @features chat-wait
  * @risk A running row under an undisplayed ancestor throws from every hand-over, and the console fills with errors while the turn streams.
  */
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { buildWaitLoader, createComposerHeightMirror, releaseWaitLoader, startWaitLoader, WAIT_COMPOSER_HEIGHT_VAR } from '@dsh-claude-style/client/mechanisms'
 import { CONVERSATION_SCROLL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { hostElement } from '../../fixtures/host-markup'
+import { surfaceAttribute, surfaceSelector } from '../../fixtures/surface'
 import { cleanupWith } from '../../fixtures/teardown'
 
-test('a loader under an undisplayed ancestor starts without reading or laying any motion', () => {
+test('a loader under an undisplayed ancestor holds still and resumes when rendered', async () => {
   const parent = document.createElement('div')
   parent.style.display = 'none'
   const loader = buildWaitLoader()
@@ -24,9 +24,17 @@ test('a loader under an undisplayed ancestor starts without reading or laying an
     parent.remove()
   })
   expect(() => startWaitLoader(loader)).not.toThrow()
-  const dots = Array.from(loader.querySelectorAll('*')).filter((element) => element.childElementCount === 0)
-  expect(dots.length).toBeGreaterThan(0)
-  for (const dot of dots) expect(dot.getAnimations()).toEqual([])
+  const dots = loader.querySelectorAll(surfaceSelector('chat-wait.loader-dot'))
+  expect(dots).toHaveLength(4)
+  expect(loader.getAttribute(surfaceAttribute('chat-wait.loader-phase'))).toBe('loop')
+  expect(loader.getAnimations({ subtree: true }).every(animation => animation.playState === 'paused')).toBe(true)
+  const held = Array.from(dots, dot => getComputedStyle(dot).translate)
+  await new Promise(resolve => setTimeout(resolve, 40))
+  expect(Array.from(dots, dot => getComputedStyle(dot).translate)).toEqual(held)
+
+  parent.style.display = 'block'
+  await vi.waitFor(() => expect(loader.getAnimations({ subtree: true }).every(animation => animation.playState === 'running')).toBe(true))
+  await vi.waitFor(() => expect(getComputedStyle(dots[0]).translate).not.toBe(held[0]))
 })
 
 test('composer height mirror forwards scrollport inline height and ignores its own style write', async () => {

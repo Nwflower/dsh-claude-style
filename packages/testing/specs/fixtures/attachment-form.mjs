@@ -11,6 +11,7 @@ const CARD = host('composer.card')
 const FIELD = host('composer.input')
 const HINT = host('composer.placeholder')
 const LABEL = host('composer.placeholder-attribute')
+const RAIL = host('composer.attachment-rail')
 const STAND_IN = surface.attribute('composer.hint-standin')
 
 /**
@@ -18,16 +19,16 @@ const STAND_IN = surface.attribute('composer.hint-standin')
  * @param t - the test's page and its settle.
  */
 export async function openAttachmentForm(t) {
-  await t.page.evaluate(([card, field, hint, label, standIn]) => {
+  await t.page.evaluate(([card, field, hint, label, rail, standIn]) => {
     const element = document.querySelector(card)
     element.querySelector(`${hint}:not([${standIn}])`)?.remove()
-    element.prepend(element.querySelector('[class*="_rail"]'))
+    element.prepend(element.querySelector(rail))
     const input = element.querySelector(field)
     input.focus()
     document.execCommand('selectAll')
     document.execCommand('delete')
     input.setAttribute(label, 'Message or run a task, / commands, @ files or sessions')
-  }, [CARD, FIELD, HINT, LABEL, STAND_IN])
+  }, [CARD, FIELD, HINT, LABEL, RAIL, STAND_IN])
   await t.settle()
 }
 

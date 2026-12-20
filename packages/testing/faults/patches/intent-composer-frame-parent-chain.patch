@@ -1,0 +1,11 @@
+diff --git a/packages/client/src/features/composer/responsive.ts b/packages/client/src/features/composer/responsive.ts
+--- a/packages/client/src/features/composer/responsive.ts
++++ b/packages/client/src/features/composer/responsive.ts
+@@ -108,6 +108,6 @@ export function createComposerResponsive() {
+     const knownFrames = new Set<HTMLElement>()
+     const nextFrames = new Set<HTMLElement>()
+     const frame = findMainConversationFrame()
+-    if (frame !== null && cards.some(card => frame.contains(card))) {
++    if (frame !== null && cards.some(card => frame.contains(card) && card.closest('[data-conversation-content]')?.parentElement === frame)) {
+       knownFrames.add(frame)
+       const phase = frame.getAttribute(PHASE_ATTRIBUTE)
