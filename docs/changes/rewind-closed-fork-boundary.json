@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-19",
+  "group": "fixes",
+  "order": 1,
+  "external": true,
+  "zh": "修复多轮会话中对后续轮次执行撤回、编辑、重跑或删除时，分叉出的子会话日志多出空的 forked 结束轮次的问题，分叉切点落在目标轮次开始前最后一个已闭合事件，保留对更早轮次检查点的继承；首轮回退仍受宿主公开分叉接口限制。",
+  "en": "Fork rewind, edit, rerun and delete on a later turn from the closed event immediately before that turn opens, keeping inherited checkpoints for earlier turns and avoiding an empty synthetic forked turn in the child log; first-turn rewinds remain limited by the host's public fork interface."
+}

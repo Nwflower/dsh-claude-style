@@ -43,14 +43,24 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
   }))
 
   const sourceEvents = [
-    { seq: 0, type: 'user/message', data: { turn: 1 } },
-    { seq: 1, type: 'turn/start', data: { turn: 1 } },
+    { seq: 0, type: 'turn/start', data: { turn: 1 } },
+    { seq: 1, type: 'user/message', data: { turn: 1 } },
+  ]
+  const lineageEvents = [
+    { seq: 0, type: 'turn/start', data: { turn: 1 } },
+    { seq: 1, type: 'user/message', data: { turn: 1 } },
+    { seq: 2, type: 'turn/end', data: { turn: 1 } },
+    { seq: 3, type: 'turn/start', data: { turn: 2 } },
+    { seq: 4, type: 'user/message', data: { turn: 2 } },
+    { seq: 5, type: 'turn/end', data: { turn: 2 } },
   ]
   const events = {
     'session-source': sourceEvents,
     'session-child': sourceEvents.map(event => ({ ...event })),
     'session-racy': sourceEvents.map(event => ({ ...event })),
     'session-plain': [{ seq: 0, type: 'user/message', data: { turn: 1 } }, { seq: 1, type: 'turn/start', data: { turn: 1 } }],
+    'session-lineage': lineageEvents,
+    'session-lineage-child': [],
   }
   const registry = {
     archivedSessionIds: [],
@@ -81,14 +91,18 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
     reads: rewindReads,
     config: hostConfig,
     loader: { entries: () => loaderEntries.values() },
-    live: ['session-source', 'session-child', 'session-racy', 'session-plain'],
+    live: ['session-source', 'session-child', 'session-racy', 'session-plain', 'session-lineage', 'session-lineage-child'],
     events,
     stored,
     directories: Object.fromEntries(Object.keys(events).map(id => [id, repo])),
     filesystem: { processPath: target => target.path },
   })
+  const lineageSession = host.ctx.get('sessions').get('session-lineage')
+  await host.emit('session/event', lineageSession, lineageEvents[0])
+  await host.emit('tools/pre-execute', { agent: { session: lineageSession } }, async () => {})
+  await host.emit('session/event', lineageSession, lineageEvents[2])
   const session = host.ctx.get('sessions').get('session-source')
-  await host.emit('session/event', session, { seq: 1, type: 'turn/start', data: { turn: 1 } })
+  await host.emit('session/event', session, { seq: 0, type: 'turn/start', data: { turn: 1 } })
   const execution = { agent: { session } }
   await host.emit('tools/pre-execute', execution, async () => {})
   fs.writeFileSync(path.join(repo, 'note.txt'), 'command-intermediate\n')
@@ -108,8 +122,9 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
   const wrongMethod = await request(host, PLAN, 'GET', '', browser)
   check('the rewind plan is POST only', wrongMethod.status === 405, 'HTTP ' + wrongMethod.status)
 
-  const planned = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-source', messageSeq: 2, turn: 1 }), browser)
+  const planned = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-source', messageSeq: 1, turn: 1 }), browser)
   const plan = planned.status === 200 ? JSON.parse(planned.body).value : null
+  check('a first-turn rewind uses the host-accepted first event boundary', plan?.atSeq === 0, planned.body)
   check('the turn checkpoint offers tracked and ignored file restoration',
     plan?.restoreAvailable === true && plan.files.some(file => file.path === 'note.txt')
       && plan.files.some(file => file.path === 'new.txt') && plan.files.some(file => file.path === 'ignored.txt'),
@@ -163,15 +178,38 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
   check('reading unchanged revision metadata leaves the state file untouched', fs.statSync(statePath).mtimeMs === stamp, String(stamp))
 
   fs.writeFileSync(path.join(repo, 'note.txt'), 'second-version\n')
-  const inheritedAnswer = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-child', messageSeq: 2, turn: 1 }), browser)
+  const inheritedAnswer = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-child', messageSeq: 1, turn: 1 }), browser)
   const inherited = inheritedAnswer.status === 200 ? JSON.parse(inheritedAnswer.body).value : null
   check('a fork resolves checkpoints inherited from its source', inherited?.restoreAvailable === true, inheritedAnswer.body)
   const independent = { seq: 3, type: 'turn/start', data: { turn: 1 } }
   const inheritedEvents = events['session-child']
   events['session-child'] = [independent]
-  const branch = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-child', messageSeq: 2, turn: 1 }), browser)
+  const branch = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-child', messageSeq: 1, turn: 1 }), browser)
   check('a new branch turn cannot inherit a same-numbered parent checkpoint past the cut', JSON.parse(branch.body).value?.reason === 'missing-target', branch.body)
   events['session-child'] = inheritedEvents
+
+  const closedAnswer = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-lineage', messageSeq: 4, turn: 2 }), browser)
+  const closed = closedAnswer.status === 200 ? JSON.parse(closedAnswer.body).value : null
+  check('a later-turn rewind forks the closed prefix before its turn starts',
+    closed?.atSeq === 2 && lineageEvents[closed.atSeq]?.type === 'turn/end' && lineageEvents[closed.atSeq + 1]?.type === 'turn/start',
+    closedAnswer.body)
+  events['session-lineage-child'] = [
+    ...lineageEvents.slice(0, 3).map(event => ({ ...event })),
+    { seq: 3, type: 'session/end-seed', data: { inherited: true } },
+  ]
+  const cleanCommit = await request(host, COMMIT, 'POST', JSON.stringify({
+    planId: closed?.id, childSessionId: 'session-lineage-child', action: 'retract', restore: false,
+  }), browser)
+  check('the closed-prefix fork commits without inheriting the removed turn', cleanCommit.status === 200
+    && !events['session-lineage-child'].some(event => event.seq <= closed.atSeq && event.data?.turn === 2), cleanCommit.body)
+  const lineageLink = JSON.parse(fs.readFileSync(path.join(rewindHome, 'state.json'), 'utf8')).links['session-lineage-child']
+  check('the closed-prefix fork records the plan boundary in its lineage link',
+    lineageLink?.sourceSessionId === 'session-lineage' && lineageLink?.cutSeq === closed?.atSeq, JSON.stringify(lineageLink))
+  const cleanInheritedAnswer = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-lineage-child', messageSeq: 1, turn: 1 }), browser)
+  const cleanInherited = cleanInheritedAnswer.status === 200 ? JSON.parse(cleanInheritedAnswer.body).value : null
+  check('a fork cut before the removed turn still resolves its inherited turn checkpoint',
+    cleanInherited?.restoreAvailable === true, cleanInheritedAnswer.body)
+
   fs.writeFileSync(path.join(repo, 'ignored.txt'), 'reader-edit\n')
   const conflict = await request(host, COMMIT, 'POST', JSON.stringify({
     planId: inherited.id, childSessionId: 'ignored-conflict', action: 'edit', restore: true,
@@ -179,7 +217,7 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
   check('a changed ignored file refuses the whole restore before touching tracked files', conflict.status === 409
     && fs.readFileSync(path.join(repo, 'ignored.txt'), 'utf8') === 'reader-edit\n'
     && fs.readFileSync(path.join(repo, 'note.txt'), 'utf8') === 'second-version\n', conflict.body)
-  const secondPlan = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-child', messageSeq: 2, turn: 1 }), browser)
+  const secondPlan = await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-child', messageSeq: 1, turn: 1 }), browser)
   fs.writeFileSync(path.join(repo, 'note.txt'), 'racy\n')
   const racy = await request(host, COMMIT, 'POST', JSON.stringify({
     planId: JSON.parse(secondPlan.body).value.id,
