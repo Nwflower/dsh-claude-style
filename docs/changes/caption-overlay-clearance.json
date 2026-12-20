@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-19",
-  "group": "fixes",
-  "order": 3,
-  "external": true,
-  "zh": "Windows 标题栏里，其他插件通过公共浮层放进来的按钮不再与主题提升的会话控件重叠，控件出现、变宽或离开时自动让位",
-  "en": "Keep the conversation controls the theme lifts into the Windows caption row clear of buttons other plugins contribute to the public shell overlay, following them as they appear, grow or leave"
-}

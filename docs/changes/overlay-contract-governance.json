@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-07",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "输入区通过统一部件标记识别附件并适应当前宿主框架；工作区、账户底部、日期分组和会话面板在宿主契约失效时归还原生布局，底部面板同步清理失效几何覆写",
-  "en": "The composer uses centralized attachment markers and the current host frame; workspace, account-footer, date-group and session-panel enhancements yield when host contracts fail, and the bottom panel restores stale geometry writes"
-}

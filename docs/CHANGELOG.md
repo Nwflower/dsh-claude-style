@@ -2,6 +2,54 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.23.5] - 2026-12-20
+
+[中文](#cn-0.23.5) | [English](#en-0.23.5)
+
+<h3 id="cn-0.23.5">体验优化</h3>
+
+- 升级开发依赖并完成 DeepSeek Harness 0.3.0-rc.4 的兼容性验证，现有宿主选择器、会话面板与消息操作保持可用
+- 等待行的加载点按搜索、写入、读取、思考等真实活动选择 corner-dots 的六种姿态，把参数化轨迹预生成 Web Animations 并在合成线程播放，隐藏时暂停、减弱动效时保持所选状态的静态姿态
+
+### 问题修复
+
+- 修复手机端同时使用订阅插件时，顾问的模型名和推理强度让整组控件折到权限行下方、额外占用一行的问题。主题底行继续作为插件的宽度容器，窄屏只保留紧凑的顾问入口，宽屏仍显示完整信息。
+- 修复麦克风与右侧插件控件同时显示时，输入区的模型选择、推理档位和上下文控件逐帧左移、右侧控件收窄后不能复位以及麦克风被挤出卡片的问题
+- 修复与壁纸插件同时启用时，壁纸重新判定背景后主输入框和子代理输入框出现深色背景配黑字的问题，输入框表面、文字、工具控件与占位提示现在跟随同一套明暗色板。
+- 修复从剪贴板粘贴的单文本节点多段草稿末尾连续按 Shift+Enter 时输入区滚动跳回顶部、光标仍停在末尾的问题，原位渲染切换前后恢复滚动容器的位置，跟随草稿末尾的读者保持在底部，主动上滚的读者保留原位置。
+- 回到底部按钮随输入区整体高度调整，避开任务列表等面板。
+- 修复触控区域扩大后会话输入框的发送和停止按钮偏离末行中心的问题。
+- 修复 macOS 桌面版代码界面的聊天与代码切换按钮遮住原生侧栏开关的问题
+- 修复窄屏下消息导航可以展开却无法跳转的问题，缩短侧边刻度，触屏选中消息后收起列表。
+- 输入区通过统一部件标记识别附件并适应当前宿主框架；工作区、账户底部、日期分组和会话面板在宿主契约失效时归还原生布局，底部面板同步清理失效几何覆写
+- 修复已归档会话在应用内重新打开后无法删除的问题，删除时会释放该归档空闲会话的 AgentHandle，并保留非归档或仍在运行会话的拒绝保护
+- 修复多轮会话中对后续轮次执行撤回、编辑、重跑或删除时，分叉出的子会话日志多出空的 forked 结束轮次的问题，分叉切点落在目标轮次开始前最后一个已闭合事件，保留对更早轮次检查点的继承；首轮回退仍受宿主公开分叉接口限制。
+- 修复启用主题后，带设备信息的侧栏会话条目标题与副文字重叠的问题，单行条目保持原有行高。
+- 统一工作室首页问候语、用量面板、工作区控件、输入文字与权限标签的内容左缘
+- Windows 标题栏里，其他插件通过公共浮层放进来的按钮不再与主题提升的会话控件重叠，控件出现、变宽或离开时自动让位
+
+<h3 id="en-0.23.5">Improvements</h3>
+
+- Upgrade development dependencies and verify compatibility with DeepSeek Harness 0.3.0-rc.4 across the existing host selectors, session panel and message actions
+- Choose among corner-dots' six states from real activity such as searching, writing, reading and thinking, precompute the parametric motions as compositor Web Animations, pause them while hidden and hold the selected state's static pose under reduced motion
+
+### Bug Fixes
+
+- Keep the advisor controls in the composer footer on phones when the subscription plugin is active. The themed row remains the plugin's size container, so narrow screens show only the compact advisor entry while wide screens keep its full model and reasoning labels.
+- Keep the model picker, effort selector and context meter from drifting left when the microphone and right-side plugin controls are visible, and restore their positions after the control shrinks.
+- Keep text, toolbar controls and placeholders readable on the main composer and subagent composer when a wallpaper plugin re-evaluates the background, with each input surface and its ink following the same light or dark palette.
+- Fix the composer scrolling back to the top after Shift+Enter at the end of a pasted multi-paragraph draft whose text shares one text node by restoring the scroll position around in-place rendering changes, keeping a reader following the draft at its end and leaving an upward-scrolled reader where they are.
+- Keep the back-to-bottom button above the full composer stack as task lists and other panels resize.
+- Keep the inline send and stop buttons centered on the last input line when their touch targets grow.
+- Fix the macOS desktop Chat and Code switch overlapping the native sidebar toggle in Code mode
+- Fix turn navigation opening without jumping in narrow layouts. Shorten the edge marks and close the list after a touch selection.
+- The composer uses centralized attachment markers and the current host frame; workspace, account-footer, date-group and session-panel enhancements yield when host contracts fail, and the bottom panel restores stale geometry writes
+- Fix deleting an archived session after reopening it in the app by releasing the archived idle session's AgentHandle while keeping the refusal for unarchived or running sessions
+- Fork rewind, edit, rerun and delete on a later turn from the closed event immediately before that turn opens, keeping inherited checkpoints for earlier turns and avoiding an empty synthetic forked turn in the child log; first-turn rewinds remain limited by the host's public fork interface.
+- Keep the sidebar session title and its device line from overlapping when the theme is enabled, while single-line rows keep their existing height.
+- Align the studio home greeting, dashboard, workspace control, draft text and permission label on one content edge
+- Keep the conversation controls the theme lifts into the Windows caption row clear of buttons other plugins contribute to the public shell overlay, following them as they appear, grow or leave
+
 ## [0.23.4] - 2026-12-16
 
 [中文](#cn-0.23.4) | [English](#en-0.23.4)

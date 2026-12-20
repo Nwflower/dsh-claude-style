@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-18",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复窄屏下消息导航可以展开却无法跳转的问题，缩短侧边刻度，触屏选中消息后收起列表。",
-  "en": "Fix turn navigation opening without jumping in narrow layouts. Shorten the edge marks and close the list after a touch selection."
-}

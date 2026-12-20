@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-19",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "等待行的加载点按搜索、写入、读取、思考等真实活动选择 corner-dots 的六种姿态，把参数化轨迹预生成 Web Animations 并在合成线程播放，隐藏时暂停、减弱动效时保持所选状态的静态姿态",
-  "en": "Choose among corner-dots' six states from real activity such as searching, writing, reading and thinking, precompute the parametric motions as compositor Web Animations, pause them while hidden and hold the selected state's static pose under reduced motion"
-}

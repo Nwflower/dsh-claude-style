@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-19",
-  "group": "fixes",
-  "order": 2,
-  "external": true,
-  "zh": "修复启用主题后，带设备信息的侧栏会话条目标题与副文字重叠的问题，单行条目保持原有行高。",
-  "en": "Keep the sidebar session title and its device line from overlapping when the theme is enabled, while single-line rows keep their existing height."
-}

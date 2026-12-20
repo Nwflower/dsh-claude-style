@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-19",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复与壁纸插件同时启用时，壁纸重新判定背景后主输入框和子代理输入框出现深色背景配黑字的问题，输入框表面、文字、工具控件与占位提示现在跟随同一套明暗色板。",
-  "en": "Keep text, toolbar controls and placeholders readable on the main composer and subagent composer when a wallpaper plugin re-evaluates the background, with each input surface and its ink following the same light or dark palette."
-}

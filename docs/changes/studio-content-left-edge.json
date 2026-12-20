@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-07",
-  "group": "fixes",
-  "order": 2,
-  "external": true,
-  "zh": "统一工作室首页问候语、用量面板、工作区控件、输入文字与权限标签的内容左缘",
-  "en": "Align the studio home greeting, dashboard, workspace control, draft text and permission label on one content edge"
-}

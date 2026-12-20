@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-18",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复触控区域扩大后会话输入框的发送和停止按钮偏离末行中心的问题。",
-  "en": "Keep the inline send and stop buttons centered on the last input line when their touch targets grow."
-}

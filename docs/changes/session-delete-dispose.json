@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-17",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复已归档会话在应用内重新打开后无法删除的问题，删除时会释放该归档空闲会话的 AgentHandle，并保留非归档或仍在运行会话的拒绝保护",
-  "en": "Fix deleting an archived session after reopening it in the app by releasing the archived idle session's AgentHandle while keeping the refusal for unarchived or running sessions"
-}

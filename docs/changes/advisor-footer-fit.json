@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-20",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复手机端同时使用订阅插件时，顾问的模型名和推理强度让整组控件折到权限行下方、额外占用一行的问题。主题底行继续作为插件的宽度容器，窄屏只保留紧凑的顾问入口，宽屏仍显示完整信息。",
-  "en": "Keep the advisor controls in the composer footer on phones when the subscription plugin is active. The themed row remains the plugin's size container, so narrow screens show only the compact advisor entry while wide screens keep its full model and reasoning labels."
-}
