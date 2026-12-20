@@ -48,7 +48,7 @@ export {
 } from './features/effort/matrix-field'
 export type { Channels, FieldBlock } from './features/effort/matrix-field'
 export { placeCaptionRow } from './features/header-band/placement'
-export type { CaptionInputs } from './features/header-band/placement'
+export type { CaptionInputs, CaptionInterval } from './features/header-band/placement'
 export { HOME_CHART_LABEL_GAP, homeChartTicks } from './features/home/chart-axis'
 export { homePanelData } from './features/home/home-figures'
 export type { HomeUsageState, ListSummary } from './features/home/home-store'

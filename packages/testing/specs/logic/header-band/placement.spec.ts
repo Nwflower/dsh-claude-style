@@ -13,11 +13,13 @@
  * @risk The cluster is judged by a width something capped rather than the width
  *   it needs, a title that grew back keeps the trail placed against its old
  *   name, a piece whose room falls below the threshold is lifted anyway, or a
- *   boundary the pass moves itself leaves the caption row alternating.
+ *   boundary the pass moves itself leaves the caption row alternating; or a
+ *   control another plugin stands in the caption row is drawn over by the
+ *   clusters, the title or the tabs.
  */
 import { expect, test } from 'vitest'
 import { placeCaptionRow } from '@dsh-claude-style/client/pure'
-import type { CaptionInputs } from '@dsh-claude-style/client/pure'
+import type { CaptionInputs, CaptionInterval } from '@dsh-claude-style/client/pure'
 
 /** A 1280px window with the desktop shell's 140px caption buttons and a match for the band's own air. */
 function inputs(patch: Partial<CaptionInputs> = {}): CaptionInputs {
@@ -181,4 +183,69 @@ test('a shell seat too wide for the row keeps both sides in the header, trigger 
   expect(placed.lift).toEqual({ title: false, trail: false, actions: false })
   expect(placed.menuLeft).toBeNull()
   expect(placed.utilitiesRight).toBeNull()
+})
+
+/** One control standing in the caption row, as the pass reads it. */
+const control = (left: number, right: number): CaptionInterval => ({ left, right })
+
+test('a control standing where the clusters would stand moves them into the run before it', () => {
+  const placed = placeCaptionRow(inputs({ obstacles: [control(1104, 1132)] }))
+  expect(placed.lift.actions).toBe(true)
+  // Both clusters end one gap before the control, so their right offsets grow by its width and the gap.
+  expect(placed.cornerRight).toBe(148 + 28 + 8)
+  expect(placed.utilitiesRight).toBe(184 + 28 + 8)
+  expect(placed.title?.max).toBe(706 - 28 - 8)
+  expect(placed.trail?.left).toBe(508)
+})
+
+test('a control between the title and the tools leaves every piece clear of it', () => {
+  const placed = placeCaptionRow(inputs({ tabsWidth: 120, obstacles: [control(600, 628)] }))
+  // The tabs keep the end of the last run, the title and its cluster take the first.
+  expect(placed.tabsRight).toBe(306)
+  expect(placed.title?.left).toBe(200)
+  expect(placed.title?.max).toBe(592 - 200 - 60 - 8)
+  expect(placed.trail?.left).toBe(508)
+  expect(placed.trail!.left + 60).toBeLessThanOrEqual(600 - 8)
+  expect(placed.cornerRight).toBe(148)
+})
+
+test('a title that cannot fit before a control takes the run after it', () => {
+  const placed = placeCaptionRow(inputs({ obstacles: [control(308, 336)] }))
+  expect(placed.lift.title).toBe(true)
+  expect(placed.title?.left).toBe(344)
+  expect(placed.title?.max).toBe(974 - 344 - 60 - 8)
+  expect(placed.cornerRight).toBe(148)
+})
+
+test('controls that touch or overlap are kept clear as one stretch, in any order', () => {
+  const placed = placeCaptionRow(inputs({ obstacles: [control(1104, 1132), control(1060, 1108)] }))
+  expect(placed.cornerRight).toBe(1280 - (1060 - 8))
+})
+
+test('a control outside the runs the pieces take changes nothing', () => {
+  expect(placeCaptionRow(inputs({ obstacles: [control(0, 28)] }))).toEqual(placeCaptionRow(inputs()))
+})
+
+test('a control across the whole row leaves every piece in the header', () => {
+  const placed = placeCaptionRow(inputs({ obstacles: [control(0, 1280)] }))
+  expect(placed.lift).toEqual({ title: false, trail: false, actions: false })
+  expect(placed.title).toBeNull()
+  expect(placed.utilitiesRight).toBeNull()
+  expect(placed.cornerRight).toBeNull()
+})
+
+test('the tabs take the end of the last run that holds them, and the title stands before them', () => {
+  const placed = placeCaptionRow(inputs({ tabsWidth: 120, obstacles: [control(900, 928)] }))
+  expect(placed.tabsRight).toBe(1280 - 892)
+  expect(placed.title?.left).toBe(200)
+  expect(placed.title?.max).toBe(892 - 120 - 8 - 200 - 60 - 8)
+  expect(placed.cornerRight).toBe(148)
+})
+
+test('tabs stay in the header when no run holds them, and the title still lifts', () => {
+  const placed = placeCaptionRow(inputs({ tabsWidth: 700, obstacles: [control(900, 928)] }))
+  expect(placed.tabsRight).toBeNull()
+  expect(placed.lift.title).toBe(true)
+  expect(placed.title?.max).toBe(892 - 200 - 60 - 8)
+  expect(placed.cornerRight).toBe(148)
 })

@@ -400,6 +400,13 @@ export const SIDEBAR_WORKSPACE_HEADER_SELECTOR = ':is([data-sidebar-workspace-he
 export const CONVERSATION_HEADER_SLOT_SELECTOR = '[data-slot="conversation.header"]'
 /** The root slot: the shell frame is its own element child, and the three columns are inside. */
 export const ROOT_SLOT_SELECTOR = '[data-slot="root"]'
+/** The public shell overlay slot: what other plugins contribute above the shell frame. */
+export const SHELL_OVERLAY_SLOT_SELECTOR = '[data-slot="shell.overlay"]'
+/**
+ * Interactive controls contributed to that slot. One standing inside an open
+ * menu or dialog is transient foreground, not a control of the caption row.
+ */
+export const SHELL_OVERLAY_CONTROL_SELECTOR = `${SHELL_OVERLAY_SLOT_SELECTOR} :is(button, a[href], input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]):not(:is([role="menu"], [role="dialog"], [aria-modal="true"], dialog) *)`
 /** The right sidebar's own column: the host marks it, and its docked panels are the skin's cards. */
 export const RIGHTBAR_COLUMN_SELECTOR = '[data-rightbar-col]'
 /**

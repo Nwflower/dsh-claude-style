@@ -25,6 +25,7 @@
     "packages/client/src/features/context-stats/meter-ring.ts": 2,
     "packages/client/src/features/context-stats/stream-estimate.ts": 2,
     "packages/client/src/features/date-groups/date-groups.ts": 3,
+    "packages/client/src/features/header-band/caption-controls.ts": 1,
     "packages/client/src/features/home/greeting-copy.ts": 1,
     "packages/client/src/features/message-actions/message-actions.ts": 2,
     "packages/client/src/features/model/rows.ts": 1,

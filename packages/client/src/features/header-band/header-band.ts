@@ -16,8 +16,10 @@ import { inPageBox, inPagePixels } from '../../shared/page-zoom'
 import type { FeatureUi } from '../../core/feature'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type manifest from './header-band.manifest'
+import { createCaptionControlReader } from './caption-controls'
 import { copy } from './copy'
 import { placeCaptionRow } from './placement'
+import type { CaptionInterval } from './placement'
 
 /**
  * The conversation header's title row, lifted into the desktop caption row.
@@ -51,6 +53,12 @@ import { placeCaptionRow } from './placement'
  * rather than the desktop alone: that panel keeps its copy inside a transformed,
  * clipped subtree, so the skin draws the control in the header's utilities seat
  * and presses the host's own (D43).
+ *
+ * Controls other plugins contribute to the public shell overlay keep the place
+ * their own owner gave them. The pass reads the ones standing in the caption row
+ * as occupied intervals and places its pieces in the free runs between them, so
+ * a contribution arriving, growing or leaving moves the pieces without this
+ * feature knowing what it is.
  */
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** The body marker: which parts of the row the caption row holds, as a token list. */
@@ -126,6 +134,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const watchRow = createSizeWatch()
   const watchTitle = createSizeWatch()
   const watchUtilities = createSizeWatch()
+  /** Public-overlay controls standing in the caption row: their place is their owner's, so the pass reads it and keeps clear. */
+  const captionControls = createCaptionControlReader(() => { ui.schedule?.() })
   /** The cluster's needed width, measured while nothing capped it (D9). */
   let clusterNeed: number | null = null
   /** Every candidate title row, kept current by the bus (D40), and the one this pass took. */
@@ -349,6 +359,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     titleNatural: number
     /** The width the cluster needs, measured while nothing capped it (D9). */
     trailNeed: number
+    /** Every public overlay control, watched for later resizing; only the intervals share the placement input. */
+    captionControls: readonly HTMLElement[]
+    /** The horizontal space those controls occupy in the caption row. */
+    captionObstacles: CaptionInterval[]
   }
 
   /** The reading this pass places against, and whether `measure` took it for this pass. */
@@ -385,6 +399,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // cap (D9). The pass writes no limit on the cluster, so this re-read never
     // follows a limit of its own writing.
     if (trail !== null && trailBox !== null && trail.style.getPropertyValue(TITLE_MAX) === '') clusterNeed = trailBox.width
+    const caption = captionControls.read(pageBand(band).height, pageWidth())
     reading = {
       band: pageBand(band),
       width: pageWidth(),
@@ -408,6 +423,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       // content, which a cap does not change.
       titleNatural: title === null ? 0 : Math.max(titleBox === null ? 0 : titleBox.width, title.scrollWidth),
       trailNeed: clusterNeed === null ? 0 : clusterNeed,
+      captionControls: caption.elements,
+      captionObstacles: caption.obstacles,
     }
   }
 
@@ -417,13 +434,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const current = reading
     if (current === null) {
       watch(null, null, null)
+      captionControls.watch([])
       clear()
       return
     }
     const { band, row, title, utilities, corner } = current
     watch(row, title, utilities)
+    captionControls.watch(current.captionControls)
     const rowBox = current.rowBox
     if (rowBox === null) {
+      captionControls.watch([])
       clear()
       return
     }
@@ -442,6 +462,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       trail: { present: current.trail !== null, width: current.trailBox === null ? 0 : current.trailBox.width, need: current.trailNeed },
       utilities: { present: current.utilitiesBox !== null, width: current.utilitiesBox === null ? 0 : current.utilitiesBox.width },
       corner: { present: current.cornerBox !== null, width: current.cornerBox === null ? 0 : current.cornerBox.width },
+      obstacles: current.captionObstacles,
       tabsWidth: ui.viewTabs?.widthFor(current.header) ?? 0,
       headerTop,
       titleHeight: current.titleBox === null ? 0 : current.titleBox.height,
@@ -559,6 +580,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     rightbarFrames.release()
     rightbarOpenStamp.release()
     if (closeButtonSlot !== null) closeButtonSlot.dispose()
+    captionControls.release()
     keptRow = null
     delete ui.headerBand
   }

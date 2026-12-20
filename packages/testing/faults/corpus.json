@@ -266,6 +266,13 @@
       "apply": "forward",
       "patch": "patches/intent-bottom-panel-stale-geometry.patch",
       "defect": "The bottom panel keeps stale page-scale edges after one of its geometry anchors disappears."
+    },
+    {
+      "id": "intent-caption-ignores-overlay-control",
+      "from": "intent",
+      "apply": "forward",
+      "patch": "patches/intent-caption-ignores-overlay-control.patch",
+      "defect": "The caption row places the title and the header's control clusters as if no control another plugin contributed to the shell overlay stood in it, so the clusters are drawn over that control."
     }
   ]
 }
