@@ -17,6 +17,9 @@ export default spec({ page: 'desktop' }, ({ test }) => {
       if (title === null) throw new Error('the stand-in page has no session title')
       const row = title.closest('[role="treeitem"]')
       if (row === null) throw new Error('the session title is not inside a row')
+      const control = row.cloneNode(true)
+      control.classList.add('device-fixture-control')
+      row.after(control)
       const style = document.createElement('style')
       style.textContent = [
         '.device-fixture-row { display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 48px; padding: 6px 8px; }',
@@ -24,7 +27,7 @@ export default spec({ page: 'desktop' }, ({ test }) => {
         '.device-fixture-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 18px; }',
       ].join('\n')
       document.head.append(style)
-      for (const candidate of document.querySelectorAll('[role="treeitem"]')) candidate.classList.add('device-fixture-row')
+      for (const candidate of document.querySelectorAll('[role="treeitem"]:not(.device-fixture-control)')) candidate.classList.add('device-fixture-row')
       const stack = document.createElement('span')
       stack.className = 'device-fixture-stack'
       title.replaceWith(stack)
@@ -46,8 +49,8 @@ export default spec({ page: 'desktop' }, ({ test }) => {
         const rect = element.getBoundingClientRect()
         return { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height }
       }
-      const control = [...document.querySelectorAll('[role="treeitem"]')].find((candidate) => candidate !== row)
-      if (control === undefined) throw new Error('the stand-in page has no single-line control row')
+      const control = document.querySelector('.device-fixture-control')
+      if (control === null) throw new Error('the fixture has no single-line control row')
       const lineHeight = (element) => Number.parseFloat(getComputedStyle(element).lineHeight)
       return {
         row: box(row), title: box(title), device: box(device),

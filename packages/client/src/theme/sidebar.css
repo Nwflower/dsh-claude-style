@@ -396,12 +396,12 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="project-row"] {
 }
 /* A session row can carry two lines when the host or another feature seats a
    subtitle, such as the source device, beneath the title. Its auto height lets
-   the label stack contribute both line boxes; the 4px block padding keeps a
-   single 20px content line at 28px with the same vertical centring. */
+   the label stack contribute both line boxes; block padding would raise a
+   single-line row above its 28px relaxed or 24px compact height. */
 body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"] {
   height: auto;
   min-height: 28px;
-  padding: 4px 6px;
+  padding: 0 6px;
   padding-inline-start: calc(6px + var(--dsh-workspace-indent, 0px));
   gap: 0;
   border-radius: 6px;
@@ -462,9 +462,7 @@ body[data-dsh-claude-style][data-dsh-claude-sidebar-layout="compact"] [data-dsh-
   min-height: 24px;
 }
 body[data-dsh-claude-style][data-dsh-claude-sidebar-layout="compact"] [data-dsh-claude-part~="session-row"] {
-  height: auto;
   min-height: 24px;
-  padding-block: 2px;
 }
 body[data-dsh-claude-style][data-dsh-claude-sidebar-layout="compact"] [data-dsh-claude-part~="group-section"] > * + * {
   margin-top: 0;
