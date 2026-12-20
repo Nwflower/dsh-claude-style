@@ -7,6 +7,9 @@
    own stamp is the whole anchor: the pass that sets it is the one place the
    host's rail is recognised (D3). */
 body[data-dsh-claude-style] [data-conversation-scroll] nav[data-dsh-claude-turn-nav-replaced] {
+  /* The host hides the frame in a narrow gutter. Its virtualizer needs a
+     measurable scrollport to mount the buttons used by jumpToTurn (D9). */
+  display: block;
   visibility: hidden;
   pointer-events: none;
 }
@@ -110,6 +113,33 @@ body[data-dsh-claude-style] .dsh-claude-turn-nav-row[data-current] .dsh-claude-t
   transform: none;
 }
 
+/* The host slot measures the gutter, including when the session panel changes
+   width. Keep the full hit area and the card anchor independent of the ink (D9). */
+@container (width < 74px) {
+  /* placeCard reads the shifted rail bounds. Cancel that shift on the list. */
+  body[data-dsh-claude-style] .dsh-claude-turn-rail {
+    translate: -11px 0;
+  }
+  body[data-dsh-claude-style] .dsh-claude-turn-nav {
+    translate: 11px 0;
+  }
+  body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-rail {
+    translate: 11px 0;
+  }
+  body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-nav {
+    translate: -11px 0;
+  }
+  body[data-dsh-claude-style] .dsh-claude-turn-rail .dsh-claude-turn-rail-mark::before {
+    width: 6px;
+    left: 2px;
+    transform-origin: center;
+  }
+  body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .dsh-claude-turn-rail .dsh-claude-turn-rail-mark::before {
+    left: auto;
+    right: 2px;
+  }
+}
+
 /* The card: the shared shell, laid over the rail by turn-nav.ts from inside the
    rail's slot, so it counts as the conversation pane under the pointer. It
    fades in and out in place — the shell's rise would carry the rows off their
@@ -133,6 +163,7 @@ body[data-dsh-claude-style] .dsh-claude-turn-nav-list {
   flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
   scrollbar-width: none;
 }
 body[data-dsh-claude-style] .dsh-claude-turn-nav-list::-webkit-scrollbar {
