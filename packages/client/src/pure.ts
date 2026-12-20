@@ -47,6 +47,7 @@ export {
   BAND_H, FLASH_S, FLOW_S, SURFACE_S, arrivalGlow, arrivalPhase, arrivalRise, cellFade, composeBlockColour, flashAt, flashEnvelope, flowAt, flowEnvelope, flowStrength, solveField,
 } from './features/effort/matrix-field'
 export type { Channels, FieldBlock } from './features/effort/matrix-field'
+export { clearSurfaceFromToggles } from './features/surface/band-clearance'
 export { placeCaptionRow } from './features/header-band/placement'
 export type { CaptionInputs, CaptionInterval } from './features/header-band/placement'
 export { HOME_CHART_LABEL_GAP, homeChartTicks } from './features/home/chart-axis'

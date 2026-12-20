@@ -3,6 +3,7 @@ import { SURFACE_STYLESHEET } from 'virtual:dsh-claude-style/generated'
 import { QUIET_ATTR, SURFACE_PLUGIN_CSS, SURFACE_STYLE_ID } from '../../constants'
 import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { desktopBand } from '@dsh-claude-style/engine/desktop-band'
+import { clearSurfaceFromToggles, type SurfaceToggleBox } from './band-clearance'
 import { cacheFirstMatch, findSidebarBrand, findSidebarRoot, findSidebarToggle, findWindowsMenu } from '@dsh-claude-style/engine/host'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { onModelCopyLoaded } from '../../shared/model-copy'
@@ -202,19 +203,13 @@ export function install() {
     let left = Math.round(inPagePixels(column.getBoundingClientRect().right) - BAND_INSET - width)
     const top = Math.round((inPagePixels(band.height) - height) / 2)
     if (band.platform === 'darwin') {
-      const toggles: { left: number; right: number }[] = []
+      const toggles: SurfaceToggleBox[] = []
       for (const toggle of column.querySelectorAll(NATIVE_SIDEBAR_TOGGLE_SELECTOR)) {
         const box = toggle.getBoundingClientRect()
         if (box.width <= 0 || box.height <= 0 || getComputedStyle(toggle).visibility !== 'visible') continue
-        if (inPagePixels(box.top) >= top + height || inPagePixels(box.bottom) <= top) continue
-        toggles.push({ left: inPagePixels(box.left), right: inPagePixels(box.right) })
+        toggles.push({ left: inPagePixels(box.left), right: inPagePixels(box.right), top: inPagePixels(box.top), bottom: inPagePixels(box.bottom) })
       }
-      // Work from right to left: moving clear of one button can bring the switch over another.
-      for (const toggle of toggles.sort((first, second) => second.left - first.left)) {
-        if (left + width + BAND_CLEARANCE > toggle.left && left < toggle.right + BAND_CLEARANCE) {
-          left = Math.floor(toggle.left - width - BAND_CLEARANCE)
-        }
-      }
+      left = clearSurfaceFromToggles(left, width, top, height, toggles, BAND_CLEARANCE)
     }
     setProperty(LEFT_PROPERTY, `${left}px`)
     setProperty(TOP_PROPERTY, `${top}px`)
