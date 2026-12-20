@@ -84,8 +84,12 @@ function offsetLine(root: Element, node: Node, offset: number): number {
 export function lineAt(input: HTMLElement, lines: readonly DraftLine[], node: Node, offset: number): number | null {
   if (lines.length === 0) return null
   if (node === input) {
-    if (offset >= input.children.length) return lines.length - 1
-    const first = lines.findIndex(line => line.paragraph === offset + 1)
+    let target: Node | null = input.childNodes[offset] ?? null
+    while (target !== null && !(target instanceof Element)) target = target.nextSibling
+    if (target === null) return lines.length - 1
+    const index = [...input.children].indexOf(target)
+    if (index === -1) return lines.length - 1
+    const first = lines.findIndex(line => line.paragraph === index + 1)
     return first === -1 ? null : first
   }
   let block: Node | null = node

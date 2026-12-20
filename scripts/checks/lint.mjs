@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** lint.mjs — check source limits, repository references, dependency direction and spec contracts (D76, D92). */
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { filesUnder } from '../shared/file-walk.mjs'
@@ -23,6 +23,50 @@ const problems = []
 const SKIPPED_DIRS = new Set(['.git', '.debug', '.claude', 'node_modules'])
 
 const relative = (file) => path.relative(ROOT, file).replace(/\\/g, '/')
+const textCache = new Map()
+const existsCache = new Map()
+const readText = (file) => {
+  const key = path.resolve(file)
+  let text = textCache.get(key)
+  if (text === undefined) {
+    text = fs.readFileSync(key, 'utf8')
+    textCache.set(key, text)
+  }
+  return text
+}
+const pathExists = (file) => {
+  const key = path.resolve(file)
+  let known = existsCache.get(key)
+  if (known === undefined) {
+    known = fs.existsSync(key)
+    existsCache.set(key, known)
+  }
+  return known
+}
+
+function runAsync(args) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk) => { stdout += chunk })
+    child.stderr.on('data', (chunk) => { stderr += chunk })
+    child.on('error', (error) => resolve({ status: 1, stdout, stderr, error }))
+    child.on('close', (status) => resolve({ status: status ?? 1, stdout, stderr }))
+  })
+}
+
+// Start the two external subprocess checks immediately so they overlap with the in-process scans.
+const jscpdTask = runAsync([
+  path.join(ROOT, 'node_modules', 'jscpd', 'run-jscpd.js'),
+  '--threshold', '0',
+  '--fail-on-empty',
+  '--reporters', 'console',
+  '--no-colors',
+])
+const overlayTask = runAsync(['--test', 'scripts/build/overlay-contracts.test.mjs'])
 
 /** Retired numbers remain citable and are never reused. */
 function decisionNumbers() {
@@ -31,7 +75,7 @@ function decisionNumbers() {
   for (const name of fs.readdirSync(DECISIONS)) {
     if (!/^D\d+-.*\.md$/.test(name)) continue
     live.add(Number(name.match(/^D(\d+)/)[1]))
-    const text = fs.readFileSync(path.join(DECISIONS, name), 'utf8')
+    const text = readText(path.join(DECISIONS, name))
     const replaced = text.match(/^- \*\*取代\*\*：(.+)$/m)
     if (replaced !== null) for (const number of replaced[1].matchAll(/D(\d+)/g)) retired.add(Number(number[1]))
   }
@@ -56,7 +100,7 @@ const sources = [
   ...filesUnder(path.join(ROOT, 'scripts'), ['.mjs', '.js'], SKIPPED_DIRS),
 ].filter((file) => !/\.d\.ts$/.test(file))
 for (const file of sources) {
-  const lines = fs.readFileSync(file, 'utf8').split('\n').length
+  const lines = readText(file).split('\n').length
   const exception = OVERSIZE[relative(file)]
   if (exception === undefined) {
     if (lines > MAX_LINES) problems.push(`${relative(file)}: ${lines} lines, over the ${MAX_LINES}-line stop line`)
@@ -80,7 +124,7 @@ for (const file of sources) {
   const isEngineNode = rel.startsWith('packages/engine/node/')
   const isHost = rel.startsWith('packages/host/src/')
   if (!isContracts && !isEngineSrc && !isEngineNode && !isHost) continue
-  for (const specifier of importSpecifiers(fs.readFileSync(file, 'utf8'))) {
+  for (const specifier of importSpecifiers(readText(file))) {
     const intoSkin = specifier.startsWith('@dsh-claude-style/client')
       || specifier.startsWith('@dsh-claude-style/host')
       || specifier.startsWith('virtual:dsh-claude-style/')
@@ -104,7 +148,7 @@ const markdown = [
 ]
 let links = 0
 for (const file of markdown) {
-  const text = fs.readFileSync(file, 'utf8')
+  const text = readText(file)
   for (const match of text.matchAll(/\]\(([^)\s]+)\)/g)) {
     const target = match[1]
     if (/^(?:https?:|mailto:|#)/.test(target)) continue
@@ -112,7 +156,7 @@ for (const file of markdown) {
     if (clean === '') continue
     links += 1
     const resolved = path.resolve(path.dirname(file), decodeURIComponent(clean))
-    if (!fs.existsSync(resolved)) problems.push(`${relative(file)}: link to ${target} resolves to nothing`)
+    if (!pathExists(resolved)) problems.push(`${relative(file)}: link to ${target} resolves to nothing`)
   }
 }
 
@@ -121,20 +165,20 @@ for (const file of markdown) {
 // cites the successor, so a comment never points at a deleted decision file. Only a
 // decision's 取代 line and the generated index name retired numbers.
 const { live, retired } = decisionNumbers()
-const citing = [
+const citing = [...new Set([
   ...sources,
   ...markdown,
   path.join(ROOT, 'AGENTS.md'),
   // The licence file is prose as well, and names repository paths the same way.
   path.join(ROOT, 'LICENSE'),
-].filter((file, at, all) => all.indexOf(file) === at && fs.existsSync(file))
+])].filter((file) => pathExists(file))
 const DECISION_FILE = /^docs\/adr\/D\d+-.*\.md$/
 const REPLACES_LINE = /^\s*[-*]\s*\*\*取代\*\*：/
 const DECISION_INDEX = 'docs/adr/README.md'
 let citations = 0
 let decisionProse = 0
 for (const file of citing) {
-  const text = fs.readFileSync(file, 'utf8')
+  const text = readText(file)
   const lines = text.split('\n')
   const isDecision = DECISION_FILE.test(relative(file))
   lines.forEach((line, at) => {
@@ -161,7 +205,7 @@ let decisionFiles = 0
 for (const name of fs.readdirSync(DECISIONS)) {
   if (!/^D\d+-.*\.md$/.test(name)) continue
   decisionFiles += 1
-  const lines = fs.readFileSync(path.join(DECISIONS, name), 'utf8').split('\n')
+  const lines = readText(path.join(DECISIONS, name)).split('\n')
   const headings = lines.filter((line) => line.startsWith('## '))
   if (headings.join(' / ') !== SECTIONS.join(' / ')) {
     problems.push(`docs/adr/${name}: its sections are ${headings.join(' ')}; a decision carries ${SECTIONS.join('、')} in that order (D48)`)
@@ -183,7 +227,7 @@ const PROSE_PATHS = [
 ]
 let prosePaths = 0
 for (const file of prose) {
-  const text = fs.readFileSync(file, 'utf8')
+  const text = readText(file)
   const lines = text.split('\n')
   lines.forEach((line, at) => {
     for (const { pattern, base } of PROSE_PATHS) {
@@ -191,7 +235,7 @@ for (const file of prose) {
         const mention = match[1]
         if (mention.includes('<') || mention.includes('*')) continue
         prosePaths += 1
-        if (!fs.existsSync(path.resolve(base, mention))) problems.push(`${relative(file)}:${at + 1}: names ${mention}, which does not exist`)
+        if (!pathExists(path.resolve(base, mention))) problems.push(`${relative(file)}:${at + 1}: names ${mention}, which does not exist`)
       }
     }
   })
@@ -205,7 +249,7 @@ const clientModules = filesUnder(path.join(ROOT, 'packages', 'client', 'src'), [
 let featureUiChecked = 0
 for (const file of clientModules) {
   const rel = relative(file)
-  const text = fs.readFileSync(file, 'utf8')
+  const text = readText(file)
   if (rel.startsWith('packages/client/src/features/')) {
     if (/\bFeatureUi\b/.test(text)) featureUiChecked += 1
     if (/^import type \{[^}]*\bUi\b[^}]*\} from '[./]+core\/scheduler'/m.test(text)) problems.push(`${rel}: imports the whole ui registry type; type ui as FeatureUi<typeof manifest> and list the handles it reads in the manifest (D76)`)
@@ -244,18 +288,9 @@ for (const file of clientModules) {
   })
 }
 
-// 7. Copied code (jscpd, scanned as .jscpd.json says): a pattern's second copy is where it
-// moves into the shared layer, so any copy at all fails, and so does a scan that read
-// nothing. `npx jscpd` lists every copy.
-const copies = spawnSync(process.execPath, [
-  path.join(ROOT, 'node_modules', 'jscpd', 'run-jscpd.js'),
-  '--threshold', '0',
-  '--fail-on-empty',
-  '--reporters', 'console',
-  '--no-colors',
-], { cwd: ROOT, encoding: 'utf8' })
+// 7. Copied code (jscpd, started at module top in parallel with in-process scans).
+const copies = await jscpdTask
 if (copies.status !== 0) {
-  // The console report lists every copy, each followed by its two places.
   problems.push(`copied code; move the shared part into the shared layer (npx jscpd lists every copy):\n${copies.stdout}${copies.stderr}`)
 }
 
@@ -280,7 +315,7 @@ for (const file of sources) {
   if (!file.endsWith('.ts') || /\.test\.ts$/.test(file) || relative(file).includes('packages/testing/')) continue
   if (LOOKUP_OWNERS.has(relative(file))) continue
   const rel = relative(file)
-  const count = (fs.readFileSync(file, 'utf8').match(LOOKUP) ?? []).length
+  const count = (readText(file).match(LOOKUP) ?? []).length
   lookups += count
   const entry = recordedLookups[rel]
   if (count === 0) {
@@ -335,7 +370,7 @@ let boundReads = 0
 for (const file of sources) {
   if (!file.endsWith('.mjs') || !relative(file).startsWith('packages/testing/')) continue
   if (relative(file) === 'packages/testing/bounds.mjs') continue
-  const text = fs.readFileSync(file, 'utf8')
+  const text = readText(file)
   for (const match of text.matchAll(readBound)) {
     if (match[1] === 'name') continue
     askedBounds.add(match[1])
@@ -389,7 +424,7 @@ for (const file of specs) {
     if (!featureDirs.has(feature) && !AREAS.includes(feature)) problems.push(`${file}: @features names "${feature}", which is neither a feature directory nor one of ${AREAS.join(', ')}`)
   }
   if (typeof header.risk !== 'string' || header.risk.trim() === '') problems.push(`${file}: @risk does not say, in the reader's terms, what goes wrong when it fails`)
-  const text = fs.readFileSync(path.join(ROOT, file), 'utf8')
+  const text = readText(path.join(ROOT, file))
   const lines = text.split('\n')
   // Every way a module reaches the file by name: a static import, an export-from, a require
   // and a dynamic import, each quoted with either mark.
@@ -426,8 +461,8 @@ for (const file of specs) {
 // The surface table (packages/testing/data/surface.json): each entry names a mark the
 // browser half writes, under one id, and a spec reads every entry.
 const surfaceTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', 'testing', 'data', 'surface.json'), 'utf8')).surface
-const clientText = filesUnder(path.join(ROOT, 'packages', 'client', 'src'), ['.ts', '.css'], SKIPPED_DIRS).map((file) => fs.readFileSync(file, 'utf8')).join('\n')
-const specText = specs.map((file) => fs.readFileSync(path.join(ROOT, file), 'utf8')).join('\n')
+const clientText = filesUnder(path.join(ROOT, 'packages', 'client', 'src'), ['.ts', '.css'], SKIPPED_DIRS).map(readText).join('\n')
+const specText = specs.map((file) => readText(path.join(ROOT, file))).join('\n')
 const surfaceIds = new Set()
 for (const entry of surfaceTable) {
   if (surfaceIds.has(entry.id)) problems.push(`packages/testing/data/surface.json: "${entry.id}" stands twice`)
@@ -448,10 +483,11 @@ for (const match of specText.matchAll(/surface(?:Attribute|Class|Selector|\.attr
 // Every symbol exported by pure.ts and mechanisms.ts must be imported by at least one spec
 // or spec fixture so the declared test surface does not accumulate dead exports (D92).
 const specTreeText = filesUnder(path.join(ROOT, 'packages', 'testing', 'specs'), ['.ts', '.mjs'], SKIPPED_DIRS)
-  .map((file) => fs.readFileSync(file, 'utf8')).join('\n')
+  .map(readText).join('\n')
+const specIdentifiers = new Set(specTreeText.match(/[A-Za-z_$][\w$]*/g) ?? [])
 let surfaceExports = 0
 for (const surfaceRel of ['packages/client/src/pure.ts', 'packages/client/src/mechanisms.ts']) {
-  const text = fs.readFileSync(path.join(ROOT, surfaceRel), 'utf8')
+  const text = readText(path.join(ROOT, surfaceRel))
   for (const match of text.matchAll(/^export\s+(?:type\s+)?\{([\s\S]*?)\}\s*from\s*['"][^'"]+['"]/gm)) {
     for (const raw of match[1].split(',')) {
       const cleaned = raw.trim().replace(/^type\s+/, '')
@@ -459,7 +495,7 @@ for (const surfaceRel of ['packages/client/src/pure.ts', 'packages/client/src/me
       const parts = cleaned.split(/\s+as\s+/)
       const name = (parts[1] ?? parts[0]).trim()
       surfaceExports += 1
-      if (!new RegExp(`\\b${name}\\b`).test(specTreeText)) {
+      if (!specIdentifiers.has(name)) {
         problems.push(`${surfaceRel}: exports "${name}", which no spec under packages/testing/specs/ uses — take it out (D92)`)
       }
     }
@@ -514,7 +550,7 @@ let spelledMarks = 0
 for (const file of sources) {
   const rel = relative(file)
   if (!rel.startsWith('packages/testing/') || rel.startsWith('packages/testing/specs/')) continue
-  let text = fs.readFileSync(file, 'utf8')
+  let text = readText(file)
   if (rel === STAND_IN_FORM) text = text.replace(STAND_IN_MARK, '')
   const count = (text.match(SKIN_MARK) ?? []).length
   spelledMarks += count
@@ -538,7 +574,7 @@ if (decisionFiles === 0) problems.push('lint: no decision file was read — the 
 if (prosePaths === 0) problems.push('lint: no repository path in prose was examined — the path pattern matches nothing')
 if (lookups === 0) problems.push('lint: no whole-document lookup was counted — the lookup rule matches nothing')
 
-const overlayChecks = spawnSync(process.execPath, ['--test', 'scripts/build/overlay-contracts.test.mjs'], { cwd: ROOT, encoding: 'utf8' })
+const overlayChecks = await overlayTask
 if (overlayChecks.status !== 0) problems.push(overlayChecks.error?.message ?? (overlayChecks.stdout + overlayChecks.stderr).trim())
 
 // Work orders live under .debug/work: this reads the local tree only and passes in CI, where it is absent.

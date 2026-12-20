@@ -1,12 +1,11 @@
-import { buildElement } from '@dsh-claude-style/engine/dom'
+import { buildElement, closestFrom } from '@dsh-claude-style/engine/dom'
 import { copy } from './copy'
-import { modelGroupName } from '../../shared/provider-name'
-import { modelComparator } from './rows'
 import { motionEaseAt, motionMs, motionValue } from '../../shared/motion'
 import { releaseCardHeight, travelCardHeight } from './card-resize'
 import { motionReduced } from '../../core/prefs'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
-import { CARET_FIELD_ATTR } from '../../constants'
+import { CARET_FIELD_ATTR, QUIET_ATTR } from '../../constants'
+import { createSubMenuList } from './sub-menu-list'
 import type { createModelRows } from './rows'
 import type { HostModelCatalogSnapshot, HostModelEntry, HostModelGroup } from '@dsh-claude-style/contracts/services'
 
@@ -22,10 +21,9 @@ import type { HostModelCatalogSnapshot, HostModelEntry, HostModelGroup } from '@
  * distances and curve are read from the token table (D9).
  */
 
-/** The field's own state: the mirror draws the words, so the field draws none. */
 const FILLED_ATTR = 'data-dsh-claude-field-filled'
-/** The field's own state: a clear is running, and the words and placeholder are mid-flight. */
 const CLEARING_ATTR = 'data-dsh-claude-field-clearing'
+const LARGE_CATALOG_THRESHOLD = 12
 
 /** The clear control's mark. */
 const CLEAR_SVG = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>'
@@ -47,10 +45,16 @@ export interface ModelSubMenuOptions {
   snapshot(): HostModelCatalogSnapshot | null
   /** The model in force, or null while the catalog is still arriving. */
   current(): { group: HostModelGroup, model: HostModelEntry } | null
-  /** What the rows depend on besides the query and the language. */
+  /** Full signature including current selection, used for paint memoization. */
   signature(): string
+  /** Catalog-only signature (without current selection) so switching models avoids rebuilding chunks. */
+  catalogSignature?: () => string
   /** The rows this paint built are in place: the picker hands its label cells over. */
   onPaint?: () => void
+  /** The list's height changed (open, query, fold): the card must re-place itself. */
+  reposition?: () => void
+  /** Commit a model chosen with keyboard navigation in the search field. */
+  pickModel?: (provider: string, modelId: string) => void
 }
 
 /**
@@ -65,6 +69,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
   const rows = options.rows
 
   const head = buildElement('div', 'dsh-claude-model-search')
+  head.setAttribute(QUIET_ATTR, '')
   const box = buildElement('div', 'dsh-claude-model-search-field')
   const field = buildElement('input', 'dsh-claude-model-search-input')
   field.type = 'text'
@@ -95,6 +100,8 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
   box.appendChild(clear)
   head.appendChild(box)
   const body = buildElement('div', 'dsh-claude-popover-body dsh-claude-model-sub-body')
+  const emptyStatus = buildElement('div', 'dsh-claude-popover-status')
+  emptyStatus.hidden = true
 
   /** What the list on screen was drawn from: the signature and the query. */
   let painted = ''
@@ -103,6 +110,32 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
   let measure: CanvasRenderingContext2D | null = null
   /** The frame the clear's next step runs in; null between steps. */
   let frame: (() => void) | null = null
+  let searchFrame: (() => void) | null = null
+  let builtCatalogKey = ''
+
+  const list = createSubMenuList({
+    body,
+    emptyStatus,
+    rows,
+    onPaint: options.onPaint,
+  })
+
+  function cancelPendingSearch() {
+    if (searchFrame !== null) {
+      searchFrame()
+      searchFrame = null
+    }
+  }
+
+  function scheduleSearch() {
+    cancelPendingSearch()
+    searchFrame = requestFrame({
+      write() {
+        searchFrame = null
+        render()
+      },
+    })
+  }
 
   /** Write the field's own words and names in the shell's language. */
   function relabel() {
@@ -113,77 +146,68 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     if (clear.getAttribute('aria-label') !== name) clear.setAttribute('aria-label', name)
   }
 
-  /** Whether a model answers the query by its name, its id or its provider's name. */
-  function admits(group: HostModelGroup, model: HostModelEntry, query: string) {
-    if (query === '') return true
-    return `${model.name || model.id} ${model.id} ${group.name || group.id}`.toLowerCase().includes(query)
-  }
-
   /**
    * Draw the list the query and the catalog call for.
-   *
-   * A query that leaves a different list takes the card's height with it over
-   * transitions.dev's "Card resize" (MIT): the height is pinned where the old
-   * list left it, the new list is drawn, and the height travels to the measured
-   * one — the transition between the two is the sheet's. The card opening, and
-   * any repaint the query did not cause, takes the new height outright.
+   * Large catalogs lock card height via `data-large` and render only the chunks
+   * near the viewport so scrolling and filtering stay jitter-free.
    */
   function render() {
+    cancelPendingSearch()
+
     const snap = options.snapshot()
     const groups = (snap && snap.groups) || []
     const current = options.current()
     const query = field.value.trim().toLowerCase()
-    const at = `${options.signature()}\u0000${query}`
+    const signature = options.signature()
+    const at = `${signature}\u0000${query}`
     if (at === painted) return
-    const searched = query !== lastQuery
+    const filterChanged = query !== lastQuery
+    const searched = filterChanged && painted !== ''
     lastQuery = query
     painted = at
     relabel()
-    // The card the list sits in, which is the box whose height changes.
+
     const card = head.parentElement
-    const before = searched && card !== null && card.isConnected ? card.getBoundingClientRect().height : 0
-    while (body.firstChild) body.removeChild(body.firstChild)
+    const isOpen = card !== null && card.isConnected && card.getAttribute('data-open') === 'true'
+    const catalogKey = options.catalogSignature ? options.catalogSignature() : signature
+    const wasLarge = list.totalCount() > LARGE_CATALOG_THRESHOLD
+    const before = searched && isOpen && !wasLarge ? card.getBoundingClientRect().height : 0
+    const catalogChanged = catalogKey !== builtCatalogKey
 
-    // With no query the card carries what level 1 does not, the way it always
-    // had. A query searches the whole catalog: the field is how a reader looks a
-    // model up by name, and one level 1 already lists is still a model.
-    const remaining = rows.remainingGroups(groups, rows.levelOneSections(groups))
-    // A catalog whose every provider is already on level 1 leaves this card
-    // nothing to carry, and the card would open on an empty list. It carries
-    // the whole catalog then: level 1 keeps no More-models row in that state,
-    // so a key typed on it is what opens this card, and the
-    // catalog it lists is what the search field above filters.
-    const sections = query === '' ? (remaining.length > 0 ? remaining : groups) : groups
-    let listed = 0
-    for (let g = 0; g < sections.length; g++) {
-      const group = sections[g]
-      const found = group.models.slice().sort(modelComparator()).filter(model => admits(group, model, query))
-      if (found.length === 0) continue
-      body.appendChild(rows.buildProviderGroup(group, found, modelGroupName(group.id, group.name), current, false))
-      listed += found.length
+    let needFilter = catalogChanged || filterChanged
+    if (catalogChanged) {
+      builtCatalogKey = catalogKey
+      list.rebuildIndex(groups, current)
+    } else {
+      if (list.syncRemaining(groups)) needFilter = true
+      list.syncSelection(current)
+      if (!needFilter) rows.refreshRates()
     }
-    if (listed === 0) {
-      body.appendChild(buildElement('div', 'dsh-claude-popover-status', query === '' ? copy('empty') : copy('searchEmpty')))
+
+    if (filterChanged) {
+      list.clearActive()
+      body.scrollTop = 0
     }
-    if (card !== null && before > 0) resizeThrough(card, before)
-    if (options.onPaint !== undefined) options.onPaint()
+    if (needFilter) list.applyFilter(query)
+    else list.syncWindow()
+
+    const isLarge = list.totalCount() > LARGE_CATALOG_THRESHOLD
+    card?.toggleAttribute('data-large', isLarge)
+
+    if (searched) {
+      if (!isLarge && card !== null && before > 0) {
+        travelCardHeight(card, before, options.reposition)
+      } else if (!isLarge && isOpen) {
+        options.reposition?.()
+      }
+    } else if (isOpen && !isLarge) {
+      options.reposition?.()
+    }
   }
 
-  /**
-   * Take the card from the height it had to the height its new list gives it
-   * (features/model/card-resize.ts carries transitions.dev's "Card resize" both levels
-   * travel on).
-   */
-  function resizeThrough(card: HTMLElement, before: number) {
-    travelCardHeight(card, before)
-  }
-
-  /** Write the field's own state onto its box, and keep the mirror in step with the field's scroll. */
+  /** Toggle filled state while typing; mirror travel text stays empty until clearQuery() dissolves it. */
   function syncField() {
-    const filled = field.value !== ''
-    box.toggleAttribute(FILLED_ATTR, filled)
-    travel.textContent = filled ? field.value : ''
-    travel.style.transform = filled && field.scrollLeft !== 0 ? `translateX(${-field.scrollLeft}px)` : ''
+    box.toggleAttribute(FILLED_ATTR, field.value !== '')
   }
 
   /**
@@ -226,7 +250,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
    * Take the clear off: every inline style the flight wrote, the mirror's words,
    * and the list the emptied field now calls for.
    */
-  function settle() {
+  function settle(paint = true) {
     if (frame !== null) frame()
     frame = null
     box.removeAttribute(CLEARING_ATTR)
@@ -242,7 +266,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     syncField()
     // The rows follow the field's words: the list the whole catalog calls for
     // is drawn once the words are really gone, not under them on their way out.
-    render()
+    if (paint) render()
   }
 
   /** One frame of the clear: the words leaving, the placeholder arriving, the streak's envelope. */
@@ -284,10 +308,10 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
    * an input, which is what the caret measures again on — a programmatic write
    * fires no selectionchange.
    */
-  function emptyField() {
+  function emptyField(silent = false) {
     field.value = ''
     field.setSelectionRange(0, 0)
-    field.dispatchEvent(new Event('input', { bubbles: true }))
+    if (!silent) field.dispatchEvent(new Event('input', { bubbles: true }))
   }
 
   /**
@@ -308,7 +332,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     // The words fly off the mirror, so it keeps them while the field is already
     // empty; the streak is measured from the same words.
     travel.textContent = text
-    travel.style.transform = ''
+    travel.style.transform = field.scrollLeft === 0 ? '' : `translateX(${-field.scrollLeft}px)`
     emptyField()
     glow.style.background = buildGlow(text)
     glow.style.opacity = '0'
@@ -332,19 +356,38 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
   }
 
   field.addEventListener('input', () => {
-    // A clear owns the mirror while its flight runs: the words leaving are still
-    // on it, and syncing the field's own (now empty) words would wipe them.
-    if (box.hasAttribute(CLEARING_ATTR)) return
-    // Words typed into a field that is still clearing take it back: the flight
-    // has nothing to land on once there are new words.
-    if (field.value !== '') settle()
-    else syncField()
-    render()
+    if (box.hasAttribute(CLEARING_ATTR)) {
+      if (field.value === '') return
+      settle(false)
+    }
+    syncField()
+    scheduleSearch()
   })
-  field.addEventListener('scroll', () => {
-    if (field.value === '') return
-    travel.style.transform = field.scrollLeft === 0 ? '' : `translateX(${-field.scrollLeft}px)`
+  field.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.isComposing) return
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return
+    // Input and selection can arrive before the scheduled paint (D40).
+    if (box.hasAttribute(CLEARING_ATTR)) settle()
+    else if (searchFrame !== null) render()
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      list.moveActive(1)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      list.moveActive(-1)
+    } else if (event.key === 'Enter') {
+      const hit = list.activeOrFirst(field.value.trim() !== '')
+      if (hit !== undefined) {
+        event.preventDefault()
+        options.pickModel?.(hit.provider, hit.modelId)
+      }
+    }
   })
+  body.addEventListener('pointermove', (event) => {
+    if (closestFrom(event.target, '.dsh-claude-model-option') !== null) {
+      list.clearActive()
+    }
+  }, { passive: true })
   // The press must not take the focus off the field: the reader clears to type
   // again, and a refocus after the flight would restart the drawn caret.
   const keepFocus = (event: Event) => {
@@ -362,7 +405,9 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     body,
     render,
     /** Repaint on the next call, whatever the signature says: an opening card, a new language. */
-    reset() { painted = '' },
+    reset() {
+      painted = ''
+    },
     /** Whether the field holds a query, which the first Escape takes back. */
     hasQuery() { return field.value !== '' },
     /** Whether the field holds the reader's focus, which keeps the card up. */
@@ -374,20 +419,24 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     clearQuery,
     /** Fold the card's own state away: a query does not outlive the card that held it. */
     forget() {
-      emptyField()
-      settle()
+      cancelPendingSearch()
+      emptyField(true)
+      settle(false)
       releaseCardHeight()
-      // The field's words went with the fold, so the next paint is not a search.
-      lastQuery = ''
+      // lastQuery describes the retained rows until the next opening filters them.
       painted = ''
+      list.clearActive()
     },
     /** Drop the flight with the card: the feature is leaving the page. */
     release() {
-      emptyField()
-      settle()
+      cancelPendingSearch()
+      emptyField(true)
+      settle(false)
       releaseCardHeight()
+      builtCatalogKey = ''
       lastQuery = ''
       painted = ''
+      list.release()
     },
   }
 }

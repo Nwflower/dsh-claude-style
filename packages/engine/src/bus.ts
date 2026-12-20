@@ -1,4 +1,4 @@
-import { knownBatchShape, selectBatchRecords } from './batch-select'
+import { knownBatchShape, normalizeAttributeFilter, selectBatchRecords } from './batch-select'
 import type { MutationOptions, MutationSubscription } from './batch-select'
 import { compileMatchPlan, compileSelectorPredicate, dispatchMatchedElement, pruneRemoved, scanPlanAdditions } from './match-plan'
 import type { BatchAdditions, MatchPlan, MatchTarget, RemovedNodes } from './match-plan'
@@ -40,8 +40,8 @@ let flushingQueuedBatches = false
 let routingRecords: MutationRecord[] | null = null
 
 function snapshotRegistryAudiences(records: MutationRecord[]) {
-  if (!matchAudienceByBatch.has(records)) matchAudienceByBatch.set(records, [...matchRegistries.values()])
-  if (!markerAudienceByBatch.has(records)) markerAudienceByBatch.set(records, [...markerRegistries.values()])
+  if (!matchAudienceByBatch.has(records)) matchAudienceByBatch.set(records, { version: matchVersion, list: [...matchRegistries.values()] })
+  if (!markerAudienceByBatch.has(records)) markerAudienceByBatch.set(records, { version: markerVersion, list: [...markerRegistries.values()] })
 }
 
 function flushQueuedBatches() {
@@ -88,10 +88,10 @@ function scheduleDispatch() {
 
 function selectedRecords(subscription: MutationSubscription, records: MutationRecord[]): MutationRecord[] {
   const selected = selectBatchRecords(subscription, records)
-  // One batch answers every subscriber with the same additions, so a feature
-  // reading them (batchAdditions) does not walk the records a second time.
+  // Link selected slices back to their raw batch so `batchAdditions` computes
+  // additions lazily at most once per batch, never on batches nobody scans.
   if (selected.length > 0) {
-    if (!additionsByBatch.has(selected)) additionsByBatch.set(selected, additionsOf(records))
+    if (selected !== records && !batchOriginBySelected.has(selected)) batchOriginBySelected.set(selected, records)
     const matchAudience = matchAudienceByBatch.get(records)
     if (matchAudience !== undefined && !matchAudienceByBatch.has(selected)) matchAudienceByBatch.set(selected, matchAudience)
     const markerAudience = markerAudienceByBatch.get(records)
@@ -138,11 +138,8 @@ function routeRecords(records: MutationRecord[], audience: MutationSubscription[
   const previous = routingRecords
   routingRecords = records
   try {
-    // A batch a session switch mounts is scanned after the paint: its callbacks
-    // are idempotent passes, and nothing the reader is looking at in that frame
-    // is drawn by them. A subscription whose writes the paint reads asks for
-    // `beforePaint` and runs now (D40's consequence names both timings).
-    if (batchWeight(records) > SYNC_BATCH_WEIGHT) {
+    // Keep deferred batches ordered: once a large batch is queued, later batches also defer non-beforePaint callbacks.
+    if (deferredBatches.length > 0 || batchWeight(records) > SYNC_BATCH_WEIGHT) {
       snapshotRegistryAudiences(records)
       const deferred: MutationSubscription[] = []
       for (const subscription of audience) {
@@ -186,7 +183,11 @@ function mergedObserverOptions() {
       continue
     }
     if (options.attributeFilter !== undefined && !(into.attributes === true && into.attributeFilter === undefined)) {
-      into.attributeFilter = [...new Set([...(into.attributeFilter ?? []), ...options.attributeFilter])]
+      const normalized = options.attributeFilter.flatMap(name => {
+        const lower = name.toLowerCase()
+        return lower === name ? [name] : [name, lower]
+      })
+      into.attributeFilter = [...new Set([...(into.attributeFilter ?? []), ...normalized])]
     }
     merged.set(target, into)
   }
@@ -225,7 +226,12 @@ function refreshMutationObserver(joining?: MutationSubscription) {
 }
 
 function addSubscription(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void, excludeFromPending = true) {
-  const subscription: MutationSubscription = { target, options, callback }
+  const subscription: MutationSubscription = {
+    target,
+    options,
+    callback,
+    normalizedFilter: normalizeAttributeFilter(options.attributeFilter),
+  }
   mutationSubscriptions.push(subscription)
   mutationSubscriptionSet.add(subscription)
   refreshMutationObserver(excludeFromPending ? subscription : undefined)
@@ -251,6 +257,7 @@ export function subscribeDynamicMutations(target: Node, options: MutationOptions
     updateFilter(filter: string[]) {
       if (!mutationSubscriptionSet.has(subscription)) return
       subscription.options.attributeFilter = filter
+      subscription.normalizedFilter = normalizeAttributeFilter(filter)
       refreshMutationObserver()
     },
     stop: () => removeSubscription(subscription),
@@ -291,37 +298,45 @@ interface MatchRegistry extends MatchTarget {
 const matchRegistries = new Map<string, MatchRegistry>()
 let matchWatcherStop: (() => void) | null = null
 let matchPlan: MatchPlan | null = null
-const matchAudienceByBatch = new WeakMap<MutationRecord[], MatchRegistry[]>()
+let matchVersion = 0
+const matchAudienceByBatch = new WeakMap<MutationRecord[], { version: number, list: MatchRegistry[] }>()
 
-/** Document order, so `all()[0]` is the first match in the page, as a query returns it. */
+/** Strict weak ordering by document position. */
 function byDocumentOrder(left: Element, right: Element) {
-  return (left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? -1 : 1
+  if (left === right) return 0
+  const pos = left.compareDocumentPosition(right)
+  if ((pos & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) return -1
+  if ((pos & Node.DOCUMENT_POSITION_PRECEDING) !== 0) return 1
+  return 0
 }
 
+const batchOriginBySelected = new WeakMap<MutationRecord[], MutationRecord[]>()
 const additionsByBatch = new WeakMap<MutationRecord[], BatchAdditions>()
 const summarySources = new WeakMap<BatchAdditions, MutationRecord[]>()
 const summaryRemoved = new WeakMap<BatchAdditions, RemovedNodes>()
 
 /** Gather the batch's element additions once; a carrier the batch also added is left to its carrier's walk. */
 function additionsOf(records: MutationRecord[]): BatchAdditions {
-  const known = additionsByBatch.get(records)
+  const origin = batchOriginBySelected.get(records) ?? records
+  const known = additionsByBatch.get(origin)
   if (known !== undefined) return known
-  const shape = knownBatchShape(records)
-  const source = shape !== undefined ? shape.childList : records
+  const shape = knownBatchShape(origin)
+  const source = shape !== undefined ? shape.childList : origin
   const added: Element[] = []
+  const placedParents: (Element | null)[] = []
   const addedAt = new Map<Element, number>()
   let removed = false
-  let placedIn: Element | null = null
   for (let i = 0; i < source.length; i += 1) {
     const record = source[i]
     const addedNodes = record.addedNodes
     if (addedNodes.length > 0) {
-      if (record.target instanceof Element) placedIn = record.target
+      const parent = record.target instanceof Element ? record.target : null
       for (let j = 0; j < addedNodes.length; j += 1) {
         const node = addedNodes[j]
         if (node instanceof Element && !addedAt.has(node)) {
           addedAt.set(node, added.length)
           added.push(node)
+          placedParents.push(parent)
         }
       }
     }
@@ -345,8 +360,8 @@ function additionsOf(records: MutationRecord[]): BatchAdditions {
       if (!carried) topAdded.push(node)
     }
   }
-  const summary: BatchAdditions = { added, topAdded, addedAt, placedIn, removed }
-  additionsByBatch.set(records, summary)
+  const summary: BatchAdditions = { added, topAdded, addedAt, placedParents, removed }
+  additionsByBatch.set(origin, summary)
   if (removed) summarySources.set(summary, source)
   return summary
 }
@@ -419,8 +434,8 @@ function notifyListeners<T extends MatchTarget & { listeners: Set<() => void> }>
 function onMatchBatch(records: MutationRecord[]) {
   const snapshot = matchAudienceByBatch.get(records)
   let plan: MatchPlan
-  if (snapshot !== undefined) {
-    const live = snapshot.filter(registry => matchRegistries.get(registry.selector) === registry)
+  if (snapshot !== undefined && snapshot.version !== matchVersion) {
+    const live = snapshot.list.filter(registry => matchRegistries.get(registry.selector) === registry)
     if (live.length === 0) return
     plan = compileMatchPlan(live)
   } else {
@@ -431,25 +446,29 @@ function onMatchBatch(records: MutationRecord[]) {
   const summary = additionsOf(records)
   const changed = new Set<MatchTarget>()
   prunePlanRemoved(summary, registries, changed)
-  let placedInTargets: MatchRegistry[] | null = null
+  let lastParent: Element | null = null
+  let lastParentTargets: MatchRegistry[] | null = null
   const combined = plan.combinedSelector
   scanPlanAdditions(summary, plan, changed, node => {
-    // A batch may bring in an element before the page has attached it; the
-    // element the addition went into answers as the node does (a card being rebuilt).
-    if (placedInTargets === null) {
-      placedInTargets = []
-      const placedIn = summary.placedIn
-      if (placedIn !== null && placedIn.matches(combined)) {
-        for (let j = 0; j < registries.length; j += 1) {
-          if (placedIn.matches(registries[j].selector)) placedInTargets.push(registries[j])
+    // Associate each detached addition with its own MutationRecord.target only.
+    const at = summary.addedAt.get(node)
+    const placedIn = at !== undefined ? summary.placedParents[at] : null
+    if (placedIn !== null) {
+      if (placedIn !== lastParent) {
+        lastParent = placedIn
+        lastParentTargets = []
+        if (placedIn.matches(combined)) {
+          for (let j = 0; j < registries.length; j += 1) {
+            if (placedIn.matches(registries[j].selector)) lastParentTargets.push(registries[j])
+          }
         }
       }
-    }
-    for (let j = 0; j < placedInTargets.length; j += 1) {
-      const registry = placedInTargets[j]
-      if (!registry.items.has(node)) {
-        registry.items.add(node)
-        changed.add(registry)
+      for (let j = 0; j < lastParentTargets!.length; j += 1) {
+        const registry = lastParentTargets![j]
+        if (!registry.items.has(node)) {
+          registry.items.add(node)
+          changed.add(registry)
+        }
       }
     }
     if (node.matches(combined)) dispatchMatchedElement(plan, node, changed)
@@ -479,6 +498,7 @@ function registryFor(selector: string): MatchRegistry {
     readers: 1,
   }
   matchRegistries.set(selector, registry)
+  matchVersion += 1
   matchPlan = null
   if (matchWatcherStop === null) {
     matchWatcherStop = subscribeMutations(document.body, { childList: true, subtree: true }, onMatchBatch)
@@ -501,6 +521,7 @@ export function observeMatches<T extends Element>(selector: string, onChange?: (
   let released = false
   return {
     all() {
+      if (released) return []
       if (registry.ordered !== null && registry.ordered.every(item => item.isConnected)) return registry.ordered as T[]
       // An element that left the document is no match, whether or not this
       // reader's own task has been handed the removal record yet.
@@ -515,6 +536,7 @@ export function observeMatches<T extends Element>(selector: string, onChange?: (
       registry.readers -= 1
       if (registry.readers > 0) return
       matchRegistries.delete(selector)
+      matchVersion += 1
       matchPlan = null
       if (matchRegistries.size === 0 && matchWatcherStop !== null) {
         const stop = matchWatcherStop
@@ -532,8 +554,10 @@ export function observeMatches<T extends Element>(selector: string, onChange?: (
  */
 function markerAttributes(selector: string): string[] {
   const names = new Set<string>()
-  for (const match of selector.matchAll(/\[\s*([\w-]+)/g)) names.add(match[1])
-  if (/(^|[\s,>+~])\./.test(selector)) names.add('class')
+  // Strip quoted attribute values so brackets or dots inside literals never masquerade as selectors.
+  const stripped = selector.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""')
+  for (const match of stripped.matchAll(/\[\s*([\w-]+)/g)) names.add(match[1])
+  if (/\.[A-Za-z_-]/.test(stripped)) names.add('class')
   if (names.size === 0) throw new Error(`observeMarker: "${selector}" names no attribute or class, so no arrival can be watched`)
   return [...names]
 }
@@ -557,7 +581,8 @@ const markerRegistries = new Map<string, MarkerRegistry>()
 let markerByAttr = new Map<string, MarkerRegistry[]>()
 let markerSubscription: MutationSubscription | null = null
 let markerPlan: MatchPlan | null = null
-const markerAudienceByBatch = new WeakMap<MutationRecord[], MarkerRegistry[]>()
+let markerVersion = 0
+const markerAudienceByBatch = new WeakMap<MutationRecord[], { version: number, list: MarkerRegistry[] }>()
 
 function indexMarkerAttrs(registries: Iterable<MarkerRegistry>): Map<string, MarkerRegistry[]> {
   const byAttr = new Map<string, MarkerRegistry[]>()
@@ -602,6 +627,7 @@ function syncMarkerWatcher(joining = false) {
     return
   }
   markerSubscription.options.attributeFilter = attributeFilter
+  markerSubscription.normalizedFilter = normalizeAttributeFilter(attributeFilter)
   refreshMutationObserver()
 }
 
@@ -610,8 +636,8 @@ function onMarkerBatch(records: MutationRecord[]) {
   const snapshot = markerAudienceByBatch.get(records)
   let plan: MatchPlan
   let byAttr: Map<string, MarkerRegistry[]>
-  if (snapshot !== undefined) {
-    const live = snapshot.filter(registry => markerRegistries.get(registry.selector) === registry)
+  if (snapshot !== undefined && snapshot.version !== markerVersion) {
+    const live = snapshot.list.filter(registry => markerRegistries.get(registry.selector) === registry)
     if (live.length === 0) return
     plan = compileMatchPlan(live)
     byAttr = indexMarkerAttrs(live)
@@ -676,6 +702,7 @@ function markerRegistryFor(selector: string): MarkerRegistry {
     readers: 1,
   }
   markerRegistries.set(selector, registry)
+  markerVersion += 1
   markerByAttr = indexMarkerAttrs(markerRegistries.values())
   markerPlan = null
   syncMarkerWatcher(true)
@@ -706,6 +733,7 @@ export function observeMarker<T extends Element>(selector: string, onChange?: ()
       registry.readers -= 1
       if (registry.readers > 0) return
       markerRegistries.delete(selector)
+      markerVersion += 1
       markerByAttr = indexMarkerAttrs(markerRegistries.values())
       markerPlan = null
       syncMarkerWatcher()

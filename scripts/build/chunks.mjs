@@ -109,8 +109,8 @@ export async function splitChunks({ packageId, deferred, mainModules, options, s
     for (const manifest of deferred) {
       if (shared.has(`packages/client/src/${manifest.main}`)) throw new Error(`build: packages/client/src/${manifest.main} is deferred (D76), but a module the bundle carries imports it`)
     }
-    const chunks = new Map()
-    for (const manifest of deferred) chunks.set(manifest.id, { manifest, result: await bundleChunk(packageId, manifest, shared, options) })
+    const built = await Promise.all(deferred.map(async (manifest) => ({ manifest, result: await bundleChunk(packageId, manifest, shared, options) })))
+    const chunks = new Map(built.map((entry) => [entry.manifest.id, entry]))
     const owner = new Map()
     const twice = new Set()
     for (const [id, chunk] of chunks) {

@@ -60,7 +60,6 @@ export interface Handles {
   sessionPanel: FeatureHandle
   bottomPanelFit: FeatureHandle
   rowSkip: FeatureHandle
-  tableScrollShadow: FeatureHandle
   sessionTitle: FeatureHandle
   settingsNav: FeatureHandle
   soundCues: FeatureHandle

@@ -57,6 +57,7 @@ const EDITOR_SAVE_CLASS = 'dsh-claude-message-editor-save'
 
 /** 一个控件行上我们插进去的按钮座：它的盒子与 React 根。 */
 interface Seat {
+  row: HTMLElement
   box: HTMLElement
   root: reactDom.Root
 }
@@ -196,7 +197,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // dsh-rewind arrived while the plan was on its way: the action is its own now.
     if (rewindYielded) return false
     const choice = await confirmRewind(plan, action)
-    if (choice === null) return false
+    if (choice === null || rewindYielded || released) return false
     await executeRewind(ctx, message, plan, text, send, action, choice.restore)
     toast.show({ text: success })
     return true
@@ -315,18 +316,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // 那组信息之前，跟宿主的动作按钮同处一簇，数字与时间仍留在行尾。
     if (answer === null || line.lastElementChild === null) line.append(box)
     else line.insertBefore(box, line.lastElementChild)
-    const seat: Seat = { box, root: reactDom.createRoot(box) }
+    const seat: Seat = { row, box, root: reactDom.createRoot(box) }
     seats.set(line, seat)
     draw(seat, row, line)
   }
 
-  /** 语言切换：按钮的提示与编辑框的文字跟着换。 */
+  /** 语言切换：按钮的提示与编辑框的文字跟着换，覆盖用户消息行与回答行。 */
   function relabel() {
-    for (const line of seats.keys()) {
-      const seat = seats.get(line)
-      const row = line.closest<HTMLElement>(USER_ROW_SELECTOR)
-      if (seat === undefined || row === null) continue
-      draw(seat, row, line)
+    for (const [line, seat] of seats) {
+      if (!seat.row.isConnected) continue
+      draw(seat, seat.row, line)
     }
     if (editing !== null) {
       editing.input.setAttribute('aria-label', copy('edit'))
@@ -347,6 +346,29 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * 按行: 订阅随行元素脱离文档丢弃，换会话时旧订阅先停下。
    */
   const snapshotFollows = new Map<HTMLElement, { sessionId: string, stop: () => void }>()
+  /** Ref-counted per-session snapshot subscriptions so N tail rows share one listener. */
+  const sessionFollows = new Map<string, { refs: number, stop: () => void }>()
+
+  function acquireSessionFollow(sessionId: string, target: { subscribe: (fn: () => void) => () => void }): () => void {
+    let entry = sessionFollows.get(sessionId)
+    if (entry === undefined) {
+      entry = { refs: 0, stop: target.subscribe(queue) }
+      sessionFollows.set(sessionId, entry)
+    }
+    entry.refs += 1
+    let done = false
+    return () => {
+      if (done) return
+      done = true
+      const current = sessionFollows.get(sessionId)
+      if (current === undefined) return
+      current.refs -= 1
+      if (current.refs <= 0) {
+        sessionFollows.delete(sessionId)
+        current.stop()
+      }
+    }
+  }
 
   function followTailSnapshot(row: HTMLElement) {
     const sessionId = rowSession(ctx, row)
@@ -361,7 +383,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
     if (followed !== undefined && followed.sessionId === sessionId) return
     followed?.stop()
-    snapshotFollows.set(row, { sessionId, stop: target.subscribe(queue) })
+    snapshotFollows.set(row, { sessionId, stop: acquireSessionFollow(sessionId, target) })
   }
 
   function sync() {

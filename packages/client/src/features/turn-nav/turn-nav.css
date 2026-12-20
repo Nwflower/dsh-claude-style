@@ -11,6 +11,12 @@ body[data-dsh-claude-style] [data-conversation-scroll] nav[data-dsh-claude-turn-
   pointer-events: none;
 }
 
+/* The sticky slot spans the left gutter of the chat flex column. Move the slot
+   with its card, preserving the width the host queries for rail visibility (D9). */
+body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] [data-dsh-claude-turn-nav-slot] {
+  margin-left: auto;
+}
+
 /* The skin's rail stands 12px in from the chosen conversation edge, pinned near
    the top by default or vertically centred in the band above the composer, at
    most the band less 64px — and at most ten turns. */
@@ -35,13 +41,6 @@ body[data-dsh-claude-style][data-dsh-claude-turn-nav-position="right-center"] .d
   left: auto;
   right: 12px;
   transform: translateY(-50%);
-}
-/* The host hides its rail in a narrow conversation; the slot is the container
-   its rule asks, so the same rule hides this one. */
-@container (width <= 900px) {
-  body[data-dsh-claude-style] .dsh-claude-turn-rail {
-    display: none;
-  }
 }
 body[data-dsh-claude-style] .dsh-claude-turn-rail[data-fade-top] {
   mask-image: linear-gradient(transparent 0, #000 24px, #000 100%);

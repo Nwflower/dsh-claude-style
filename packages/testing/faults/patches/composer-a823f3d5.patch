@@ -1,7 +1,7 @@
 diff --git a/packages/client/src/features/composer/inline.css b/packages/client/src/features/composer/inline.css
 --- a/packages/client/src/features/composer/inline.css
 +++ b/packages/client/src/features/composer/inline.css
-@@ -545,5 +545,6 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
+@@ -536,5 +536,6 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
    align-items: center;
    gap: 8px;
    margin-left: auto;
@@ -9,15 +9,14 @@ diff --git a/packages/client/src/features/composer/inline.css b/packages/client/
 +  flex: 0 1 auto;
 +  min-width: 0;
  }
-
+ 
 diff --git a/packages/client/src/theme/chrome.css b/packages/client/src/theme/chrome.css
 --- a/packages/client/src/theme/chrome.css
 +++ b/packages/client/src/theme/chrome.css
-@@ -340,6 +340,19 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme])[data-dsh-window-blur] [dat
+@@ -353,6 +353,18 @@
    outline-offset: 1px;
  }
  
-+/* ---------- the transcript pane's own axes ---------- */
 +/* Content a couple of pixels too wide — a wide inline atom, a rounded
 +   `calc()`, scrollbar-gutter's rounding — grows a horizontal scrollbar on the
 +   pane, which the reader meets as a bar under the composer on a card narrower
@@ -30,6 +29,6 @@ diff --git a/packages/client/src/theme/chrome.css b/packages/client/src/theme/ch
 +  overflow-x: hidden;
 +}
 +
- /* ---------- composer dock overlays ---------- */
  /* The queue, the todo list and the goal bar live inside the composer seat,
     which is its own stacking context (sticky + z-index 7); a z-index on them
+    orders them among the seat's children and cannot lift them over the message

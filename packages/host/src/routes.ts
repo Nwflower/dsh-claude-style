@@ -12,16 +12,17 @@
  * the browser half addresses the same names.
  */
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
-import { PEAKRATE_PATH, PRICES_PATH, ROUTE_PREFIX, SESSION_COMPACT_PATH, SESSION_COST_PATH, SESSION_DELETE_PATH, SESSION_PANEL_PATH, SESSION_SEARCH_PATH, SOUND_PATH, USAGE_PATH, USERNAME_PATH, WEBFONTS_PATH } from '@dsh-claude-style/contracts/routes'
+import { MASCOT_PACK_PATH, PEAKRATE_PATH, PRICES_PATH, ROUTE_PREFIX, SESSION_COMPACT_PATH, SESSION_COST_PATH, SESSION_DELETE_PATH, SESSION_PANEL_PATH, SESSION_SEARCH_PATH, SOUND_PATH, USAGE_PATH, USERNAME_PATH, WEBFONTS_PATH } from '@dsh-claude-style/contracts/routes'
 import { OPTIONAL_WEBFONTS } from '@dsh-claude-style/contracts/webfonts'
 import { existsSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { userInfo } from 'node:os'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve } from 'node:path'
 import { brandRoutes } from './brand.js'
 import { appearanceOverlayRoutes } from './appearance-overlays.js'
+import { mascotRoutes } from './mascot-routes.js'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute, DshScope } from '@dsh-claude-style/engine/node/dsh'
 import { harnessPath } from '@dsh-claude-style/engine/node/harness-home'
-import { packageRoot, pluginPath } from './paths.js'
+import { insideRoot, packageRoot, pluginPath } from './paths.js'
 import { fenceRefused, methodRefused, readJsonBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
 import { clampSoundVolume, isSoundName, playSystemSound, soundCapability } from './sound.js'
 import { createStaticFiles } from '@dsh-claude-style/engine/node/static-files'
@@ -32,7 +33,8 @@ import { billingRowsOf, createSessionCost } from './session-cost.js'
 import { createSessionPanel } from './session-panel.js'
 import { compactSession } from './session-compact.js'
 import { SESSION_ID_RE, sessionDirectoryName } from './session-name.js'
-import type { HostSessionEntry, HostSessionsService, HostWorkspaceRegistry } from './host-services.js'
+import { sessionIsArchived, sessionIsLive, watchSessionHandles, type SessionWatch } from './session-disposal.js'
+import type { HostWorkspaceRegistry } from './host-services.js'
 import { createUsage, type UsageService } from './usage.js'
 import type { HostConfigSource } from './session-rewind-config.js'
 import { SessionRewind } from './session-rewind.js'
@@ -90,7 +92,9 @@ const FONT_FILES = {
   'JetBrainsMonoItalicVariable.woff2': 'font/woff2',
   ...Object.fromEntries(OPTIONAL_WEBFONTS.map(face => [face.file, 'font/ttf'])),
   'InterVariable.woff2': 'font/woff2',
+  'InterCyrillicVariable.woff2': 'font/woff2',
   'NotoSerifVariable.woff2': 'font/woff2',
+  'NotoSerifCyrillicVariable.woff2': 'font/woff2',
   'ClaudeStylePixel.woff2': 'font/woff2',
 }
 /** The webfonts status route as the prefix handler sees it: its path without the registered prefix. */
@@ -99,30 +103,6 @@ const WEBFONTS_SUB = WEBFONTS_PATH.slice(ROUTE_PREFIX.length)
 const DELETE_BODY_MAX = 4096
 /** Largest play request body read; a real one carries a cue name and a gain. */
 const SOUND_BODY_MAX = 1024
-
-/**
- * Whether the host holds this session open right now.
- *
- * A live session's log is being appended to, so its directory must not be removed
- * under the writer. A sessions service that offers no way to read its live set
- * answers "live": an unreadable set cannot authorize the deletion.
- */
-function sessionIsLive(ctx: DshContext, sessionId: string): boolean {
-  const sessions = ctx.get('sessions') as HostSessionsService<string | HostSessionEntry> | null | undefined
-  // A host with no sessions service holds nothing open.
-  if (sessions === null || sessions === undefined) return false
-  if (typeof sessions.get === 'function') {
-    const found = sessions.get(sessionId)
-    return found !== undefined && found !== null
-  }
-  if (typeof sessions.list === 'function') {
-    const listed = sessions.list()
-    if (Array.isArray(listed)) {
-      return listed.some((item) => (typeof item === 'string' ? item : item?.id ?? item?.sessionId) === sessionId)
-    }
-  }
-  return true
-}
 
 /**
  * Drop one id from the workspace registry's archive set, durably.
@@ -151,8 +131,15 @@ async function unarchiveSession(ctx: DshContext, sessionId: string) {
  * answers success too: the unarchive resolves without writing for an id it does
  * not hold, so the entry leaves the set and the row does not come back on the
  * next reload.
+ *
+ * A live session is refused. The one release path is an archived session with
+ * no host-reported activity whose captured AgentHandle can be disposed: the
+ * session-controller loses that handle when it resumes an archived conversation,
+ * leaving the registry registration behind after the reader closes it. The
+ * occupancy check runs again after the disposal await, so a concurrent resume
+ * still observes the 409 path.
  */
-async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse, peer?: DshPeerScope) {
+async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse, watch: SessionWatch, peer?: DshPeerScope) {
   if (fenceRefused(ctx, req, res, peer)) return
   const body = await readJsonBody(req, res, DELETE_BODY_MAX)
   if (!body.ok) return
@@ -162,9 +149,28 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
     sendJson(res, 400, { ok: false, error: 'invalid session id' })
     return
   }
+  // The watch may be rebound to another AgentRegistry while the body was read.
+  const disposal = watch.disposal
   // The id is looked up under the name the storage holds it under, never under
   // its own spelling: `:` and `@` in a plugin-generated id are escaped there.
   const storedName = sessionDirectoryName(sessionId)
+  // Join an in-flight release before looking at liveness: its disposal may
+  // already have removed the live Session while its promise is still pending.
+  const priorRelease = await disposal.admitDeletion(ctx, sessionId)
+  if (priorRelease === 'failed') {
+    sendJson(res, 409, { ok: false, error: 'session is open' })
+    return
+  }
+  let usedArchivedRelease = priorRelease === 'released'
+  if (priorRelease === 'none' && sessionIsLive(ctx, sessionId)) {
+    if (!await disposal.releaseArchived(ctx, sessionId)) {
+      sendJson(res, 409, { ok: false, error: 'session is open' })
+      return
+    }
+    usedArchivedRelease = true
+  }
+  // The only release await is behind us. A concurrent resume of the same id
+  // may have won it; answer that one with the protected 409 path, never release again here.
   if (sessionIsLive(ctx, sessionId)) {
     sendJson(res, 409, { ok: false, error: 'session is open' })
     return
@@ -190,14 +196,15 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
   // that is itself a symlink carries a recursive removal out of it, and
   // `resolve` only normalizes the spelling (D75).
   const realRoot = realpathSync(root)
-  if (!realpathSync(dir).startsWith(realRoot + sep)) {
+  if (!insideRoot(realpathSync(dir), realRoot, true)) {
     sendJson(res, 403, { ok: false, error: 'session directory outside the sessions root' })
     return
   }
-  // A session opened while the scan above ran is live by now, and the first
-  // check could not see it: asking again leaves only the gap between this check
-  // and the removal.
-  if (sessionIsLive(ctx, sessionId)) {
+  // This is the final gate: no await follows it. An in-flight or failed
+  // release, a live Session returned since the first gate, or the loss of the
+  // archive authorization that admitted this request all forbid the removal.
+  if (disposal.isDeletionBlocked(ctx, sessionId) || sessionIsLive(ctx, sessionId)
+    || (usedArchivedRelease && !sessionIsArchived(ctx, sessionId))) {
     sendJson(res, 409, { ok: false, error: 'session is open' })
     return
   }
@@ -224,7 +231,6 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
   /** Where a user's own faces live; resolved per request, so a file added while the host runs is served. */
   const userFontsDir = () => pluginPath(ctx, 'fonts')
   const assetsDir = join(root, 'lib', 'assets')
-  const { sendFile, sendAsset } = createStaticFiles(ctx, PACKAGE_NAME, assetsDir)
 
   scope.effect(() => {
     const disposers: (() => void)[] = []
@@ -243,6 +249,8 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
       return
     }
     const ownsUsage = sharedUsage === undefined
+    const staticFiles = createStaticFiles(ctx, PACKAGE_NAME, assetsDir)
+    const { sendFile, sendAsset } = staticFiles
     const usage = sharedUsage ?? createUsage(ctx)
     const sessionSearch = createSessionSearch(ctx)
     const peakrate = createPeakRate(ctx)
@@ -250,6 +258,8 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     const sessionCost = createSessionCost(ctx, prices)
     const sessionPanel = createSessionPanel(ctx)
     const sessionRewind = new SessionRewind(ctx, config)
+    const sessionWatch = watchSessionHandles(ctx)
+    scope.effect(() => () => sessionWatch.stop())
     // The listener is what makes a total O(1) after the first read; the
     // snapshot loads on the first ask, so a reader who never opens the figures
     // never reaches the repository.
@@ -339,15 +349,15 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         sendJson(res, 200, { ok: true, faces })
         return
       }
-      const font = sub.startsWith('/fonts/') ? (FONT_FILES as Record<string, string | undefined>)[sub.slice('/fonts/'.length)] : undefined
+      const fontName = sub.startsWith('/fonts/') ? sub.slice('/fonts/'.length) : ''
+      const font = fontName !== '' && Object.hasOwn(FONT_FILES, fontName) ? (FONT_FILES as Record<string, string>)[fontName] : undefined
       if (font !== undefined) {
         // The whitelisted name is the whole contract; the user's own copy
         // wins over the bundled face of the same name.
-        const name = sub.slice('/fonts/'.length)
-        const dropped = join(userFontsDir(), name)
+        const dropped = join(userFontsDir(), fontName)
         // The filename changes with the package, so a long cache is safe
         // and keeps the code face off the network after first paint.
-        sendFile(res, req.method ?? 'GET', existsSync(dropped) ? dropped : join(fontsDir, name), {
+        sendFile(res, req.method ?? 'GET', existsSync(dropped) ? dropped : join(fontsDir, fontName), {
           'content-type': font,
           'cache-control': 'public, max-age=86400',
         })
@@ -368,7 +378,13 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     // One-shot OS user resolution for the browser half; it caches the
     // response and never polls. The exact route wins over the prefix above.
     registerGuarded('username', 'exact', USERNAME_PATH, ['GET', 'HEAD'], (req, res) => {
-      const username = userInfo().username || ''
+      let username = ''
+      try {
+        username = userInfo().username || ''
+      } catch {
+        // Containers without an /etc/passwd entry throw ERR_SYSTEM_ERROR; report an empty OS username.
+        username = ''
+      }
       const body = Buffer.from(JSON.stringify({ ok: true, username }))
       res.writeHead(200, {
         'content-type': 'application/json; charset=utf-8',
@@ -397,7 +413,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         // reach the filesystem.
         if (methodRefused(req, res, ['POST'])) return
         // A fault anywhere in the deletion answers 500 with its message.
-        void deleteSession(ctx, req, res, peer).catch((error: unknown) => routeFailure(res, error))
+        void deleteSession(ctx, req, res, sessionWatch, peer).catch((error: unknown) => routeFailure(res, error))
       },
     })
 
@@ -506,6 +522,8 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     for (const { label, route } of sessionRewindRoutes(ctx, sessionRewind)) register(label, route)
     for (const { label, route } of brandRoutes(ctx)) register(label, route)
     const appearanceOverlays = appearanceOverlayRoutes(ctx)
+    const mascots = mascotRoutes(ctx)
+    registerGuarded('mascot packs', 'exact', MASCOT_PACK_PATH, ['GET', 'PUT', 'POST', 'PATCH', 'DELETE'], mascots.handler)
     register(appearanceOverlays.label, appearanceOverlays.route)
 
     return () => {
@@ -517,6 +535,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         ['session search', () => sessionSearch.dispose()],
         ['session panel', () => sessionPanel.dispose()],
         ['session rewind', () => sessionRewind.dispose()],
+        ['static files', () => staticFiles.dispose()],
       ]
       // Isolate every service and route disposer so one failure never leaves
       // remaining services or HTTP routes registered (D12).

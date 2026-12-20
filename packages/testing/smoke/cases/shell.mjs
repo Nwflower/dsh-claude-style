@@ -117,10 +117,11 @@ export default {
     check('the underlined tabs sit in the caption immediately before the tools',
       laid.strip.right === laid.utilities.x - b.air && laid.strip.y < b.band && laid.stripHit === true,
       JSON.stringify({ strip: laid.strip, utilities: laid.utilities, hit: laid.stripHit }))
-    check('the pieces placed there are fixed, stacked over the page and clickable inside the shell\'s drag region',
+    check('the pieces placed there are fixed and stacked over the page; their blank runs drag the window while every control subtracts itself',
       laid.titlePosition === 'fixed' && laid.titleZ === '30' &&
-        laid.titleRegion === 'no-drag' && laid.utilitiesRegion === 'no-drag' && laid.cornerRegion === 'no-drag',
-      JSON.stringify({ position: laid.titlePosition, z: laid.titleZ, regions: [laid.titleRegion, laid.utilitiesRegion, laid.cornerRegion] }))
+        laid.titleRegion === 'drag' && laid.trailRegion === 'drag' && laid.clusterRegion === 'drag' &&
+        laid.moreRegion === 'no-drag' && laid.utilitiesRegion === 'no-drag' && laid.cornerRegion === 'no-drag',
+      JSON.stringify({ position: laid.titlePosition, z: laid.titleZ, regions: { title: laid.titleRegion, trail: laid.trailRegion, cluster: laid.clusterRegion, more: laid.moreRegion, utilities: laid.utilitiesRegion, corner: laid.cornerRegion } }))
     check('the lifted title is drawn in the caption row, where a press on its own place reaches it: the cluster\'s own fade is dropped while the title stands outside that cluster',
       laid.titleHit === true && laid.clusterMask === 'none',
       JSON.stringify({ hit: laid.titleHit, mask: laid.clusterMask }))

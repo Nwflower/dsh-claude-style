@@ -14,7 +14,7 @@
  * total, so the next ask re-prices the log against the table in force.
  */
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
-import { costMicro, priceFor, priceTierAt } from '@dsh-claude-style/contracts/prices'
+import { costMicro, isPeak, priceFor } from '@dsh-claude-style/contracts/prices'
 import { overlayBilling, parseBillingTable } from '@dsh-claude-style/contracts/billing-table'
 import type { BillingRow } from '@dsh-claude-style/contracts/billing-table'
 import type { PriceDocument, PriceUsage, SessionCostAnswer } from '@dsh-claude-style/contracts/prices'
@@ -121,9 +121,15 @@ export function applyCostEvent(state: CostState, event: UsageEvent, document: Pr
   let cny = 0
   let usd = 0
   let partial = state.partial
+  let peakMemo: boolean | null = null
+  const tierAt = (price: { offPeak: typeof document.models[string]['CNY']['offPeak'], peak: typeof document.models[string]['CNY']['peak'] }) => {
+    if (price.offPeak === price.peak) return price.offPeak
+    if (peakMemo === null) peakMemo = isPeak(time, document.schedule)
+    return peakMemo ? price.peak : price.offPeak
+  }
   const priced = (currency: 'CNY' | 'USD') => {
     const price = model === null ? undefined : priceFor(document, model, currency)
-    const tier = price === undefined ? undefined : priceTierAt(price, time, document.schedule)
+    const tier = price === undefined ? undefined : tierAt(price)
     // The reader's own rows answer in the currency they were written in; the
     // other table keeps its own rates (billing-table.ts).
     const overlaid = model === null || (billing.currency !== null && billing.currency !== currency)
@@ -140,21 +146,21 @@ export function applyCostEvent(state: CostState, event: UsageEvent, document: Pr
   const turn = event.data?.turn
   const step = event.data?.step
   const previous = state.last
-  const replacing = previous !== null && previous.turn === turn && previous.step === step
-  if (replacing && previous !== null && sameUsage(previous, usage)) return state
+  const hasPosition = turn !== undefined && step !== undefined
+  const replacing = hasPosition && previous !== null && previous.turn === turn && previous.step === step
+  const nextModel = modelOf(event) ?? state.model
+  if (replacing && previous !== null && sameUsage(previous, usage) && previous.cny === cny && previous.usd === usd && nextModel === state.model) {
+    return state
+  }
   const takeBack = replacing && previous !== null ? previous : null
   return {
     cny: Math.max(0, state.cny - (takeBack?.cny ?? 0) + cny),
     usd: Math.max(0, state.usd - (takeBack?.usd ?? 0) + usd),
     partial,
-    last: {
-      ...(turn === undefined ? {} : { turn }),
-      ...(step === undefined ? {} : { step }),
-      ...usage,
-      cny,
-      usd,
-    },
-    model: modelOf(event) ?? state.model,
+    last: hasPosition
+      ? { turn, step, ...usage, cny, usd }
+      : null,
+    model: nextModel,
   }
 }
 
@@ -206,6 +212,11 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
     pending.clear()
   })
 
+  function touchState(sessionId: string, state: CostState) {
+    states.delete(sessionId)
+    states.set(sessionId, state)
+  }
+
   function trim() {
     while (states.size > KEPT_SESSIONS) {
       const oldest = states.keys().next().value
@@ -230,7 +241,7 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
     const expected = nextSeqs.get(sessionId) ?? null
     if (seq !== null && expected !== null && seq < expected) return
     const next = applyCostEvent(state, event, document, liveBilling)
-    if (next !== state) states.set(sessionId, next)
+    touchState(sessionId, next)
     nextSeqs.set(sessionId, seq !== null ? seq + 1 : null)
     touchedAt.set(sessionId, Date.now())
   }
@@ -246,13 +257,15 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
 
   async function get(sessionId: string, billing: BillingRows = NO_BILLING): Promise<SessionCostAnswer | null> {
     prices.ensure()
-    const signature = billingKeyOf(billing)
+    const signature = billing === liveBilling ? billingSignature : billingKeyOf(billing)
     if (signature !== billingSignature) {
       billingSignature = signature
       liveBilling = billing
       states.clear()
       nextSeqs.clear()
       touchedAt.clear()
+      // Drop in-flight folds from the previous billing rows so they cannot write stale totals into the new table.
+      pending.clear()
     }
     const document = prices.document()
     const held = states.get(sessionId)
@@ -263,6 +276,7 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
       const expected = nextSeqs.get(sessionId) ?? null
       if (live !== null && liveSeq !== null && expected !== null) {
         if (liveSeq === expected) {
+          touchState(sessionId, held)
           touchedAt.set(sessionId, Date.now())
           return answer(held)
         }
@@ -271,14 +285,17 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
           for (const event of live.snapshotEvents(expected)) {
             state = applyCostEvent(state, event, document, liveBilling)
           }
-          states.set(sessionId, state)
+          touchState(sessionId, state)
           nextSeqs.set(sessionId, liveSeq)
           touchedAt.set(sessionId, Date.now())
           return answer(state)
         }
       } else if (touched !== undefined) {
         const ttl = stopEvents !== null && live === null ? CLOSED_STALE_MS : STALE_MS
-        if (Date.now() - touched < ttl) return answer(held)
+        if (Date.now() - touched < ttl) {
+          touchState(sessionId, held)
+          return answer(held)
+        }
       }
     }
     const running = pending.get(sessionId)
@@ -291,7 +308,7 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
         // An ask priced with other rows displaced this fold; its answer still
         // reaches its own caller and leaves the cache to the newer rows.
         if (pending.get(sessionId)?.work !== work) return answer(state)
-        states.set(sessionId, state)
+        touchState(sessionId, state)
         nextSeqs.set(sessionId, nextSeqOf(events))
         touchedAt.set(sessionId, Date.now())
         trim()

@@ -71,6 +71,7 @@ const THEME_SHEETS = [
   { file: 'shared/pointer-hint.css', rank: 47 },
   { file: 'shared/modal-host.css', rank: 48 },
   { file: 'theme/chrome.css', rank: 50 },
+  { file: 'theme/table-scroll-shadow.css', rank: 56 },
   { file: 'theme/hero.css', rank: 70 },
   { file: 'theme/sidebar.css', rank: 110 },
   { file: 'theme/third-party.css', rank: 300 },
@@ -299,6 +300,9 @@ async function main() {
     claimed.add(entry.file)
     whaleGirlUrls[name] = entry.url
   }
+  const geminiPreview = plan.entries.get('mascot/gemini-preview.webp')
+  if (!geminiPreview) throw new Error('Missing Gemini workshop preview')
+  claimed.add(geminiPreview.file)
   checkClaimed(plan, claimed)
 
   const tokenDoc = loadTokens(SRC)
@@ -307,7 +311,7 @@ async function main() {
   checkPaletteCards(tokenDoc, { presets: CONSTANTS.presets, brands: CONSTANTS.brands, brandDefaults: CONSTANTS.brandDefaults })
   checkPaletteContrast(tokenDoc)
   checkLinkResolution(tokenDoc)
-  const css = buildStylesheet({ sheets, srcDir: SRC, sources, tokenDoc, gates: CONSTANTS.gates, images, featureConstants: CONSTANTS.featureSheets, hostAttributes: new Set(contracts.map(({ name }) => name).filter(Boolean)) })
+  const css = buildStylesheet({ sheets, srcDir: SRC, sources, tokenDoc, gates: CONSTANTS.gates, images, featureConstants: CONSTANTS.featureSheets, hostAttributes: new Set(contracts.map(({ name }) => name).filter(Boolean)), cache })
   // The authored sheet, for the live importance walk: it judges the rules the
   // build's own record is keyed by (D9), which the page's finished sheet no
   // longer spells (D101). Kept out of the package, beside the build output the
@@ -338,6 +342,7 @@ async function main() {
     // Idle sheet alone for the settings card preview so the settings chunk carries no other crab animations.
     CRAB_IDLE_SHEET_URL: crab.idle,
     DEEPY_SHEET_URLS: deepyUrls,
+    GEMINI_PREVIEW_URL: geminiPreview.url,
     WHALE_GIRL_SHEET_URLS: whaleGirlUrls,
     // The motion tokens, by name: the browser half reads the same table the token
     // stylesheet carries, so a duration cannot differ between CSS and a Web Animations call (D9).
@@ -473,9 +478,7 @@ async function main() {
   const host = await buildHostHalf({ outDir: LIB })
   console.log(`built lib/host/ (${host.files} modules) from packages/host/src/`)
 
-  // The deferred features' chunks sit beside client.js, where the host's module
-  // system serves them (D76). A chunk a removed or no longer deferred feature left
-  // behind is deleted, so lib/ holds exactly this build's chunks.
+  // Write new chunks first, flip client.js to publish the new revision, then remove stale chunks (D76).
   const written = new Set(['client.js', 'client.js.map'])
   for (const chunk of chunkOutputs) {
     fs.writeFileSync(path.join(LIB, chunk.name), chunk.code)
@@ -483,14 +486,13 @@ async function main() {
     written.add(chunk.name)
     written.add(chunk.mapName)
   }
+
+  // Last before pruning stale chunks: hot reload watches client.js and moves the chunk revision (D76).
+  fs.writeFileSync(OUT, bundle)
+  fs.writeFileSync(`${OUT}.map`, sourceMap)
   for (const file of fs.readdirSync(LIB)) {
     if (/^client\..+\.js(?:\.map)?$/.test(file) && !written.has(file)) fs.rmSync(path.join(LIB, file))
   }
-
-  // Last, always: this is the file a running page's client hot reload watches, and its
-  // rewrite moves the revision the host serves the chunks at, so every other file is on disk first (D76).
-  fs.writeFileSync(OUT, bundle)
-  fs.writeFileSync(`${OUT}.map`, sourceMap)
   console.log(`built lib/client.js (${Buffer.byteLength(bundle)} bytes, build ${buildId}) from packages/client/src/ (${bundled.size} modules + ${sheets.length} stylesheets + ${Object.keys(combines).length} lockups)`)
   for (const chunk of chunkOutputs) {
     console.log(`built the deferred feature "${chunk.id}" as lib/${chunk.name} (${Buffer.byteLength(chunk.code)} bytes)`)

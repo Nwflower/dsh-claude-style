@@ -23,6 +23,7 @@ import { copy } from './copy'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './model-picker.manifest'
 import type { ModelCatalog } from '../../shared/model-catalog'
+import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { HostModelEntry, HostModelGroup, HostSlotsService } from '@dsh-claude-style/contracts/services'
 import type { ModelPickerMount } from './model-picker'
 import type { createModelCards } from './model-cards'
@@ -36,6 +37,8 @@ const MODEL_ATTR = 'data-dsh-claude-model'
 
 /** What the seat reads from the picker that owns the catalog and the cards. */
 export interface SeatLabelOptions {
+  /** Caller context used to resolve localized catalog badges. */
+  ctx: HostContext
   /** The mount this instance was installed with: an external seat or the page's own. */
   mount: ModelPickerMount
   /** The feature's handles, read lazily (the composer restyle among them). */
@@ -57,7 +60,7 @@ export interface SeatLabelOptions {
 export type SeatPass = 'handedBack' | 'noSlot' | 'drawn' | 'drawnInNewChrome'
 
 export function createSeatLabels(options: SeatLabelOptions) {
-  const { mount, ui, cards, modelCatalog } = options
+  const { ctx, mount, ui, cards, modelCatalog } = options
   let modelBtn: HTMLButtonElement | null = null
   /** The box the model's text and the effort level's share inside the host slot (seat-box.ts). */
   let seatBox: HTMLElement | null = null
@@ -234,11 +237,10 @@ export function createSeatLabels(options: SeatLabelOptions) {
       // the words in the box are the seat in force and keep the normal tone.
       labelEl.classList.toggle('dsh-claude-model-btn-loading', current === null)
     }
-    // The official Flash model's release tag rides beside the seat's name, the
-    // way the host's own label draws it (release-tag.ts). The label's swap
-    // touches the label element alone, so the tag stands beside it and follows
-    // the model in force.
-    const seatTag = current === null ? null : releaseTag(current.group.id, current.model)
+    // A catalog badge rides beside the seat's name, matching the host's own
+    // model selector (release-tag.ts). The label's swap touches the label
+    // element alone, so the tag stands beside it and follows the model in force.
+    const seatTag = current === null ? null : releaseTag(current.model, ctx)
     let seatTagEl = modelBtn.querySelector<HTMLElement>('.dsh-claude-model-tag')
     if (seatTag === null) {
       seatTagEl?.remove()

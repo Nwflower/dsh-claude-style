@@ -85,12 +85,19 @@ export class RightSessionStatus {
 
   /** Only the host's visible plain title is painted; editors and foreign rich content keep the native marker. */
   private titleApplicable(title: HTMLElement) {
-    if (!title.isConnected || title.children.length > 0 || !title.textContent?.trim() || title.isContentEditable) return false
+    if (!title.isConnected || !title.textContent?.trim() || title.isContentEditable) return false
     if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(title.tagName)) return false
-    for (let node: HTMLElement | null = title; node; node = node.parentElement) {
+    const travel = title.firstElementChild
+    if (travel && (!(travel instanceof HTMLSpanElement) || title.childNodes.length !== 1 || travel.childElementCount !== 0
+      || !travel.matches('[data-dsh-claude-part~="row-title-travel"]') || travel.isContentEditable)) return false
+    for (let node: HTMLElement | null = travel ?? title; node; node = node.parentElement) {
       if (node.hidden || node.getAttribute('aria-hidden') === 'true') return false
       if (node === this.row) break
     }
+    return this.paintsNativeText(title) && (!travel || this.paintsNativeText(travel))
+  }
+
+  private paintsNativeText(title: HTMLElement) {
     // Generated content can replace a plugin-hidden native title (D43).
     // Clipping our gradient to those hidden glyphs would paint a second title.
     for (const pseudo of ['::before', '::after']) {

@@ -141,14 +141,34 @@ function contributionsOf(event: PanelEvent, message: { content?: unknown, source
   return out
 }
 
+function removeNode(state: PanelContextState, seq: number, node: PanelContextNode) {
+  for (const kind of Object.keys(node.contributions) as MessageKind[]) {
+    state.sums[kind] -= node.contributions[kind] ?? 0
+  }
+  state.nodes.delete(seq)
+}
+
 function retire(state: PanelContextState, startSeq: number, endSeq: number) {
+  if (startSeq === endSeq) {
+    const node = state.nodes.get(startSeq)
+    if (node !== undefined) removeNode(state, startSeq, node)
+    return
+  }
   for (const [seq, node] of state.nodes) {
     if (seq < startSeq || seq > endSeq) continue
-    for (const kind of Object.keys(node.contributions) as MessageKind[]) {
-      state.sums[kind] -= node.contributions[kind] ?? 0
-    }
-    state.nodes.delete(seq)
+    removeNode(state, seq, node)
   }
+}
+
+const toolTokenCache = new WeakMap<object, number>()
+
+function cachedToolTokens(tool: unknown): number {
+  if (tool === null || typeof tool !== 'object') return toolSchemaTokens(tool)
+  const known = toolTokenCache.get(tool)
+  if (known !== undefined) return known
+  const tokens = toolSchemaTokens(tool)
+  toolTokenCache.set(tool, tokens)
+  return tokens
 }
 
 /** Price the latest request header's tool definitions, the MCP proxy's own counted apart (D43). */
@@ -156,7 +176,7 @@ function priceTools(state: PanelContextState, tools: readonly unknown[]) {
   let plain = 0
   let mcp = 0
   for (const tool of tools) {
-    const tokens = toolSchemaTokens(tool)
+    const tokens = cachedToolTokens(tool)
     const name = (tool as { name?: unknown } | null)?.name
     // The host's MCP proxy declares this model-facing name (D43).
     if (typeof name === 'string' && name.startsWith('mcp__')) mcp += tokens
@@ -173,13 +193,14 @@ function priceTools(state: PanelContextState, tools: readonly unknown[]) {
  * @param events - the events that arrived since the last fold, oldest first.
  */
 export function foldPanelContext(state: PanelContextState, events: readonly PanelEvent[]) {
+  let latestTools: readonly unknown[] | null = null
   for (const event of events) {
     const operation = event.surfaceOp
     if (operation !== undefined && operation !== 'append') retire(state, operation.startSeq, operation.endSeq)
     const data = event.data
     if (event.type === 'request/header') {
       const tools = data?.header?.tools
-      priceTools(state, Array.isArray(tools) ? tools : [])
+      latestTools = Array.isArray(tools) ? tools : []
       const config = data?.header?.config
       if (typeof config?.provider === 'string') state.provider = config.provider
       if (typeof config?.model === 'string') state.model = config.model
@@ -193,12 +214,13 @@ export function foldPanelContext(state: PanelContextState, events: readonly Pane
     const contributions = contributionsOf(event, message)
     if (contributions === null) continue
     const existing = state.nodes.get(event.seq)
-    if (existing !== undefined) retire(state, event.seq, event.seq)
+    if (existing !== undefined) removeNode(state, event.seq, existing)
     state.nodes.set(event.seq, { contributions })
     for (const kind of Object.keys(contributions) as MessageKind[]) {
       state.sums[kind] += contributions[kind] ?? 0
     }
   }
+  if (latestTools !== null) priceTools(state, latestTools)
 }
 
 /**
@@ -221,7 +243,7 @@ export function panelContextOf(
   const pressure = projections.contextPressure
   const used = pressure?.projectedTokens ?? pressure?.pressureTokens
   const window = pressure?.contextWindow
-  if (used === undefined || window === undefined || window <= 0) return null
+  if (used === undefined || window === undefined || !Number.isFinite(used) || used < 0 || !Number.isFinite(window) || window <= 0) return null
   const counts: Record<PanelContextKind, number> = {
     system: state.sums.system,
     tools: state.tools,

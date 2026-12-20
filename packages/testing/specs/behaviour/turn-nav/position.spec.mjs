@@ -1,12 +1,15 @@
 /**
  * The conversation navigator's position preference: top left (default), left
  * center, and right center move the rail, flip the card and dashes cleanly on
- * the right edge, and keep pointer steering aligned with the rail's side.
+ * the right edge, and keep pointer steering aligned with the rail's side. Its
+ * measurements survive a streamed scroll and are renewed when a layout change
+ * moves them.
  *
  * @capability turn-nav
  * @features turn-nav
  * @risk Switching the message navigator position misaligns the rail, leaves stale card edges when flipping left and right, or freezes pointer steering on the wrong side.
  */
+import { DARK_THEME_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { CONVERSATION_PARTS } from '@dsh-claude-style/engine/parts-table'
 import { host, spec } from '../../fixtures/behaviour.mjs'
 import { partClass } from '../../fixtures/parts.mjs'
@@ -36,13 +39,17 @@ async function mountConversation(t, { sessionId, count, current }) {
     scroller.setAttribute(scrollAttr, '')
     scroller.style.cssText = 'height:600px;overflow:auto'
 
+    // The chat frame excludes the docked panel. The sticky slot spans only the left gutter.
+    const frame = document.createElement('div')
+    frame.setAttribute('data-test-chat-frame', '')
+    frame.style.cssText = 'position:relative;display:flex;flex-direction:column;height:600px;margin-right:120px'
     const slot = document.createElement('div')
     slot.setAttribute('data-test-slot', '')
-    slot.style.cssText = 'position:relative;height:600px;width:100%'
+    slot.style.cssText = 'position:sticky;top:0;left:0;height:0;width:96px;container-type:inline-size;pointer-events:none'
 
     const nav = document.createElement('nav')
     nav.className = frameClass
-    nav.style.cssText = 'position:fixed;right:12px;top:100px;width:28px'
+    nav.style.cssText = 'position:absolute;left:12px;top:100px;width:28px'
     const railScroller = document.createElement('div')
     railScroller.className = scrollerClass
     railScroller.style.cssText = 'position:relative;overflow:auto;max-height:200px'
@@ -70,7 +77,8 @@ async function mountConversation(t, { sessionId, count, current }) {
       flow.appendChild(row)
     }
 
-    scroller.append(slot, flow)
+    frame.append(slot, flow)
+    scroller.appendChild(frame)
     session.appendChild(scroller)
     phase.appendChild(session)
     document.body.appendChild(phase)
@@ -94,15 +102,15 @@ async function readGeometry(t) {
   return t.page.evaluate(({
     railSelector, markSelector, cardSelector, rowSelector, dashSelector, textSelector, currentAttr, openAttr,
   }) => {
-    const slot = document.querySelector('[data-test-slot]')
+    const frame = document.querySelector('[data-test-chat-frame]')
     const rail = document.querySelector(railSelector)
     const mark = rail?.querySelector(`${markSelector}[${currentAttr}]`) ?? null
     const card = document.querySelector(cardSelector)
     const row = card?.querySelector(`${rowSelector}[${currentAttr}]`) ?? null
     const dash = row?.querySelector(dashSelector) ?? null
     const text = row?.querySelector(textSelector) ?? null
-    if (slot === null || rail === null) return null
-    const slotBox = slot.getBoundingClientRect()
+    if (frame === null || rail === null) return null
+    const frameBox = frame.getBoundingClientRect()
     const railBox = rail.getBoundingClientRect()
     const markBox = mark?.getBoundingClientRect() ?? null
     const cardBox = card?.getBoundingClientRect() ?? null
@@ -110,10 +118,11 @@ async function readGeometry(t) {
     const dashBox = dash?.getBoundingClientRect() ?? null
     const textBox = text?.getBoundingClientRect() ?? null
     return {
-      leftOffset: Math.round(railBox.left - slotBox.left),
-      rightOffset: Math.round(slotBox.right - railBox.right),
-      topOffset: Math.round(railBox.top - slotBox.top),
-      centerOffset: Math.round((railBox.top + railBox.bottom) / 2 - slotBox.top),
+      leftOffset: Math.round(railBox.left - frameBox.left),
+      rightOffset: Math.round(frameBox.right - railBox.right),
+      topOffset: Math.round(railBox.top - frameBox.top),
+      centerOffset: Math.round((railBox.top + railBox.bottom) / 2 - frameBox.top),
+      cardInsideChat: cardBox !== null && cardBox.left >= frameBox.left && cardBox.right <= frameBox.right,
       cardOpen: card?.getAttribute(openAttr) ?? null,
       cardLeftInline: card instanceof HTMLElement ? card.style.left : null,
       cardRightInline: card instanceof HTMLElement ? card.style.right : null,
@@ -142,6 +151,49 @@ async function openCard(t) {
     document.querySelector(railSelector)?.dispatchEvent(new PointerEvent('pointerenter'))
   }, t.surface('turn-nav.rail'))
   await t.settle()
+}
+
+async function waitFrames(t, frames = 3) {
+  await t.page.evaluate((count) => new Promise((resolve) => {
+    let left = count
+    const step = () => {
+      left -= 1
+      if (left <= 0) resolve()
+      else requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }), frames)
+}
+
+/** Count the rail-height and host-count reads the skin makes; a scroll must add none. */
+async function installReadCounters(t, railSelector) {
+  await t.page.evaluate((rail) => {
+    const originalStyle = window.getComputedStyle.bind(window)
+    const scrollHeight = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollHeight')
+    const reads = { style: 0, scrollHeight: 0 }
+    window.__turnNavReads = reads
+    window.getComputedStyle = (element, pseudo) => {
+      if (element instanceof Element && element.closest(rail) !== null) reads.style += 1
+      return originalStyle(element, pseudo)
+    }
+    Object.defineProperty(Element.prototype, 'scrollHeight', {
+      configurable: true,
+      get() {
+        if (this instanceof Element && this.closest('nav') !== null) reads.scrollHeight += 1
+        return scrollHeight.get.call(this)
+      },
+    })
+    window.__turnNavRestoreReads = () => {
+      window.getComputedStyle = originalStyle
+      Object.defineProperty(Element.prototype, 'scrollHeight', scrollHeight)
+      delete window.__turnNavReads
+      delete window.__turnNavRestoreReads
+    }
+  }, railSelector)
+}
+
+async function restoreReadCounters(t) {
+  await t.page.evaluate(() => { window.__turnNavRestoreReads() })
 }
 
 export default spec({ page: 'turn-nav' }, ({ test }) => {
@@ -185,6 +237,7 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
     t.expectThat.equal(rightCenter.rightDashGap, 0, 'right-center dash aligns with the rail right edge')
     t.expectThat.equal(rightCenter.textBeforeDash, true, 'right-center row places text before dash')
     t.expectThat.equal(rightCenter.cardLeftOfRail, true, 'right-center card extends to the left')
+    t.expectThat.equal(rightCenter.cardInsideChat, true, 'the whole right-center card fits inside the chat frame')
     t.expectThat.equal(rightCenter.cardLeftInline, '', 'right-center card clears stale inline left offset')
 
     await t.prefs({ turnNavPosition: 'left-top' })
@@ -195,6 +248,78 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
     t.expectThat.equal(restored.rowGap, 0, 'restored top-left card realigns vertically')
     t.expectThat.equal(restored.leftDashGap, 0, 'restored top-left dash realigns horizontally')
     t.expectThat.equal(restored.cardRightInline, '', 'restored top-left card clears stale inline right offset')
+  })
+
+  test('right-center stays reachable with no gutter in a narrow dark chat', async (t) => {
+    await mountConversation(t, { sessionId: 'smoke-nav', count: 5, current: 4 })
+    await t.page.evaluate((attribute) => {
+      document.body.setAttribute(attribute, '')
+      document.querySelector('[data-test-chat-frame]').style.width = '600px'
+      document.querySelector('[data-test-slot]').style.width = '0px'
+    }, DARK_THEME_ATTRIBUTE)
+    await t.prefs({ turnNavPosition: 'right-center' })
+    await t.settle()
+    const rail = await t.page.locator(t.surface('turn-nav.rail')).boundingBox()
+    await t.page.mouse.move(rail.x + rail.width / 2, rail.y + rail.height / 2)
+    await t.settle()
+    const right = await readGeometry(t)
+    t.expectThat.equal(right.rightOffset, 12, 'the rail stays at the chat edge when the gutter collapses')
+    t.expectThat.equal(right.cardOpen, 'true', 'hovering the right rail opens the card')
+    t.expectThat.equal(right.cardInsideChat, true, 'the card opens inside the narrow chat')
+  })
+
+  test('a scroll reuses the rail measurements and still follows the host current mark', async (t) => {
+    await installReadCounters(t, t.surface('turn-nav.rail'))
+    try {
+      await mountConversation(t, { sessionId: 'smoke-nav', count: 5, current: 4 })
+      const measured = await t.page.evaluate(() => ({ ...window.__turnNavReads }))
+      t.expectThat.equal(measured.style > 0, true, 'mount measured the rail height')
+      t.expectThat.equal(measured.scrollHeight > 0, true, 'mount measured the host rail count')
+
+      const moved = await t.page.evaluate(async ({ scrollAttr, railSelector, markSelector, currentAttr }) => {
+        const phase = document.querySelector('[data-test-turn-nav]')
+        const scroller = phase.querySelector(`[${scrollAttr}]`)
+        const marks = phase.querySelectorAll('nav button')
+        marks[4].removeAttribute('aria-current')
+        marks[2].setAttribute('aria-current', 'true')
+        scroller.dispatchEvent(new Event('scroll', { bubbles: true }))
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        const skin = phase.querySelector(railSelector)
+        const skinMarks = [...skin.querySelectorAll(markSelector)]
+        const current = skin.querySelector(`${markSelector}[${currentAttr}]`)
+        return { index: skinMarks.indexOf(current), reads: { ...window.__turnNavReads } }
+      }, {
+        scrollAttr: CONVERSATION_SCROLL_ATTR,
+        railSelector: t.surface('turn-nav.rail'),
+        markSelector: t.surface('turn-nav.rail-mark'),
+        currentAttr: t.surface.attribute('turn-nav.current'),
+      })
+
+      t.expectThat.equal(moved.index, 2, 'a scroll still follows the host current mark')
+      t.expectThat.equal(moved.reads.style, measured.style, 'a scroll does not read the rail height again')
+      t.expectThat.equal(moved.reads.scrollHeight, measured.scrollHeight, 'a scroll does not read the host rail count again')
+    } finally {
+      await restoreReadCounters(t)
+    }
+  })
+
+  test('a resize remeasures a rail clipped by the composer', async (t) => {
+    await mountConversation(t, { sessionId: 'smoke-nav', count: 5, current: 4 })
+    await t.page.evaluate(() => {
+      document.querySelector('[data-test-turn-nav]').style.setProperty('--dsh-composer-height', '500px')
+      window.dispatchEvent(new Event('resize'))
+    })
+    await waitFrames(t)
+    await t.settle()
+    const clipped = await t.page.evaluate((railSelector) => {
+      const rail = document.querySelector(railSelector)
+      return {
+        height: Math.round(rail.getBoundingClientRect().height),
+        transform: rail.firstElementChild.style.transform,
+      }
+    }, t.surface('turn-nav.rail'))
+    t.expectThat.equal(clipped.height, 36, 'the rail takes the height the new band gives it')
+    t.expectThat.equal(clipped.transform, 'translateY(-84px)', 'the current mark is brought into the clipped rail')
   })
 
   test('pointer steering freezes over the text side on both left-center and right-center', async (t) => {

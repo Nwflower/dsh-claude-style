@@ -2,6 +2,182 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.23.4] - 2026-12-16
+
+[中文](#cn-0.23.4) | [English](#en-0.23.4)
+
+<h3 id="cn-0.23.4">体验优化</h3>
+
+- 升级开发依赖并完成 DeepSeek Harness 0.3.0-rc.3 的兼容性验证，现有宿主选择器、会话面板、权限审批与消息操作保持可用
+
+<h3 id="en-0.23.4">Improvements</h3>
+
+- Upgrade development dependencies and verify compatibility with DeepSeek Harness 0.3.0-rc.3 across the existing host selectors, session panel, approval cards and message actions
+
+## [0.23.3] - 2026-12-16
+
+[中文](#cn-0.23.3) | [English](#en-0.23.3)
+
+<h3 id="cn-0.23.3">新增功能</h3>
+
+- 吉祥物支持导入本地角色包，可固定角色或跟随模型，复用现有场景、默认动作轮播与选段，并提供统一基准身高和可选音效
+- 在「角色工坊」查看 Gemini 的素材来源与许可，按需下载、转换和安装角色包，在右侧栏管理角色并配置动作
+
+### 体验优化
+
+- 优化首页水波纹 WebGL 资源复用与调色板缓存，收窄闲置合成层并在页面不可见时暂停背景动效
+- 收敛 Host 端缓存与轮询开销，数据源离线时不再随每个会话事件重试，已关闭会话复用面板结果
+- 角色工坊的发现角色与我的角色页面铺满侧栏内容区，角色卡片在宽栏中横向排列信息与操作，导入工具和安装目标分别归入统一的操作行与页脚，保留 Gemini 的专属配色。
+- 优化流式回答与消息发送期间的样式读取与帧读写相位，消除发送飞入幽灵副本触发的草稿重排与多余动画查询
+- 减少页面观察分发与模型选择器、文件行合并的内存滞留和重复计算，流式输出时跳过与内容无关的刷新
+- 角色包设置改用主题设置页的统一控件风格，标题说明、分段选择、按钮与卡片布局和现有设置保持一致
+
+### 问题修复
+
+- 主题字体补充西里尔字形，俄语等西里尔文案不再回退到 CJK 字体
+- 放大或缩小页面时，右侧栏按分配的列宽显示，拖拽手柄贴合栏边，避免遮挡对话内容。
+- 模型名称不足十个字符时，模型座位按实际文字宽度收缩，较长名称仍保留十字符的识别宽度。
+- 长对话流式输出时，减少历史消息和未打开面板引起的样式重算，批量读取文字颜色，并在连续慢帧时暂停逐字淡入，改善按钮响应。
+
+<h3 id="en-0.23.3">New Features</h3>
+
+- Import local mascot packs, pin a character or follow the model, and reuse existing scenes with default action rotation, clips, a shared reference height and optional audio
+- Open Mascot Workshop to review Gemini's credits and license, download and install on demand, and manage characters and actions in the sidebar
+
+### Improvements
+
+- Cache the home-ripple palette and reuse WebGL resources across resizes, narrow idle compositor layers, and pause background animations while the page is hidden
+- Bound host-side caches and polling, stop retrying an offline source on every session event, and reuse the panel answer of a closed session
+- Mascot Workshop aligns Discover and Installed with the sidebar content width, places pack details and actions on one row in wide panels, and groups import tools and the installation target into a consistent action row and footer while keeping Gemini's own colours.
+- Optimize style reads and frame read-write phases during streaming and message sends, and stop the flying send ghost from triggering draft markdown reflows and extra animation queries
+- Reduce page-observation dispatch work and memory retention in the model picker and file row merge, and skip content-unrelated passes while streaming
+- Restyle mascot pack settings with the theme's settings vocabulary so headings, segmented choices, buttons and card layout match the existing page
+
+### Bug Fixes
+
+- Theme typefaces gain Cyrillic cuts so Russian and other Cyrillic text keeps its Latin look instead of falling back to a CJK face
+- At page zoom levels above or below 100%, the right sidebar fits its column and the resize handle stays on its edge, keeping the conversation visible.
+- Short model names in the composer seat take their own text width, while longer names keep the ten-character recognition floor.
+- Keep long streams responsive by limiting style recalculation from history and unmounted panels, batching text colour reads and pausing fades during slow frames.
+
+## [0.23.2] - 2026-12-14
+
+[中文](#cn-0.23.2) | [English](#en-0.23.2)
+
+<h3 id="cn-0.23.2">问题修复</h3>
+
+- 高吞吐模型连续输出长思考时，聊天区滚动动画在密集增长阶段改用宿主直接跟随，停止逐片重建整列动画；偶发的单帧卡顿不再立即恢复动画，连续慢帧或停顿后恢复平滑滑动。
+- 流式输出滚动时，消息导航复用已经确认的轨道高度与标记数量，只在窗口、输入区或页面缩放变化后重新测量，减少持续滚动期间的同步布局（#602）。
+
+<h3 id="en-0.23.2">Bug Fixes</h3>
+
+- When a high-throughput model streams long reasoning, chat-area scrolling animation now follows the host directly during dense growth instead of rebuilding a whole-column animation for every piece; an isolated stalled frame no longer restarts it, and gliding resumes after sustained slower output or a pause.
+- During streamed scrolling the message navigator reuses the rail height and mark count it has already confirmed, measuring again only after a window, composer or page-scale change, so sustained scrolling no longer forces repeated synchronous layout (#602).
+
+## [0.23.1] - 2026-12-14
+
+[中文](#cn-0.23.1) | [English](#en-0.23.1)
+
+<h3 id="cn-0.23.1">体验优化</h3>
+
+- 升级开发依赖并完成 DeepSeek Harness 0.3.0-rc.2 的兼容性验证，现有宿主选择器、会话面板与消息操作保持可用
+- 「更多模型」在大型目录中按需加载列表，打开和搜索更快。支持用空格分隔多个关键词，用方向键选择模型，按回车确认。滚动回到之前的模型时，费率和倒计时会同步更新。
+
+### 问题修复
+
+- 修复浅色主题下思考流式输出时标题背景呈纯白色横条的问题，并修复输入法组合期间占位提示与拼音候选文字重叠的问题（#592）。
+- 模型选择器与输入区座位标签改为直接读取宿主模型目录的 badge 字段并按界面语言解析，移除过时的硬编码 1017 标识，并补充 deepseek-v4.1-flash-1214 价格别名
+- 修复宿主重建输入区后模型选择器退化成浏览器默认按钮、出现多余边框和灰色背景的问题（#591）。
+- 对话统计栏选择「独立成行」或因宽度不足换行时，可按「水平位置」设置在输入卡片下方靠左、居中或靠右显示（#594）。
+- 消息导航选择「右侧居中」时贴近聊天区右边缘，列表向聊天区内展开，避免窗口左侧裁切（#593）。
+- 发送新消息时结束读者对历史位置的持有，宿主的跟随跳转不再被旧阅读位置写回，后续流式增长保持在会话末尾（#596）。
+
+<h3 id="en-0.23.1">Improvements</h3>
+
+- Upgrade development dependencies and verify compatibility with DeepSeek Harness 0.3.0-rc.2 across the existing host selectors, session panel and message actions
+- More models loads large catalogs in sections for faster opening and search. Separate search terms with spaces, use the arrow keys to choose a model, and press Enter to confirm. Rates and countdowns refresh when you scroll back to a model.
+
+### Bug Fixes
+
+- Fix the thinking row's sticky header painting a white band while reasoning streams in the light theme, and hide the composer hint during an input-method composition so it no longer overlaps the candidate text (#592).
+- Read model selector and seat tags directly from the host model catalog badge in the active shell locale, removing the hardcoded 1017 tag, and add the deepseek-v4.1-flash-1214 pricing alias
+- Fix the model selector falling back to browser-default buttons with an extra border and grey fill after the host rebuilds the composer row (#591).
+- Honor left, center and right alignment across the input card when the conversation statistics bar occupies its own row or wraps below the toolbar (#594).
+- Keep the right-center message navigator at the right edge of the chat and open its list inward so it stays visible in windowed mode (#593).
+- End the reader's hold on the history when they send a message, so the host's jump to the tail is no longer overwritten by the old reading position and later streaming growth stays at the end (#596).
+
+## [0.23.0] - 2026-12-11
+
+[中文](#cn-0.23.0) | [English](#en-0.23.0)
+
+<h3 id="cn-0.23.0">体验优化</h3>
+
+- 将无默认推理档位模型的 Default 选项从滑道最左端独立到标题栏右侧胶囊开关，未固定时滑道仅展示真实强度刻度并置空旋钮，点击胶囊可一键清除固定档位
+- 为推理等级滑块的每个激活档位补充隔离在 Shadow DOM 中的局部切换光环、扫光与火花动效及脉冲滑槽反馈，自动适配主题品牌与明暗色板并保持顶档五排点阵
+
+### 问题修复
+
+- 适配 DeepSeek Harness 0.3.0-alpha.1 的执行宿主字段与会话面板行属性，保留旧版宿主兼容，远程执行时不再重复显示本机信息，并继续把远程改动排除在本机回退检查点之外
+- 修复输入时重复折叠已关闭模型弹层与光标探针触发全页重排引起的卡顿，并将品牌 SVG 内部引用改写为实例唯一标识避免隐藏前面行后裁剪错位，同时修复模型名前缀与品牌标志贴近的问题
+- 修复「标题进入顶栏」后系统标题栏空白处不能拖动窗口的问题，标题与预设控件的外框恢复为拖拽面，按钮和菜单仍保持可点
+- 会话面板支持宿主原生分节折叠，旧版宿主仍可使用皮肤提供的折叠交互
+- 修复宿主 0.3.0-alpha.1 下消息导航轨被旧版窄栏规则隐藏的问题，宽会话中的导航标记与悬停卡片恢复显示
+- 修复搜索面板读取插件列表时因宿主要求参数对象而报错的问题，插件条目重新出现在搜索结果中
+
+<h3 id="en-0.23.0">Improvements</h3>
+
+- Move the unpinned Default choice out of the slider track onto a header toggle pill for models without a provider defaultEffort, keeping only real reasoning strength stops on the track
+- Add Shadow DOM per-tier slider burst FX and groove pulse styling for each active reasoning effort rung with automatic brand and theme palette adaptation while preserving the top-rung dot matrix
+
+### Bug Fixes
+
+- Support the execution-host fields and session-panel row attributes in DeepSeek Harness 0.3.0-alpha.1 while preserving earlier host compatibility, avoiding duplicate local-machine rows during remote execution, and keeping remote changes out of local rewind checkpoints
+- Fix composer typing stalls caused by re-folding closed model popovers and body-level caret probes, scope internal SVG references per row instance so hidden leading rows no longer break clipPath rendering, and add spacing between vendor name prefixes and brand lockups
+- Fix the Windows caption row losing its window drag surface after enabling Header in the title bar; the title and preset boxes drag again while their controls stay clickable
+- Support native section folding in the session panel while retaining the skin's folding interaction for earlier hosts
+- Fix the message navigator rail hidden by the stale narrow-slot rule on host 0.3.0-alpha.1, restoring its marks and hover card in wide conversations
+- Fix the search panel's plugin listing failing when the host requires an options object, so plugin rows return to search results
+
+## [0.22.9] - 2026-12-08
+
+[中文](#cn-0.22.9) | [English](#en-0.22.9)
+
+<h3 id="cn-0.22.9">体验优化</h3>
+
+- 降低流式输出、对话切换、侧栏交互与宿主静态资源服务的运行时开销，消除页面主线程长任务卡顿
+- 会话面板在输入卡片旁留有横向空间时延伸到输入区底部
+- 改用单表 CSSOM 规则原地更新并收敛高成本无键选择器，减少主题切换与新组件出现时的样式重算与字体失效
+- 宽表边缘渐隐改由纯 CSS scroll-state 与滚动时间线驱动并移除布局观测脚本，同时修复嵌套过程行跳过导致的滚动高度跳变
+
+### 问题修复
+
+- 修复粘贴图片后输入框的占位提示压在图片上的问题，输入框已有文字时不再显示占位提示
+- 修复 Shift+Enter 分行的多段草稿在末尾空行按一次 Backspace 时真实删除第一段之后内容的问题，隐藏的非首行文本保留在编辑排版中，不再被浏览器的删除操作连带移除
+- 会话头部按宿主标记识别视图标签和底部面板按钮，保留插件提供的菜单和按钮行为
+- 加速计价、上下文折叠、日志枚举与构建检查，并修复金额科学计数法、跨午夜峰时、中性灰伪色相、预设路径围栏、回退队列恢复、搜索高亮偏移、淡入代理对与输入框数学占位校验等边界缺陷
+- 修复真实宿主测试在切换工作区后把下一次场景的写入留在旧工作区，导致会话面板输出区为空的端到端失败
+- 修复后台运行的会话使用原生滚动标题时，选择标题扫光仍显示灰色呼吸点的问题
+- 修复宿主重建设置命名空间后设置无法保存的问题，表单尚未带值时不再报告为保存失败
+- 修复 DSH 0.2.2-rc.5 侧栏 5 轨栅格下面板列表塌陷重叠以及侧栏设置操作按钮遮挡账号行的问题
+
+<h3 id="en-0.22.9">Improvements</h3>
+
+- Reduce runtime overhead during streaming, session switches, sidebar interaction, and host static asset serving, eliminating main-thread long-task stalls
+- Session panel extends to the composer bottom when it clears the input card
+- Patch dynamic part selectors in place through CSSOM and narrow unkeyed selectors to avoid full stylesheet reparses and font invalidations
+- Drive wide-table scroll shadows purely with CSS scroll-state and scroll-timeline without layout scripts and prevent nested process rows from causing scroll height jumps
+
+### Bug Fixes
+
+- Fix the composer's hint lying across an attached image, and stop drawing that hint over words the reader has typed
+- Fix a Shift+Enter-separated draft losing every line after the first when Backspace is pressed once on its trailing empty line; hidden later-line text now stays in the editing layout instead of being deleted with it
+- The conversation header uses explicit markers for view tabs and the bottom-panel button, preserving contributed menu and button behavior
+- Accelerate pricing, context folding, log listing and build checks, and fix scientific-notation currency output, overnight peak windows, neutral-grey hue drift, preset path fencing, rewind queue recovery, search highlight offsets, reveal surrogate splitting and composer math placeholder validation
+- Fix the real-host lane writing a later scenario files into the previous scenario workspace, which left the session panel outputs empty
+- Fix background sessions with native scrolling titles showing a breathing dot when Title shimmer is selected
+- Fix settings saves failing after the host rebuilds a settings namespace, and stop reporting writes made before the form carries values as failures
+- Fix sidebar panel rows collapsing onto the session list on DSH 0.2.2-rc.5's 5-track scroll grid and keep sidebar settings action buttons clear of the account row
+
 ## [0.22.8] - 2026-12-05
 
 [中文](#cn-0.22.8) | [English](#en-0.22.8)

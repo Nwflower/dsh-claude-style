@@ -17,21 +17,25 @@ const HINT = host('composer.placeholder')
 const LABEL = host('composer.placeholder-attribute')
 const COMPOSING = host('composer.composing')
 const STAND_IN = surface.attribute('composer.hint-standin')
+const COMPOSING_CARD = surface.attribute('composer.composing-card')
 
 /** The field's label, the host's hint and the skin's stand-ins, all read off the card. */
 function readHint(t) {
-  return t.page.evaluate(([card, field, hint, label, standIn]) => {
+  return t.page.evaluate(([card, field, hint, label, standIn, composingCard]) => {
     const element = document.querySelector(card)
     const hostHint = element.querySelector(`${hint}:not([${standIn}])`)
     return {
       label: element.querySelector(field)?.getAttribute(label) ?? null,
+      composing: element.hasAttribute(composingCard),
       hint: hostHint?.textContent ?? null,
+      hostVisibility: hostHint === null ? null : getComputedStyle(hostHint).visibility,
       // The host wraps its words in an element of its own; the skin writes the
       // words and must leave that element standing.
       children: hostHint?.childElementCount ?? 0,
       standIns: [...element.querySelectorAll(`[${standIn}]`)].map((node) => node.textContent),
+      standInVisibility: [...element.querySelectorAll(`[${standIn}]`)].map((node) => getComputedStyle(node).visibility),
     }
-  }, [CARD, FIELD, HINT, LABEL, STAND_IN])
+  }, [CARD, FIELD, HINT, LABEL, STAND_IN, COMPOSING_CARD])
 }
 
 export default spec({ page: 'composer' }, ({ test }) => {
@@ -45,6 +49,23 @@ export default spec({ page: 'composer' }, ({ test }) => {
     await t.page.evaluate(() => window.__dshSmokeHost.setSmokeLocale('en'))
     await t.settle()
     t.expectThat.equal((await readHint(t)).hint, 'Type / for commands', 'the hint once the interface is back in English')
+  })
+
+  test('a composition hides the host\'s hint until it lands', async (t) => {
+    t.expectThat.equal((await readHint(t)).hostVisibility, 'visible', 'the host hint of the idle composer')
+    t.expectThat.equal((await readHint(t)).composing, false, 'the card of the idle composer carries no composition mark')
+    await t.page.evaluate(([field, composing]) => {
+      document.querySelector(field)?.setAttribute(composing, '')
+    }, [FIELD, COMPOSING])
+    await t.settle()
+    t.expectThat.equal((await readHint(t)).composing, true, 'the card marked while a composition is in flight')
+    t.expectThat.equal((await readHint(t)).hostVisibility, 'hidden', 'the host hint while a composition is in flight')
+    await t.page.evaluate(([field, composing]) => {
+      document.querySelector(field)?.removeAttribute(composing)
+    }, [FIELD, COMPOSING])
+    await t.settle()
+    t.expectThat.equal((await readHint(t)).composing, false, 'the card unmarked once the composition has landed')
+    t.expectThat.equal((await readHint(t)).hostVisibility, 'visible', 'the host hint once the composition has landed')
   })
 
   test('a card the host leaves without a hint draws the skin\'s own, once, in the shell\'s language', async (t) => {
@@ -70,6 +91,7 @@ export default spec({ page: 'composer' }, ({ test }) => {
     await t.page.evaluate(() => window.__dshSmokeHost.setSmokeLocale('zh'))
     await t.settle()
     t.expectThat.equal((await readHint(t)).standIns, ['Type / for commands'], 'the stand-in while a composition is in flight')
+    t.expectThat.equal((await readHint(t)).standInVisibility, ['hidden'], 'the stand-in hidden while a composition is in flight')
     // compositionend reaches this page before the host's keymap has dropped its
     // flag: the flag goes in the same task, and the frame the settle waits for
     // is the one after it.
@@ -80,6 +102,7 @@ export default spec({ page: 'composer' }, ({ test }) => {
     }, [FIELD, COMPOSING])
     await t.settle()
     t.expectThat.equal((await readHint(t)).standIns, ['输入 / 以使用命令'], 'the stand-in once the composition has landed')
+    t.expectThat.equal((await readHint(t)).standInVisibility, ['visible'], 'the stand-in visible once the composition has landed')
     await t.page.evaluate(() => window.__dshSmokeHost.setSmokeLocale('en'))
   })
 })

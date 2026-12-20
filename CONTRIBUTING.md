@@ -27,7 +27,7 @@ PR 应说明问题症状、定位到的原因和修改如何解决，并列出�
 
 开发依赖、构建、真实页面验证和测试入口见 [AGENTS.md 的命令表](AGENTS.md#commands) 与[性能排查](docs/DEBUGGING.md)；测试范围和云端判定见[测试分层](docs/adr/D92-testing-evidence-and-selection.md)。代码结构、跨模块约束、外观规则和方向决策分别见[架构](docs/ARCHITECTURE.md)、[设计令牌](docs/STYLE.md)和[架构决策索引](docs/adr/README.md)。提交格式见 [Git 与发布约定](AGENTS.md#git-and-release)。
 
-改动初具形态后创建草稿 PR，CI 会运行完整矩阵；具体通道见 [CI 工作流](.github/workflows/ci.yml)。
+改动初具形态后创建草稿 PR，CI 会运行 PR 通道（含 Linux 端与核心矩阵；macOS 通道仅随手动 `workflow_dispatch` 触发）；具体通道见 [CI 工作流](.github/workflows/ci.yml)。
 
 提交到 Sodium 渲染引擎（`packages/client/src/features/sodium/`、`packages/engine/src/sheet-rewrite.ts`）的代码采用 PolyForm Shield License 1.0.0 授权；仓库其余部分仍采用 MIT 授权。
 
@@ -46,6 +46,6 @@ PR 应说明问题症状、定位到的原因和修改如何解决，并列出�
 }
 ```
 
-`group` 可取 `new`、`improvements`、`fixes`、`security`、`removals` 或 `chores`；`order` 是从 0 开始的整数。`zh` 和 `en` 各写一行，行内不写冒号。`external` 在外部贡献时为 `true`，维护者提交时为 `false`。格式由 `npm run changelog:check` 校验，完整字段定义见[变更记录校验脚本](scripts/release/changelog.mjs)。
+`group` 可取 `new`、`improvements`、`fixes`、`security`、`removals` 或 `chores`；`order` 是从 0 开始的整数。`zh` 和 `en` 各写一行，行内禁止半角 `:` 与全角 `：`。`external` 在外部贡献时为 `true`，维护者提交时为 `false`。格式由 `npm run changelog:check` 校验，完整字段定义见[变更记录校验脚本](scripts/release/changelog.mjs)。
 
 待发布的改动不要手动写入 `docs/CHANGELOG.md`。两份 README 的修改规则见[改动流程](AGENTS.md#change-workflow)；功能说明写入 `docs/changes/`，由发布说明读取。

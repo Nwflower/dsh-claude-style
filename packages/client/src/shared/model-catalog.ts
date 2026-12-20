@@ -216,7 +216,7 @@ export function createModelCatalog(options: { ctx: HostContext, schedule?: () =>
   }
 
   /** Reasoning metadata + the effective effort for the current model. */
-  function effort(snap: HostModelCatalogSnapshot | null): { reasoning: HostModelReasoning, effective: string | undefined, label: string } | null {
+  function effort(snap: HostModelCatalogSnapshot | null): { reasoning: HostModelReasoning, effective: string | undefined, label: string, identity?: string } | null {
     const active = current(snap)
     if (active === null || !active.model.reasoning || snap === null || snap.current === null) return null
     const rawReasoning = active.model.reasoning
@@ -233,7 +233,7 @@ export function createModelCatalog(options: { ctx: HostContext, schedule?: () =>
         }
       }
     }
-    return { reasoning: visibleReasoning(active.group.id, rawReasoning), effective, label }
+    return { reasoning: visibleReasoning(active.group.id, rawReasoning), effective, label, identity: `${active.group.id}/${active.model.id}` }
   }
 
   /** Register a provider-list listener; the returned call removes it again. */

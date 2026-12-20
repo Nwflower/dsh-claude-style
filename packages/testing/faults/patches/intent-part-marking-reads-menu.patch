@@ -1,16 +1,19 @@
 diff --git a/packages/engine/src/parts.ts b/packages/engine/src/parts.ts
 --- a/packages/engine/src/parts.ts
 +++ b/packages/engine/src/parts.ts
-@@ -283,7 +283,7 @@
-   const lookups: RegionLookup[] = []
+@@ -400,9 +400,8 @@ function parentContextOf(parent: Element | null, cache?: Map<Node, ParentContext
    for (const lookup of LOOKUPS) {
-     if (element.closest(lookup.within) === null) continue
--    if (insideSkipped(element, lookup)) continue
+     const anchor: Element | null = parent.closest(lookup.within)
+     if (anchor === null) continue
+-    // A `skip` ancestor outside `anchor` does not cancel a closer nested region anchor.
+-    const skipNode = lookup.skip === null ? null : parent.closest(lookup.skip)
+-    if (skipNode === null || !anchor.contains(skipNode)) lookups.push(lookup)
 +    // no region keeps its names out of a subtree
-     lookups.push(lookup)
++    lookups.push(lookup)
+     if (lookup.rootParts !== null && anchor === parent) roots = lookup.rootParts
    }
-   const parent = element.parentElement
-@@ -312,8 +312,7 @@
+   const context: ParentContext = { lookups, roots }
+@@ -415,8 +414,7 @@ function parentContextOf(parent: Element | null, cache?: Map<Node, ParentContext
   * starts here are dropped, because nothing under it is the region's own.
   */
  function lookupsBelow(element: Element, lookups: readonly RegionLookup[]): readonly RegionLookup[] {

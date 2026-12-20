@@ -59,9 +59,13 @@
     <td align="center" width="25%"><img src="https://raw.githubusercontent.com/Nwflower/dsh-claude-style/master/docs/gifs/notification.gif" width="120" alt="等你操作" /><br />等你操作</td>
     <td align="center" width="25%"><img src="https://raw.githubusercontent.com/Nwflower/dsh-claude-style/master/docs/gifs/error.gif" width="120" alt="失败" /><br />失败</td>
     <td align="center" width="25%"><img src="https://raw.githubusercontent.com/Nwflower/dsh-claude-style/master/docs/gifs/happy.gif" width="120" alt="完成" /><br />完成</td>
-  <td align="center" width="25%"><img src="https://raw.githubusercontent.com/Nwflower/dsh-claude-style/master/docs/gifs/sleeping.gif" width="120" alt="睡着" /><br />睡着</td>
+    <td align="center" width="25%"><img src="https://raw.githubusercontent.com/Nwflower/dsh-claude-style/master/docs/gifs/sleeping.gif" width="120" alt="睡着" /><br />睡着</td>
   </tr>
 </table>
+
+## 本地角色包
+
+在「外观 → 吉祥物」导入目录或 ZIP，即可固定本地角色或按模型切换。角色包复用现有场景，支持默认动作轮播、往返帧、选段、统一基准身高和可选音效。插件不捆绑第三方角色素材，也不执行包内代码。制作格式与存储说明见[本地角色包](docs/MASCOT-PACKS.md)。
 
 ## 安装
 
@@ -76,7 +80,7 @@ dsh plugin --profile web add dsh-claude-style                    # npm 包（推
 dsh plugin --profile web add Nwflower/dsh-claude-style#dist      # GitHub 发布分支
 ```
 
-也可从[插件市场](https://github.com/dsh-market/dsh-market)或 dsh-web-all 皮肤中心安装。同一时刻只启用一个主题；需要 dsh ≥ 0.2.2-rc.3，安装后重启 DeepSeek Harness。
+也可从[插件市场](https://github.com/dsh-market/dsh-market)或 dsh-web-all 皮肤中心安装。同一时刻只启用一个主题；需要 dsh ≥ 0.2.2-rc.3（已在 0.3.0-rc.4 上验证），安装后重启 DeepSeek Harness。
 
 ## 字体
 
@@ -111,7 +115,7 @@ dsh plugin --profile web add Nwflower/dsh-claude-style#dist      # GitHub 发布
 
 ## 友链
 
-> 想把 Claude Code / Codex 等外部代理的会话历史导入 DSH 接着聊？推荐作者的另一个插件 [dsh-chat-import](https://github.com/Nwflower/dsh-chat-import) — [Nwflower/dsh-chat-import](https://github.com/Nwflower/dsh-chat-import)。
+> 想把 Claude Code / Codex 等外部代理的会话历史导入 DSH 接着聊？推荐作者的另一个插件 [Nwflower/dsh-chat-import](https://github.com/Nwflower/dsh-chat-import)。
 
 ## Star History
 

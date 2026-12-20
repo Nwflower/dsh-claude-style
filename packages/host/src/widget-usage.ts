@@ -217,16 +217,25 @@ export function widgetUsageAnswer(value: UsageSummary): WidgetUsageAnswer {
  * @returns the snapshot to answer with.
  */
 async function waitForSummary(usage: ReturnType<typeof createUsage>, signal: AbortSignal) {
-  const deadline = Date.now() + WIDGET_USAGE_WAIT_MS
   let snapshot = usage.snapshot()
-  // The first query asks for a pass; later ones wait on the one in flight.
-  while (snapshot.value === null && !signal.aborted && Date.now() < deadline) {
-    usage.refresh()
-    await new Promise((resolve) => setTimeout(resolve, 250))
-    snapshot = usage.snapshot()
-    if (snapshot.value === null && snapshot.computing !== true && snapshot.error !== undefined) return snapshot
+  if (snapshot.value !== null || signal.aborted) return snapshot
+  const pass = usage.refresh()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let onAbort: (() => void) | undefined
+  try {
+    await Promise.race([
+      pass,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, WIDGET_USAGE_WAIT_MS)
+        onAbort = () => resolve()
+        signal.addEventListener('abort', onAbort, { once: true })
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+    if (onAbort !== undefined) signal.removeEventListener('abort', onAbort)
   }
-  return snapshot
+  return usage.snapshot()
 }
 
 /**

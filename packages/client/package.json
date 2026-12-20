@@ -1,6 +1,6 @@
 {
   "name": "@dsh-claude-style/client",
-  "description": "The browser half of dsh-claude-style: host access, preferences, the scheduler, the observation bus and the frame pipeline, shared parts, the global look and the features",
+  "description": "The browser half of dsh-claude-style: preferences, feature scheduler and manifests, shared UI layers, theme stylesheets and features (host mechanisms live in @dsh-claude-style/engine)",
   "version": "0.11.1",
   "private": true,
   "type": "module"

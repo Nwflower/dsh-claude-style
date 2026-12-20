@@ -5,7 +5,7 @@
  */
 import { expect, test } from 'vitest'
 import { SIDEBAR_STATUS_SHEET } from '@dsh-claude-style/client/mechanisms'
-import { DARK_THEME_ATTRIBUTE, SESSION_PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import { DARK_THEME_ATTRIBUTE, SESSION_PHASE_ATTRIBUTE, SESSION_TITLE_MARQUEE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { surfaceAttribute } from '../../fixtures/surface'
 import { bodyAttribute, ENABLED, mount, nativeDot, painted, PART, removeAfterTest, sheetRules, STATUS } from './fixture'
 
@@ -392,4 +392,52 @@ test('dispose clears title eligibility and animation while preserving the native
   expect([...view.row.attributes].map(attribute => [attribute.name, attribute.value])).toEqual(attributes)
   expect([...view.row.childNodes]).toEqual(nodes)
   expect(view.title.textContent).toBe('Native session title')
+})
+
+test.each(['ltr', 'rtl'] as const)('%s MarqueeText travel span shimmers at rest, yields while data-marquee is set, and rejects foreign markup', direction => {
+  bodyAttribute(surfaceAttribute('skin.ongoing-indicator'), 'shimmer')
+  bodyAttribute(surfaceAttribute('skin.motion'), 'full')
+  const view = mount('ongoing', direction)
+  const travel = document.createElement('span')
+  travel.setAttribute(PART, 'row-title-travel')
+  travel.textContent = 'Long scrolling session title'
+  view.title.replaceChildren(travel)
+  view.sync()
+
+  expect(view.row.getAttribute(RUNNING_TITLE)).toBe('')
+  expect(view.title.getAnimations().length).toBeGreaterThan(0)
+  expect(painted(view.dot as Element)).toBe(false)
+
+  view.title.setAttribute(SESSION_TITLE_MARQUEE_ATTRIBUTE, '')
+  expect(getComputedStyle(view.title).animationName).toBe('none')
+  expect(getComputedStyle(view.title).backgroundImage).toBe('none')
+
+  view.title.removeAttribute(SESSION_TITLE_MARQUEE_ATTRIBUTE)
+  expect(view.title.getAnimations().length).toBeGreaterThan(0)
+
+  const sheet = document.createElement('style')
+  sheet.textContent = `[${PART}~="row-title-travel"]::after { content: "override"; }`
+  document.head.append(sheet)
+  removeAfterTest(sheet)
+  view.sync()
+  expect(view.row.hasAttribute(RUNNING_TITLE)).toBe(false)
+  expect(painted(view.dot as Element)).toBe(true)
+  sheet.remove()
+
+  view.sync()
+  expect(view.row.hasAttribute(RUNNING_TITLE)).toBe(true)
+
+  view.title.prepend(document.createTextNode('prefix '))
+  view.sync()
+  expect(view.row.hasAttribute(RUNNING_TITLE)).toBe(false)
+  view.title.replaceChildren(travel)
+
+  travel.setAttribute(PART, 'other-part')
+  view.sync()
+  expect(view.row.hasAttribute(RUNNING_TITLE)).toBe(false)
+  travel.setAttribute(PART, 'row-title-travel')
+
+  travel.append(document.createElement('em'))
+  view.sync()
+  expect(view.row.hasAttribute(RUNNING_TITLE)).toBe(false)
 })

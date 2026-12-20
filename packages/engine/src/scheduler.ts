@@ -155,9 +155,27 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     }
   }
 
+  /** Timestamp of the last global activity dispatch so high-frequency pointermove sweeps throttle cleanly. */
+  let lastActivityAt = 0
+  const POINTER_MOVE_ACTIVITY_MS = 250
+
   /** The reader is at the page: every feature with an `onActivity` hears it. */
   function onGlobalActivity() {
-    dispatch('onActivity')
+    lastActivityAt = performance.now()
+    for (let i = 0; i < features.length; i += 1) {
+      const handle = handleOf(features[i]!)
+      if (handle === undefined || typeof handle.onActivity !== 'function') continue
+      try {
+        handle.onActivity()
+      } catch (error) {
+        reportError(error)
+      }
+    }
+  }
+
+  function onGlobalPointerMove() {
+    if (performance.now() - lastActivityAt < POINTER_MOVE_ACTIVITY_MS) return
+    onGlobalActivity()
   }
 
   function onGlobalPointerDown(e: PointerEvent) {
@@ -211,7 +229,7 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   }
 
   document.addEventListener('pointerdown', onGlobalPointerDown)
-  document.addEventListener('pointermove', onGlobalActivity, { passive: true })
+  document.addEventListener('pointermove', onGlobalPointerMove, { passive: true })
   document.addEventListener('keydown', onGlobalKeyDown, true)
   document.addEventListener('input', onComposerInput, true)
   document.addEventListener('compositionend', onComposerInput, true)
@@ -231,17 +249,25 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   let scrolledTargets: EventTarget[] = []
   function queueViewportFrame() {
     if (cancelViewportFrame !== null) return
+    let measuredReason: 'resize' | 'scroll' | null = null
     cancelViewportFrame = requestFrame({
       read() {
-        dispatch('measureReposition', viewportResized ? 'resize' : 'scroll')
+        measuredReason = viewportResized ? 'resize' : 'scroll'
+        dispatch('measureReposition', measuredReason)
       },
       write() {
         cancelViewportFrame = null
-        const reason = viewportResized ? 'resize' : 'scroll'
+        const resized = viewportResized
+        const reason = measuredReason ?? (resized ? 'resize' : 'scroll')
         const scrolled = scrolledTargets
         viewportResized = false
         scrolledTargets = []
         dispatch('reposition', reason, scrolled)
+        // A resize arriving between read and write gets its own matched measureReposition/reposition frame.
+        if (resized && reason === 'scroll') {
+          viewportResized = true
+          queueViewportFrame()
+        }
       },
     })
   }
@@ -339,10 +365,17 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   function contentOnly(records: MutationRecord[]) {
     const column = findConversationScroller()
     if (column === null) return false
-    for (const record of records) {
-      if (!column.contains(record.target)) return false
-      for (const added of record.addedNodes) {
-        if (!column.contains(added)) return false
+    let lastTarget: Node | null = null
+    for (let i = 0; i < records.length; i += 1) {
+      const record = records[i]!
+      const target = record.target
+      if (target !== lastTarget) {
+        if (!column.contains(target)) return false
+        lastTarget = target
+      }
+      const addedNodes = record.addedNodes
+      for (let j = 0; j < addedNodes.length; j += 1) {
+        if (!column.contains(addedNodes[j]!)) return false
       }
     }
     return true
@@ -364,11 +397,13 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     // (D40). The flag says whether this frame's read phase ran, so a task
     // cancelled between the phases writes from the previous measurements.
     let measured = false
+    let measuredContentOnly = false
     cancelPass = requestFrame({
       read() {
         measured = true
         if (stopped) return
         const content = passContentOnly
+        measuredContentOnly = content
         for (const name of features) {
           if (content && handleOf(name)?.skipOnContentOnly === true) continue
           runMeasure(name)
@@ -389,12 +424,14 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
         const content = passContentOnly
         passContentOnly = false
         if (!measured) {
-          // The write phase is running without this frame's read phase (the
-          // task was queued after the frame's reads): measure now, before any
-          // feature writes.
           for (const name of features) {
             if (content && handleOf(name)?.skipOnContentOnly === true) continue
             runMeasure(name)
+          }
+        } else if (measuredContentOnly && !content) {
+          // A full schedule arrived after the content-only read phase; measure skipped features before sync.
+          for (const name of features) {
+            if (handleOf(name)?.skipOnContentOnly === true) runMeasure(name)
           }
         }
         for (const name of features) {
@@ -461,7 +498,7 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     stopCardSize = null
     observedCard = null
     document.removeEventListener('pointerdown', onGlobalPointerDown)
-    document.removeEventListener('pointermove', onGlobalActivity)
+    document.removeEventListener('pointermove', onGlobalPointerMove)
     document.removeEventListener('keydown', onGlobalKeyDown, true)
     document.removeEventListener('input', onComposerInput, true)
     document.removeEventListener('compositionend', onComposerInput, true)

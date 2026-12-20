@@ -8,7 +8,7 @@ Colours, durations, easings and nonlocal stacking levels live in `packages/clien
 
 ## Palette and colour cards
 
-Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`, `rose`) and user-defined schemes share one five-seed model (`accent`, `background`, `text`, `code`, `link`) with dark outline modes (`highlight` or `surface`) and brand mark inks (`original`, `accent`, `text`, D97).
+Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`, `rose`) and user-defined schemes share one five-seed model (`accent`, `background`, `text`, `code`, `link`) with dark outline modes (`highlight` or `surface`), per-card default mark ink (`card.logoInk`: `ink` or `accent` in the table below), and user-selectable brand mark ink preference (`brandInk`: `original`, `accent`, `text`, D97).
 
 - Never use pure `#000000` or cold untinted grays; surfaces, inks and borders derive from each card's seed ladder.
 - Keep accent fills under roughly 10% of visible chrome.
@@ -27,48 +27,48 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 
 | Tone | Seed | Light | Dark |
 | --- | --- | --- | --- |
-| `canvas` |  | `Δl 0` | `Δl 0` |
-| `surface-1` |  | `Δl 0` | `Δl +0.036` |
-| `surface-2` |  | `Δl 0` | `Δl +0.065` |
-| `surface-3` |  | `Δl +0.002` | `Δl +0.104` |
-| `overlay` |  | `Δl +0.01 · C 0` | `Δl +0.065` |
-| `code-block` |  | `Δl +0.01 · C 0` | `Δl +0.036` |
-| `inset` |  | `Δl +0.01 · C 0` | `Δl -0.024` |
-| `card` |  | `Δl 0` | `Δl +0.044` |
-| `table-head` |  | `Δl -0.034` | `Δl +0.065` |
-| `hover-plate` |  | `Δl -0.034` | `Δl +0.104` |
-| `selector` |  | `Δl -0.004` | `Δl +0.104` |
-| `chip` |  | `Δl -0.019` | `Δl 0` |
-| `sidebar` |  | `Δl -0.002 · ΔC +0.002` | `Δl 0` |
-| `canvas-ink` |  | `Δl -0.801` | `Δl +0.781` |
-| `ink` |  | `Δl 0` | `Δl 0` |
-| `ink-2` |  | `Δl +0.327 · ΔC +0.01` | `Δl -0.21 · ΔC +0.009` |
-| `ink-3` |  | `Δl +0.436 · ΔC +0.011` | `Δl -0.323 · ΔC +0.012` |
-| `ink-4` |  | `Δl +0.55 · ΔC +0.007` | `Δl -0.445 · ΔC +0.01` |
-| `bubble` |  | `Δl -0.037 · ΔC +0.002` | `Δl +0.09 · α 0.06` |
-| `bubble-flat` |  | — | `Δl +0.088 · ΔC +0.006` |
-| `border-1` |  | `Δl -0.067` | `Δl +0.026 · α 0.09` |
-| `border-2` |  | `Δl -0.098` | `Δl +0.026 · α 0.18` |
-| `border-3` |  | `Δl -0.144` | `Δl +0.026 · α 0.3` |
-| `border-1-flat` |  | — | `Δl +0.069` |
-| `border-2-flat` |  | — | `Δl +0.108` |
-| `border-3-flat` |  | — | `Δl +0.161` |
-| `divider` |  | `Δl 0 · α 0.05` | `Δl +0.026 · α 0.06` |
-| `scrollbar` |  | `Δl -0.128 · α 0.9` | `Δl -0.63 · α 0.9` |
-| `scrollbar-hover` |  | `Δl -0.368 · α 0.8` | `Δl -0.446 · α 0.9` |
-| `on-accent` |  | `Δl 0` | `Δl +0.775` |
-| `inverse-ink` |  | `Δl +0.011` | `Δl -0.011` |
-| `hover-wash` |  | `Δl -0.081 · α 0.08` | `Δl +0.026 · α 0.08` |
-| `code-wash` |  | `Δl -0.081 · α 0.05` | `Δl +0.026 · α 0.05` |
-| `shimmer` |  | `Δl 0` | `Δl 0` |
-| `accent` |  | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
-| `accent-hover` |  | `Δl -0.063 · C ×1.01` | `Δl +0.071 · C ×0.91 · h +2` |
-| `accent-active` |  | `Δl +0.068 · C ×1.1 · h +1 · α 0.26` | `Δl 0 · C ×1 · α 0.3` |
-| `accent-tint` |  | `Δl 0 · C 0.028` | `Δl 0 · C 0.055` |
-| `ui-link` |  | `Δl -0.069 · C ×0.95` | `Δl +0.1 · C ×0.72` |
-| `ui-link-hover` |  | `Δl -0.143 · C ×0.9` | `Δl +0.19 · C ×0.7` |
-| `link` |  | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
-| `link-underline` |  | `Δl 0 · C ×1 · α 0.6` | `Δl 0 · C ×1 · α 0.6` |
+| `canvas` | `canvas` | `Δl 0` | `Δl 0` |
+| `surface-1` | `canvas` | `Δl 0` | `Δl +0.036` |
+| `surface-2` | `canvas` | `Δl 0` | `Δl +0.065` |
+| `surface-3` | `canvas` | `Δl +0.002` | `Δl +0.104` |
+| `overlay` | `canvas` | `Δl +0.01 · C 0` | `Δl +0.065` |
+| `code-block` | `canvas` | `Δl +0.01 · C 0` | `Δl +0.036` |
+| `inset` | `canvas` | `Δl +0.01 · C 0` | `Δl -0.024` |
+| `card` | `canvas` | `Δl 0` | `Δl +0.044` |
+| `table-head` | `canvas` | `Δl -0.034` | `Δl +0.065` |
+| `hover-plate` | `canvas` | `Δl -0.034` | `Δl +0.104` |
+| `selector` | `canvas` | `Δl -0.004` | `Δl +0.104` |
+| `chip` | `canvas` | `Δl -0.019` | `Δl 0` |
+| `sidebar` | `canvas` | `Δl -0.002 · ΔC +0.002` | `Δl 0` |
+| `canvas-ink` | `canvas` | `Δl -0.801` | `Δl +0.781` |
+| `ink` | `text` | `Δl 0` | `Δl 0` |
+| `ink-2` | `text` | `Δl +0.327 · ΔC +0.01` | `Δl -0.21 · ΔC +0.009` |
+| `ink-3` | `text` | `Δl +0.436 · ΔC +0.011` | `Δl -0.323 · ΔC +0.012` |
+| `ink-4` | `text` | `Δl +0.55 · ΔC +0.007` | `Δl -0.445 · ΔC +0.01` |
+| `bubble` | `canvas` / `canvas-ink` | `Δl -0.037 · ΔC +0.002` | `Δl +0.09 · α 0.06` |
+| `bubble-flat` | `canvas` (dark) | — | `Δl +0.088 · ΔC +0.006` |
+| `border-1` | `canvas` / `canvas-ink` | `Δl -0.067` | `Δl +0.026 · α 0.09` |
+| `border-2` | `canvas` / `canvas-ink` | `Δl -0.098` | `Δl +0.026 · α 0.18` |
+| `border-3` | `canvas` / `canvas-ink` | `Δl -0.144` | `Δl +0.026 · α 0.3` |
+| `border-1-flat` | `canvas` (dark) | — | `Δl +0.069` |
+| `border-2-flat` | `canvas` (dark) | — | `Δl +0.108` |
+| `border-3-flat` | `canvas` (dark) | — | `Δl +0.161` |
+| `divider` | `canvas-ink` | `Δl 0 · α 0.05` | `Δl +0.026 · α 0.06` |
+| `scrollbar` | `canvas` / `canvas-ink` | `Δl -0.128 · α 0.9` | `Δl -0.63 · α 0.9` |
+| `scrollbar-hover` | `canvas` / `canvas-ink` | `Δl -0.368 · α 0.8` | `Δl -0.446 · α 0.9` |
+| `on-accent` | `canvas` | `Δl 0` | `Δl +0.775` |
+| `inverse-ink` | `canvas` | `Δl +0.011` | `Δl -0.011` |
+| `hover-wash` | `canvas-ink` | `Δl -0.081 · α 0.08` | `Δl +0.026 · α 0.08` |
+| `code-wash` | `canvas-ink` | `Δl -0.081 · α 0.05` | `Δl +0.026 · α 0.05` |
+| `shimmer` | `ink` | `Δl 0` | `Δl 0` |
+| `accent` | `accent` | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
+| `accent-hover` | `accent` | `Δl -0.063 · C ×1.01` | `Δl +0.071 · C ×0.91 · h +2` |
+| `accent-active` | `accent` | `Δl +0.068 · C ×1.1 · h +1 · α 0.26` | `Δl 0 · C ×1 · α 0.3` |
+| `accent-tint` | `accent` | `Δl 0 · C 0.028` | `Δl 0 · C 0.055` |
+| `ui-link` | `accent` | `Δl -0.069 · C ×0.95` | `Δl +0.1 · C ×0.72` |
+| `ui-link-hover` | `accent` | `Δl -0.143 · C ×0.9` | `Δl +0.19 · C ×0.7` |
+| `link` | `link` | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
+| `link-underline` | `link` | `Δl 0 · C ×1 · α 0.6` | `Δl 0 · C ×1 · α 0.6` |
 
 | Token | Tone | claude light | claude dark | deepseek light | deepseek dark | parchment light | parchment dark | forest light | forest dark | dusk light | dusk dark | rose light | rose dark | Host alias | Use |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -77,9 +77,9 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 | `--dsw-alias-bg-layer-2` | `surface-2` | `#ffffff` | `#282828` | `#fbfcff` | `#22252d` | `#f7f1e3` | `#2d2925` | `#f7fbf7` | `#242926` | `#faf8ff` | `#27252f` | `#fdf1f2` | `#2d2527` | host's own |  |
 | `--dsw-alias-bg-layer-3` | `surface-3` | `#ffffff` | `#323232` | `#fcfdff` | `#2b2f37` | `#f8f2e4` | `#36332f` | `#f8fcf8` | `#2e3330` | `#fbf9ff` | `#312f39` | `#fef2f3` | `#372f31` | host's own |  |
 | `--dsw-alias-bg-overlay` | `overlay` | `#ffffff` | `#282828` | `#ffffff` | `#22252d` | `#f5f5f5` | `#2d2925` | `#fdfdfd` | `#242926` | `#fdfdfd` | `#27252f` | `#f8f8f8` | `#2d2527` | host's own |  |
-| `--dsw-alias-border-l1` | `border-1` / `border-1-flat` | `#e9e9e9` | `rgba(255, 255, 255, 0.09)` | — | `#23262e` | `#e1dbcd` | `rgba(255, 255, 250, 0.09)` | — | `#252a27` | — | `#282630` | `#e7dbdc` | `rgba(255, 253, 255, 0.09)` | host's own | the standard edge: card and panel outlines, dividers, field outlines |
-| `--dsw-alias-border-l2` | `border-2` / `border-2-flat` | `#dedede` | `rgba(255, 255, 255, 0.18)` | — | `#2c3038` | `#d7d1c3` | `rgba(255, 255, 250, 0.18)` | — | `#2f3431` | — | `#32303a` | `#dcd1d2` | `rgba(255, 253, 255, 0.18)` | host's own |  |
-| `--dsw-alias-border-l3` | `border-3` / `border-3-flat` | `#cfcfcf` | `rgba(255, 255, 255, 0.3)` | — | `#3a3d46` | `#c8c2b5` | `rgba(255, 255, 250, 0.3)` | — | `#3c423e` | — | `#403d48` | `#cec2c3` | `rgba(255, 253, 255, 0.3)` | host's own |  |
+| `--dsw-alias-border-l1` | `border-1` / `border-1-flat` | `#e9e9e9` | `rgba(255, 255, 255, 0.09)` | `#e5e6e9` | `#23262e` | `#e1dbcd` | `rgba(255, 255, 250, 0.09)` | `#e1e5e1` | `#252a27` | `#e4e2e9` | `#282630` | `#e7dbdc` | `rgba(255, 253, 255, 0.09)` | host's own | the standard edge: card and panel outlines, dividers, field outlines |
+| `--dsw-alias-border-l2` | `border-2` / `border-2-flat` | `#dedede` | `rgba(255, 255, 255, 0.18)` | `#dbdcde` | `#2c3038` | `#d7d1c3` | `rgba(255, 255, 250, 0.18)` | `#d7dbd7` | `#2f3431` | `#dad8de` | `#32303a` | `#dcd1d2` | `rgba(255, 253, 255, 0.18)` | host's own |  |
+| `--dsw-alias-border-l3` | `border-3` / `border-3-flat` | `#cfcfcf` | `rgba(255, 255, 255, 0.3)` | `#cccdcf` | `#3a3d46` | `#c8c2b5` | `rgba(255, 255, 250, 0.3)` | `#c8ccc8` | `#3c423e` | `#cbc9cf` | `#403d48` | `#cec2c3` | `rgba(255, 253, 255, 0.3)` | host's own |  |
 | `--dsh-claude-divider` | `divider` | `rgba(22, 22, 22, 0.05)` | `rgba(255, 255, 255, 0.06)` | `rgba(19, 20, 22, 0.05)` | `rgba(251, 255, 255, 0.06)` | `rgba(16, 12, 4, 0.05)` | `rgba(255, 255, 250, 0.06)` | `rgba(16, 19, 16, 0.05)` | `rgba(249, 255, 252, 0.06)` | `rgba(18, 17, 22, 0.05)` | `rgba(255, 254, 255, 0.06)` | `rgba(20, 12, 13, 0.05)` | `rgba(255, 253, 255, 0.06)` | `var(--dsw-alias-border-l1)` | a line that only separates: foot areas, settings rows, menu separators, the transcript's rule |
 | `--dsw-alias-brand-primary` | `accent` | `#d97757` | `#d97757` | `#4d6bfe` | `#4d6bfe` | `#b5673a` | `#b5673a` | `#3f8f6f` | `#3f8f6f` | `#8a6ae6` | `#8a6ae6` | `#d4577c` | `#d4577c` | host's own | the single accent: checks, focus rings, selected marks |
 | `--dsw-alias-brand-text` | `on-accent` | `#ffffff` | `#fbfbfb` | `#fbfcff` | `#f2f7ff` | `#f7f1e3` | `#fffdf7` | `#f7fbf7` | `#f5fdf8` | `#faf8ff` | `#faf7ff` | `#fdf1f2` | `#fff7fa` | host's own |  |
@@ -171,7 +171,7 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 ## Surfaces and layout
 
 - **Single-choice popovers**: permission, model, effort, account and hero workspace/preset menus share `packages/client/src/shared/popover.css` and `packages/client/src/shared/popover.ts`, keeping at most one popover open at a time and clamping placement within the viewport.
-- **Session panel** (D113): the skin contributes `Context`, `Session stats`, `Token usage` and `Outputs` sections plus `This computer` and `Preset` rows inside the host's `Environment` section. Docked sections render as individual cards; when the host's two-child `<section>` contract holds, the skin adds section folding (`Session stats` and `Token usage` folded by default, with trailing summary figures while folded) and rolls back automatically if the host changes structure.
+- **Session panel** (D113): the skin contributes `Context`, `Session stats`, `Token usage` and `Outputs` sections plus `This computer` and `Preset` rows inside the host's `Environment` section, and reserves trailing bottom clearance when the panel overlaps the floating composer (`packages/client/src/features/session-panel/composer-clearance.ts`). Docked sections render as individual cards; when the host's two-child `<section>` contract holds, the skin adds section folding (`Session stats` and `Token usage` folded by default, with trailing summary figures while folded) and rolls back automatically if the host changes structure.
 - **Home layouts**: `homeLayout` offers `off` (host default), `classic` (centred hero with segmented permissions and footer tray) and `studio` (top-left greeting, usage dashboard and bottom inline composer).
 - **Stylesheet conventions**: scope rules under `body[data-dsh-claude-style]`; dark tokens are the base and light overrides sit under `:not([data-ds-dark-theme])`; responsive rules read `data-dsh-claude-page-under-<width>` marks from `packages/client/src/shared/page-scale.ts` rather than raw viewport `@media (max-width: ...)` queries so page zoom scales breakpoints consistently (D81).
 

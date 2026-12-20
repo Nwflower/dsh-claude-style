@@ -62,6 +62,8 @@ type LoaderState = {
   lastHandOverAt: number
   /** Cancels a hand-over deferred to the next frame so it never runs mid-microtask after DOM writes (D40). */
   cancelPending: (() => void) | null
+  /** Active hand-over animations owned by this loader, cancelled directly without querying getAnimations() across all dots. */
+  activeAnims: Animation[]
 }
 
 const loaders = new WeakMap<HTMLElement, LoaderState>()
@@ -206,14 +208,16 @@ function anchor(dots: HTMLElement[], start: number, targetRel?: number, landShar
       const cycles = Math.ceil((targetRel - offsetInTurn) / clock.turn) + 1
       clock.motion.startTime = start + targetRel - offsetInTurn - cycles * clock.turn
     }
-    return clockOf(dot)
+    const time = clock.motion.currentTime
+    if (time === null) throw new Error('chat-wait: a loader dot carries no motion to hand over (chat-wait.css)')
+    clock.active = Number(time) - clock.delay
+    return clock
   })
 }
 
-function dropHandOver(loader: HTMLElement) {
-  for (const dot of loader.querySelectorAll(`.${DOT}`)) {
-    for (const one of dot.getAnimations()) if (one.id === HAND_OVER) one.cancel()
-  }
+function dropHandOver(state: LoaderState) {
+  for (const one of state.activeAnims) one.cancel()
+  state.activeAnims.length = 0
 }
 
 /**
@@ -240,23 +244,25 @@ function openingEase(): '--dsh-claude-ease-damped-out' {
  * motion from the top, and each dot fades in over one of its own legs from the
  * moment that motion next carries it to where it arrives.
  */
-function open(loader: HTMLElement, to: WaitLoaderMotion) {
+function open(loader: HTMLElement, to: WaitLoaderMotion): Animation[] {
   place(loader, to, null)
   const lane = timingOf(laneOf(loader, to))
   const start = timelineNow()
   const dots = dotsOf(loader, to)
   const clocks = anchor(dots, start)
+  const animations: Animation[] = []
   for (const [at, dot] of dots.entries()) {
     const clock = clocks[at]
-    handOverAnimation(dot, [{ opacity: 0 }, { opacity: 1 }], {
+    animations.push(handOverAnimation(dot, [{ opacity: 0 }, { opacity: 1 }], {
       duration: clock.turn * lane.fade,
       delay: lane.arrives.length === 0 ? 0 : waitFor(clock, lane.arrives),
       easing: motionEase(openingEase()),
       // Held at both ends: a dot stays hidden until its own moment comes, and
-      // keeps the value it reached afterwards.
+      // keeps the value it reached until cancelled on finish.
       fill: 'both',
-    }, start)
+    }, start))
   }
+  return animations
 }
 
 /**
@@ -453,7 +459,7 @@ function morph(loader: HTMLElement, from: WaitLoaderMotion, to: WaitLoaderMotion
  *     lane to leave.
  */
 function handOver(loader: HTMLElement, state: LoaderState, from: WaitLoaderMotion | null, to: WaitLoaderMotion) {
-  dropHandOver(loader)
+  dropHandOver(state)
   state.motion = to
   const handOvers = ++state.handOvers
   // Under the Reduced choice there is no motion to read and none to hand over:
@@ -467,17 +473,24 @@ function handOver(loader: HTMLElement, state: LoaderState, from: WaitLoaderMotio
     return
   }
   if (from === null) {
-    open(loader, to)
+    const animations = open(loader, to)
+    state.activeAnims = animations
+    // Release fill:'both' opening animations once every dot reaches resting opacity: 1.
+    void Promise.allSettled(animations.map((one) => one.finished)).then(() => {
+      if (loaders.get(loader) !== state || state.handOvers !== handOvers) return
+      dropHandOver(state)
+    })
     return
   }
   const animations = morph(loader, from, to)
+  state.activeAnims = animations
   // The lane leaving stays in the page until its last dot has been handed over,
   // then steps out of it, which is what stops a motion nothing draws. A later
   // hand-over, or a loader let go of, owns the lanes by then, so this one stops.
   void Promise.allSettled(animations.map((one) => one.finished)).then(() => {
     if (!loader.isConnected || loaders.get(loader) !== state || state.handOvers !== handOvers) return
     place(loader, to, null)
-    dropHandOver(loader)
+    dropHandOver(state)
   })
 }
 
@@ -548,7 +561,7 @@ export function buildWaitLoader(): HTMLElement {
 export function startWaitLoader(loader: HTMLElement) {
   if (loaders.has(loader)) return
   const opening = motionReduced() ? STILL_MOTION : LANES[Math.floor(Math.random() * LANES.length)].motion
-  const state: LoaderState = { motion: opening, handOvers: 0, outputting: false, lastHandOverAt: timelineNow(), cancelPending: null }
+  const state: LoaderState = { motion: opening, handOvers: 0, outputting: false, lastHandOverAt: timelineNow(), cancelPending: null, activeAnims: [] }
   loaders.set(loader, state)
   handOver(loader, state, null, opening)
 }
@@ -565,7 +578,9 @@ export function resyncWaitLoader(loader: HTMLElement) {
   const state = loaders.get(loader)
   if (state === undefined) return
   cancelPendingHandOver(state)
-  dropHandOver(loader)
+  dropHandOver(state)
+  // Cancelled hand-over completions must not place their old lane over this resync.
+  state.handOvers += 1
   if (motionReduced()) {
     state.motion = STILL_MOTION
     place(loader, STILL_MOTION, null)
@@ -576,6 +591,9 @@ export function resyncWaitLoader(loader: HTMLElement) {
 
 export function releaseWaitLoader(loader: HTMLElement) {
   const state = loaders.get(loader)
-  if (state !== undefined) cancelPendingHandOver(state)
+  if (state !== undefined) {
+    cancelPendingHandOver(state)
+    dropHandOver(state)
+  }
   loaders.delete(loader)
 }

@@ -79,7 +79,6 @@ function checkHostGraph(modules, valueEdges, allEdges) {
 export async function buildHostHalf({ outDir = path.join(ROOT, 'lib') } = {}) {
   checkTypes()
   const to = path.join(outDir, 'host')
-  fs.rmSync(to, { recursive: true, force: true })
   fs.mkdirSync(to, { recursive: true })
   const modules = []
   for (const full of filesUnder(SOURCE, [''], new Set(['.git', 'node_modules']))) {
@@ -93,8 +92,7 @@ export async function buildHostHalf({ outDir = path.join(ROOT, 'lib') } = {}) {
     || INLINED.some(({ prefix }) => specifier.startsWith(prefix))
   const valueEdges = new Map()
   const allEdges = new Map()
-  const outputs = []
-  for (const rel of modules) {
+  const built = await Promise.all(modules.map(async (rel) => {
     const full = path.join(SOURCE, rel)
     const text = fs.readFileSync(full, 'utf8')
     const all = []
@@ -108,7 +106,6 @@ export async function buildHostHalf({ outDir = path.join(ROOT, 'lib') } = {}) {
         throw new Error(`build: packages/host/src/${rel} imports ${specifier}; host modules have zero runtime dependencies outside node: and host peer packages (D36)`)
       }
     }
-    allEdges.set(rel, all)
     const { outputFiles, metafile } = await esbuild.build({
       entryPoints: [full],
       bundle: true,
@@ -131,20 +128,30 @@ export async function buildHostHalf({ outDir = path.join(ROOT, 'lib') } = {}) {
         throw new Error(`build: packages/host/src/${rel} imports ${item.path}; host modules have zero runtime dependencies outside node: and host peer packages (D36)`)
       }
     }
-    valueEdges.set(rel, values)
-    outputs.push({ rel, code: outputFiles[0]?.text ?? '' })
+    return { rel, all, values, code: outputFiles[0]?.text ?? '' }
+  }))
+  for (const item of built) {
+    allEdges.set(item.rel, item.all)
+    valueEdges.set(item.rel, item.values)
   }
   checkHostGraph(modules, valueEdges, allEdges)
+  const expected = new Set()
   let files = 0
   let bytes = 0
-  for (const { rel, code } of outputs) {
+  for (const { rel, code } of built) {
     // A module that carries types only (the context contract) has nothing to ship.
     if (code.trim() === '' || code.trim() === 'export {};') continue
-    const target = path.join(to, rel.replace(/\.ts$/, '.js'))
+    const outRel = rel.replace(/\.ts$/, '.js')
+    expected.add(outRel)
+    const target = path.join(to, outRel)
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, code)
+    if (!fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== code) fs.writeFileSync(target, code)
     files += 1
     bytes += Buffer.byteLength(code)
+  }
+  for (const existing of filesUnder(to, [''], new Set())) {
+    const rel = path.relative(to, existing).replace(/\\/g, '/')
+    if (!expected.has(rel)) fs.rmSync(existing)
   }
   if (files === 0) throw new Error('build: packages/host/src holds no modules')
   return { files, bytes }

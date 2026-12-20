@@ -178,12 +178,12 @@ export function runGit(
       activeChildren.delete(child)
     }
 
-    const finish = (error: GitExit | null) => {
+    const finish = (error: GitExit | null, output?: { stdout: Buffer, stderr: Buffer }) => {
       if (settled) return
       settled = true
       cleanup()
       if (error !== null) reject(error)
-      else settle({ stdout: Buffer.concat(outChunks), stderr: Buffer.concat(errChunks) })
+      else settle(output ?? { stdout: Buffer.concat(outChunks), stderr: Buffer.concat(errChunks) })
     }
 
     const terminate = (reason: string) => {
@@ -241,7 +241,7 @@ export function runGit(
         finish(new GitExit(code ?? sig ?? undefined, stdout, stderr))
         return
       }
-      finish(null)
+      finish(null, { stdout, stderr })
     })
   })
 }
@@ -481,8 +481,9 @@ export async function diffTrees(
     if (status.startsWith('R') || status.startsWith('C')) {
       const from = fields[index++]
       const to = fields[index++]
-      if (from !== undefined && !skipPaths?.has(from)) files.push({ path: from, status: 'deleted' })
-      if (to !== undefined && !skipPaths?.has(to)) files.push({ path: to, status: 'added' })
+      // Rewind runs from `after` back to `before`: a renamed origin is restored and the new path is removed.
+      if (status.startsWith('R') && from !== undefined && !skipPaths?.has(from)) files.push({ path: from, status: 'added' })
+      if (to !== undefined && !skipPaths?.has(to)) files.push({ path: to, status: 'deleted' })
       continue
     }
     const path = fields[index++]
@@ -535,27 +536,32 @@ export async function applyTree(
   skipPaths?: ReadonlySet<string>,
   signal?: AbortSignal,
 ): Promise<void> {
-  const [wanted, current] = await Promise.all([
-    treePaths(workspace, target, signal),
-    treePaths(workspace, reference, signal),
-  ])
-  for (const path of current) {
-    if (!wanted.has(path) && !skipPaths?.has(path)) await removeSnapshotPath(workspace.root, path)
+  if (target === reference) return
+  const diff = await runGit(['diff-tree', '-r', '--name-status', '--no-renames', '-z', target, reference], workspace.root, workspace.env, { signal })
+  const fields = nullPaths(diff.stdout)
+  const toRemove: string[] = []
+  const toCheckout: string[] = []
+  for (let i = 0; i < fields.length;) {
+    const status = fields[i++] ?? ''
+    const filePath = fields[i++]
+    if (filePath === undefined) break
+    if (skipPaths?.has(filePath)) continue
+    if (status === 'A') toRemove.push(filePath)
+    else toCheckout.push(filePath)
   }
+  for (const path of toRemove) await removeSnapshotPath(workspace.root, path)
+  if (toCheckout.length === 0) return
   const index = indexPath(storage)
   await mkdir(dirname(index), { recursive: true, mode: 0o700 })
   try {
     const env = { ...workspace.env, GIT_INDEX_FILE: index, GIT_WORK_TREE: workspace.root }
     await text(['read-tree', target], workspace.root, env, { signal })
-    if (skipPaths !== undefined && skipPaths.size > 0) {
-      await runGit(
-        ['--literal-pathspecs', 'rm', '--cached', '--ignore-unmatch', '-q', '--pathspec-from-file=-', '--pathspec-file-nul'],
-        workspace.root,
-        env,
-        { input: Buffer.from([...skipPaths].join('\0') + '\0', 'utf8'), signal },
-      )
-    }
-    await text(['-c', 'core.autocrlf=false', 'checkout-index', '--all', '--force'], workspace.root, env, { signal })
+    await runGit(
+      ['-c', 'core.autocrlf=false', 'checkout-index', '--force', '--stdin', '-z'],
+      workspace.root,
+      env,
+      { input: Buffer.from(toCheckout.join('\0') + '\0', 'utf8'), signal },
+    )
   } finally {
     await dropFile(index)
     await dropFile(index + '.lock')

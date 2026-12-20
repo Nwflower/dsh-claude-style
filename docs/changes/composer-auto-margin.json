@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-16",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复麦克风与右侧插件控件同时显示时，输入区的模型选择、推理档位和上下文控件逐帧左移、右侧控件收窄后不能复位以及麦克风被挤出卡片的问题",
+  "en": "Keep the model picker, effort selector and context meter from drifting left when the microphone and right-side plugin controls are visible, and restore their positions after the control shrinks."
+}

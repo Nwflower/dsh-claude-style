@@ -48,6 +48,22 @@ export interface HostSessionsService<Entry = HostLiveSession | string | HostSess
   list(): readonly Entry[]
 }
 
+/** One owned Agent handle, as the registry's create, resume and createFromData return it. */
+export interface HostAgentHandle {
+  /** The Agent whose identity is the Session id. */
+  readonly agent: { readonly id?: unknown, readonly status?: 'idle' | 'running' }
+  /** Stop the loop, wait for its exit, unregister the Agent and release its Session. */
+  dispose(): Promise<void>
+}
+
+/** The `agents` service: the live agents are also why an archived Session can still be open. */
+export interface HostAgentRegistry {
+  resume?(options: { resumeSessionId?: unknown }, ...rest: unknown[]): unknown
+  create?(...args: unknown[]): unknown
+  createFromData?(...args: unknown[]): unknown
+  get?(id: string): HostAgentHandle['agent'] | undefined
+}
+
 export interface HostStoredSession {
   /** The stored header; a record still being written has none. */
   header?: {

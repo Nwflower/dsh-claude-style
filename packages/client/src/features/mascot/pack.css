@@ -1,0 +1,106 @@
+body[data-dsh-claude-style] .dsh-claude-pack {
+  position: absolute;
+  right: 8px;
+  bottom: calc(100% - 4px);
+  z-index: 1;
+  width: 120px;
+  height: 120px;
+  transform-origin: right bottom;
+  transform: scale(var(--dsh-claude-pack-scale, 1));
+  pointer-events: none;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-hit {
+  position: absolute;
+  inset: 18px 24px 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-crop {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 7%, black 93%, transparent),
+    linear-gradient(to bottom, transparent, black 7%, black 97%, transparent);
+  mask-composite: intersect;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-sprite {
+  transform-origin: top left;
+  transform: var(--dsh-claude-pack-fit, none);
+}
+/* The pack settings stand in the mascot block under the character cards.
+   Their hierarchy borrows the settings page's own pieces: the subfield row
+   (settings.css), its segmented choice and button plates (shared/segment-control.css,
+   settings.css) and its preview-card shell (settings-cards.css). This sheet
+   keeps only what is specific to the pack controls. */
+body[data-dsh-claude-style] .dsh-claude-pack-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-inline-size: 0;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 0.5px solid var(--dsh-claude-divider, var(--dsw-alias-border-l2));
+  color: var(--dsw-alias-label-primary);
+  font-size: calc(13px * var(--dsh-claude-interface-font-scale, 1));
+}
+body[data-dsh-claude-style] .dsh-claude-pack-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings .dsh-claude-pack-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-avatar {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"] {
+  width: min(148px, 30vw);
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background-image: linear-gradient(to right, var(--dsw-alias-brand-primary) 0 var(--dsh-claude-pack-share, 0%), color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent) var(--dsh-claude-pack-share, 0%) 100%);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-brand-primary);
+  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.3);
+}
+body[data-dsh-claude-style] .dsh-claude-pack-size-value {
+  color: var(--dsw-alias-label-secondary);
+  font-size: calc(12px * var(--dsh-claude-interface-font-scale, 1));
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+body[data-dsh-claude-style] .dsh-claude-pack-settings :is(button, input):focus-visible {
+  outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}

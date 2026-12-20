@@ -16,11 +16,16 @@ import { hostSound } from './host-half-sound.mjs'
 import { hostPanel } from './host-half-panel.mjs'
 import { hostSearch, said } from './host-half-search.mjs'
 import { hostBrand } from './host-half-brand.mjs'
+import { hostMascotPacks } from './host-half-mascot-packs.mjs'
 import { hostCache } from './host-half-cache.mjs'
 import { hostStaticFiles } from './host-half-static.mjs'
 
 import { fakeHost, request } from './host-harness.mjs'
 import { hostRewind } from './host-half-rewind.mjs'
+import { hostProperties } from './host-half-properties.mjs'
+import { hostSessionDisposal } from './host-half-session-disposal.mjs'
+import { hostSessionDisposalSharing } from './host-half-session-disposal-sharing.mjs'
+import { hostSessionDisposalDomain } from './host-half-session-disposal-domain.mjs'
 
 /**
  * lib/host/index.js applied to a fake cordis context.
@@ -100,6 +105,7 @@ async function hostHalf() {
       const logos = typeof accepted.brandingPresets?.get === 'function' ? accepted.brandingPresets.get() : accepted.brandingPresets
       check('the Config accepts structured scheme and logo records', JSON.stringify(schemes) === JSON.stringify(structured.paletteSchemes) && JSON.stringify(logos) === JSON.stringify(structured.brandingPresets), 'nested YAML records stay intact')
       await hostBrand({ host, request, browser, home: scratchHome })
+      await hostMascotPacks({ host, request, browser, crossSite, home: scratchHome })
     }
     await hostSound({ host, request, browser, crossSite })
 
@@ -178,6 +184,9 @@ async function hostHalf() {
       JSON.stringify({ status: settled.status, body: settled.body, registry: realRegistry }))
   }
 
+  await hostSessionDisposal({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
+  await hostSessionDisposalSharing({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
+  await hostSessionDisposalDomain({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostUsage({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSearch({ mod, fakeHost, request, browser, crossSite, scratchHome })
   await hostCache()
@@ -298,6 +307,7 @@ async function hostHalf() {
   check('independent appearance edits from two pages both persist', saves.every(save => save.status === 200)
     && overlayRead?.paletteColorsOverride === 'brand' && overlayRead.brandingPresetOverride === 'deepseek', JSON.stringify(overlayRead))
   await hostRewind({ mod, fakeHost, request, browser, crossSite })
+  await hostProperties({ mod, fakeHost, request, browser })
 
   // The routed assets, on the public prefix route: the manifest the
   // build wrote decides what exists, a text asset is stored brotli-compressed,
@@ -390,7 +400,7 @@ async function hostHalf() {
   const fontHost = fakeHost(mod, { home: fontHome })
   const packaged = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).files
   const fontSource = path.join(ROOT, 'packages', 'assets', 'src', 'fonts')
-  for (const [name, type] of [['JetBrainsMonoVariable.woff2', 'font/woff2'], ['JetBrainsMonoItalicVariable.woff2', 'font/woff2'], ['InterVariable.woff2', 'font/woff2'], ['NotoSerifVariable.woff2', 'font/woff2'], ['ClaudeStylePixel.woff2', 'font/woff2']]) {
+  for (const [name, type] of [['JetBrainsMonoVariable.woff2', 'font/woff2'], ['JetBrainsMonoItalicVariable.woff2', 'font/woff2'], ['InterVariable.woff2', 'font/woff2'], ['InterCyrillicVariable.woff2', 'font/woff2'], ['NotoSerifVariable.woff2', 'font/woff2'], ['NotoSerifCyrillicVariable.woff2', 'font/woff2'], ['ClaudeStylePixel.woff2', 'font/woff2']]) {
     const face = await requestAsset(fontHost, `/dsh-claude-style/fonts/${name}`)
     check(`the packaged face ${name} ships in the package and is served as ${type}`,
       packaged.includes('lib') && face.status === 200 && face.headers['content-type'] === type &&

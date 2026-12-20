@@ -54,6 +54,8 @@ export function createTurnNavHost(ctx: HostContext) {
   /** What the turns were built from: the two sources' identities, and the result. */
   let sources: { sessionId: string, outline: HostOutlineTurn[] | undefined, loaded: HostLoadedTurn[] } | null = null
   let items: TurnItem[] = []
+  /** The mark count last read from a rail's content height, and the list length it agreed with. */
+  let markCount: { found: Element, length: number, value: number } | null = null
   /** The jump in flight: its generation and what cancels the frame it waits on. */
   let jumpGeneration = 0
   let cancelJumpFrame: (() => void) | null = null
@@ -72,11 +74,22 @@ export function createTurnNavHost(ctx: HostContext) {
     return found.getClientRects().length > 0
   }
 
-  /** How many marks the rail holds, read off its scroller's content height. */
-  function railMarkCount(found: Element) {
+  /**
+   * How many marks the rail holds, read off its scroller's content height. A
+   * count that matched the list is kept until the list is rebuilt: reading the
+   * height again on every pass laid the page out again (D40). A count below the
+   * list is the host still catching up and is read again next time.
+   */
+  function railMarkCount(found: Element, listLength: number) {
     const scroller = found.querySelector(TURN_RAIL_SCROLLER_SELECTOR)
-    if (scroller === null) return -1
-    return Math.round((scroller.scrollHeight - 2 * (TURN_RAIL_INSET - TURN_RAIL_PITCH / 2)) / TURN_RAIL_PITCH)
+    if (scroller === null) {
+      markCount = null
+      return -1
+    }
+    if (markCount !== null && markCount.found === found && markCount.length === listLength && markCount.value === listLength) return markCount.value
+    const value = Math.round((scroller.scrollHeight - 2 * (TURN_RAIL_INSET - TURN_RAIL_PITCH / 2)) / TURN_RAIL_PITCH)
+    markCount = value === listLength ? { found, length: listLength, value } : null
+    return value
   }
 
   /** The marks the rail has rendered, in the rail's own order. */
@@ -98,7 +111,7 @@ export function createTurnNavHost(ctx: HostContext) {
    */
   function markAt(found: Element, index: number, listLength: number) {
     if (statesPlaces(found)) {
-      if (railMarkCount(found) !== listLength) return null
+      if (railMarkCount(found, listLength) !== listLength) return null
       return found.querySelector<HTMLElement>(`${TURN_RAIL_MARK_SELECTOR}[data-index="${index}"]`)
     }
     const marks = railMarks(found)
@@ -124,7 +137,7 @@ export function createTurnNavHost(ctx: HostContext) {
   function indexOfCurrent(found: Element, list: TurnItem[], state: ReturnType<typeof readCurrentMark>) {
     if (state.mark === null) return -1
     if (state.stated !== null && /^\d+$/.test(state.stated)) {
-      return railMarkCount(found) === list.length ? Number(state.stated) : -1
+      return railMarkCount(found, list.length) === list.length ? Number(state.stated) : -1
     }
     const marks = state.marks ?? railMarks(found)
     if (marks.length !== list.length) return -1
@@ -189,6 +202,8 @@ export function createTurnNavHost(ctx: HostContext) {
     }
     sources = { sessionId, outline, loaded }
     items = [...byTurn.values()].sort((left, right) => left.turn - right.turn)
+    // A rebuilt list can change how many marks the rail holds, so its old count is no longer evidence.
+    markCount = null
     return items
   }
 
@@ -240,7 +255,7 @@ export function createTurnNavHost(ctx: HostContext) {
         }
       }
       if (++frames > MARK_WAIT_FRAMES) {
-        throw new Error(`dsh-claude-style: the turn rail never offered a mark for turn ${turn} of ${list.length} (it holds ${railMarkCount(found)})`)
+        throw new Error(`dsh-claude-style: the turn rail never offered a mark for turn ${turn} of ${list.length} (it holds ${railMarkCount(found, list.length)})`)
       }
       cancelJumpFrame = requestFrame({ write: step })
     }

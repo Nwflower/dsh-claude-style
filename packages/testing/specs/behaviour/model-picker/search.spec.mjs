@@ -85,6 +85,30 @@ export default spec({ page: 'effort' }, ({ test }) => {
     t.expectThat.equal((await t.read.text(t.surface('model.sub-card')))?.includes('No matching models.'), true, 'the card says no model matches')
   })
 
+  test('reopening a dismissed search restores the unfiltered rows', async (t) => {
+    await openSecondLevel(t)
+    const every = await rows(t).count()
+    await search(t, 'nothing-answers-to-this')
+    t.expectThat.equal(await rows(t).count(), 0, 'the search is empty')
+    await trigger(t.page).click()
+    await t.settle()
+    await openSecondLevel(t)
+    t.expectThat.equal(await t.page.locator(t.surface('model.search-field')).inputValue(), '', 'the query was dismissed')
+    t.expectThat.equal(await rows(t).count(), every, 'the card lists every provider again')
+  })
+
+  test('Enter before the next frame respects a query with no matches', async (t) => {
+    await openSecondLevel(t)
+    await t.page.locator(t.surface('model.search-field')).evaluate(field => {
+      field.value = 'nothing-answers-to-this'
+      field.dispatchEvent(new Event('input', { bubbles: true }))
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    })
+    await t.settle()
+    t.expectThat.visible(await t.read.box(t.surface('model.sub-card')), 'no model was selected')
+    t.expectThat.equal(await rows(t).count(), 0, 'no previous match remains')
+  })
+
   test('the field\'s clear empties it and puts every model back', async (t) => {
     const every = await clearOneQuery(t)
     // The clear hands its words over the way the reader asked: motion plays the
@@ -153,7 +177,7 @@ export default spec({ page: 'effort' }, ({ test }) => {
     t.expectThat.visible(await t.read.box(t.surface('model.sub-card')), 'a key typed on the first level opens the second one')
     t.expectThat.equal(await t.page.locator(t.surface('model.search-field')).inputValue(), 'glm', 'the field holds the key that opened the card')
     await t.page.click(t.surface('model.search-clear'))
-    await t.page.waitForFunction((selector) => document.querySelectorAll(selector).length > 1, t.surface('model.sub-row'), { timeout: 4000 })
+    await rowNamed(t, MODEL_SEAT_NAME).waitFor({ state: 'visible' })
     await t.settle()
     const secondLevel = await t.page.locator(t.surface('model.sub-row')).allInnerTexts()
     t.expectThat.equal(secondLevel.length, 3, `with the query cleared the card lists the whole catalog (${JSON.stringify(secondLevel)})`)

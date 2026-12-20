@@ -2,7 +2,6 @@ import COPY from './chat-wait.copy.json'
 import { createCopy, featureCopy } from '../../core/i18n'
 import type { CopyParams } from '../../core/i18n'
 
-export type CopyKey = keyof typeof COPY
 
 export const copy = createCopy(COPY)
 

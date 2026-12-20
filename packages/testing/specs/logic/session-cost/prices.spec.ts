@@ -139,6 +139,7 @@ test('a snapshot-dated DeepSeek route bills at the official two tiers', () => {
   const shippedDocument = shippedPrices
   const route = 'remote-magpie/qwen-token-plan/deepseek-v4.1-flash-1017'
   expect(priceModelId(shippedDocument, route)).toBe('deepseek-flash')
+  expect(priceModelId(shippedDocument, 'deepseek-v4.1-flash-1214')).toBe('deepseek-flash')
   expect(priceModelId(shippedDocument, 'deepseek-v4-pro-0813')).toBe('deepseek-v4-pro')
   const flash = priceFor(shippedDocument, route, 'CNY')
   expect(flash?.offPeak.cacheMiss).toBe(shippedDocument.models['deepseek-flash'].CNY.offPeak.cacheMiss)

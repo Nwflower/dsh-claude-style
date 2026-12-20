@@ -63,7 +63,7 @@ const STATE_PSEUDOS = new Set([
   ':hover', ':active', ':focus', ':focus-visible', ':focus-within', ':target',
   ':checked', ':disabled', ':enabled', ':required', ':optional', ':valid', ':invalid',
   ':user-invalid', ':in-range', ':out-of-range', ':placeholder-shown', ':autofill',
-  ':indeterminate', ':default', ':read-only', ':read-write', ':open', ':popover-open',
+  ':indeterminate', ':default', ':read-only', ':read-write', ':open', ':popover-open', ':dir',
   ':link', ':visited', ':any-link',
 ])
 

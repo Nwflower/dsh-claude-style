@@ -65,6 +65,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   ui.peakrate = {
     sync() { loadPeakRate(Date.now()) },
+    skipOnContentOnly: true,
     state,
     badge(provider, modelId) {
       const profile = cachedProfile(provider, modelId)

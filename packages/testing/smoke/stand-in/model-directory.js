@@ -62,7 +62,7 @@
         // third source the picker's description line draws from (the copy
         // document is not served to this page), and it is what makes the
         // switch's effect readable on these rows.
-        { id: 'deepseek-flash', name: 'V4.1 Flash', description: 'The small, quick one.' },
+        { id: 'deepseek-flash', name: 'V4.1 Flash', description: 'The small, quick one.', badge: { text: '1214', tone: 'info' } },
         // No profile claims this one, so its row carries no meter.
         { id: 'kimi-k3', name: 'Kimi K3', description: 'The long-context one.' },
       ],
@@ -127,6 +127,11 @@
   var directory = {
     /** How long the host's enumeration round trip takes, in milliseconds. */
     echoDelay: 0,
+    replaceGroups: function (next) {
+      groups = next
+      snapshot = { status: 'ready', current: snapshot.current, groups: groups }
+      emit()
+    },
     load: function () { return Promise.resolve() },
     select: function (selection) {
       var answer = { status: 'ready', current: seatFor(selection), groups: groups }

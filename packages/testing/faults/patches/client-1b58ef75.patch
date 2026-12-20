@@ -1,11 +1,10 @@
 diff --git a/packages/client/src/theme/sidebar.css b/packages/client/src/theme/sidebar.css
-index eabadbb..38dd66f 100644
 --- a/packages/client/src/theme/sidebar.css
 +++ b/packages/client/src/theme/sidebar.css
-@@ -233,10 +233,19 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="section-label"] {
+@@ -378,10 +378,19 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="section-label"] {
+   color: var(--dsw-alias-label-tertiary, #91888a);
  }
  
- /* Compact scale: shrunken heights, margins and paddings */
 +/* The host indents rows through `--dsh-workspace-indent`, written inline on each
 +   group container as `depth * 12px`; the shipped row rule carries
 +   `padding-inline-start: calc(8px + var(--dsh-workspace-indent, 0px))`. This
@@ -22,7 +21,7 @@ index eabadbb..38dd66f 100644
    gap: 4px;
    border-radius: 6px;
  }
-@@ -244,6 +253,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"] {
+@@ -389,6 +398,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="session-row"] {
    height: 28px;
    min-height: 28px;
    padding: 0 6px;

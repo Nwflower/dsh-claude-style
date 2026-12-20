@@ -31,7 +31,14 @@ async function openSkinSettings(page) {
       if (error.name !== 'TimeoutError' || attempt === 2) throw error
     }
   }
-  if (await launcher.isVisible()) await launcher.click({ timeout: SETTINGS_WAIT_MS })
+  if (!await entry.isVisible() && !await settings.isVisible() && await launcher.isVisible()) {
+    const clicked = launcher.click({ timeout: SETTINGS_WAIT_MS })
+    const opened = entry.or(settings).filter({ visible: true }).first().waitFor({ timeout: SETTINGS_WAIT_MS })
+    // Whichever race branch loses is superseded; the waitFor below enforces that settings actually opened (D12).
+    clicked.catch(() => {})
+    opened.catch(() => {})
+    await Promise.race([clicked, opened])
+  }
   await entry.or(settings).filter({ visible: true }).first().waitFor({ timeout: SETTINGS_WAIT_MS })
   if (!await settings.isVisible()) await entry.click({ timeout: SETTINGS_WAIT_MS })
   await settings.waitFor({ timeout: SETTINGS_WAIT_MS })

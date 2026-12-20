@@ -7,7 +7,7 @@ import { SCROLL_EASE_LEAD_PX, easeScroll, isScrollEasing, scrollEasePosition, sc
 
 /**
  * The chat area's scroll positions have one writer (D40): features ask, this module decides on the spring of scroll-ease.ts. Sources rank jump > fold > reader > composer > follow > process; a request below the ease running is refused, and composer, follow and process are refused while the reader holds the container. The reader source is his own position held under a stream's growth.
- * While content streams nothing here writes: the host's follow pins the end, and the follow feature slides what the pin pushed up (D95). The reader's own wheel stays the browser's and is only recorded (noteIntent), so the following sources stand down; the scroller above a held container carries skin().readerHold for the waiting line's pin.
+ * While content streams nothing here writes: the host's follow pins the end, and the follow feature slides what the pin pushed up (D116). The reader's own wheel stays the browser's and is only recorded (noteIntent), so the following sources stand down; the scroller above a held container carries skin().readerHold for the waiting line's pin.
  */
 
 export { SCROLL_EASE_LEAD_PX }
@@ -347,7 +347,11 @@ function noteIntent(event: Event) {
   // actual scroll travel under a scrollbar drag. Upward keys, beforematch and
   // scrollbar presses start aimed away so the first scroll step never drops the hold.
   let towardEnd = true
-  if (event instanceof WheelEvent) towardEnd = event.deltaY >= 0
+  if (event instanceof WheelEvent) {
+    // Pure horizontal scrolling across wide code/tables does not signal vertical release.
+    if (event.deltaY === 0 && event.deltaX !== 0) return
+    towardEnd = event.deltaY >= 0
+  }
   else if (event instanceof KeyboardEvent) towardEnd = !(UPWARD_SCROLL_KEYS.has(event.key) || (event.key === ' ' && event.shiftKey))
   else if (event.type === 'pointerdown' || event.type === 'beforematch') towardEnd = false
 
@@ -475,6 +479,11 @@ function noteSubmission(records: MutationRecord[]) {
     }
     if (hasSubmissionNode(record.addedNodes) || hasSubmissionNode(record.removedNodes)) {
       submissionHoldUntil = performance.now() + SUBMISSION_HOLD_MS
+      // The reader's own message takes the conversation to its end, so the hold
+      // on the history they were reading ends with the send and the host's jump
+      // stands (holdGrowth, features/chat-follow).
+      const scroller = conversationScroller()
+      if (scroller !== null) releaseReader(scroller)
       return
     }
   }
@@ -519,7 +528,7 @@ export function joinScrollOwner() {
 export function writeScroll(container: Element, value: number, source: ScrollSource) {
   if (!claim(container, source)) return false
   const running = runningSource(container)
-  if (running !== undefined && SCROLL_SOURCE_RANK[running] < SCROLL_SOURCE_RANK[source]) stopScrollEase(container)
+  if (running !== undefined && SCROLL_SOURCE_RANK[running] <= SCROLL_SOURCE_RANK[source]) stopScrollEase(container)
   container.scrollTop = value
   return true
 }

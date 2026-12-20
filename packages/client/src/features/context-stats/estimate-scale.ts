@@ -25,11 +25,13 @@ function median(samples: readonly number[]) {
 
 export function estimateScale(samples: readonly number[]) {
   if (samples.length === 0) return 1
-  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, 1 / median(samples)))
+  const mid = median(samples)
+  if (!Number.isFinite(mid) || mid <= 0) return 1
+  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, 1 / mid))
 }
 
 export function recordSettlement(samples: readonly number[], estimated: number, settled: number) {
-  if (estimated <= 0 || settled < RATIO_FLOOR) return samples
+  if (!Number.isFinite(estimated) || !Number.isFinite(settled) || estimated <= 0 || settled < RATIO_FLOOR) return samples
   const next = [...samples, estimated / settled]
   return next.length <= SAMPLE_COUNT ? next : next.slice(next.length - SAMPLE_COUNT)
 }

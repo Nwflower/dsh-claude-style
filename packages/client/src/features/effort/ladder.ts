@@ -42,10 +42,12 @@ export interface EffortStep {
   name: string
 }
 
-/** The reasoning metadata a ladder is read from: the levels the model offers, and the level in force. */
+/** The reasoning metadata a ladder is read from: the levels the model offers, the level in force, and the model it belongs to. */
 export interface EffortLadder {
   reasoning: { defaultEffort?: string, efforts: { id: string, name: string }[] }
   effective: string | undefined
+  /** The catalog entry this ladder belongs to; a change clears a pending echo from the previous model. */
+  identity?: string
 }
 
 /**
@@ -101,6 +103,38 @@ export function effortSteps(effort: EffortLadder, defaultName: string): { steps:
   return { steps, index }
 }
 
+/** Reasoning ladder shaped for the slider, keeping concrete strength rungs on the track while an absent defaultEffort lives on its own header toggle. */
+export interface SliderEffortState {
+  steps: EffortStep[]
+  index: number
+  hasDefaultChoice: boolean
+  isDefault: boolean
+  identity: string
+}
+
+export function sliderEffortSteps(effort: EffortLadder): SliderEffortState {
+  const declared = effort.reasoning.efforts
+  const order = orderEffortIds(declared.map(level => level.id))
+  const byId = new Map(declared.map(level => [level.id, level.name]))
+  const steps = order
+    .filter((id): id is string => id !== undefined)
+    .map((id): EffortStep => ({ id, name: byId.get(id) ?? id }))
+  const hasDefaultChoice = effort.reasoning.defaultEffort === undefined
+  let found = -1
+  for (let at = 0; at < steps.length; at++) {
+    if (steps[at].id === effort.effective) {
+      found = at
+      break
+    }
+  }
+  // A retained level the host hides from this ladder (for example DeepSeek's
+  // off) has no stop on the track; it belongs on the default side of the
+  // control until the reader chooses a visible level.
+  const isDefault = hasDefaultChoice && (effort.effective === undefined || found < 0)
+  const index = isDefault || steps.length === 0 ? -1 : found >= 0 ? found : 0
+  return { steps, index, hasDefaultChoice, isDefault, identity: effort.identity ?? '' }
+}
+
 /**
  * Where the rung in force stands on the trigger's colour ramp, or null for the
  * ink the trigger rests in.
@@ -115,4 +149,39 @@ export function effortTint(steps: readonly EffortStep[], index: number): number 
   const id = steps[index].id
   if (id === undefined || EFFORT_STRENGTH[id] === 0) return null
   return steps.length < 2 ? 1 : index / (steps.length - 1)
+}
+
+/** Visual animation tier for one rung of the effort ladder. */
+export type EffortTier = 'rest' | 'spark' | 'pulse' | 'surge' | 'apex'
+
+/**
+ * Resolve one rung's animation tier (`rest` -> `spark` -> `pulse` -> `surge` -> `apex`).
+ * The strongest thinking rung on multi-step ladders always claims `apex`, matching the slider's dot matrix.
+ */
+export function effortTier(steps: readonly EffortStep[], index: number): EffortTier {
+  if (index < 0 || index >= steps.length) return 'rest'
+  let apexAt = -1
+  let apexStrength = 0
+  for (let at = 0; at < steps.length; at++) {
+    const candidate = steps[at].id
+    if (candidate === undefined || !isRankedEffort(candidate)) continue
+    const strength = EFFORT_STRENGTH[candidate]
+    if (strength > apexStrength) {
+      apexStrength = strength
+      apexAt = at
+    }
+  }
+  if (steps.length > 1 && index === apexAt) return 'apex'
+  const id = steps[index].id
+  if (id === undefined || EFFORT_STRENGTH[id] === 0) return 'rest'
+  if (isRankedEffort(id)) {
+    const strength = EFFORT_STRENGTH[id]
+    if (strength <= 3) return 'spark'
+    if (strength === 4) return 'pulse'
+    return 'surge'
+  }
+  const share = steps.length < 2 ? 1 : index / (steps.length - 1)
+  if (share <= 0.34) return 'spark'
+  if (share <= 0.67) return 'pulse'
+  return 'surge'
 }

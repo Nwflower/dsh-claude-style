@@ -33,7 +33,7 @@ export function pruneRemoved(items: Set<Element>, removed: RemovedNodes): boolea
   const hasConnected = removed.connected.size > 0
   let changed = false
   for (const item of items) {
-    const gone = item.isConnected ? hasConnected && hasAncestor(item, removed.connected) : hasAncestor(item, removed.all)
+    const gone = !item.isConnected || (hasConnected && hasAncestor(item, removed.connected))
     if (!gone) continue
     items.delete(item)
     changed = true
@@ -134,7 +134,8 @@ export interface BatchAdditions {
   added: Element[]
   topAdded: Element[]
   addedAt: Map<Element, number>
-  placedIn: Element | null
+  /** Parallel to `added`: the `MutationRecord.target` each element was inserted under, or null. */
+  placedParents: (Element | null)[]
   removed: boolean
 }
 

@@ -5,12 +5,12 @@
  * generated sheet hides and sizes the source lines by position, and each
  * rendered block follows the first line of its source through a CSS anchor.
  */
-import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_SCROLL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { findComposerInput, observeComposerCards } from '@dsh-claude-style/engine/host'
 import { mountStylesheet, rewriteStylesheet } from '@dsh-claude-style/engine/stylesheet'
-import { COMPOSER_LIVE_ATTR, COMPOSER_LIVE_PLUGIN_CSS, COMPOSER_LIVE_STYLE_ID, PACKAGE_NAME } from '../../constants'
+import { COMPOSER_LIVE_ATTR, COMPOSER_LIVE_PLUGIN_CSS, COMPOSER_LIVE_STYLE_ID, PACKAGE_NAME, QUIET_ATTR } from '../../constants'
 import { renderBlock, splitBlocks } from './blocks'
 import type { DraftBlock, DraftBlocks } from './blocks'
 import { lineAt, readDraftLines } from './lines'
@@ -111,6 +111,8 @@ interface CardState {
   /** Serialized reference-link definitions at the last render; a change invalidates cached views. */
   links: string
   placed: PlacedBlock[]
+  /** Whether the last read saw an active selection inside this card's input. */
+  hadActive: boolean
 }
 
 /** What one frame read of a card, for its write. */
@@ -120,11 +122,36 @@ interface DraftRead {
   composing: boolean
   /** The selected line range while the input has focus, or null. */
   active: [number, number] | null
-  /** The input's own font, which the field sets apart from the layer around it. */
-  font: string
+  /** The input's own font, or null when an empty draft with no rendered blocks skipped the style read. */
+  font: string | null
 }
 
-function readDraft(input: HTMLElement): DraftRead {
+function isEmptyDraft(lines: readonly DraftLine[]) {
+  return lines.length === 0 || (lines.length === 1 && lines[0]!.text === '')
+}
+
+/** Exclude inert or quiet chrome clones (such as the send-flight ghost card) from live draft rendering. */
+function isLiveCard(card: HTMLElement) {
+  return !card.inert && card.closest(`[${QUIET_ATTR}], [inert]`) === null
+}
+
+/** The input's scroll position before this frame's sheet write, when the composer scrolls. */
+interface DraftScroll {
+  element: HTMLElement
+  top: number
+  /** Whether the scroll position was within one line of the draft's end, so the reader was following its tail. */
+  atEnd: boolean
+}
+
+function draftScroll(input: HTMLElement): DraftScroll | null {
+  const scroller = input.closest(COMPOSER_SCROLL_SELECTOR)
+  if (!(scroller instanceof HTMLElement)) return null
+  const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight)
+  const gap = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+  return { element: scroller, top: scroller.scrollTop, atEnd: gap <= (Number.isFinite(lineHeight) ? lineHeight : 0) + 1 }
+}
+
+function readDraft(input: HTMLElement, hasPlaced: boolean): DraftRead {
   const lines = readDraftLines(input)
   let active: [number, number] | null = null
   const selection = document.getSelection()
@@ -133,7 +160,14 @@ function readDraft(input: HTMLElement): DraftRead {
     const focus = lineAt(input, lines, selection.focusNode, selection.focusOffset)
     if (anchor !== null && focus !== null) active = [Math.min(anchor, focus), Math.max(anchor, focus)]
   }
-  return { input, lines, composing: input.hasAttribute(COMPOSER_COMPOSING_ATTRIBUTE), active, font: getComputedStyle(input).font }
+  const empty = isEmptyDraft(lines)
+  return {
+    input,
+    lines,
+    composing: input.hasAttribute(COMPOSER_COMPOSING_ATTRIBUTE),
+    active,
+    font: empty && !hasPlaced ? null : getComputedStyle(input).font,
+  }
 }
 
 function childSelector(card: number, paragraph: number, position: number) {
@@ -168,8 +202,8 @@ export function install() {
   const states = new Map<HTMLElement, CardState>()
   /** Per interface: cards coalesced into the next frame, emptied by its write or by teardown. */
   const pending = new Set<HTMLElement>()
-  /** Per interface: drafts read for the next frame, emptied by its write or by teardown. */
-  const reads = new Map<HTMLElement, DraftRead>()
+  /** Per interface: drafts read for the next frame (`null` when the card has no input), emptied by its write or by teardown. */
+  const reads = new Map<HTMLElement, DraftRead | null>()
   /** Per interface: each rendered element's view, kept while the view stands in its card. */
   const viewsByElement = new Map<Element, BlockView>()
   let cancelFrame: (() => void) | null = null
@@ -268,29 +302,44 @@ export function install() {
     const layer = document.createElement('div')
     layer.className = LAYER_CLASS
     layer.setAttribute('aria-hidden', 'true')
-    const state: CardState = { id: ++nextCard, layer, input: null, views: new Map(), links: '', placed: [] }
+    layer.setAttribute(QUIET_ATTR, '')
+    const state: CardState = { id: ++nextCard, layer, input: null, views: new Map(), links: '', placed: [], hadActive: false }
     states.set(card, state)
     card.setAttribute(COMPOSER_LIVE_ATTR, String(state.id))
     return state
   }
 
-  const render = (card: HTMLElement, read: DraftRead) => {
+  const render = (card: HTMLElement, read: DraftRead): boolean => {
     const grow = read.input.parentElement
-    if (!cards.all().includes(card) || !card.contains(read.input) || grow === null) {
+    if (!isLiveCard(card) || !cards.all().includes(card) || !card.contains(read.input) || grow === null) {
+      const existed = states.has(card)
       remove(card)
-      return
+      return existed
     }
     // A composition in flight keeps every block as it stands: moving the
     // input's layout under it would drop the letters not yet committed.
-    if (read.composing) return
-    const state = states.get(card) ?? mount(card)
+    if (read.composing) return false
+    const existing = states.get(card)
+    if (isEmptyDraft(read.lines) && (existing === undefined || (existing.placed.length === 0 && existing.views.size === 0))) {
+      if (existing !== undefined) {
+        existing.hadActive = read.active !== null
+        if (existing.input !== read.input) {
+          if (existing.input !== null) inputSizes.delete(existing.input)
+          existing.input = read.input
+          inputSizes.add(read.input)
+        }
+      }
+      return false
+    }
+    const state = existing ?? mount(card)
+    state.hadActive = read.active !== null
     if (state.layer.parentElement !== grow || grow.lastElementChild !== state.layer) grow.append(state.layer)
     if (state.input !== read.input) {
       if (state.input !== null) inputSizes.delete(state.input)
       state.input = read.input
       inputSizes.add(read.input)
     }
-    if (state.layer.style.font !== read.font) state.layer.style.font = read.font
+    if (read.font !== null && state.layer.style.font !== read.font) state.layer.style.font = read.font
 
     const { lines } = read
     const { blocks, links } = splitBlocks(lines.map(line => line.text))
@@ -314,7 +363,9 @@ export function install() {
       seen.set(raw, occurrence + 1)
       const key = occurrence + '\u0000' + raw
       let view = reuseViews ? state.views.get(key) : undefined
-      if (view === undefined) {
+      if (view !== undefined) {
+        state.views.delete(key)
+      } else {
         const content = renderGroup(group, links)
         if (content === null) continue
         const element = document.createElement('div')
@@ -324,7 +375,6 @@ export function install() {
         viewsByElement.set(element, view)
         sizes.add(element)
       }
-      state.views.delete(key)
       views.set(key, view)
       const anchor = `--dsh-claude-live-${state.id}-${placed.length}`
       view.element.style.setProperty('position-anchor', anchor)
@@ -336,12 +386,14 @@ export function install() {
       })
       placed.push({ view, anchor, first: childSelector(state.id, head.paragraph, head.items[0]!), hiddenItems, hiddenBreaks })
     }
+    const hadPlaced = state.placed.length > 0
     for (const view of state.views.values()) dropView(view)
     state.views = views
     state.links = linksKey
     state.placed = placed
     const order = placed.map(block => block.view.element)
     if (order.some((element, index) => state.layer.children[index] !== element) || state.layer.children.length !== order.length) state.layer.replaceChildren(...order)
+    return hadPlaced || placed.length > 0
   }
 
   const schedule = (card: HTMLElement) => {
@@ -352,46 +404,103 @@ export function install() {
       read() {
         for (const card of pending) {
           const input = findComposerInput(card)
-          if (input !== null) reads.set(card, readDraft(input))
+          const state = states.get(card)
+          const hasPlaced = state !== undefined && (state.placed.length > 0 || state.views.size > 0)
+          reads.set(card, input === null ? null : readDraft(input, hasPlaced))
         }
       },
       write() {
         cancelFrame = null
         const batch = [...pending]
         pending.clear()
+        const deferred: HTMLElement[] = []
+        const scrolls: DraftScroll[] = []
+        let sheetDirty = false
         for (const card of batch) {
-          const read = reads.get(card)
-          if (read === undefined) remove(card)
-          else render(card, read)
+          if (!reads.has(card)) {
+            // Card was queued after this frame's read phase; measure it in the next frame.
+            deferred.push(card)
+            continue
+          }
+          const read = reads.get(card)!
+          if (read === null) {
+            if (states.has(card)) {
+              remove(card)
+              sheetDirty = true
+            }
+          } else {
+            const scroll = draftScroll(read.input)
+            if (scroll !== null) scrolls.push(scroll)
+            if (render(card, read)) sheetDirty = true
+          }
         }
         reads.clear()
-        writeSheet()
+        if (sheetDirty) {
+          writeSheet()
+          // A generated rule resizes the source before the rendered view is measured, and the browser clamps scrollTop while that shorter layout exists. Restore the position the reader had; a reader following the draft's end stays there.
+          for (const scroll of scrolls) {
+            if (!scroll.element.isConnected) continue
+            scroll.element.scrollTop = scroll.atEnd ? scroll.element.scrollHeight : scroll.top
+          }
+        }
+        for (const card of deferred) schedule(card)
       },
     })
   }
 
+  const cardWatchStops = new WeakMap<HTMLElement, () => void>()
+  let watchedCards: HTMLElement[] = []
+  const syncCardWatches = () => {
+    const current = cards.all().filter(isLiveCard)
+    const nextWatched: HTMLElement[] = []
+    for (const card of watchedCards) {
+      if (current.includes(card) && card.isConnected) {
+        nextWatched.push(card)
+        continue
+      }
+      cardWatchStops.get(card)?.()
+      cardWatchStops.delete(card)
+    }
+    for (const card of current) {
+      if (cardWatchStops.has(card)) continue
+      const stop = subscribeMutations(card, { childList: true, subtree: true, characterData: true, skipQuiet: true }, records => {
+        for (const record of records) {
+          const target = record.target instanceof Element ? record.target : record.target.parentElement
+          if (target === null || target.closest(LAYER_SELECTOR) !== null) continue
+          schedule(card)
+          return
+        }
+      })
+      cardWatchStops.set(card, stop)
+      nextWatched.push(card)
+    }
+    watchedCards = nextWatched
+  }
+
   const scheduleAll = () => {
-    for (const card of cards.all()) schedule(card)
+    syncCardWatches()
+    for (const card of watchedCards) schedule(card)
     for (const card of states.keys()) schedule(card)
   }
 
   const cards = observeComposerCards(scheduleAll)
-  const stopMutations = subscribeMutations(document.body, { childList: true, subtree: true, characterData: true }, records => {
-    for (const record of records) {
-      const target = record.target instanceof Element ? record.target : record.target.parentElement
-      if (target === null || target.closest(LAYER_SELECTOR) !== null) continue
-      const card = target.closest(COMPOSER_CARD_SELECTOR)
-      if (card instanceof HTMLElement) schedule(card)
-    }
-  })
   const onEdit = (event: Event) => {
     if (!(event.target instanceof Element)) return
     const card = event.target.closest(COMPOSER_INPUT_SELECTOR)?.closest(COMPOSER_CARD_SELECTOR)
-    if (card instanceof HTMLElement) schedule(card)
+    if (card instanceof HTMLElement && isLiveCard(card)) schedule(card)
   }
   // The caret moving between blocks and focus leaving the input change which
-  // blocks show their source without any edit to the draft.
-  document.addEventListener('selectionchange', scheduleAll)
+  // blocks show their source without any edit to the draft; selections outside
+  // every composer card never wake a frame.
+  const onSelectionChange = () => {
+    const activeEl = document.activeElement
+    const focusedCard = activeEl instanceof Element ? activeEl.closest(COMPOSER_CARD_SELECTOR) : null
+    if (focusedCard instanceof HTMLElement && isLiveCard(focusedCard)) schedule(focusedCard)
+    for (const [card, state] of states) {
+      if (card !== focusedCard && state.hadActive) schedule(card)
+    }
+  }
+  document.addEventListener('selectionchange', onSelectionChange)
   document.addEventListener('focusin', onEdit, true)
   document.addEventListener('focusout', onEdit, true)
   document.addEventListener('input', onEdit, true)
@@ -402,9 +511,13 @@ export function install() {
     stopped = true
     if (cancelFrame !== null) cancelFrame()
     if (cancelSheetFrame !== null) cancelSheetFrame()
-    stopMutations()
+    for (const card of watchedCards) {
+      cardWatchStops.get(card)?.()
+      cardWatchStops.delete(card)
+    }
+    watchedCards = []
     cards.release()
-    document.removeEventListener('selectionchange', scheduleAll)
+    document.removeEventListener('selectionchange', onSelectionChange)
     document.removeEventListener('focusin', onEdit, true)
     document.removeEventListener('focusout', onEdit, true)
     document.removeEventListener('input', onEdit, true)

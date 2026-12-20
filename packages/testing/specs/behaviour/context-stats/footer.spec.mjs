@@ -26,6 +26,7 @@ async function reading(t) {
     const visible = line === null ? [] : [...line.children].filter(child => child.getClientRects().length > 0)
       .sort((left, right) => left.getBoundingClientRect().left - right.getBoundingClientRect().left)
     const segments = visible.map(child => (child.textContent ?? '').replace(/\s+/g, ' ').trim())
+    const tops = visible.map(child => Math.round(child.getBoundingClientRect().top))
     return {
       mode: line === null ? null : line.getAttribute(lineMark),
       detail: line === null ? null : line.getAttribute(detailMark),
@@ -34,11 +35,13 @@ async function reading(t) {
       position: line === null ? null : getComputedStyle(line).position,
       segments: visible.length,
       order: segments,
+      singleLine: new Set(tops).size === 1,
       gap: line === null ? null : getComputedStyle(line).columnGap,
       text: segments.join(' '),
       cacheLabel: label === null ? null : label.getClientRects().length,
       ring: box(ring),
       meterHidden: meter !== null && getComputedStyle(meter).display === 'none',
+      card: box(card),
       dock: box(dock),
       dockMinHeight: dock === null ? null : getComputedStyle(dock).minHeight,
       dockPaddingTop: dock === null ? null : getComputedStyle(dock).paddingTop,
@@ -85,6 +88,12 @@ export default spec({ page: 'stats-inline' }, ({ test }) => {
     t.expectThat.equal([offState.mode, offState.line], [null, null], 'turning the bar off takes the figures out of the toolbar')
     t.expectThat.equal(offState.ring, center.ring, 'and keeps the ring where the footer drew it')
     t.expectThat.equal(offState.meterHidden, true, 'the host meter stays unpainted behind the ring')
+    // InputBar centers the dock alongside a card that can be narrower than the available space (D113).
+    await t.page.evaluate(selector => {
+      const { style } = document.querySelector(selector).parentElement
+      Object.assign(style, { display: 'flex', flexDirection: 'column', alignItems: 'center' })
+      style.setProperty('--dsh-composer-card-max-width', '80%')
+    }, t.host('composer.card'))
     await t.prefs({ statsPosition: 'inline', statsFooterAlign: 'center' })
     const inlineCenter = await reading(t)
     t.expectThat.equal([inlineCenter.mode, inlineCenter.detail, inlineCenter.lineInDock], ['below', 'full', true], 'inline mode seats the unified bar on the dock line at full detail')
@@ -94,6 +103,9 @@ export default spec({ page: 'stats-inline' }, ({ test }) => {
     const inlineLeft = await reading(t)
     await t.prefs({ statsFooterAlign: 'right' })
     const inlineRight = await reading(t)
+    const { card, line } = inlineCenter
+    t.expectThat.equal([inlineLeft.line.left, inlineRight.line.right], [card.left, card.right], 'the dedicated line reaches either edge of the input card')
+    t.expectThat.equal(Math.round((line.left - card.left) - (card.right - line.right)), 0, 'the centered line leaves equal space on both sides')
     t.expectThat.equal(inlineLeft.line.left < inlineCenter.line.left && inlineCenter.line.left < inlineRight.line.left, true, 'horizontal position moves the dedicated dock line left to right too')
     await t.prefs({ statsPosition: 'off', statsFooterAlign: 'center' })
   })
@@ -127,7 +139,9 @@ export default spec({ page: 'stats-inline' }, ({ test }) => {
     const found = new Map()
     for (let width = 360; width <= 900; width += 5) {
       const fitted = await at(width)
-      if (fitted.mode === 'toolbar' && !found.has(fitted.detail)) {
+      // A wrapped toolbar line orders its children by row start; only a single-line
+      // sample says which detail step fits before the line gives way.
+      if (fitted.mode === 'toolbar' && fitted.singleLine && !found.has(fitted.detail)) {
         found.set(fitted.detail, fitted)
         for (const source of ['off', 'inline']) {
           await t.prefs({ statsPosition: source })

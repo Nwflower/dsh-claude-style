@@ -1,0 +1,77 @@
+/* The table frame is the host's scroll container. `@container scroll-state(scrollable: x)`
+   gates overflow activation so widened tables clear stale edge cues immediately, while a
+   named inline scroll-timeline drives a custom property on sticky grid-overlaid pseudo-elements,
+   keeping non-table siblings stacked vertically and avoiding Chromium's RTL subpixel
+   `scrollable: inline-start` rounding bug and composited opacity drift. */
+@supports (container-type: scroll-state) and (animation-timeline: scroll()) {
+  @keyframes dsh-table-shadow-start {
+    from { --dsh-table-shadow-opacity: 0; }
+    to { --dsh-table-shadow-opacity: 1; }
+  }
+
+  @keyframes dsh-table-shadow-end {
+    from { --dsh-table-shadow-opacity: 1; }
+    to { --dsh-table-shadow-opacity: 0; }
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"] {
+    container-type: scroll-state;
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr);
+    /* Scope the sticky z-index: 3 edge pseudo-elements to the table frame's own stacking context. */
+    isolation: isolate;
+    scroll-timeline: --dsh-table-scroll inline;
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"] table {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::before,
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::after {
+    content: "";
+    grid-column: 1;
+    grid-row: 2;
+    position: sticky;
+    width: 24px;
+    z-index: 3;
+    pointer-events: none;
+    opacity: var(--dsh-table-shadow-opacity, 0);
+    transition: opacity var(--dsh-claude-timing-feedback);
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::before {
+    justify-self: start;
+    inset-inline-start: 0;
+    background: linear-gradient(to right, color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent), transparent);
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::after {
+    justify-self: end;
+    inset-inline-end: 0;
+    background: linear-gradient(to left, color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent), transparent);
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]:dir(rtl)::before {
+    background: linear-gradient(to left, color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent), transparent);
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]:dir(rtl)::after {
+    background: linear-gradient(to right, color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent), transparent);
+  }
+
+  @container scroll-state(scrollable: x) {
+    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::before {
+      animation: dsh-table-shadow-start linear both;
+      animation-timeline: --dsh-table-scroll;
+      animation-range: 0px 1px;
+    }
+
+    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::after {
+      animation: dsh-table-shadow-end linear both;
+      animation-timeline: --dsh-table-scroll;
+      animation-range: calc(100% - 2px) calc(100% - 1px);
+    }
+  }
+}

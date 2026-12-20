@@ -13,30 +13,49 @@ import {
 } from './reveal-params'
 import type { RevealRun, RevealSnapshot, RevealState, RevealTextEntry } from './reveal-params'
 
-/** What a scan needs from the rest of the engine: the colour it publishes and the repaint it forces. */
+/** A scan paints new characters synchronously, before the browser can show them at full strength. */
 interface RevealScanHooks {
-  publishRunColor: (element: HTMLElement | null) => void
   paint: (now: number, fromFrame: boolean) => void
   accepts?: (container: Element) => boolean
 }
 
-/** The characters two strings share at their front; a streamed append is the native test. */
+function isHighSurrogate(code: number) {
+  return code >= 0xd800 && code <= 0xdbff
+}
+
+function isLowSurrogate(code: number) {
+  return code >= 0xdc00 && code <= 0xdfff
+}
+
+/** The characters two strings share at their front; never splits a UTF-16 surrogate pair. */
 function commonHead(left: string, right: string) {
-  if (left.length <= right.length && right.startsWith(left)) return left.length
-  if (right.length <= left.length && left.startsWith(right)) return right.length
   const limit = Math.min(left.length, right.length)
   let shared = 0
-  while (shared < limit && left.charCodeAt(shared) === right.charCodeAt(shared)) shared += 1
+  if (left.length <= right.length && right.startsWith(left)) shared = left.length
+  else if (right.length <= left.length && left.startsWith(right)) shared = right.length
+  else {
+    while (shared < limit && left.charCodeAt(shared) === right.charCodeAt(shared)) shared += 1
+  }
+  if (shared > 0 && isHighSurrogate(left.charCodeAt(shared - 1))
+    && ((shared < left.length && isLowSurrogate(left.charCodeAt(shared))) || (shared < right.length && isLowSurrogate(right.charCodeAt(shared))))) {
+    shared -= 1
+  }
   return shared
 }
 
-/** The characters two strings share at their end, for a batch that closed a marker rather than appended. */
+/** The characters two strings share at their end; never splits a UTF-16 surrogate pair. */
 function commonTail(left: string, right: string) {
-  if (left.length <= right.length && right.endsWith(left)) return left.length
-  if (right.length <= left.length && left.endsWith(right)) return right.length
   const limit = Math.min(left.length, right.length)
   let shared = 0
-  while (shared < limit && left.charCodeAt(left.length - 1 - shared) === right.charCodeAt(right.length - 1 - shared)) shared += 1
+  if (left.length <= right.length && right.endsWith(left)) shared = left.length
+  else if (right.length <= left.length && left.endsWith(right)) shared = right.length
+  else {
+    while (shared < limit && left.charCodeAt(left.length - 1 - shared) === right.charCodeAt(right.length - 1 - shared)) shared += 1
+  }
+  if (shared > 0 && isLowSurrogate(left.charCodeAt(left.length - shared))
+    && ((shared < left.length && isHighSurrogate(left.charCodeAt(left.length - 1 - shared))) || (shared < right.length && isHighSurrogate(right.charCodeAt(right.length - 1 - shared))))) {
+    shared -= 1
+  }
   return shared
 }
 
@@ -100,7 +119,7 @@ function commonSuffix(previous: RevealSnapshot | undefined, entries: readonly Re
  * @returns scan.
  */
 export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) {
-  const { paint, publishRunColor } = hooks
+  const { paint } = hooks
 
   /**
    * Compare the streaming containers against their last snapshots and queue
@@ -281,6 +300,16 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
           if (advanceOldRow) row += 1
           if (!advanceOldRow) column += 1
         }
+        // Never leave one half of a UTF-16 surrogate pair matched while the other half fades.
+        for (let at = 0; at + 1 < newMiddle.length; at += 1) {
+          if (!isHighSurrogate(newMiddle.charCodeAt(at)) || !isLowSurrogate(newMiddle.charCodeAt(at + 1))) continue
+          if (matched[at] !== matched[at + 1]) {
+            matchedCount -= matched[at] + matched[at + 1]
+            matched[at] = 0
+            matched[at + 1] = 0
+          }
+          at += 1
+        }
         if (matchedCount === 0 || newMiddle.length - matchedCount > CHAT_REVEAL_LOCAL_REWRITE_LIMIT) continue
       }
 
@@ -313,41 +342,24 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
       // line lights up at once" is exactly what the stagger spreads out.
       // Iteration is by code point, so a surrogate pair is one segment;
       // whitespace takes no segment of its own but still advances the offset.
-      const touchedElements = new Set<Element>()
       for (const range of addedRanges) {
         for (let index = revealEntryAt(entries, range.start); index < entries.length; index += 1) {
           const entry = entries[index]!
           if (entry.start >= range.end) break
           const begin = Math.max(range.start, entry.start)
           const end = Math.min(range.end, entry.start + entry.node.data.length)
-          const element = entry.node.parentElement
           let offset = begin
           for (const character of entry.node.data.slice(begin - entry.start, end - entry.start)) {
             if (character.trim().length === 0) {
               offset += character.length
               continue
             }
-            // One style read per element per scan: a batch of text usually
-            // lands in one or two nodes, so even a whole paragraph arriving
-            // at once costs a few reads.
-            if (element !== null && !touchedElements.has(element)) {
-              touchedElements.add(element)
-              publishRunColor(element)
-            }
             const run: RevealRun = {
               container,
               start: offset,
               length: character.length,
               bornAt: now,
-              // The element it renders in is remembered as soon as it is
-              // queued, so the synchronous paint right after does not read the
-              // colour again. One colour read is one forced style resolution,
-              // and this read would land exactly on the frame the new character
-              // was inserted and the styles just went stale. If the element really
-              // is replaced
-              // (the markdown layer rebuilding nodes) the paint's comparison
-              // still notices and the colour is written again.
-              colorElement: element,
+              colorElement: null,
             }
             state.liveRuns.push(run)
             createdRuns.push(run)
@@ -394,10 +406,6 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
     // painted at full strength for one frame and pressed back to faint on the
     // next, which the eye reads as a flash. So it is painted synchronously:
     // the segment exists and has its alpha immediately.
-    if (state.cancelPaintFrame !== null) {
-      state.cancelPaintFrame()
-      state.cancelPaintFrame = null
-    }
     paint(performance.now(), false)
   }
 }

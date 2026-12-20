@@ -102,7 +102,7 @@ export function usageOf(event: UsageEvent): UsageSample | undefined {
 
 /** The four disjoint buckets of one usage sample. */
 function bucketsFrom(usage: UsageSample | null | undefined): Buckets {
-  const count = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0)
+  const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0)
   return {
     input: count(usage?.inputTokens),
     output: count(usage?.outputTokens),
@@ -173,7 +173,6 @@ export function cloneFoldedDays(days: ReadonlyMap<string, DayBuckets>): Map<stri
 export function advanceSessionFold(cursor: SessionFoldCursor, events: readonly UsageEvent[]): void {
   const { days, hours } = cursor
   const bump = (day: string, hour: number, buckets: Buckets, sign: number, model: string | null) => {
-    hours[hour] += sign
     let target = days.get(day)
     if (target === undefined) {
       if (sign < 0) return
@@ -183,8 +182,9 @@ export function advanceSessionFold(cursor: SessionFoldCursor, events: readonly U
       days.set(day, fresh)
       target = fresh
     }
+    hours[hour] = Math.max(0, hours[hour] + sign)
     const targetHours = target.hours ?? (target.hours = new Array(24).fill(0))
-    targetHours[hour] += sign
+    targetHours[hour] = Math.max(0, targetHours[hour] + sign)
     addBuckets(target, buckets, sign)
     // The same day, per route: what the models chart stacks. A sample whose
     // event names no route still counts toward the day, and only there.
@@ -231,20 +231,24 @@ export function advanceSessionFold(cursor: SessionFoldCursor, events: readonly U
     if (type !== 'assistant/message' && type !== 'assistant/attempt') continue
     const usage = usageOf(event)
     if (usage === undefined) continue
-    if (typeof event.time !== 'number') continue
-    const day = dayKey(event.time)
-    if (day === null) continue
-    const hour = new Date(event.time).getHours()
+    if (typeof event.time !== 'number' || !Number.isFinite(event.time)) continue
+    const date = new Date(event.time)
+    if (!Number.isFinite(date.getTime())) continue
+    const m = date.getMonth() + 1
+    const d = date.getDate()
+    const day = `${date.getFullYear()}-${m < 10 ? '0' : ''}${m}-${d < 10 ? '0' : ''}${d}`
+    const hour = date.getHours()
     const buckets = bucketsFrom(usage)
     const model = modelOf(event)
     const turn = event.data?.turn
     const step = event.data?.step
     const previous = cursor.last
-    const replacing = previous !== null && previous.turn === turn && previous.step === step
-    if (replacing && previous !== null && bucketsEqual(previous.buckets, buckets)) continue
+    const hasPosition = turn !== undefined && step !== undefined
+    const replacing = hasPosition && previous !== null && previous.turn === turn && previous.step === step
+    if (replacing && previous !== null && bucketsEqual(previous.buckets, buckets) && previous.model === model && previous.day === day && previous.hour === hour) continue
     if (replacing && previous !== null) bump(previous.day, previous.hour, previous.buckets, -1, previous.model)
     bump(day, hour, buckets, 1, model)
-    cursor.last = { turn, step, buckets, day, hour, model }
+    cursor.last = hasPosition ? { turn, step, buckets, day, hour, model } : null
   }
 }
 
@@ -305,27 +309,33 @@ async function newestLog(dir: string): Promise<{ path: string, size: number, mti
  * its newest log and that log's fingerprint. A harness home that has never
  * stored a session has no sessions root yet.
  */
+const LOG_LIST_CONCURRENCY = 24
+
 export async function listSessionLogs(root: string): Promise<SessionLog[]> {
   const out: SessionLog[] = []
   if (!existsSync(root)) return out
-  for (const project of await readdir(root, { withFileTypes: true })) {
-    if (!project.isDirectory()) continue
+  const projects = (await readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory())
+  const candidates: { dir: string, storedName: string }[] = []
+  await Promise.all(projects.map(async (project) => {
+    const projectDir = join(root, project.name)
     let sessions
     try {
-      sessions = await readdir(join(root, project.name), { withFileTypes: true })
+      sessions = await readdir(projectDir, { withFileTypes: true })
     } catch (error) {
-      // A workspace directory removed since the root listing went with its
-      // sessions: the pass walks the ones that are left.
-      if ((error as { code?: string }).code === 'ENOENT') continue
+      if ((error as { code?: string }).code === 'ENOENT') return
       throw error
     }
     for (const session of sessions) {
-      if (!session.isDirectory()) continue
-      const log = await newestLog(join(root, project.name, session.name))
-      if (log === null) continue
-      const storedName = session.name
-      out.push({ id: sessionIdFromDirectoryName(storedName), storedName, ...log })
+      if (session.isDirectory()) candidates.push({ dir: join(projectDir, session.name), storedName: session.name })
     }
+  }))
+  for (let i = 0; i < candidates.length; i += LOG_LIST_CONCURRENCY) {
+    const batch = candidates.slice(i, i + LOG_LIST_CONCURRENCY)
+    const logs = await Promise.all(batch.map(async ({ dir, storedName }) => {
+      const log = await newestLog(dir)
+      return log === null ? null : { id: sessionIdFromDirectoryName(storedName), storedName, ...log }
+    }))
+    for (const item of logs) if (item !== null) out.push(item)
   }
   return out
 }

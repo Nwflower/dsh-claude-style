@@ -65,7 +65,7 @@ body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-c
 }
 
 /* An opened row's details close inside the row, above the next separator. */
-body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] :is([data-disclosure-header], [data-disclosure-row]) + * {
+body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] :is([data-disclosure-header], [data-disclosure-row]) + :is(div, section, pre, ul) {
   padding-bottom: 10px;
 }
 

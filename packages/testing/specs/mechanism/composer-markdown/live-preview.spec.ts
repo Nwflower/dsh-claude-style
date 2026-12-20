@@ -66,7 +66,7 @@ function composer(lines: string[]) {
   scroll.append(grow)
   card.append(scroll)
   document.body.append(card)
-  return { card, input }
+  return { card, input, scroll }
 }
 
 /** The line's own span: the paragraph's text children in order. */
@@ -81,6 +81,58 @@ function caretInto(node: Node, offset: number) {
   const selection = document.getSelection()!
   selection.removeAllRanges()
   selection.addRange(range)
+}
+
+const hostLineBreaks = new WeakMap<HTMLElement, HTMLElement>()
+
+/**
+ * The host's Lexical range selection on Shift+Enter: it inserts a line break
+ * before the managed trailing <br> of the paragraph, and leaves the DOM
+ * selection at the element point before that managed break.
+ */
+function shiftEnterAtEnd(input: HTMLElement) {
+  const paragraph = input.firstElementChild!
+  const managed = hostLineBreaks.get(input)
+  const lineBreak = document.createElement('br')
+  if (managed === undefined) {
+    const trailing = document.createElement('br')
+    paragraph.append(lineBreak, trailing)
+    hostLineBreaks.set(input, trailing)
+  } else {
+    paragraph.insertBefore(lineBreak, managed)
+  }
+  caretInto(paragraph, paragraph.childNodes.length - 1)
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }))
+}
+
+function pressShiftEnter(input: HTMLElement) {
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.shiftKey) {
+      event.preventDefault()
+      shiftEnterAtEnd(input)
+    }
+  })
+}
+
+/** A long pasted draft held in one text node, focused with its caret at the end and its input scrolled. */
+async function pastedDraftAtEnd() {
+  const text = Array.from({ length: 60 }, (_, index) => `pasted paragraph ${index} continues here`).join('\n')
+  const scene = composer([text])
+  scene.scroll.style.cssText = 'max-height: 168px; overflow-y: auto'
+  stop = installComposerMarkdown()
+  await vi.waitFor(() => expect(scene.card.querySelectorAll(BLOCK)).toHaveLength(1))
+  scene.input.focus()
+  caretInto(lineSpan(scene.input, 0).firstChild!, text.length)
+  await vi.waitFor(() => expect(scene.card.querySelectorAll(BLOCK)).toHaveLength(0))
+  return { ...scene, text }
+}
+
+function expectEndCaretVisible(input: HTMLElement, scroll: HTMLElement) {
+  const paragraph = input.firstElementChild!
+  const selection = document.getSelection()!
+  expect(selection.anchorNode).toBe(paragraph)
+  expect(selection.anchorOffset).toBe(paragraph.childNodes.length - 1)
+  expect(scroll.scrollTop).toBe(scroll.scrollHeight - scroll.clientHeight)
 }
 
 test('blocks render sanitized, and a formula keeps the layout KaTeX builds for it', () => {
@@ -301,4 +353,32 @@ test('a line-broken draft keeps every line when Backspace removes the trailing e
   const before = input.textContent
   await userEvent.keyboard('{Backspace}')
   await vi.waitFor(() => expect(input.textContent).toBe(before))
+})
+
+test('Shift+Enter after a pasted single-text-node multiline draft keeps the reader at its end', async () => {
+  const { card, input, scroll } = await pastedDraftAtEnd()
+  scroll.scrollTop = scroll.scrollHeight
+  const bottom = () => scroll.scrollHeight - scroll.clientHeight
+  expect(scroll.scrollTop).toBe(bottom())
+  pressShiftEnter(input)
+  await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(1))
+  await vi.waitFor(() => expectEndCaretVisible(input, scroll))
+  await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(1))
+  await vi.waitFor(() => expectEndCaretVisible(input, scroll))
+})
+
+test('a reader scrolled up keeps the position through ordinary edits and selection changes', async () => {
+  const { card, input, scroll, text } = await pastedDraftAtEnd()
+  pressShiftEnter(input)
+  await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(1))
+  scroll.scrollTop = 120
+  caretInto(lineSpan(input, 0).firstChild!, 2)
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(0))
+  expect(scroll.scrollTop).toBe(120)
+  lineSpan(input, 0).firstChild!.textContent = text + ' more'
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  expect(scroll.scrollTop).toBe(120)
 })

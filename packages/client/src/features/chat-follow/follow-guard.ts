@@ -8,7 +8,7 @@ import { createStreamSlide } from './stream-slide'
 /**
  * Watch the page for the moments the stream slide has to answer: while content
  * streams, slide what the host's pin pushed up instead of letting it jump in
- * one frame (D95), and end a running slide where the reader takes the
+ * one frame (D116), and end a running slide where the reader takes the
  * conversation over or a structural boundary changes the height under it.
  *
  * The host keeps its own follow through tool calls, thinking rows ending and
@@ -30,7 +30,7 @@ export function createChatFollowGuard(options: { foldBusy: () => boolean, submis
     return scroller !== null && readerHolds(scroller)
   }
 
-  /** The stream slide, its size subscription and the door's hold mark (stream-slide.ts, D95). */
+  /** The stream slide, its size subscription and the door's hold mark (stream-slide.ts, D116). */
   const slide = createStreamSlide({ foldBusy, submissionHeld, readerAway })
 
   const onRecords = (records: MutationRecord[]) => {

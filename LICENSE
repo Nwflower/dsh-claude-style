@@ -40,9 +40,12 @@ Font files notice:
   covered by the MIT license above; all rights remain with Anthropic. The npm
   package does not ship these files.
 
-- `packages/assets/src/fonts/JetBrainsMonoVariable.woff2` and
-  `packages/assets/src/fonts/JetBrainsMonoItalicVariable.woff2` are JetBrains Mono,
-  distributed under the SIL Open Font License
+- `packages/assets/src/fonts/JetBrainsMonoVariable.woff2`,
+  `packages/assets/src/fonts/JetBrainsMonoItalicVariable.woff2` (JetBrains Mono),
+  `packages/assets/src/fonts/InterVariable.woff2` (Inter),
+  `packages/assets/src/fonts/NotoSerifVariable.woff2` (Noto Serif), and
+  `packages/assets/src/fonts/ClaudeStylePixel.woff2` (PoxiaoPixel subset) are
+  distributed under the SIL Open Font License 1.1
   (`packages/assets/src/fonts/OFL.txt`; the package carries them under
   `lib/fonts/`). They may be redistributed with this plugin.
 

@@ -100,3 +100,12 @@ body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-step-process] butto
 body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-step-process] > [data-step-process-body]:not([hidden]) {
   margin-top: 8px;
 }
+
+/* The host pins an opened reasoning row's header with the page's base fill,
+   which stands out as a white band when the reader's canvas is warm or dark.
+   The header takes the skin's canvas so the row reads on the page it sits on.
+   The selector is limited to the opened thinking row; other disclosure headers
+   keep the host's own surface. */
+body[data-dsh-claude-style] [data-variant="think"][data-expanded] [data-disclosure-header] {
+  background: var(--dsh-claude-canvas);
+}

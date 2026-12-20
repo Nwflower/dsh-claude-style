@@ -2,7 +2,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 
 function fakeHost(mod, options = {}) {
-  const { fenced, home, live = [], events, stored, reads, releases, lists, listCalls, registry, tails, queryShapes, broken, onRead, projections, jobs, agents, commands, directories = {}, filesystem, loader, listen = false, config } = options
+  const { fenced, home, live = [], events, stored, reads, releases, lists, listCalls, registry, tails, queryShapes, broken, onRead, projections, jobs, agents, commands, directories = {}, filesystem, loader, listen = false, config, sessions: providedSessions } = options
   const shapes = queryShapes ?? ['observeSession', 'readTitleSnapshots']
   const routes = {}
   const listeners = {}
@@ -10,6 +10,7 @@ function fakeHost(mod, options = {}) {
   const runEffect = (fn) => {
     const cleanup = fn()
     if (typeof cleanup === 'function') cleanups.push(cleanup)
+    return cleanup
   }
   const liveSession = (id) => ({
     id,
@@ -21,6 +22,12 @@ function fakeHost(mod, options = {}) {
     },
   })
   const settings = { configure: () => () => {} }
+  const injectCalls = []
+  // One stable sessions service per fake host; its object identity is the deletion-barrier domain.
+  const sessions = providedSessions ?? {
+    get: (id) => (live.includes(id) ? liveSession(id) : undefined),
+    list: () => live.map(liveSession),
+  }
   // Modelled on the host's connection.requestRejection(): the Host/Origin fence
   // (loopback, no cross-site marker, Origin naming the Host), then the cookie.
   const connection = {
@@ -38,10 +45,7 @@ function fakeHost(mod, options = {}) {
     get: (name) => {
       if (name === 'connection' && fenced) return connection
       if (name === 'dshHomePath' && home !== undefined) return (...segments) => path.join(home, ...segments)
-      if (name === 'sessions') return {
-        get: (id) => (live.includes(id) ? liveSession(id) : undefined),
-        list: () => live.map(liveSession),
-      }
+      if (name === 'sessions') return sessions
       if (name === 'jobs' && jobs !== undefined) return jobs
       // The agent registry and the command registry, as the rail's compact control
       // reads them: the press runs the host's own `/compact` (D100).
@@ -106,30 +110,42 @@ function fakeHost(mod, options = {}) {
       if (name === 'loader' && loader !== undefined) return loader
       return undefined
     },
+    // The real context mixes the event bus onto ctx, so host contracts may ask
+    // its workspace/session-activity waterfall.  The option supplies the listeners.
+    waterfall: (name, request, next) => options.waterfall === undefined ? next() : options.waterfall(name, request, next),
     effect: runEffect,
     ...(listen ? {
       on(name, listener) {
+        if (options.throwOnListen === name) throw new Error('listener init exploded')
         const registered = listeners[name] ?? []
         listeners[name] = registered
         registered.push(listener)
         return () => { listeners[name] = listeners[name].filter(entry => entry !== listener) }
       },
     } : {}),
-    inject: (deps, cb) => cb({
-      effect: runEffect,
-      get: (name) => ctx.get(name),
-      settings,
-      webServer: { register(route) { routes[route.path] = route; return () => {} } },
-    }),
+    inject: (deps, cb) => {
+      const scope = {
+        effect: (fn) => { const cleanup = runEffect(fn); scope.lastCleanup = cleanup; return cleanup },
+        get: (name) => ctx.get(name),
+        settings,
+        webServer: { register(route) { routes[route.path] = route; return () => {} } },
+      }
+      injectCalls.push({ deps: [...deps], cb, scope })
+      return cb(scope)
+    },
   }
-  mod.apply(ctx, config)
+  try { mod.apply(ctx, config) } catch (error) {
+    while (cleanups.length > 0) cleanups.pop()()
+    if (error !== null && typeof error === 'object') Object.assign(error, { listeners, cleanups })
+    throw error
+  }
   const emit = async (name, ...args) => {
     for (const listener of listeners[name] ?? []) await listener(...args)
   }
   const dispose = () => {
     while (cleanups.length > 0) cleanups.pop()()
   }
-  return { routes, ctx, listeners, emit, dispose }
+  return { routes, ctx, listeners, emit, dispose, injectCalls, cleanups }
 }
 
 /**

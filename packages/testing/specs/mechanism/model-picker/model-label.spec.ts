@@ -20,7 +20,7 @@ import {
   settle,
 } from '../../fixtures/slot-host'
 import { afterEach, expect, test, vi } from 'vitest'
-import { MODEL_LABEL_SLOT_KEY, buildClaimedModelLabel, createModelLabel } from '@dsh-claude-style/client/mechanisms'
+import { MODEL_LABEL_SLOT_KEY, buildClaimedModelLabel, buildModelLabel, createModelLabel } from '@dsh-claude-style/client/mechanisms'
 import type { HostModelEntry, HostModelGroup, HostSlotRegistration } from '@dsh-claude-style/contracts/services'
 import { surfaceSelector } from '../../fixtures/surface'
 
@@ -71,6 +71,32 @@ test('keeps the vendor lockup beside the words a plugin owns', () => {
   expect(lockup!.getAttribute('aria-hidden')).toBe('true')
   expect(line.lastElementChild).toBe(words)
   expect(words.textContent).toBe('DeepSeek V4 · 12.5M/100M')
+})
+
+
+test('scopes every lockup clone ID and rewrites its internal references', () => {
+  const first = buildModelLabel('Gemini 2.5 Pro', 'gemini')
+  const second = buildModelLabel('Gemini 2.5 Flash', 'gemini')
+  document.body.appendChild(first)
+  document.body.appendChild(second)
+
+  const labels = [first, second]
+  const ids = labels.flatMap(label => [...label.querySelectorAll('[id]')].map(el => el.getAttribute('id')))
+  expect(new Set(ids).size).toBe(ids.length)
+
+  for (const label of labels) {
+    const local = new Set([...label.querySelectorAll('[id]')].map(el => el.getAttribute('id')))
+    for (const element of [label, ...label.querySelectorAll('*')]) {
+      for (const attr of [...element.attributes]) {
+        for (const match of attr.value.matchAll(/url\(\s*#([^)\s]+)\s*\)/g)) {
+          expect(local.has(match[1])).toBe(true)
+        }
+        if (attr.name !== 'href' && attr.name !== 'xlink:href') continue
+        const fragment = /^#([^\s]+)$/.exec(attr.value)
+        if (fragment !== null) expect(local.has(fragment[1])).toBe(true)
+      }
+    }
+  }
 })
 
 test('leaves a contribution alone when the brand table has no lockup', () => {

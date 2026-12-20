@@ -220,7 +220,7 @@ export interface HostPluginBundle {
   version?: string
 }
 
-/** The plugin manager's answer to `listBundles()`. */
+/** The plugin manager's answer to `listBundles({})`. */
 export interface HostBundleListAnswer {
   ok?: boolean
   error?: { message?: string }
@@ -296,13 +296,27 @@ export const OFFICIAL_MODEL_GROUP = 'deepseek-official'
 /** Signed-in account group; it leads when the API-key catalog is empty without a key. */
 export const ACCOUNT_MODEL_GROUP = 'deepseek-account'
 
-/** One model: its id, its name, its own description text, and the reasoning metadata the effort control reads. */
+/** Tone declared on a host catalog model badge. */
+export type HostModelBadgeTone = 'neutral' | 'info' | 'success' | 'warning'
+
+/** Package text supplied by the host: a literal string or translations keyed by lowercase locale id. */
+export type HostLocalizedText = string | Readonly<Record<string, string>>
+
+/** Optional selector badge declared by the host's model catalog. */
+export interface HostModelBadge {
+  text: HostLocalizedText
+  tone?: HostModelBadgeTone
+}
+
+/** One model: its id, its name, its own description text, its catalog badge, and the reasoning metadata the effort control reads. */
 export interface HostModelEntry {
   id: string
   name: string
   /** The host's own description line, which the plugin's copy document overrides when it has one. */
   description?: string
   reasoning?: HostModelReasoning
+  /** The host catalog's own selector badge, resolved in the shell's active locale when present. */
+  badge?: HostModelBadge
 }
 
 /** How a model reasons: its default effort, and the efforts it offers. */

@@ -10,7 +10,7 @@
 import { spec } from '../../fixtures/behaviour.mjs'
 
 export default spec({ page: 'chat-fold' }, ({ test }) => {
-  test('Claude typeface declares Latin unicode-range, drops Georgia fallback, and resets CJK heading tracking', async (t) => {
+  test('Claude typeface declares bounded Latin and Cyrillic unicode-ranges, drops Georgia fallback, and resets CJK heading tracking', async (t) => {
     await t.prefs({ typeface: 'claude' })
     const reading = await t.page.evaluate(async (flowSel) => {
       const flow = document.querySelector(flowSel)
@@ -43,10 +43,11 @@ export default spec({ page: 'chat-fold' }, ({ test }) => {
     t.expectThat.equal(reading.proseFamily.includes('Times New Roman'), false, 'prose stack drops Times New Roman ahead of CJK fonts')
     t.expectThat.equal(reading.zhSpacing, 'normal', 'Chinese headings keep natural letter-spacing')
     t.expectThat.equal(reading.enSpacing < 0, true, `English headings keep negative display tracking (${reading.enSpacing}px)`)
+    const cyrillic = reading.ranges.filter((range) => range.toLowerCase().includes('u+400'))
     t.expectThat.equal(
-      reading.ranges.length === 2 && reading.ranges.every((range) => !range.includes('10FFFF')),
+      reading.ranges.length === 4 && reading.ranges.every((range) => !range.includes('10FFFF')) && cyrillic.length === 2,
       true,
-      `bundled Latin faces declare bounded unicode-range (${JSON.stringify(reading.ranges)})`,
+      `bundled faces declare bounded Latin and Cyrillic unicode-ranges (${JSON.stringify(reading.ranges)})`,
     )
   })
 })

@@ -4,6 +4,7 @@ import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { closestConversationSession, conversationSessionId, findChatTarget, hostSnapshot } from '@dsh-claude-style/engine/host'
 import { hostChatCopy, hostChatSeat } from '../../core/i18n'
 import { motionReduced, readPrefs, subscribePrefs } from '../../core/prefs'
+import { pageHidden, subscribePageHidden } from '../../core/page-visibility'
 import { buildElement, writeTextInPlace } from '@dsh-claude-style/engine/dom'
 import { formatHostDuration } from '../../shared/format'
 import { motionMs } from '../../shared/motion'
@@ -511,9 +512,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
     // The seconds are the clock's own work: a publish, a row arriving or leaving,
     // and a mark the hand-over reads all ask for their pass through the bus.
-    if (rows.length > 0 && timer === null) {
+    // Skip arming the 1s tick while the page is hidden; visibility return restarts it.
+    if (rows.length > 0 && !pageHidden() && timer === null) {
       timer = window.setInterval(() => {
-        if (cancelTick !== null) return
+        if (pageHidden() || cancelTick !== null) return
         cancelTick = requestFrame({
           read: readTails,
           write() {
@@ -522,11 +524,27 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
           },
         })
       }, CLOCK_MS)
-    } else if (rows.length === 0 && timer !== null) {
+    } else if ((rows.length === 0 || pageHidden()) && timer !== null) {
       window.clearInterval(timer)
       timer = null
     }
   }
+
+  const offVisibility = subscribePageHidden((hidden) => {
+    if (stopped) return
+    if (hidden) {
+      if (timer !== null) {
+        window.clearInterval(timer)
+        timer = null
+      }
+      if (cancelTick !== null) {
+        cancelTick()
+        cancelTick = null
+      }
+      return
+    }
+    if (lines.size > 0 || runningRows.all().length > 0) sync()
+  })
 
   function sync() {
     if (stopped) return
@@ -551,6 +569,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     cancelTailPass = null
     tailReadings = null
     offPrefs()
+    offVisibility()
     runningRows.release()
     for (const exit of badgeTimers) window.clearTimeout(exit)
     badgeTimers.clear()

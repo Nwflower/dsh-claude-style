@@ -421,7 +421,7 @@ const SCENARIOS = {
       const live = sampled.filter((frame) => frame.running !== null && frame.running !== undefined && frame.following && overflowing(frame))
       const tops = live.map((frame) => frame.running)
       const spread = tops.length === 0 ? 0 : Math.max(...tops) - Math.min(...tops)
-      // The skin writes no position while the answer streams (D95), so nothing reads to the host as a
+      // The skin writes no position while the answer streams (D116), so nothing reads to the host as a
       // reader leaving the tail: its own mark stays on in every frame the live turn's row is pinned in.
       const dropped = sampled.filter((frame) => frame.running !== null && frame.running !== undefined && frame.following === false && overflowing(frame))
       return [
@@ -449,9 +449,9 @@ const SCENARIOS = {
   turnSpacer: { ...turnSpacerScenario({ check }), frames: true },
   /** A door rolling at the tail mid-stream leaves the status line pinned where it stood (door-pin.mjs, D40). */
   doorPin: { ...doorPinScenario({ check }), frames: true },
-  /** An answer arriving faster than a slide carries it: the composer stands still and the column stays on the pin (stream-pace.mjs, D95). */
+  /** An answer arriving faster than a slide carries it: the composer stands still and the column stays on the pin (stream-pace.mjs, D116). */
   streamPace: { ...streamPaceScenario({ check }), frames: true },
-  /** A provider's own pace: the column the reader watches never moves down between two frames (stream-jitter.mjs, D95). */
+  /** A provider's own pace: the column the reader watches never moves down between two frames (stream-jitter.mjs, D116). */
   streamJitter: { ...streamJitterScenario({ check }), frames: true },
   streamJitterFooter: { ...streamJitterScenario({ check }, 'footer'), frames: true },
   streamJitterInline: { ...streamJitterScenario({ check }, 'inline'), frames: true },

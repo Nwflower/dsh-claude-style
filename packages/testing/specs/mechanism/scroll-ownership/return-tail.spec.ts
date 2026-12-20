@@ -1,7 +1,7 @@
 /**
  * Pressing the host's back-to-end button — with the pointer, the first touch of a
  * tap, or the key that presses it — is the reader's own move toward the end
- * (D40, D95): the hold ends at that contact, so the growth that lands after it
+ * (D40, D116): the hold ends at that contact, so the growth that lands after it
  * cannot write the position he left back onto the conversation.
  *
  * @capability scroll-ownership

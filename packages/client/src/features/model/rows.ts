@@ -28,8 +28,6 @@ import { modelComparator as compareModelOrder } from './model-order'
  */
 export const MODEL_CHEVRON_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>'
 
-export { byModelId } from './model-order'
-
 /** A provider group's fold choice outlives the card and the page (D12). */
 const GROUP_EXPANDED_KEY = 'dsh-claude-style:model-group-expanded:'
 
@@ -85,6 +83,17 @@ function modelDescription(ctx: HostContext, groupId: unknown, model: HostModelEn
   return typeof model.description === 'string' ? model.description : ''
 }
 
+/** A provider heading and the box its rows live in; chunked lists keep the heading and mount visible rows on demand. */
+export interface ProviderGroupShell {
+  section: HTMLElement
+  content: HTMLElement
+}
+
+/** Precomputed per-model metadata passed by chunked lists so brand resolution runs once per model. */
+export interface ModelRowPrecomputed {
+  brand?: string | null
+}
+
 export function createModelRows(options: {
   ctx: HostContext
   pickModel: (provider: string, modelId: string) => void
@@ -95,6 +104,8 @@ export function createModelRows(options: {
   openSub: (focusField?: boolean) => void
   /** The peak rate meter's badge for one row, or null (features/peakrate). */
   rate: (provider: string, modelId: string) => HTMLElement | null
+  /** Catalog generation for `rate`: changes whenever a new rate table arrives. */
+  rateEpoch?: () => number
   /**
    * The row's own words, when a plugin owns the host's inline model label
    * (model-label.ts): a cell the picker's slot bridge fills, or null when no
@@ -135,6 +146,8 @@ export function createModelRows(options: {
   const painted: PaintedRate[] = []
   /** The wall-clock minute the standing rows' meters were drawn at, or -1 before a paint. */
   let paintedMinute = -1
+  /** The peak-rate catalog generation the standing rows' meters were drawn against, or -1 before a paint. */
+  let paintedEpoch = -1
   /** The rate badge's tooltip anchor in a row: the badge rides inside the host's bubble anchor. */
   const RATE_ANCHOR_ATTRIBUTE = 'data-dsh-claude-rate-badge'
   const rateTips = new Map<HTMLElement, HostTooltip>()
@@ -174,6 +187,21 @@ export function createModelRows(options: {
     }
   }
 
+  /** Drop disconnected rows and their tooltip handles without altering paintedMinute. */
+  function pruneDisconnected() {
+    pruneRateBadges()
+    let standing = 0
+    for (let i = 0; i < painted.length; i++) {
+      const row = painted[i]!
+      if (row.item.isConnected) {
+        painted[standing++] = row
+        continue
+      }
+      dropRateBadge(row)
+    }
+    painted.length = standing
+  }
+
   /**
    * The rule that separates one provider's models from the next. The provider
    * name rides the rule itself rather than trailing the model in parentheses:
@@ -199,7 +227,7 @@ export function createModelRows(options: {
    * remembers the reader's last press per group; a group they have not pressed
    * starts from the `modelGroupsFolded` setting.
    */
-  function buildProviderGroup(group: HostModelGroup, models: HostModelEntry[], name: string, current: { group: HostModelGroup, model: HostModelEntry } | null, withDescription: boolean) {
+  function buildProviderGroupShell(group: HostModelGroup, name: string, onToggle?: () => void): ProviderGroupShell {
     const section = buildElement('div', 'dsh-claude-model-group-section')
     const rule = buildElement('div', 'dsh-claude-model-rule')
     const content = buildElement('div', 'dsh-claude-model-group-models')
@@ -225,22 +253,29 @@ export function createModelRows(options: {
         // next card. The card takes the new height over transitions.dev's
         // "Card resize".
         const card = section.closest<HTMLElement>('.dsh-claude-model-popover')
-        const before = card === null ? 0 : card.getBoundingClientRect().height
+        const large = card !== null && card.hasAttribute('data-large')
+        const before = card !== null && !large ? card.getBoundingClientRect().height : 0
         const shown = toggle.getAttribute('aria-expanded') !== 'true'
         writeGroupExpanded(group.id, shown)
         toggle.setAttribute('aria-expanded', String(shown))
         content.hidden = !shown
-        if (card !== null) travelCardHeight(card, before, options.reposition)
+        onToggle?.()
+        if (card !== null && !large) travelCardHeight(card, before, options.reposition)
       })
       rule.appendChild(toggle)
     }
     section.appendChild(rule)
+    section.appendChild(content)
+    return { section, content }
+  }
+
+  function buildProviderGroup(group: HostModelGroup, models: HostModelEntry[], name: string, current: { group: HostModelGroup, model: HostModelEntry } | null, withDescription: boolean) {
+    const shell = buildProviderGroupShell(group, name)
     for (const model of models) {
       const selected = current !== null && current.group.id === group.id && current.model.id === model.id
-      content.appendChild(buildModelOption(group, model, selected, withDescription))
+      shell.content.appendChild(buildModelOption(group, model, selected, withDescription))
     }
-    section.appendChild(content)
-    return section
+    return shell.section
   }
 
   /**
@@ -252,13 +287,13 @@ export function createModelRows(options: {
    * Every row goes through here, the current seat's included: a row built
    * anywhere else is a row that can quietly lose whatever the others carry.
    */
-  function buildModelRow(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean, onPick: () => void) {
+  function buildModelRow(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean, onPick: () => void, precomputed?: ModelRowPrecomputed) {
     // The shared row skeleton; the copy block keeps its own class, and
     // the vendor typography rides on the label inside it.
     const built = buildPopoverItem({ className: 'dsh-claude-model-option', role: 'menuitemradio', textClass: 'dsh-claude-model-copy', check: true })
     const item = built.row
     item.setAttribute('aria-checked', selected ? 'true' : 'false')
-    const brand = modelBrand(model.id, model.name)
+    const brand = precomputed && precomputed.brand !== undefined ? precomputed.brand : modelBrand(model.id, model.name)
     // The brand id is the row's styling hook — it is what gives a vendor's rows
     // their own typography (see .dsh-claude-model-name in
     // features/model/model-picker.css). The vendor's mark rides inside the
@@ -281,14 +316,14 @@ export function createModelRows(options: {
     // the row's own contents spell neither of the two.
     item.setAttribute('aria-label', name)
     const line = buildElement('span', 'dsh-claude-model-line')
-    // A plugin may own the row's words: the host's inline model label renders
-    // where the model's name stands, and the vendor lockup stays beside it. The
-    // release tag is the skin's own metadata and keeps its place.
+    // A plugin may own the row's words: the host's inline model label replaces
+    // both the model's name and its catalog badge (receiving `model.badge` in
+    // its owner props), while the vendor lockup stays beside it.
     const claimed = options.label === undefined ? null : options.label(group, model, selected)
     line.appendChild(claimed === null
       ? buildModelLabel(name, brand)
       : buildClaimedModelLabel(name, brand, claimed))
-    const tag = releaseTag(group.id, model)
+    const tag = claimed === null ? releaseTag(model, ctx) : null
     if (tag !== null) line.appendChild(buildElement('span', 'dsh-claude-model-tag', tag))
     copy.appendChild(line)
     // The description belongs to level 1 only: that list is the official
@@ -326,8 +361,8 @@ export function createModelRows(options: {
   }
 
   /** One selectable model row: picking it puts that model in force. */
-  function buildModelOption(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean) {
-    return buildModelRow(group, model, selected, withDescription, () => { pickModel(group.id, model.id) })
+  function buildModelOption(group: HostModelGroup, model: HostModelEntry, selected: boolean, withDescription: boolean, precomputed?: ModelRowPrecomputed) {
+    return buildModelRow(group, model, selected, withDescription, () => { pickModel(group.id, model.id) }, precomputed)
   }
 
   /**
@@ -406,12 +441,14 @@ export function createModelRows(options: {
   function refreshRates() {
     pruneRateBadges()
     const minute = Math.floor(Date.now() / 60000)
-    // A meter that is still missing is placed whatever the minute: a catalog
-    // arriving after the rows were painted is what fills an empty seat, and
-    // waiting for the clock would leave it empty until the next minute.
+    const epoch = options.rateEpoch?.()
+    const epochChanged = epoch !== undefined && epoch !== paintedEpoch
+    // A catalog arriving after the rows were painted moves `epoch`, and a badge
+    // detached from its row is restored immediately; models without a billing
+    // profile keep `badge === null` and stay out of the per-minute throttle.
     const missing = painted.some((row) => row.item.isConnected &&
-      (row.badge === null || !row.badge.isConnected))
-    if (painted.length === 0 || (minute === paintedMinute && !missing)) return
+      (epoch === undefined ? (row.badge === null || !row.badge.isConnected) : (row.badge !== null && !row.badge.isConnected)))
+    if (painted.length === 0 || (minute === paintedMinute && !epochChanged && !missing)) return
     let standing = 0
     for (let i = 0; i < painted.length; i++) {
       const row = painted[i]!
@@ -453,16 +490,19 @@ export function createModelRows(options: {
     }
     painted.length = standing
     paintedMinute = minute
+    if (epoch !== undefined) paintedEpoch = epoch
   }
 
   return {
     buildProviderRule,
+    buildProviderGroupShell,
     buildProviderGroup,
     buildModelOption,
     buildCurrentOption,
     buildModelCell,
     levelOneSections,
     remainingGroups,
-    refreshRates
+    refreshRates,
+    pruneDisconnected
   }
 }

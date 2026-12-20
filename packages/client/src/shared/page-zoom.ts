@@ -1,5 +1,6 @@
 import { writeBodyProperty } from '@dsh-claude-style/engine/body-properties'
 import { PAGE_ZOOM_ATTR, PAGE_ZOOM_MAX, PAGE_ZOOM_MIN, PAGE_ZOOM_VAR } from '../constants'
+import { clampedPercentFactor } from './percent-projection'
 
 /** CSS `zoom` scales written geometry while DOMRects remain in viewport pixels; conversions must use this factor.
  * The body attribute is the source and the custom property drives the stylesheet; an unowned page reads 1.
@@ -46,11 +47,7 @@ export function pageViewport() {
  * box reads back. A value that is no percentage at all, the empty one among
  * them, is 1.
  */
-export function pageZoomOf(stored: string) {
-  const percent = Math.round(Number.parseFloat(stored))
-  if (!Number.isFinite(percent) || percent <= 0) return 1
-  return Math.min(PAGE_ZOOM_MAX, Math.max(PAGE_ZOOM_MIN, percent)) / 100
-}
+export const pageZoomOf = (stored: string) => clampedPercentFactor(stored, PAGE_ZOOM_MIN, PAGE_ZOOM_MAX, true)
 
 /** The factor as the mirror writes it, two decimals at most: 1.1 does not land as 1.1000000000000001. */
 export function pageZoomText(factor: number) {

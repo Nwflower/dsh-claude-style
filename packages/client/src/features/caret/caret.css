@@ -42,14 +42,15 @@ body[data-dsh-claude-style] [data-dsh-claude-caret-layer][data-dsh-claude-caret-
      host's own colour for the composer input. */
   background: var(--dsh-claude-caret-color, var(--dsw-alias-state-business-primary, currentColor));
   transition: transform var(--dsh-claude-duration-instant) var(--dsh-claude-ease-standard);
-  will-change: transform;
-  /* The native caret's own cycle: 500 ms lit, 500 ms dark. The script restarts
-     it by name (CARET_BLINK_NAME), so the two spellings stay the same. */
-  animation: dsh-claude-caret-blink var(--dsh-claude-period-blink) step-end infinite var(--dsh-claude-loop-play-state, running);
 }
 
 body[data-dsh-claude-style] [data-dsh-claude-caret-layer][data-dsh-claude-caret-layer][data-dsh-claude-caret-visible] {
   visibility: visible;
+  will-change: transform;
+  /* The native caret's own cycle: 500 ms lit, 500 ms dark. The script restarts
+     it by name (CARET_BLINK_NAME), so the two spellings stay the same. Scoped
+     to the visible mark so an unfocused caret holds no compositor layer or blink clock. */
+  animation: dsh-claude-caret-blink var(--dsh-claude-period-blink) step-end infinite var(--dsh-claude-loop-play-state, running);
 }
 
 @keyframes dsh-claude-caret-blink {

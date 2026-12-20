@@ -46,7 +46,7 @@ function statedPurpose(file) {
 function table() {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
   const rows = ['| Command | What it does |', '|---|---|']
-  rows.push('| `npm install` | the dev dependencies: TypeScript, esbuild, Ajv, Vitest, Playwright and the React types |')
+  rows.push('| `npm install` | the dev dependencies: TypeScript, esbuild, PostCSS, culori, Ajv, Vitest, fast-check, Playwright, jscpd, Marked, DOMPurify, KaTeX, and React/Node types |')
   for (const [name, command] of Object.entries(pkg.scripts)) {
     if (name === 'prepublishOnly') continue
     const override = OVERRIDES[name]

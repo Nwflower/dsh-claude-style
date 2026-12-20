@@ -112,7 +112,14 @@ function partsOf(element: Element, lookups: readonly RegionLookup[], rootParts: 
   if (lookups.length === 0 && rootParts === null) return null
   const tokens = element.classList
   if (tokens.length === 0) return null
+  let single: string | null = null
   let parts: Set<string> | null = null
+  const add = (part: string) => {
+    if (single === null) { single = part; return }
+    if (single === part) return
+    if (parts === null) parts = new Set([single])
+    parts.add(part)
+  }
   for (let at = 0; at < tokens.length; at += 1) {
     const token = tokens[at]
     const local = localOf(token)
@@ -120,17 +127,12 @@ function partsOf(element: Element, lookups: readonly RegionLookup[], rootParts: 
     meetClass(local, token)
     for (const lookup of lookups) {
       const part = lookup.parts.get(local)
-      if (part === undefined) continue
-      parts ??= new Set()
-      parts.add(part)
+      if (part !== undefined) add(part)
     }
     const rootPart = rootParts?.get(local)
-    if (rootPart !== undefined) {
-      parts ??= new Set()
-      parts.add(rootPart)
-    }
+    if (rootPart !== undefined) add(rootPart)
   }
-  return parts === null ? null : [...parts].join(' ')
+  return parts !== null ? [...parts].join(' ') : single
 }
 
 /** What `writeParts` answers, as two bits: the element's mark changed, and the element carries a mark now. */
@@ -159,6 +161,7 @@ interface HoldState {
 
 let HOLD_STATES: HoldState[] = []
 let HOLD_BY_PART = new Map<string, HoldState[]>()
+let HOLD_BY_ATTR = new Map<string, HoldState[]>()
 let OTHER_HOLD_STATES: HoldState[] = []
 let OTHER_HELD_SELECTOR = ''
 let HOLD_ATTRIBUTES = new Set<string>()
@@ -167,9 +170,15 @@ const STANDALONE_PART_TOKEN = /^\[\s*([A-Za-z_][\w-]*)\s*~=\s*"([^"\\]+)"\s*\]$/
 
 function buildHoldIndexes(partAttr: string) {
   HOLD_BY_PART = new Map()
+  HOLD_BY_ATTR = new Map()
   OTHER_HOLD_STATES = []
   const otherSelectors: string[] = []
   for (const state of HOLD_STATES) {
+    for (const attr of state.spec.attributes) {
+      const list = HOLD_BY_ATTR.get(attr) ?? []
+      if (!list.includes(state)) list.push(state)
+      HOLD_BY_ATTR.set(attr, list)
+    }
     const matches = state.spec.held.split(',').map((raw) => STANDALONE_PART_TOKEN.exec(raw.trim()))
     if (matches.length > 0 && matches.every((match) => match !== null && match[1] === partAttr)) {
       for (const match of matches) {
@@ -338,9 +347,9 @@ function dropHolds(node: Element): boolean {
  * holder the rule reads. The subtree answers for itself, so a small box's
  * attribute change never walks the held set of the whole page.
  */
-function remarkInside(element: Element): boolean {
+function remarkInside(element: Element, states: readonly HoldState[] = HOLD_STATES): boolean {
   let changed = false
-  for (const state of HOLD_STATES) {
+  for (const state of states) {
     if (state.spec.held === '') continue
     for (const node of element.querySelectorAll(state.spec.held)) {
       if (remark(state, node, holdersOf(state.spec, node))) changed = true
@@ -350,18 +359,20 @@ function remarkInside(element: Element): boolean {
 }
 
 /**
- * Take up the held nodes under an element that has just become a holder. A node
- * the pass walked before the holder existed was never taken up — the relation
- * had no mark to give it — so its side is read here, once, on the attribute
- * that turned the element into a holder. Only the relations watching that
- * attribute are asked, so a walk of the page is never the price of one.
+ * Take up the held nodes under an element that has just become a holder. Only
+ * the relations watching `attribute` are asked, so a walk of the page is never
+ * the price of one.
  */
 function adoptHeldInside(element: Element, attribute: string): boolean {
+  const states = HOLD_BY_ATTR.get(attribute)
+  if (states === undefined) return false
   let changed = false
-  for (const state of HOLD_STATES) {
-    if (!state.spec.attributes.includes(attribute)) continue
-    if (!element.matches(state.spec.holder)) continue
-    for (const node of element.querySelectorAll(state.spec.held)) if (applyHolds(node)) changed = true
+  for (const state of states) {
+    if (state.spec.held === '') continue
+    const adopt = element.matches(state.spec.holder)
+    for (const node of element.querySelectorAll(state.spec.held)) {
+      if (adopt ? applyHolds(node) : remark(state, node, holdersOf(state.spec, node))) changed = true
+    }
   }
   return changed
 }
@@ -389,7 +400,9 @@ function parentContextOf(parent: Element | null, cache?: Map<Node, ParentContext
   for (const lookup of LOOKUPS) {
     const anchor: Element | null = parent.closest(lookup.within)
     if (anchor === null) continue
-    if (lookup.skip === null || parent.closest(lookup.skip) === null) lookups.push(lookup)
+    // A `skip` ancestor outside `anchor` does not cancel a closer nested region anchor.
+    const skipNode = lookup.skip === null ? null : parent.closest(lookup.skip)
+    if (skipNode === null || !anchor.contains(skipNode)) lookups.push(lookup)
     if (lookup.rootParts !== null && anchor === parent) roots = lookup.rootParts
   }
   const context: ParentContext = { lookups, roots }
@@ -420,13 +433,14 @@ function lookupsBelow(element: Element, lookups: readonly RegionLookup[]): reado
  * descendant sees its ancestors' updated part marks before its own `applyHolds`
  * runs without a second subtree scan.
  */
-function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<string, string> | null): boolean {
+function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<string, string> | null, inSettingsActions = false): boolean {
+  const insideActions = inSettingsActions || element.hasAttribute(SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE)
   if (!element.hasAttributes() && element.tagName !== 'BODY') {
     const parent = element.parentElement
-    // Slot-child hold relations (contracts/table.ts) can match attribute-free direct children of [data-slot] / [data-slot-item] / [data-dsh-sidebar-settings-actions].
-    if (parent === null || (!parent.hasAttribute('data-slot') && !parent.hasAttribute('data-slot-item') && !parent.hasAttribute(SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE))) {
+    // Slot-child hold relations (contracts/table.ts) can match attribute-free direct children of [data-slot] / [data-slot-item] or any descendant of [data-dsh-sidebar-settings-actions].
+    if (!insideActions && (parent === null || (!parent.hasAttribute('data-slot') && !parent.hasAttribute('data-slot-item')))) {
       let changed = false
-      for (let child = element.firstElementChild; child !== null; child = child.nextElementSibling) if (walk(child, inherited, null)) changed = true
+      for (let child = element.firstElementChild; child !== null; child = child.nextElementSibling) if (walk(child, inherited, null, false)) changed = true
       if (HELD_IN.size > 0 && HELD_IN.has(element) && applyHolds(element, false)) changed = true
       return changed
     }
@@ -450,7 +464,7 @@ function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<s
     const below = notable ? lookupsBelow(element, lookups) : lookups
     // By sibling, not through `children`: that list is built anew for every element asked.
     for (; child !== null; child = child.nextElementSibling) {
-      if (walk(child, below, childRoots)) changed = true
+      if (walk(child, below, childRoots, insideActions)) changed = true
     }
   }
   // A held side is named by a host attribute, which the test above read, or by
@@ -468,7 +482,7 @@ function walk(element: Element, inherited: readonly RegionLookup[], roots: Map<s
  */
 export function markPartsWithin(root: Element) {
   const { lookups, roots } = parentContextOf(root.parentElement)
-  walk(root, lookups, roots)
+  walk(root, lookups, roots, root.parentElement?.closest(`[${SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE}]`) !== null)
   announceClasses()
 }
 
@@ -550,20 +564,21 @@ export function installParts(next: PartsVocabulary, onMarked?: () => void) {
           // anchor, which is how a menu card portalled to `<body>` becomes one;
           // the rows under it are read inside that region, so the whole subtree
           // is walked. A plain class rewrite only moves the element's own parts.
+          let remarkedAll = false
           if (record.target.matches(ANCHOR_SELECTOR)) {
-            if (walk(record.target, lookups, roots)) changed = true
+            if (walk(record.target, lookups, roots, record.target.parentElement?.closest(`[${SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE}]`) !== null)) changed = true
           } else {
             if ((writeParts(record.target, lookups, roots) & MARK_CHANGED) !== 0) {
               changed = true
               remarkInside(record.target)
+              remarkedAll = true
             }
             if (applyHolds(record.target)) changed = true
           }
-          // A holder's own attribute — the host's phase mark, the skin's row
-          // mark — can arrive under a held node that is already standing.
+          // Scope holder-attribute re-evaluation to relations watching that attribute, avoiding 26-way scans.
           if (record.attributeName !== null && HOLD_ATTRIBUTES.has(record.attributeName)) {
             if (adoptHeldInside(record.target, record.attributeName)) changed = true
-            if (remarkInside(record.target)) changed = true
+            else if (!remarkedAll && remarkInside(record.target, HOLD_BY_ATTR.get(record.attributeName) ?? [])) changed = true
           }
         }
         continue
@@ -577,7 +592,7 @@ export function installParts(next: PartsVocabulary, onMarked?: () => void) {
     for (const node of batchAdditions(records).topAdded) {
       if (!node.isConnected) continue
       const { lookups, roots } = parentContextOf(node.parentElement, parentContexts)
-      if (walk(node, lookups, roots)) changed = true
+      if (walk(node, lookups, roots, node.parentElement?.closest(`[${SIDEBAR_SETTINGS_ACTIONS_ATTRIBUTE}]`) !== null)) changed = true
     }
     announceClasses()
     if (changed) settle()

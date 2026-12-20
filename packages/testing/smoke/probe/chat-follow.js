@@ -1,7 +1,7 @@
 /**
  * The capped body's catch-up and the stream glide (packages/client/src/features/chat-follow/):
  * the capped body walks to its end, and the growth a fast answer brings is slid
- * to rest instead of jumping a frame (D95).
+ * to rest instead of jumping a frame (D116).
  */
 (function () {
   var probe = window.__dshSmokeProbe
@@ -142,7 +142,7 @@
         if (cappedContent !== null) cappedContent.style.height = '900px'
         r.chatFollow.catchUp = await recordWalk(bodyGap, bodyWalking)
       }
-      // The stream slide (chat-follow.ts, D95): with the host's own streaming mark
+      // The stream slide (chat-follow.ts, D116): with the host's own streaming mark
       // on the page and its follow on, the growth the host's pin pushed up is put
       // back down by the column's own offset and slid to rest, while the position
       // stays at the end. The live turn's row, the flow's last, stands still.
@@ -323,6 +323,43 @@
       touchAt('touchend', 260)
       await probe.settle()
       holdBlock.remove()
+      await probe.settle()
+      // The reader's own message (#596): the hold they had on the history they
+      // were reading ends with the send, so the host's jump to the new message
+      // stands and the growth after it stays at the end.
+      followScroller.scrollTop = followScroller.scrollHeight
+      await probe.settle()
+      touchAt('touchstart', 300)
+      followScroller.scrollTop = Math.max(0, followScroller.scrollHeight - followScroller.clientHeight - 260)
+      await probe.frame()
+      await probe.frame()
+      var readerParked = followScroller.scrollTop
+      var sentRow = document.createElement('div')
+      sentRow.setAttribute('data-chat-flow-key', 'reader-sent')
+      sentRow.setAttribute('data-chat-flow-kind', 'user')
+      sentRow.style.height = '200px'
+      followColumn.insertBefore(sentRow, runningRow)
+      followScroller.scrollTop = followScroller.scrollHeight
+      await probe.frame()
+      await probe.frame()
+      var sentGap = endGap()
+      // The submission window expires; a later growth must not restore the old position.
+      await probe.sleep(1300)
+      var afterSent = document.createElement('div')
+      afterSent.style.height = '120px'
+      followColumn.insertBefore(afterSent, runningRow)
+      followScroller.scrollTop = followScroller.scrollHeight
+      await probe.frame()
+      await probe.frame()
+      r.chatFollow.submission = {
+        parked: Math.round(readerParked),
+        gap: sentGap,
+        laterGap: endGap(),
+        laterAnimations: followColumn.getAnimations().length,
+      }
+      touchAt('touchend', 300)
+      afterSent.remove()
+      sentRow.remove()
       await probe.settle()
       streamingMark.remove()
       slideBlock.remove()

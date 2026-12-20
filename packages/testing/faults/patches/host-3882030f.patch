@@ -1,16 +1,19 @@
+diff --git a/packages/host/src/session-name.ts b/packages/host/src/session-name.ts
+--- a/packages/host/src/session-name.ts
++++ b/packages/host/src/session-name.ts
+@@ -24,7 +24,7 @@ const ESCAPE = /^[0-9A-F]{4}$/
+  * name escapes `/`, `\` and `~`, so an id carrying one is refused here rather
+  * than resolved through the escape.
+  */
+-export const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
++export const SESSION_ID_RE = /^[A-Za-z0-9._\-:@]{1,200}$/
+ 
+ export function sessionDirectoryName(id: string): string {
+   if (id === '.') return '~002E'
 diff --git a/packages/host/src/routes.ts b/packages/host/src/routes.ts
 --- a/packages/host/src/routes.ts
 +++ b/packages/host/src/routes.ts
-@@ -130,7 +130,7 @@ const SOUND_BODY_MAX = 1024
-  * escapes `/`, `\` and `~`, so an id carrying one is refused here rather than
-  * silently resolved through the escape.
-  */
--const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
-+const SESSION_ID_RE = /^[A-Za-z0-9._\-:@]{1,200}$/
-
- /**
-  * Whether the host holds this session open right now.
-@@ -211,7 +211,9 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
+@@ -162,7 +162,9 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
      sendJson(res, 400, { ok: false, error: 'invalid session id' })
      return
    }

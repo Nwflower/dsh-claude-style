@@ -8,7 +8,7 @@
  */
 import { isClockValue, isIsoDate, isIsoInstant } from '@dsh-claude-style/contracts/peakrate'
 import type { PeakCatalog, RateOverride, RateProfile, RateSchedule, RateWindow } from '@dsh-claude-style/contracts/peakrate'
-import { asRecord } from './json-document.js'
+import { asRecord } from '@dsh-claude-style/contracts/records'
 
 /** The document version this reader understands. */
 const SCHEMA_VERSION = 1

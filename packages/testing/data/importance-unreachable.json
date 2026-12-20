@@ -117,7 +117,7 @@
         "body[data-dsh-claude-style] .dsh-claude-file-title",
         "body[data-dsh-claude-style] .dsh-claude-file-title-slot",
         "body[data-dsh-claude-style] .dsh-claude-file-op",
-        "body[data-dsh-claude-style] .dsh-claude-file-op>*",
+        "body[data-dsh-claude-style] .dsh-claude-file-op>:is(span,svg)",
         "body[data-dsh-claude-style] .dsh-claude-file-op-swapping .dsh-claude-file-op-out",
         "body[data-dsh-claude-style] .dsh-claude-file-op-swapping .dsh-claude-file-op-in",
         "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] .dsh-claude-file-op .dsh-claude-file-op-out",
@@ -431,8 +431,7 @@
     {
       "reason": "折叠的过程行：脚本回答的过程行不足以折叠",
       "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-chat-flow] :is([data-disclosure-header],:not([data-disclosure-header])>[data-disclosure-row])+*:not([data-turn-process-member] *,[data-turn-trigger] *)",
-        "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] [data-chat-flow] :is([data-disclosure-header],:not([data-disclosure-header])>[data-disclosure-row])+*:not([data-turn-process-member] *,[data-turn-trigger] *)"
+        "body[data-dsh-claude-style][data-dsh-claude-chat-fold]:not([data-dsh-claude-motion=reduced]) [data-chat-flow] :is([data-disclosure-header],:not([data-disclosure-header])>[data-disclosure-row]):not([data-turn-process-member] *,[data-turn-trigger] *)+:is(div,section,pre,ul)"
       ]
     },
     {

@@ -45,14 +45,14 @@ test('an element keeps the colour it was published with until its class changes'
   const rules = sheet('.first { color: rgb(1, 2, 3) } .second { color: rgb(7, 8, 9) }')
   const publish = createRunColorPublisher()
   const span = token('first')
-  publish(span)
+  publish([span])
   expect(published(span)).toBe('rgb(1, 2, 3)')
   // Neither the class nor the theme moved, so the style is not read again.
   rules.textContent = '.first { color: rgb(4, 5, 6) } .second { color: rgb(7, 8, 9) }'
-  publish(span)
+  publish([span])
   expect(published(span)).toBe('rgb(1, 2, 3)')
   span.className = 'second'
-  publish(span)
+  publish([span])
   expect(published(span)).toBe('rgb(7, 8, 9)')
 })
 
@@ -60,10 +60,10 @@ test('a theme flip has every element read its colour again', () => {
   sheet(`.token { color: rgb(1, 2, 3) } body[${DARK_THEME_ATTRIBUTE}] .token { color: rgb(200, 201, 202) }`)
   const publish = createRunColorPublisher()
   const span = token('token')
-  publish(span)
+  publish([span])
   expect(published(span)).toBe('rgb(1, 2, 3)')
   document.body.setAttribute(DARK_THEME_ATTRIBUTE, '')
-  publish(span)
+  publish([span])
   expect(published(span)).toBe('rgb(200, 201, 202)')
 })
 
@@ -77,10 +77,23 @@ test('an element painting the colour it inherits gets no inline colour of its ow
   outer.append(inner)
   paragraph.append(outer)
   document.body.append(paragraph)
-  publish(outer)
-  publish(inner)
+  publish([inner, outer])
   expect(published(outer)).toBe('rgb(10, 20, 30)')
   expect(published(inner)).toBe('')
+})
+
+test('nested tokens keep their own colours when an ancestor changes in the same batch', () => {
+  const publish = createRunColorPublisher()
+  const span = token('base')
+  const nested = document.createElement('strong')
+  nested.style.color = 'rgb(0, 0, 0)'
+  span.append(nested)
+  publish([span])
+  span.className = 'link'
+  span.style.color = 'rgb(1, 2, 3)'
+  publish([span, nested])
+  expect(published(span)).toBe('rgb(1, 2, 3)')
+  expect(published(nested)).toBe('rgb(0, 0, 0)')
 })
 
 test('a detached element is left for the publish that follows its attachment', () => {
@@ -89,9 +102,9 @@ test('a detached element is left for the publish that follows its attachment', (
   paragraph.style.color = 'rgb(10, 20, 30)'
   const span = document.createElement('span')
   paragraph.append(span)
-  publish(span)
+  publish([span])
   expect(published(span)).toBe('')
   document.body.append(paragraph)
-  publish(span)
+  publish([span])
   expect(published(span)).toBe('rgb(10, 20, 30)')
 })

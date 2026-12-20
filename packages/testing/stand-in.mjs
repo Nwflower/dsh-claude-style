@@ -138,7 +138,7 @@ async function runRequest(asked) {
     codes.smoke = failures() > 0 ? 1 : 0
     if (asked.behaviour) {
       const report = await serveBehaviour(
-        { feature: asked.feature, spec: asked.spec, band: asked.band, jobs: Math.max(1, Math.min(2, asked.jobs)) },
+        { feature: asked.feature, spec: asked.spec, band: asked.band, jobs: asked.jobs },
         browser,
         server.base,
       )

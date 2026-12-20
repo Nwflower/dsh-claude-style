@@ -242,9 +242,11 @@ function selectsSpec(item, term) {
 /** A directory name for one test's evidence. */
 const slug = (id) => id.replace(/[^\w@.-]+/g, '-').replace(/-+/g, '-').slice(0, 120)
 
-async function runOne(browser, base, item, runDir) {
+const ALWAYS_TRACE = process.env.DSH_BEHAVIOUR_TRACE === '1'
+
+async function runOne(browser, base, item, runDir, { trace = ALWAYS_TRACE } = {}) {
   const context = await newStandInContext(browser, { width: item.band.width, height: item.band.height, reducedMotion: 'no-preference' }, { deviceScaleFactor: item.density })
-  await context.tracing.start({ screenshots: true, snapshots: true })
+  if (trace) await context.tracing.start({ screenshots: true, snapshots: true })
   const page = await context.newPage()
   const consoleLines = []
   page.on('console', (message) => consoleLines.push(`${message.type()}: ${message.text()}`))
@@ -270,17 +272,17 @@ async function runOne(browser, base, item, runDir) {
         await settle()
       },
     })
-    await context.tracing.stop()
+    if (trace) await context.tracing.stop()
     return { id: item.id, ok: true, ms: Date.now() - started }
   } catch (error) {
     const dir = path.join(runDir, slug(item.id))
     fs.mkdirSync(dir, { recursive: true })
-    await context.tracing.stop({ path: path.join(dir, 'trace.zip') })
+    if (trace) await context.tracing.stop({ path: path.join(dir, 'trace.zip') })
     await page.screenshot({ path: path.join(dir, 'failure.png') }).catch(() => {})
     fs.writeFileSync(path.join(dir, 'dom.html'), await page.content().catch(() => ''))
     fs.writeFileSync(path.join(dir, 'console.txt'), consoleLines.join('\n'))
     fs.writeFileSync(path.join(dir, 'evidence.json'), `${JSON.stringify({ id: item.id, band: item.band, density: item.density, message: error.message, evidence: error.evidence ?? null }, null, 2)}\n`)
-    return { id: item.id, ok: false, ms: Date.now() - started, error: error.message, evidence: path.relative(ROOT, dir).replace(/\\/g, '/') }
+    return { id: item.id, ok: false, ms: Date.now() - started, error: error.message, evidence: path.relative(ROOT, dir).replace(/\\/g, '/'), hasTrace: trace }
   } finally {
     await context.close()
   }
@@ -288,25 +290,40 @@ async function runOne(browser, base, item, runDir) {
 
 /**
  * Judge the selected tests on the browser and stand-in server the lane opened,
- * and answer the report the lane files. A test judged against the clock can lose
- * to a machine busy with the other pages, so it is re-judged alone and only a
- * failure alone is a failure.
+ * and answer the report the lane files. Frame-sensitive tests run in a small pool
+ * beside fewer pages and re-run alone if one loses to scheduling; steady tests use
+ * the full requested concurrency. Tracing runs only when requested or on failure rerun.
  */
 async function runBehaviourTests(items, jobs, browser, base) {
   const runDir = path.join(OUT, new Date().toISOString().replace(/[:.]/g, '-'))
-  console.log(`behaviour: ${items.length} tests, ${jobs} at a time`)
-  let results = await mapAtOnce(items, jobs, (item) => runOne(browser, base, item, runDir))
-  const timed = results
+  const steady = items.filter((item) => item.frames !== true)
+  const framed = items.filter((item) => item.frames === true)
+  const frameJobs = Math.max(1, Math.min(2, jobs))
+  console.log(`behaviour: ${items.length} tests (${steady.length} steady @ ${jobs}, ${framed.length} framed @ ${frameJobs})`)
+  const byId = new Map()
+  if (steady.length > 0) {
+    for (const res of await mapAtOnce(steady, jobs, (item) => runOne(browser, base, item, runDir))) byId.set(res.id, res)
+  }
+  if (framed.length > 0) {
+    for (const res of await mapAtOnce(framed, frameJobs, (item) => runOne(browser, base, item, runDir))) byId.set(res.id, res)
+  }
+  const results = items.map((item) => byId.get(item.id))
+  const failed = results
     .filter((result) => !result.ok)
-    .map((result) => items.find((item) => item.id === result.id))
-    .filter((item) => item !== undefined && item.frames === true)
+    .map((result) => ({ result, item: items.find((item) => item.id === result.id) }))
+    .filter((entry) => entry.item !== undefined)
+  const timed = failed.filter(({ item }) => item.frames === true).map(({ item }) => item)
   if (timed.length > 0) {
     console.log(`behaviour: ${timed.length} frame-sensitive ${timed.length === 1 ? 'test' : 'tests'} failed beside other pages; re-judging ${timed.length === 1 ? 'it' : 'each'} alone`)
-    const alone = await mapAtOnce(timed, 1, (item) => runOne(browser, base, item, runDir))
+    const alone = await mapAtOnce(timed, 1, (item) => runOne(browser, base, item, runDir, { trace: true }))
     for (const retry of alone) {
       const at = results.findIndex((result) => result.id === retry.id)
       if (at !== -1) results[at] = { ...retry, rerun: true }
     }
+  }
+  const needTrace = failed.filter(({ result, item }) => item.frames !== true && !result.hasTrace && !QUARANTINED.has(item.id)).map(({ item }) => item)
+  if (needTrace.length > 0) {
+    await mapAtOnce(needTrace, 1, (item) => runOne(browser, base, item, runDir, { trace: true }))
   }
   for (const result of results) {
     const quarantined = QUARANTINED.has(result.id)

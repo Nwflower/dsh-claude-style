@@ -54,6 +54,14 @@ body[data-dsh-claude-style] [data-composer-card][data-composer-variant="hero"] [
   user-select: none !important;
 }
 
+/* The host hides its own hint while the field composes, but only through the
+   hint's sibling position. The card can carry the skin's stand-in as well, and
+   a rebuilt hint can sit elsewhere, so the card's own composition mark hides
+   every hint it holds: the IME's candidate text must stay legible. */
+body[data-dsh-claude-style] [data-composer-card][data-dsh-claude-composing] [data-composer-placeholder] {
+  visibility: hidden;
+}
+
 
 /* Tight bottom padding below the button controls row. The part names the host's
    own `row` and nothing else: the shipped input growth wrapper is `grow`, a
@@ -225,4 +233,3 @@ body[data-dsh-claude-style] [data-composer-card]:not([data-has-attachments="true
   box-shadow: none;
   cursor: default;
 }
-

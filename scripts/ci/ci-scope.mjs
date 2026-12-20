@@ -17,7 +17,7 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const args = process.argv.slice(2)
 
 /** Documentation-only changes still run checks but do not start built-page lanes. */
-const UNREAD = [/^docs\//, /^locale\//, /^\.github\//, /\.md$/, /^LICENSE$/, /^THIRD_PARTY_NOTICES\.txt$/]
+const UNREAD = [/^docs\//, /^locale\//, /^\.github\//, /\.md$/, /^LICENSE$/]
 
 /** Only page sources or snapshot readers may move the appearance snapshot. */
 const APPEARANCE = 'packages/testing/data/appearance.json'

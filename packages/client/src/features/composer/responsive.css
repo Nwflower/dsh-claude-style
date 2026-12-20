@@ -192,21 +192,23 @@ body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-comp
 }
 /* With an independent control in the cluster, the name takes its natural width
    while the row has room and may ellipsize to its recognition floor, never to
-   zero. The measured cluster floor makes the wrapping decision before the name
-   grows; clipping its box keeps that floor stable in Chromium and Firefox. */
+   zero. The floor is capped by the label's measured text width: a name shorter
+   than ten characters keeps its width. The measured cluster floor makes the
+   wrapping decision before the name grows; clipping
+   its box keeps that floor stable in Chromium and Firefox. */
 body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-composer-variant]:is([data-dsh-claude-composer-layout="wide"], [data-dsh-claude-composer-layout="compact"])[data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] [data-dsh-claude-part~="composer-controls"],
 body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-composer-variant]:is([data-dsh-claude-composer-layout="wide"], [data-dsh-claude-composer-layout="compact"])[data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] .dsh-claude-model-seat {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
 }
 body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-composer-variant]:is([data-dsh-claude-composer-layout="wide"], [data-dsh-claude-composer-layout="compact"])[data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] .dsh-claude-model-seat > .dsh-claude-model-seat-model {
-  flex: 1 1 0;
-  min-width: calc(10ch + 8px);
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
 }
 body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-composer-variant]:is([data-dsh-claude-composer-layout="wide"], [data-dsh-claude-composer-layout="compact"])[data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] .dsh-claude-model-btn-label,
 body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-composer-variant]:is([data-dsh-claude-composer-layout="wide"], [data-dsh-claude-composer-layout="compact"])[data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] [data-slot="conversation.input.model"] > [data-dsh-claude-part~="host-root"] > [data-dsh-claude-part~="trigger"] [data-dsh-claude-part~="trigger-label"] {
-  min-width: 10ch;
+  min-width: min(10ch, var(--dsh-claude-model-label-natural, 10ch));
 }
 /* The native width handle can overflow the outer phase frame without adding
    visible content. Keep that frame from becoming a second scroll container;

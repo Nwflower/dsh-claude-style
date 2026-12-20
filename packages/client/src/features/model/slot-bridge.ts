@@ -103,6 +103,8 @@ const bridgeHubs = new WeakMap<HostContext, BridgeHub>()
 const observableHookCache = new WeakMap<HostSnapshotSource<unknown>, SnapshotHook>()
 const keyedHookCache = new WeakMap<KeyedSourceResolver, KeyedSnapshotHook>()
 const injectCache = new WeakMap<HostSlotRegistration, Map<string, Record<string, unknown>>>()
+/** Cap cached per-session inject faces per slot entry so long-running sessions stay bounded. */
+const MAX_INJECT_SESSIONS = 32
 const localeSeatCache = new WeakMap<HostLocaleService, Map<string, { locale: string, t: TranslateFn }>>()
 
 const absentSource: HostSnapshotSource<unknown> = {
@@ -185,11 +187,18 @@ function cachedInjectProps(entry: HostSlotRegistration, sessionId: string): Reco
     injectCache.set(entry, perSession)
   }
   let cached = perSession.get(sessionId)
-  if (cached === undefined) {
-    const face = entry.inject(sessionId)
-    cached = face !== null && typeof face === 'object' ? bindInjectFace(face) : {}
+  if (cached !== undefined) {
+    perSession.delete(sessionId)
     perSession.set(sessionId, cached)
+    return cached
   }
+  const face = entry.inject(sessionId)
+  cached = face !== null && typeof face === 'object' ? bindInjectFace(face) : {}
+  if (perSession.size >= MAX_INJECT_SESSIONS) {
+    const oldest = perSession.keys().next().value
+    if (oldest !== undefined) perSession.delete(oldest)
+  }
+  perSession.set(sessionId, cached)
   return cached
 }
 

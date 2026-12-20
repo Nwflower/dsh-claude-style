@@ -9,6 +9,11 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** Narrow a value to a plain object record, or null. */
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  return isPlainObject(value) ? value : null
+}
+
 /** One light/dark pair, parsed by the record's own scalar reader. */
 export function appearancePair<T>(value: unknown, what: string, read: (value: unknown, what: string) => T): { light?: T, dark?: T } | undefined {
   if (value === undefined) return undefined
@@ -48,6 +53,42 @@ export function mergeRecordOverlay(
     const id = readId(text)
     return !overriddenIds.has(id) && !deleted.has(id)
   })]
+}
+
+/** Generate the first unused `<prefix>-<n>` record id starting at 1. */
+export function nextRecordId(entries: readonly string[], prefix: string, readId: (text: string) => string): string {
+  const used = new Set(entries.map(readId))
+  let at = 1
+  while (used.has(`${prefix}-${at}`)) at++
+  return `${prefix}-${at}`
+}
+
+/** Return entries with `id` removed. */
+export function removeRecord(entries: readonly string[], id: string, readId: (text: string) => string): string[] {
+  return entries.filter(entry => readId(entry) !== id)
+}
+
+/** Replace the entry matching `id` in place (or append when new), removing it when `text === null`. */
+export function upsertRecord(
+  entries: readonly string[],
+  id: string,
+  text: string | null,
+  readId: (entry: string) => string,
+  limit: number,
+  limitMessage: string,
+): string[] {
+  let replaced = false
+  const records: string[] = []
+  for (const entry of entries) {
+    if (readId(entry) !== id) records.push(entry)
+    else if (text !== null) {
+      records.push(text)
+      replaced = true
+    }
+  }
+  if (!replaced && text !== null) records.push(text)
+  if (records.length > limit) throw new Error(limitMessage)
+  return records
 }
 
 /** Normalize one list of id-bearing records while isolating each bad entry. */

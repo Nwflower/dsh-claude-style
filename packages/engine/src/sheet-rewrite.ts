@@ -69,7 +69,7 @@ export function applyRewrite(planned: readonly RewrittenRule[]): RewrittenRule[]
   for (const entry of planned) {
     const original = entry.rule.selectorText
     entry.rule.selectorText = entry.rewritten
-    if (entry.rule.selectorText === original) {
+    if (entry.rule.selectorText === original && !(typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports(`selector(${entry.rewritten})`))) {
       restoreRewrite(written)
       throw new Error(`sheet-rewrite: the sheet refused the selector ${entry.rewritten}`)
     }

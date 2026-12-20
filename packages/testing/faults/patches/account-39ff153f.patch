@@ -1,8 +1,7 @@
-diff --git a/packages/client/src/features/account/host-menu.ts b/packages/client/src/features/account/host-menu.ts
-index 62e68ad..7e6ecae 100644
---- a/packages/client/src/features/account/host-menu.ts
-+++ b/packages/client/src/features/account/host-menu.ts
-@@ -63,11 +63,15 @@ export function createHostAccountMenu(options: { close(): void }) {
+diff --git a/packages/client/src/shared/host-account-menu.ts b/packages/client/src/shared/host-account-menu.ts
+--- a/packages/client/src/shared/host-account-menu.ts
++++ b/packages/client/src/shared/host-account-menu.ts
+@@ -60,11 +60,15 @@
     * The host's settings button, a dialog trigger in the footer, or null. The
     * desktop has none: its account menu took that slot and carries 设置
     * itself, and "any button that is not a menu anchor" there is the update

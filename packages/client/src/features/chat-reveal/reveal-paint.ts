@@ -16,7 +16,7 @@ import type { RevealState } from './reveal-params'
 interface RevealPaintHooks {
   clearHighlights: () => void
   showStep: (step: number, ranges: StaticRange[]) => void
-  publishRunColor: (element: HTMLElement | null) => void
+  publishRunColors: (elements: Iterable<HTMLElement>) => void
 }
 
 /**
@@ -27,7 +27,7 @@ interface RevealPaintHooks {
  * @returns paint.
  */
 export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks) {
-  const { clearHighlights, publishRunColor, showStep } = hooks
+  const { clearHighlights, publishRunColors, showStep } = hooks
 
   /**
    * The main thread is full: the segments in hand are settled, and new
@@ -42,6 +42,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
     state.yieldUntil = performance.now() + CHAT_REVEAL_YIELD_MS
     state.slowFrames = 0
     state.lastFrameAt = 0
+    state.lastPaintAt = 0
     state.liveRuns.length = 0
     clearHighlights()
   }
@@ -61,7 +62,7 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
    *     repaint a scan does: only these gaps say whether the main thread is busy.
    */
   const paint = (now: number, fromFrame: boolean) => {
-    state.cancelPaintFrame = null
+    if (fromFrame) state.cancelPaintFrame = null
     if (state.liveRuns.length === 0) {
       clearHighlights()
       return
@@ -71,14 +72,19 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
     // undrawn stretch is subtracted from every segment's age so they continue
     // their own fade after the page comes back, rather than all expiring in
     // one frame.
-    const previousFrameAt = state.lastFrameAt
-    state.lastFrameAt = now
-    const gap = previousFrameAt === 0 ? 0 : now - previousFrameAt
-    // Several slow frames in a row are a full main thread, not one long task:
-    // give way. A multi-second blank is a hidden page — nobody is watching,
-    // which is not being busy.
-    if (fromFrame && gap > CHAT_REVEAL_SLOW_FRAME_MS && gap < CHAT_REVEAL_HIDDEN_GAP_MS) state.slowFrames += 1
-    else if (fromFrame && gap > 0) state.slowFrames = 0
+    const previousPaintAt = state.lastPaintAt
+    state.lastPaintAt = now
+    const gap = previousPaintAt === 0 ? 0 : now - previousPaintAt
+    // Only browser frames measure responsiveness. A synchronous scan just
+    // before every frame would otherwise hide a continuous run of slow frames.
+    if (fromFrame) {
+      const interval = state.lastFrameAt === 0 ? 0 : now - state.lastFrameAt
+      state.lastFrameAt = now
+      state.slowFrames = interval > CHAT_REVEAL_SLOW_FRAME_MS && interval < CHAT_REVEAL_HIDDEN_GAP_MS ? state.slowFrames + 1 : 0
+    } else if (state.cancelPaintFrame === null) {
+      state.lastFrameAt = 0
+      state.slowFrames = 0
+    }
     if (state.slowFrames >= CHAT_REVEAL_SLOW_FRAME_RUN) {
       revealYield()
       return
@@ -92,15 +98,19 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
         // flatten the order the clock set and let a later character outrun an
         // earlier one, so it only rises to now at the soonest.
         const startedAt = run.bornAt
-        run.bornAt = startedAt <= previousFrameAt ? startedAt + unspent : Math.max(startedAt, now)
+        run.bornAt = startedAt <= previousPaintAt ? startedAt + unspent : Math.max(startedAt, now)
       }
     }
     /** The segment each step has already drawn this frame; a following segment that touches it is merged in. */
-    const drawn: ({ node: Text, start: number, end: number } | null)[] = new Array(CHAT_REVEAL_STEPS).fill(null)
-    const buckets: { node: Text, start: number, end: number }[][] = []
+    const drawn: ({ startNode: Text, start: number, endNode: Text, end: number } | null)[] = new Array(CHAT_REVEAL_STEPS).fill(null)
+    const buckets: { startNode: Text, start: number, endNode: Text, end: number }[][] = []
     for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) buckets.push([])
     /** Live segments are compacted in place: splice would move every later element, and a batch of thousands is quadratic. */
     let kept = 0
+    // Frame-local: newly drawn runs and remapped ranges share one colour pass.
+    const colors = new Set<HTMLElement>()
+    let lastContainer: Element | null = null
+    let lastEntryIndex = 0
     for (let index = 0; index < state.liveRuns.length; index += 1) {
       const run = state.liveRuns[index]
       if (run === undefined) continue
@@ -109,83 +119,71 @@ export function createRevealPainter(state: RevealState, hooks: RevealPaintHooks)
       if (age >= CHAT_REVEAL_MS) continue
       state.liveRuns[kept] = run
       kept += 1
-      // The scans that queued these segments built the snapshots on their
-      // way, and every mutation after that goes through a fresh scan before
-      // this frame, so the cache holds what is on screen. Walking the
-      // container again here would put an O(whole message) TreeWalker into
-      // every frame.
       const snapshot = state.textSnapshots.get(run.container)
       if (snapshot === undefined) continue
 
-      // The first text node that can hold this segment, found by binary
-      // search over the snapshot: character-by-character segments mean many
-      // lookups a frame, and scanning from the message's start is too slow.
+      const entries = snapshot.entries
       const end = run.start + run.length
-      const firstIndex = revealEntryAt(snapshot.entries, run.start)
-      const firstEntry = snapshot.entries[firstIndex]
+      let firstIndex: number
+      if (run.container === lastContainer && lastEntryIndex < entries.length) {
+        const cursor = entries[lastEntryIndex]
+        if (cursor !== undefined && run.start >= cursor.start) {
+          let at = lastEntryIndex
+          while (at + 1 < entries.length && entries[at + 1].start <= run.start) at += 1
+          firstIndex = at
+        } else {
+          firstIndex = revealEntryAt(entries, run.start)
+        }
+      } else {
+        firstIndex = revealEntryAt(entries, run.start)
+      }
+      lastContainer = run.container
+      lastEntryIndex = firstIndex
+      const firstEntry = entries[firstIndex]
       if (firstEntry === undefined) continue
       if (firstEntry.start >= end) continue
       const start = Math.max(0, run.start - firstEntry.start)
       let lastNode = firstEntry.node
       let lastEnd = Math.min(firstEntry.node.data.length, end - firstEntry.start)
-      for (let next = firstIndex + 1; next < snapshot.entries.length; next += 1) {
-        const entry = snapshot.entries[next]
+      for (let next = firstIndex + 1; next < entries.length; next += 1) {
+        const entry = entries[next]
         if (entry === undefined) break
         if (entry.start >= end) break
         lastNode = entry.node
         lastEnd = Math.min(entry.node.data.length, end - entry.start)
       }
-      // The element comes from the text node the segment is in, not from the
-      // one the scan saw. The markdown layer rebuilds nodes while a message
-      // streams (re-parsing **bold, folding a row); once the element a segment
-      // lived in is replaced, the colour written on the old one paints nothing
-      // and the new one falls back to the page's default — a flash of body
-      // colour instead of a fade.
-      //
-      // But the colour is read only when the element really changed:
-      // publishRunColor's first step is getComputedStyle, a forced style
-      // resolution, and a few hundred segments a frame each reading it would
-      // drag the page's whole style recalc into rAF. The frames where nothing
-      // changed (nearly all of them) need one comparison.
       const element = firstEntry.node.parentElement
       if (element !== run.colorElement) {
-        publishRunColor(element)
+        if (element !== null) colors.add(element)
         run.colorElement = element
       }
 
-      // The step: 0 is faintest, the last is the element's own colour; the
-      // mapping is linear in time, so the colour settles at a constant rate.
       const step = age <= 0 ? 0 : Math.floor((age / CHAT_REVEAL_MS) * CHAT_REVEAL_STEPS)
       const bucket = buckets[step]
       if (bucket === undefined) continue
-      // Adjacent characters in one text node at one step are the same stretch
-      // of text this frame, so one segment holds them: the segment count drops
-      // from characters to stretches.
       const previous = drawn[step] ?? null
-      if (previous !== null && lastNode === firstEntry.node && previous.node === firstEntry.node && previous.end === start) {
+      if (previous !== null && lastNode === firstEntry.node && previous.endNode === firstEntry.node && previous.end === start) {
         previous.end = lastEnd
         continue
       }
-      const segment = { node: firstEntry.node, start, end: lastEnd }
+      const segment = { startNode: firstEntry.node, start, endNode: lastNode, end: lastEnd }
       drawn[step] = segment
       bucket.push(segment)
     }
     state.liveRuns.length = kept
+    if (colors.size > 0) publishRunColors(colors)
     for (let step = 0; step < CHAT_REVEAL_STEPS; step += 1) {
       const list = buckets[step] ?? []
-      // A StaticRange does not track DOM changes, and every frame builds them
-      // from the fresh snapshot, so tracking is not needed; a live Range would
-      // have the page fix its boundaries on every DOM change until collected.
       const ranges = list.map(segment => new StaticRange({
-        startContainer: segment.node,
+        startContainer: segment.startNode,
         startOffset: segment.start,
-        endContainer: segment.node,
+        endContainer: segment.endNode,
         endOffset: segment.end,
       }))
       showStep(step, ranges)
     }
-    if (state.liveRuns.length > 0) scheduleFrame()
-    else clearHighlights()
+    if (state.liveRuns.length === 0) clearHighlights()
+    else if (state.cancelPaintFrame === null) scheduleFrame()
   }
 
   return paint

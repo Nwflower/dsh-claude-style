@@ -9,7 +9,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type {
   LogicalConversation,
@@ -164,10 +164,21 @@ export class SessionRewind {
   constructor(private readonly ctx: DshContext, private readonly config?: HostConfigSource) {
     this.defaultStorage = pluginPath(ctx, 'rewind')
     this.documentPath = join(this.defaultStorage, 'state.json')
-    this.document = existsSync(this.documentPath)
-      ? validDocument(JSON.parse(readFileSync(this.documentPath, 'utf8')))
-      : emptyDocument()
+    this.document = this.loadDocument()
     this.listen()
+  }
+
+  /** Isolate a corrupted state file aside so other host routes still register (D12). */
+  private loadDocument(): RewindDocument {
+    if (!existsSync(this.documentPath)) return emptyDocument()
+    try {
+      return validDocument(JSON.parse(readFileSync(this.documentPath, 'utf8')))
+    } catch (error) {
+      const backup = `${this.documentPath}.corrupt-${Date.now()}`
+      try { renameSync(this.documentPath, backup) } catch { /* keep starting clean even if rename fails */ }
+      this.warn(`corrupt state moved aside (${messageOf(error)})`)
+      return emptyDocument()
+    }
   }
 
   dispose(): void {
@@ -206,14 +217,16 @@ export class SessionRewind {
   }
 
   private save(): Promise<void> {
-    this.writes = this.writes.then(async () => {
+    const run = this.writes.then(async () => {
       await mkdir(dirname(this.documentPath), { recursive: true, mode: 0o700 })
       const temporary = this.documentPath + '.' + process.pid + '.tmp'
       await writeFile(temporary, JSON.stringify(this.document), { mode: 0o600 })
       await chmod(temporary, 0o600)
       await rename(temporary, this.documentPath)
     })
-    return this.writes
+    // Keep the write queue alive after a single transient I/O error while returning the rejection to its caller.
+    this.writes = run.then(() => undefined, () => undefined)
+    return run
   }
 
   private liveSessions(): HostSessionsService | null {
@@ -257,10 +270,10 @@ export class SessionRewind {
       this.recorders.get(session.id)?.discard()
       this.recorders.delete(session.id)
     })
-    listen('tools/pre-execute', async (exec: { agent?: { session?: HostLiveSession }, environment?: unknown }, next: () => Promise<unknown>) => {
+    listen('tools/pre-execute', async (exec: { agent?: { session?: HostLiveSession }, environment?: unknown, host?: unknown }, next: () => Promise<unknown>) => {
       const recorder = exec.agent?.session === undefined ? undefined : this.recorders.get(exec.agent.session.id)
       if (recorder !== undefined) {
-        this.mutations.set(exec as object, { recorder, remote: exec.environment !== undefined })
+        this.mutations.set(exec as object, { recorder, remote: (exec.host ?? exec.environment) !== undefined })
         await recorder.settled()
       }
       return next()
@@ -268,8 +281,8 @@ export class SessionRewind {
     const capture = async (target: unknown, actor: object | undefined): Promise<void> => {
       const entry = actor === undefined ? undefined : this.mutations.get(actor)
       if (entry === undefined) return
-      // Non-local execution environments (dsh-fs-env, 0.2.3-alpha.4) encode target keys as
-      // `<handle>\0<realpath>`; mark the turn non-restorable instead of reading the local host.
+      // Non-local execution hosts encode target keys as `<handle>\0<realpath>`;
+      // mark the turn non-restorable instead of reading the local machine.
       if (entry.remote) {
         await entry.recorder.markIncomplete('remote-environment')
         return
@@ -295,7 +308,7 @@ export class SessionRewind {
 
   async putCheckpoint(checkpoint: TurnCheckpoint): Promise<void> {
     if (this.disposed) return
-    const rows = this.document.checkpoints[checkpoint.sessionId] ?? []
+    const rows = Object.hasOwn(this.document.checkpoints, checkpoint.sessionId) ? this.document.checkpoints[checkpoint.sessionId] : []
     const next = rows.filter(row => row.turn !== checkpoint.turn)
     next.push(checkpoint)
     next.sort((a, b) => a.turn - b.turn)
@@ -331,9 +344,11 @@ export class SessionRewind {
   private checkpoint(sessionId: string, turn: number, seq: number | undefined, seen = new Set<string>()): TurnCheckpoint | undefined {
     if (seen.has(sessionId)) throw new Error('session rewind: fork lineage contains a cycle')
     seen.add(sessionId)
-    const direct = this.document.checkpoints[sessionId]?.find(row => row.turn === turn)
+    const direct = Object.hasOwn(this.document.checkpoints, sessionId)
+      ? this.document.checkpoints[sessionId].find(row => row.turn === turn)
+      : undefined
     if (direct !== undefined) return direct
-    const link = this.document.links[sessionId]
+    const link = Object.hasOwn(this.document.links, sessionId) ? this.document.links[sessionId] : undefined
     return link === undefined || seq === undefined || seq > link.cutSeq
       ? undefined : this.checkpoint(link.sourceSessionId, turn, seq, seen)
   }
@@ -476,13 +491,13 @@ export class SessionRewind {
     if (!turns.some(candidate => candidate.number === turn)) throw new Error(`session rewind: turn ${turn} does not exist`)
     const headSeq = events.at(-1)?.seq ?? -1
     const checkpoints = turns.map(candidate => this.checkpoint(sessionId, candidate.number, candidate.seq))
-    const target = checkpoints[0]
+    const target = checkpoints.find(checkpoint => checkpoint?.turn === turn)
     let reason = target === undefined ? 'missing-target' : ''
     if (reason === '' && checkpoints.some(checkpoint => checkpoint === undefined)) reason = 'incomplete-later'
     if (checkpoints.some(checkpoint => checkpoint?.complete === false)) {
       reason = checkpoints.find(checkpoint => checkpoint?.complete === false)?.reason || 'unrestorable-files'
     }
-    if (target?.git != null && checkpoints.some(checkpoint => checkpoint?.git?.root !== target.git?.root)) {
+    if (target?.git != null && checkpoints.some(checkpoint => checkpoint !== undefined && checkpoint.git?.root !== target.git?.root)) {
       reason = 'workspace-moved'
     }
     const storage = this.storageOf(target)
@@ -566,6 +581,9 @@ export class SessionRewind {
     if (plan === undefined || Date.now() - plan.createdAt > PLAN_LIFETIME_MS) throw new Error('session rewind: confirmation expired')
     this.plans.delete(request.planId)
     if (!SESSION_ID_RE.test(request.childSessionId)) throw new Error('session rewind: invalid child session id')
+    if (request.childSessionId === plan.sessionId || Object.hasOwn(this.document.links, request.childSessionId) || this.conversationFor(request.childSessionId) !== undefined) {
+      throw new Error('session rewind: child session id is already registered in lineage')
+    }
     const events = await readEvents<SessionEvent>(this.ctx, 'dsh-claude-style', plan.sessionId, 'the rewind commit')
     const headSeq = events?.at(-1)?.seq ?? -1
     if (events === null || headSeq !== plan.headSeq) {
@@ -573,7 +591,10 @@ export class SessionRewind {
       await this.register(plan.sessionId, request.childSessionId, plan.atSeq, request.action, true)
       throw new Error('session rewind: the session changed after confirmation')
     }
-    if (request.restore && !plan.restoreAvailable) throw new Error('session rewind: code restoration is unavailable')
+    if (request.restore && !plan.restoreAvailable) {
+      await this.register(plan.sessionId, request.childSessionId, plan.atSeq, request.action, true)
+      throw new Error('session rewind: code restoration is unavailable')
+    }
     try {
       if (request.restore) await this.restore(plan)
     } catch (error) {
@@ -698,7 +719,8 @@ class SessionRecorder {
   }
 
   private enqueue(task: () => Promise<void>): Promise<void> {
-    this.chain = this.chain.then(() => this.owner.maintenance.use(task))
-    return this.chain
+    const run = this.chain.then(() => this.owner.maintenance.use(task))
+    this.chain = run.then(() => undefined, () => undefined)
+    return run
   }
 }

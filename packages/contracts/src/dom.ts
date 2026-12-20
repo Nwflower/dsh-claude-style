@@ -7,6 +7,7 @@ import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
 
 /** One per flow block: a new block means this piece of the stream moved on. */
 export const FLOW_BLOCK_SELECTOR = '[data-chat-flow-key]'
+export const CHAT_GROUP_KEY_SELECTOR = '[data-chat-group-key]'
 export const CHAT_FLOW_SELECTOR = '[data-chat-flow]'
 /**
  * The node a flow item renders its one message into. The host's flow rules
@@ -343,6 +344,7 @@ export const MODAL_DIALOG_SELECTOR = '[role="dialog"][aria-modal="true"]'
 export const FOREGROUND_SELECTOR = `${MODAL_DIALOG_SELECTOR}, [role="menu"]`
 /** The host's menu card and its list, which the skin injects a row into. */
 export const MENU_ROLE_SELECTOR = '[role="menu"]'
+export const MENU_ITEM_ROLE_SELECTOR = '[role="menuitem"]'
 /**
  * A host menu card with a search field (ui-primitives Menu.tsx, since
  * 0.2.3-alpha.1): the card answers `data-menu-popup` instead of `role="menu"`,
@@ -386,6 +388,8 @@ export const SLOT_ITEM_ATTRIBUTE = 'data-slot-item'
 export const SLOT_ITEM_SELECTOR = `[${SLOT_ITEM_ATTRIBUTE}]`
 /** Error boundary wrapper rendered when a slot registrant throws. */
 export const SLOT_ERROR_ATTRIBUTE = 'data-slot-error'
+export const GENERAL_GROUP_SLOT_SELECTOR = '[data-slot="settings.general.group"]'
+export const PANEL_ACTIVITIES_SELECTOR = '[data-session-panel-activities]'
 /** `dsh-client-ui-subagent` embedded conversation column, including its composer. */
 export const SIDEBAR_CHAT_SELECTOR = '[data-sidebar-chat]'
 /** Slot anchors delimit part-walk regions, avoiding document-wide queries (D3). */
@@ -415,9 +419,10 @@ export const SESSION_PANEL_SECTION_ATTRIBUTE = 'data-session-panel-section'
 export const SESSION_PANEL_SECTION_SELECTOR = `[${SESSION_PANEL_SECTION_ATTRIBUTE}]`
 /** A section's trailing actions slot in the host's session panel: the seat the skin's folded summary readings register into (D113). */
 export const SESSION_PANEL_ACTIONS_SLOT_SELECTOR = '[data-slot="conversation.session.panel.section.actions"]'
-/** The host environment row (`dsh-client-ui-environment`): present when remote execution environments are configured or selected, so the skin's static local-machine row yields to it (D113). */
+/** The current execution-host row (`dsh-client-ui-exec-host`), and the previous generation's attribute. */
+export const SESSION_PANEL_EXEC_HOST_ATTRIBUTE = 'data-session-panel-exec-host'
 export const SESSION_PANEL_ENVIRONMENT_ATTRIBUTE = 'data-session-panel-environment'
-export const SESSION_PANEL_ENVIRONMENT_SELECTOR = `[${SESSION_PANEL_ENVIRONMENT_ATTRIBUTE}]`
+export const SESSION_PANEL_ENVIRONMENT_SELECTOR = `:is([${SESSION_PANEL_EXEC_HOST_ATTRIBUTE}], [${SESSION_PANEL_ENVIRONMENT_ATTRIBUTE}])`
 /** The right panel publishes its expanded state before the frame starts its width transition. */
 export const RIGHTBAR_OPEN_ATTRIBUTE = 'data-sidebar-right-open'
 /** The panel chrome strip's own collapse control; present only while the panel is open. */
@@ -542,6 +547,8 @@ export const SESSION_ONGOING_SELECTOR = '[data-state="ongoing"]'
  */
 export const SESSION_TITLE_SCROLLED_ATTRIBUTE = 'data-scrolled'
 export const SESSION_TITLE_CLIPPED_ATTRIBUTE = 'data-clipped'
+/** MarqueeText owns the title's animation while it reveals clipped text. */
+export const SESSION_TITLE_MARQUEE_ATTRIBUTE = 'data-marquee'
 /**
  * One workspace row of the grouped session list: the host keys it
  * `workspace:<workspaceId>`, and this is the row whose title stands in for the

@@ -4,7 +4,7 @@
  * conversation's saved position whenever the reader comes back to it, and the
  * gate the follow feature passes through cannot tell that place from a follow
  * that fell one step behind: the hand-back is what holds the difference, and
- * the place the reader left stays where he left it (D40, D95).
+ * the place the reader left stays where he left it (D40, D116).
  *
  * @capability scroll-ownership
  * @features engine

@@ -5,40 +5,50 @@ import type { BrandImageState } from '@dsh-claude-style/contracts/brand'
 import { BRANDING_PRESET_ID_MAX, BRANDING_SLOTS, brandingAsset, brandingSlot, parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import type { BrandingAppearance, BrandingPreset, BrandingSlot } from '@dsh-claude-style/contracts/branding-presets'
 import { BRANDING_ASSET_PATH, BRANDING_STATUS_PATH } from '@dsh-claude-style/contracts/routes'
-import { readFileSync, realpathSync, rmSync, statSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
-import { IMAGE_HEADERS, imageBytesValid, readImageUpload } from './brand-image-shared.js'
-import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
+import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { isAbsolute, join, resolve } from 'node:path'
+import { RECORD_ID_RE } from '@dsh-claude-style/contracts/records'
+import { imageBytesValid, imageVersionOf, readImageUpload, removeBrandImage, sendImageResponse, writeBrandImage } from './brand-image-shared.js'
 import { fenceRefused, methodRefused, readJsonBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
-import { pluginPath } from './paths.js'
+import { insideRoot, pluginPath } from './paths.js'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute } from '@dsh-claude-style/engine/node/dsh'
 
 interface StoredImage {
-  path: string
+  bytes: Buffer
   type: string
   state: BrandImageState
 }
 
-const ID = /^[a-z0-9][a-z0-9-]*$/
 const STATUS_BODY_MAX = 4096
 
 function validId(id: string) {
-  return id.length > 0 && id.length <= BRANDING_PRESET_ID_MAX && ID.test(id)
+  return id.length > 0 && id.length <= BRANDING_PRESET_ID_MAX && RECORD_ID_RE.test(id)
 }
 
 function createBrandingStore(ctx: DshContext) {
   const home = () => pluginPath(ctx)
   const managed = (id: string, slot: BrandingSlot, extension: string) => join(home(), 'branding', 'presets', id, slot + '.' + extension)
 
-  const inspect = (path: string, type: string): StoredImage => {
-    const stat = statSync(path, { throwIfNoEntry: false })
+  const inspect = (candidate: string, type: string): StoredImage => {
+    // Enforce plugin-directory containment before stat/read so external paths cannot be probed or read.
+    const resolvedHome = resolve(home())
+    if (!insideRoot(candidate, resolvedHome)) throw new Error('image reference leaves the plugin directory')
+    let root: string
+    let target: string
+    try {
+      root = realpathSync(resolvedHome)
+      target = realpathSync(candidate)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') throw new Error('image file is missing')
+      throw error
+    }
+    if (!insideRoot(target, root)) throw new Error('image reference leaves the plugin directory')
+    const stat = statSync(target, { throwIfNoEntry: false })
     if (stat?.isFile() !== true) throw new Error('image file is missing')
     if (stat.size > BRAND_IMAGE_MAX_BYTES) throw new Error('image exceeds the 2 MB limit')
-    if (!imageBytesValid(type, readFileSync(path))) throw new Error('image bytes do not match their declared type')
-    const root = realpathSync(home())
-    const target = realpathSync(path)
-    if (target !== root && !target.startsWith(root + sep)) throw new Error('image reference leaves the plugin directory')
-    return { path, type, state: { type, version: Math.round(stat.mtimeMs) + '-' + stat.size } }
+    const bytes = readFileSync(target)
+    if (!imageBytesValid(type, bytes)) throw new Error('image bytes do not match their declared type')
+    return { bytes, type, state: { type, version: imageVersionOf(stat) } }
   }
 
   const findManaged = (id: string, slot: BrandingSlot) => {
@@ -56,6 +66,7 @@ function createBrandingStore(ctx: DshContext) {
       return findManaged(id, slot)
     }
     const relative = ref.startsWith('./') ? ref.slice(2) : ref
+    if (isAbsolute(relative)) throw new Error('image reference leaves the plugin directory')
     const type = Object.entries(BRAND_IMAGE_TYPES).find(([, extension]) => relative.endsWith('.' + extension))?.[0]
     if (type === undefined) throw new Error('image reference has an unsupported extension')
     return inspect(resolve(home(), relative), type)
@@ -80,15 +91,11 @@ function createBrandingStore(ctx: DshContext) {
     return { ok: true as const, mark: one('mark'), wordmark: one('wordmark'), problems }
   }
 
-  const write = (id: string, slot: BrandingSlot, type: string, bytes: Buffer) => {
-    const extension = BRAND_IMAGE_TYPES[type]
-    const target = managed(id, slot, extension)
-    writeAtomicFile(target, bytes, Object.values(BRAND_IMAGE_TYPES).filter(other => other !== extension).map(other => managed(id, slot, other)))
-    return inspect(target, type).state
-  }
+  const write = (id: string, slot: BrandingSlot, type: string, bytes: Buffer) =>
+    inspect(writeBrandImage(extension => managed(id, slot, extension), type, bytes), type).state
 
   const remove = (id: string, slot: BrandingSlot) => {
-    for (const extension of Object.values(BRAND_IMAGE_TYPES)) rmSync(managed(id, slot, extension), { force: true })
+    removeBrandImage(extension => managed(id, slot, extension))
   }
 
   return { read, status, write, remove }
@@ -155,9 +162,7 @@ export function brandingPresetRoutes(ctx: DshContext): { label: string, route: D
           }
           try {
             const found = store.read(id, slot, params.get('ref') ?? '')
-            const body = readFileSync(found.path)
-            res.writeHead(200, { ...IMAGE_HEADERS, 'content-type': found.type, 'content-length': String(body.byteLength) })
-            res.end(req.method === 'HEAD' ? undefined : body)
+            sendImageResponse(req, res, found.type, found.bytes)
           } catch {
             res.writeHead(404, { 'cache-control': 'no-store' })
             res.end()

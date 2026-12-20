@@ -63,6 +63,10 @@ Switch between Claude and DeepSeek styles under Theme style in plugin settings; 
   </tr>
 </table>
 
+## Local mascot packs
+
+Import a directory or ZIP under Appearance → Mascot to pin a local character or switch by model. Packs reuse existing scenes with default action rotation, ping-pong frames, clips, a shared reference height and optional audio. The plugin bundles no third-party character artwork and executes no pack code. See [Local mascot packs](docs/MASCOT-PACKS.md) for the format and storage contract.
+
 ## Installation
 
 Add the package name from the official Plugins page, or install from a terminal:
@@ -76,7 +80,7 @@ dsh plugin --profile web add dsh-claude-style                    # npm package (
 dsh plugin --profile web add Nwflower/dsh-claude-style#dist      # GitHub release branch
 ```
 
-Also available from the [plugin market](https://github.com/dsh-market/dsh-market) or the Skin Center of dsh-web-all. Enable one theme at a time; dsh ≥ 0.2.2-rc.3 is required, and restart DeepSeek Harness after installing.
+Also available from the [plugin market](https://github.com/dsh-market/dsh-market) or the Skin Center of dsh-web-all. Enable one theme at a time; dsh ≥ 0.2.2-rc.3 is required (verified on 0.3.0-rc.4), and restart DeepSeek Harness after installing.
 
 ## Fonts
 
@@ -111,7 +115,7 @@ The Sodium rendering engine is licensed under the [PolyForm Shield License 1.0.0
 
 ## Related projects
 
-> Want to import your Claude Code / Codex session history into DSH and keep the conversation going? Try [Nwflower/dsh-chat-import](https://github.com/Nwflower/dsh-chat-import).
+> Want to import your Claude Code / Codex session history into DSH and keep the conversation going? Try the author's companion plugin [Nwflower/dsh-chat-import](https://github.com/Nwflower/dsh-chat-import).
 
 ## Star History
 

@@ -19,18 +19,17 @@ export function refusalOf(ctx: DshContext, req: DshRequest, peer?: DshPeerScope)
   if (typeof connection?.requestRejection === 'function') return connection.requestRejection(req)
   if (!isLoopbackPeer(req.socket.remoteAddress)) return 403
   const host = req.headers.host
-  if (host !== undefined) {
-    // A Host header that is no host name at all is refused.
-    if (!URL.canParse(`http://${host}`)) return 403
-    const name = new URL(`http://${host}`).hostname
-    if (name !== 'localhost' && name !== '[::1]' && !/^127\.\d+\.\d+\.\d+$/.test(name)) return 403
-  }
+  if (host === undefined || host === '' || /[@/?#\\\s]/.test(host) || !URL.canParse(`http://${host}`)) return 403
+  const parsedHost = new URL(`http://${host}`)
+  if (parsedHost.username !== '' || parsedHost.password !== '' || parsedHost.pathname !== '/') return 403
+  const name = parsedHost.hostname
+  if (name !== 'localhost' && name !== '[::1]' && !/^127\.\d+\.\d+\.\d+$/.test(name)) return 403
   const site = req.headers['sec-fetch-site']
   if (site !== undefined && site !== 'same-origin' && site !== 'none') return 403
   const origin = req.headers.origin
   if (origin === undefined) return undefined
   if (!URL.canParse(origin)) return 403
-  return new URL(origin).host === host ? undefined : 403
+  return new URL(origin).host === parsedHost.host ? undefined : 403
 }
 
 /** Accept IPv4 `127/8`, IPv6 `::1` and Node's IPv4-mapped dual-stack spelling. */
@@ -83,13 +82,14 @@ function readBoundedBody(req: DshRequest, limit: number): Promise<BodyRead> {
     let done = false
     req.on('data', (chunk: Buffer | string) => {
       if (done) return
-      size += chunk.length
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8')
+      size += bytes.byteLength
       if (size > limit) {
         done = true
         settle({ ok: false, reason: 'overflow' })
         return
       }
-      chunks.push(Buffer.from(chunk))
+      chunks.push(bytes)
     })
     req.on('end', () => {
       if (done) return

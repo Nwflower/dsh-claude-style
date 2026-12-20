@@ -48,6 +48,10 @@ const LOCAL_SOURCE = 'local'
 const USAGE_TTL_MS = 30 * 1000
 /** How much longer than its own length a slow pass keeps the next one off. */
 const SLOW_PASS_FACTOR = 2
+/** Cap scope/workspace slots retained in memory so arbitrary workspace queries stay bounded. */
+const MAX_SLOTS = 32
+/** Cap live incremental fold cursors retained in memory across concurrently open sessions. */
+const MAX_LIVE_CURSORS = 64
 
 /**
  * The least stretch a pass that took `durationMs` leaves before the next one
@@ -147,10 +151,26 @@ export function createUsage(ctx: DshContext) {
   function slotFor(scope: HomeSessionScope, workspaceId: string) {
     const key = scope === HOME_SESSION_SCOPE_WORKSPACE ? `${scope}:${workspaceId}` : scope
     let slot = slots.get(key)
-    if (slot === undefined) {
-      slot = { state: null, pending: null, nextAt: 0 }
+    if (slot !== undefined) {
+      slots.delete(key)
       slots.set(key, slot)
+      return slot
     }
+    // Prefer an idle slot, but keep the map bounded even when every cached
+    // scope is computing: an evicted pass still answers its own callers.
+    while (slots.size >= MAX_SLOTS) {
+      let victim = slots.keys().next().value
+      if (victim === undefined) break
+      for (const [key, candidate] of slots) {
+        if (candidate.pending === null) {
+          victim = key
+          break
+        }
+      }
+      slots.delete(victim)
+    }
+    slot = { state: null, pending: null, nextAt: 0 }
+    slots.set(key, slot)
     return slot
   }
 
@@ -184,6 +204,8 @@ export function createUsage(ctx: DshContext) {
           advanceSessionFold(cached.cursor, live.snapshotEvents(cached.cursor.nextSeq))
           cached.cursor.nextSeq = liveSeq
         }
+        liveCursors.delete(log.id)
+        liveCursors.set(log.id, cached)
         sessions.set(log.storedName, {
           fingerprint: { size: log.size, mtimeMs: log.mtimeMs },
           days: cloneFoldedDays(cached.cursor.days),
@@ -216,6 +238,12 @@ export function createUsage(ctx: DshContext) {
       const cursor = createSessionFoldCursor()
       advanceSessionFold(cursor, events)
       if (live !== null && liveSeq !== null && cursor.nextSeq !== null) {
+        liveCursors.delete(log.id)
+        while (liveCursors.size >= MAX_LIVE_CURSORS) {
+          const oldest = liveCursors.keys().next().value
+          if (oldest === undefined) break
+          liveCursors.delete(oldest)
+        }
         liveCursors.set(log.id, { storedName: log.storedName, cursor })
       } else {
         liveCursors.delete(log.id)
@@ -288,9 +316,10 @@ export function createUsage(ctx: DshContext) {
     const stored = persistence === null || persistence === undefined ? [] : await persistence.list()
     const originById = new Map(stored.map((entry) => [entry.header.id, entry.header.origin]))
     const excluded = new Set<string>()
-    for (const entry of stored) if (entry.header.origin === 'subagent') excluded.add(entry.header.id)
+    const isSecondary = (origin: unknown) => origin === 'subagent' || origin === 'side'
+    for (const entry of stored) if (isSecondary(entry.header.origin)) excluded.add(entry.header.id)
     const mainLogs = logs.filter((log) => {
-      if (originById.get(log.id) !== 'subagent') return true
+      if (!isSecondary(originById.get(log.id))) return true
       excluded.add(log.storedName)
       return false
     })

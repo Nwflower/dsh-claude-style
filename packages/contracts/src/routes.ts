@@ -32,6 +32,7 @@ export function routePrefixUnder(deployRoot: string | null): string {
 
 /** Route prefix this plugin owns: the origin root in Node, the mounted path in the browser. */
 export const ROUTE_PREFIX = routePrefixUnder(DEPLOY_ROOT)
+export const MASCOT_PACK_PATH = `${ROUTE_PREFIX}/mascot-packs`
 
 /**
  * Resolve a build-baked origin-root address against a deployment root. The build

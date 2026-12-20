@@ -30,6 +30,21 @@ async function serveStandIn(html) {
   const assets = readAssets()
   const fontRoot = path.join(ROOT, 'lib', 'fonts')
   const fonts = new Set(fs.readdirSync(fontRoot).filter(name => name.endsWith('.woff2')))
+  // One stand-in run reads an immutable build output, so cache served files in memory.
+  const fileCache = new Map()
+  const readCached = (filePath) => {
+    const cached = fileCache.get(filePath)
+    if (cached !== undefined) return cached
+    if (!fs.existsSync(filePath)) {
+      fileCache.set(filePath, null)
+      return null
+    }
+    const bytes = fs.readFileSync(filePath)
+    fileCache.set(filePath, bytes)
+    return bytes
+  }
+  const brandMarkBytes = Buffer.from(PNG_1PX, 'base64')
+  const brandWordmarkBody = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100"><rect width="400" height="100"/></svg>'
   /** The page whose HTML was served last; pages run at once, so a request is answered for the page named in its referer. */
   let current = null
   /**
@@ -52,23 +67,24 @@ async function serveStandIn(html) {
     const name = url.pathname.slice(1)
     if (name === 'client.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
-      res.end(fs.readFileSync(CLIENT))
+      res.end(readCached(CLIENT))
     } else if (/^client\.[A-Za-z0-9][A-Za-z0-9._-]*\.js$/.test(name)) {
       // A deferred feature's chunk, beside client.js where the host serves it (D76).
       // The chunk-fault case is answered none of them, the way a host answers a
       // chunk asked for at a revision it no longer serves.
-      if (fromPage(req) === 'chunk-fault' || !fs.existsSync(path.join(ROOT, 'lib', name))) {
+      const bytes = fromPage(req) === 'chunk-fault' ? null : readCached(path.join(ROOT, 'lib', name))
+      if (bytes === null) {
         res.writeHead(404)
         res.end()
         return
       }
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
-      res.end(fs.readFileSync(path.join(ROOT, 'lib', name)))
+      res.end(bytes)
     } else if (name === 'dsh-claude-style/model-descriptions.json' && fromPage(req) === 'effort') {
       // The effort page reads the real built copy and brand rules: its rows
       // draw the vendor lockups those rules name.
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
-      res.end(fs.readFileSync(path.join(ROOT, 'lib', 'model-descriptions.json')))
+      res.end(readCached(path.join(ROOT, 'lib', 'model-descriptions.json')))
     } else if (name === 'dsh-claude-style/brand/mark' || name === 'dsh-claude-style/brand/wordmark') {
       // The custom-brand case's images, loaded outside `fetch`: a one-pixel
       // mark, and a wordmark whose only size is a 4:1 viewBox, so the measured
@@ -80,11 +96,11 @@ async function serveStandIn(html) {
       }
       if (name.endsWith('/mark')) {
         res.writeHead(200, { 'content-type': 'image/png' })
-        res.end(Buffer.from(PNG_1PX, 'base64'))
+        res.end(brandMarkBytes)
         return
       }
       res.writeHead(200, { 'content-type': 'image/svg+xml' })
-      res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 100"><rect width="400" height="100"/></svg>')
+      res.end(brandWordmarkBody)
     } else if (name.startsWith('dsh-claude-style/fonts/')) {
       // Font loads bypass window.fetch, so serve the real bundled bytes here.
       // The built directory is the whitelist; absent optional faces stay 404.
@@ -95,7 +111,7 @@ async function serveStandIn(html) {
         return
       }
       res.writeHead(200, { 'content-type': 'font/woff2' })
-      res.end(fs.readFileSync(path.join(fontRoot, file)))
+      res.end(readCached(path.join(fontRoot, file)))
     } else if (name.startsWith('dsh-claude-style/assets/')) {
       // The routed assets, from the build output the host half serves them
       // from. The manifest is the same gate here: a name the build did not
@@ -108,7 +124,8 @@ async function serveStandIn(html) {
         return
       }
       const stored = path.join(ROOT, 'lib', 'assets', asset.encoding === 'br' ? `${file}.br` : file)
-      if (!fs.existsSync(stored)) {
+      const bytes = readCached(stored)
+      if (bytes === null) {
         res.writeHead(404)
         res.end()
         return
@@ -119,7 +136,7 @@ async function serveStandIn(html) {
         // The page is a browser: it takes the stored payload as it lies.
         ...(asset.encoding === 'br' ? { 'content-encoding': 'br' } : {}),
       })
-      res.end(fs.readFileSync(stored))
+      res.end(bytes)
     } else {
       // A behaviour spec drives the same page name with the prelude alone, which
       // the page request names so one server can answer both halves of a run.

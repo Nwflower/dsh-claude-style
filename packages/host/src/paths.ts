@@ -1,3 +1,4 @@
+import { sep } from 'node:path'
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 import { createCacheFiles } from '@dsh-claude-style/engine/node/cache-file'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
@@ -18,4 +19,12 @@ let cachedRoot: string | null = null
 export function packageRoot(): string {
   cachedRoot ??= findPackageRoot(import.meta.url, PACKAGE_NAME)
   return cachedRoot
+}
+
+/** Whether resolved path `target` lies inside `root` (case-insensitive on Windows, handles filesystem roots). */
+export function insideRoot(target: string, root: string, strict = false): boolean {
+  const normTarget = process.platform === 'win32' ? target.toLowerCase() : target
+  const normRoot = process.platform === 'win32' ? root.toLowerCase() : root
+  const prefix = normRoot.endsWith(sep) ? normRoot : normRoot + sep
+  return strict ? normTarget.startsWith(prefix) : normTarget === normRoot || normTarget.startsWith(prefix)
 }

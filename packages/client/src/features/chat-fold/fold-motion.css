@@ -1,22 +1,18 @@
 /* DisclosureRow unmounts closed bodies, so only insertion can transition; height must stay final
    because host follow and paging anchors track layout. Both host wrappers are matched by direct
-   sibling after the header or bare row; turn-process subtrees are excluded to avoid replaying
-   every nested entrance. */
+   sibling after the header or bare row; turn-process subtrees are excluded on the sibling itself
+   (identical ancestors) and the subject is keyed on block container tags. The resolved body
+   attribute excludes explicit and system reduced motion without a separate rule (D40). */
 @starting-style {
-  body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-chat-flow] :is([data-disclosure-header], :not([data-disclosure-header]) > [data-disclosure-row]) + *:not([data-turn-process-member] *, [data-turn-trigger] *) {
+  body[data-dsh-claude-style][data-dsh-claude-chat-fold]:not([data-dsh-claude-motion="reduced"]) [data-chat-flow] :is([data-disclosure-header], :not([data-disclosure-header]) > [data-disclosure-row]):not([data-turn-process-member] *, [data-turn-trigger] *) + :is(div, section, pre, ul) {
     opacity: 0;
     translate: 0 -2px;
   }
 }
 
 /* Reveal timing and the feature switch follow D9. */
-body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-chat-flow] :is([data-disclosure-header], :not([data-disclosure-header]) > [data-disclosure-row]) + *:not([data-turn-process-member] *, [data-turn-trigger] *) {
+body[data-dsh-claude-style][data-dsh-claude-chat-fold]:not([data-dsh-claude-motion="reduced"]) [data-chat-flow] :is([data-disclosure-header], :not([data-disclosure-header]) > [data-disclosure-row]):not([data-turn-process-member] *, [data-turn-trigger] *) + :is(div, section, pre, ul) {
   transition: opacity var(--dsh-claude-duration-reveal) var(--dsh-claude-ease-out), translate var(--dsh-claude-duration-reveal) var(--dsh-claude-ease-out);
-}
-
-/* The resolved body attribute covers explicit and system reduced motion (D40). */
-body[data-dsh-claude-style][data-dsh-claude-motion="reduced"] [data-chat-flow] :is([data-disclosure-header], :not([data-disclosure-header]) > [data-disclosure-row]) + *:not([data-turn-process-member] *, [data-turn-trigger] *) {
-  transition: none;
 }
 
 /* Keep children at natural height while the frame clips; flex shrinking would collapse code cards

@@ -9,6 +9,7 @@
  */
 import { expect, test } from 'vitest'
 import { SIDEBAR_STATUS_SHEET, WorkspaceRunningMark } from '@dsh-claude-style/client/mechanisms'
+import { SESSION_TITLE_MARQUEE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { surfaceAttribute, surfaceClass } from '../../fixtures/surface'
 import { bodyAttribute, PART, removeAfterTest, sheetRules } from './fixture'
 
@@ -119,6 +120,10 @@ test('shimmer hands the title to the gradient and parks the dot while motion is 
   const seat = view.row.querySelector(`.${SEAT}`) as HTMLElement
   expect(view.title.getAnimations().length).toBeGreaterThan(0)
   expect(getComputedStyle(view.title).backgroundImage).not.toBe('none')
+  view.title.setAttribute(SESSION_TITLE_MARQUEE_ATTRIBUTE, '')
+  expect(getComputedStyle(view.title).animationName).toBe('none')
+  view.title.removeAttribute(SESSION_TITLE_MARQUEE_ATTRIBUTE)
+  expect(view.title.getAnimations().length).toBeGreaterThan(0)
   // Out of the flow, not merely invisible: a visibility-only hide would leave
   // the leading column the seat reserves blank on the workspace row.
   expect(getComputedStyle(seat).display).toBe('none')

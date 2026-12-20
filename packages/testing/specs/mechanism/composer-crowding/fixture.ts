@@ -78,10 +78,10 @@ export function crowdingFixture(options: { width: number; zoom?: number; directi
   const nativeTrigger = button(nativeRoot, 'Original model / High')
   const seat = surface(modelSlot, 'model.seat'); const modelPart = surface(seat, 'model.seat-model')
   const model = button(modelPart, ''); model.className = surfaceClass('model.trigger')
-  model.setAttribute('aria-label', '选择模型，当前 DeepSeek-V4.1-Flash 1017'); model.setAttribute('aria-haspopup', 'menu')
+  model.setAttribute('aria-label', '选择模型，当前 DeepSeek-V4.1-Flash 1214'); model.setAttribute('aria-haspopup', 'menu')
   const label = document.createElement('span'); label.className = surfaceClass('model.seat-name'); model.append(label)
   setSwappingText(label, 'DeepSeek-V4.1-Flash')
-  const release = document.createElement('span'); release.className = surfaceClass('model.release-tag'); release.textContent = '1017'; model.append(release)
+  const release = document.createElement('span'); release.className = surfaceClass('model.release-tag'); release.textContent = '1214'; model.append(release)
   const effortPart = surface(seat, 'model.seat-effort'); const effort = button(effortPart, 'High')
   effort.className = surfaceClass('effort.trigger'); effort.setAttribute('aria-label', '推理等级 High')
   const foreignRoot = document.createElement('div'); foreignRoot.style.cssText = 'display:flex;min-width:0;max-width:360px;align-items:center'

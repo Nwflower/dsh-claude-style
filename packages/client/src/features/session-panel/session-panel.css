@@ -176,8 +176,8 @@ body[data-dsh-claude-style] .dsh-claude-panel-quiet-mark [data-row-part="icon"] 
   opacity: 0.65;
 }
 
-/* Yield the static local-machine row while dsh-client-ui-environment displays
-   the session's active execution environment in the same section (D113). */
+/* Yield the static local-machine row while dsh-client-ui-exec-host displays
+   the session's active execution host in the same section (D113). */
 body[data-dsh-claude-style] [data-session-panel-section][data-dsh-claude-holds~="host-environment-row"] .dsh-claude-panel-computer {
   display: none;
 }

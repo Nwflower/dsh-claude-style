@@ -15,6 +15,8 @@ export const WEBFONTS_STYLE_ID = 'dsh-claude-style-webfonts'
 export const REVEAL_STYLE_ID = 'dsh-claude-style-reveal'
 /** The composer's per-card line rules, generated while the draft renders in place (D115). */
 export const COMPOSER_LIVE_STYLE_ID = 'dsh-claude-style-composer-live'
+/** Transient transition-suppression sheet mounted only for the duration of a theme flip. */
+export const THEME_FLIP_STYLE_ID = 'dsh-claude-style-theme-flip'
 /** Names a composer card in those rules; its value is the card's number for this install. */
 export const COMPOSER_LIVE_ATTR = 'data-dsh-claude-composer-live'
 
@@ -26,6 +28,7 @@ export const SURFACE_PLUGIN_CSS = `${PACKAGE_NAME}/surface.css`
 export const WEBFONTS_PLUGIN_CSS = `${PACKAGE_NAME}/webfonts.css`
 export const REVEAL_PLUGIN_CSS = `${PACKAGE_NAME}/reveal.css`
 export const COMPOSER_LIVE_PLUGIN_CSS = `${PACKAGE_NAME}/composer-live.css`
+export const THEME_FLIP_PLUGIN_CSS = `${PACKAGE_NAME}/theme-flip.css`
 /** A slash prevents the foreign-sheet tag from matching any package name (D9). */
 export const FOREIGN_SHEET_TAG = `${PACKAGE_NAME}/foreign-sheet`
 export const BUNDLE_CONFIG_SLOT = 'plugins.bundle.config'
