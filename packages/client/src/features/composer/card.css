@@ -1,3 +1,16 @@
+/* The composer owns one surface-and-ink pair. Wallpaper plugins may rewrite the
+   host's label aliases and input surface on <body> with !important from a
+   separate brightness verdict; declarations on the card win for its subtree,
+   so its fill and every ink tier keep following the same palette and scheme. */
+body[data-dsh-claude-style][data-dsh-claude-palette="claude"] [data-composer-card] {
+  --dsw-specific-input-major: var(--dsh-claude-input-surface);
+  --dsw-alias-label-primary: var(--dsh-claude-input-ink-primary);
+  --dsw-alias-label-primary-bluish: var(--dsh-claude-input-ink-primary-bluish);
+  --dsw-alias-label-secondary: var(--dsh-claude-input-ink-secondary);
+  --dsw-alias-label-tertiary: var(--dsh-claude-input-ink-tertiary);
+  --dsw-alias-label-caption: var(--dsh-claude-input-ink-caption);
+  color: var(--dsh-claude-input-ink-primary);
+}
 /* @composer-gate */
 /* Everything from here down is the "Composer restyle" preference's territory:
    the build stamps `[data-dsh-claude-composer-active]` onto every rule below

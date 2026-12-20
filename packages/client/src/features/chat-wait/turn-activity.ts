@@ -3,6 +3,7 @@ import { BRAND_DEEPSEEK } from '../../constants'
 import { activityPhrase } from './activity-phrase'
 import { callArgsOf, callString } from '../../shared/call-args'
 import { fileToolCall } from '../../shared/file-tool'
+import type { DotState } from './corner-dots'
 import type { CopyParams } from '../../core/i18n'
 import type { FileToolOperation } from '../../shared/file-tool'
 import type { HostAssistantStep, HostChatBlock, HostChatSnapshot, HostRunningCall, HostTurn } from '@dsh-claude-style/contracts/services'
@@ -38,6 +39,27 @@ export const ACTIVITY_TOOL_CALL: ActivityWords = { key: 'chatWaitToolCall', abou
 /** The turn's tool calls are running, and the running call says nothing of its own. */
 export const ACTIVITY_TOOLS: ActivityWords = { key: 'chatWaitTools', aboutCall: 'generic' }
 
+export interface ActivityChoice {
+  words: ActivityWords | null
+  state: DotState
+}
+
+const SEARCH_TOOLS = new Set(['search', 'web_search', 'grep', 'glob', 'ops_grep', 'ops_glob', 'find', 'find_files'])
+const READ_TOOLS = new Set(['read', 'read_image', 'read_file', 'ops_read_files', 'ops_stat', 'job_output', 'bsk_inspect', 'bsk_page', 'web_fetch', 'fetch'])
+const WRITE_TOOLS = new Set(['write', 'write_file', 'ops_write_file', 'todo_write'])
+const CODE_TOOLS = new Set(['edit', 'edit_file', 'ops_edit_file', 'apply_patch', 'run_code', 'desktop_eval', 'bash', 'pwsh', 'powershell', 'ops_bash', 'python'])
+
+function toolState(call: HostRunningCall): DotState {
+  const file = fileToolCall(call)
+  if (file !== null) return file.operation === 'read' ? 'read' : file.operation === 'write' ? 'write' : 'code'
+  const name = (call.name ?? '').toLowerCase()
+  if (SEARCH_TOOLS.has(name)) return 'search'
+  if (READ_TOOLS.has(name)) return 'read'
+  if (WRITE_TOOLS.has(name)) return 'write'
+  if (CODE_TOOLS.has(name)) return 'code'
+  return 'default'
+}
+
 /** Keep one waiting word per brand to avoid swapping between equivalent labels. */
 export function waitingWord(brand: string, hostWord: string, skinWord: string) {
   return brand === BRAND_DEEPSEEK ? hostWord : skinWord
@@ -50,21 +72,31 @@ const ACTIVITY_FILE: Record<FileToolOperation, ActivityWords> = {
   write: { key: 'chatWaitWritingFile', aboutCall: 'detail' },
 }
 
-/** Null means no newest output or running tool; other block kinds read as writing. */
-export function activityWords(snapshot: HostChatSnapshot | null, turn: HostTurn | undefined, precise: boolean): ActivityWords | null {
-  if (snapshot === null || turn === undefined) return null
+/** The wording and loader motion read off the same host activity. */
+export function activityChoice(snapshot: HostChatSnapshot | null, turn: HostTurn | undefined, precise: boolean): ActivityChoice {
+  if (snapshot === null || turn === undefined) return { words: null, state: 'default' }
   const activity = readTurnActivity(snapshot, turn)
-  if (activity === null) return null
-  if (activity.kind === 'tools') return precise ? toolWords(activity.call) : ACTIVITY_TOOLS
+  if (activity === null) return { words: null, state: 'think' }
+  if (activity.kind === 'tools') {
+    return {
+      words: precise ? toolWords(activity.call) : ACTIVITY_TOOLS,
+      state: toolState(activity.call),
+    }
+  }
   const newest = activity.newest
   if (newest === 'reasoning') {
-    if (!precise) return ACTIVITY_THINKING
+    if (!precise) return { words: ACTIVITY_THINKING, state: 'think' }
     const phrase = reasoningPhrase(activity.assistant)
-    return phrase === null ? ACTIVITY_THINKING : { key: null, text: phrase }
+    return { words: phrase === null ? ACTIVITY_THINKING : { key: null, text: phrase }, state: 'think' }
   }
-  if (newest === 'tool-call') return ACTIVITY_TOOL_CALL
-  if (newest === null) return null
-  return ACTIVITY_WRITING
+  if (newest === 'tool-call') return { words: ACTIVITY_TOOL_CALL, state: 'think' }
+  if (newest === null) return { words: null, state: 'think' }
+  return { words: ACTIVITY_WRITING, state: 'write' }
+}
+
+/** The wording alone; `activityChoice` carries both answers from one host read. */
+export function activityWords(snapshot: HostChatSnapshot | null, turn: HostTurn | undefined, precise: boolean): ActivityWords | null {
+  return activityChoice(snapshot, turn, precise).words
 }
 
 /**

@@ -26,10 +26,6 @@
 import { bound } from '../bounds.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
-import { surfaceEntry } from '../surface.mjs'
-
-const CROSS_LANE = surfaceEntry('chat-wait.lane-cross')
-if (CROSS_LANE?.selector === undefined) throw new Error('wait-line: the cross lane surface is incomplete')
 
 /** The clauses the model writes, which the line says back word for word. */
 const PHRASES = ['Checking the file is true', 'Reading the row model']
@@ -46,22 +42,8 @@ const MIN_GAP_MS = bound('waitLineMinGapMs')
 /** The file the scripted read opens: written before the turn, so the call has something to read. */
 const APP = 'const first = 1\n'
 
-/**
- * The loader's motions, each with the lane it plays in, how many dots it draws,
- * the animation its first dot runs and that animation's own turn
- * (features/chat-wait/chat-wait.css). `wait-loader.ts` holds a motion while the
- * model outputs and hands the row over to another when an output ends past the
- * minimum gap, so any of the four may be the one standing when the head is read;
- * the smoke case reads the same four (cases/chat-wait.mjs).
- */
-const MOTIONS = [
-  { lane: 'is-bounce', dots: 3, animation: 'dsh-claude-wait-dot', duration: '1.2s' },
-  { lane: 'is-line', dots: 3, animation: 'dsh-claude-wait-dot-line', duration: '1.25s' },
-  { lane: 'is-orbit', dots: 4, animation: 'dsh-claude-wait-dot-orbit-1', duration: '2.4s' },
-]
-// The cross keyframes are the wave's own name with the lane's suffix (chat-wait.css).
-MOTIONS.push({ lane: CROSS_LANE.selector.split('.').pop(), dots: 3, animation: `${MOTIONS[0].animation}-${CROSS_LANE.selector.split('.').pop().replace('is-', '')}`, duration: '1.2s' })
-
+/** The six corner-dots states and the number of visible dots each draws. */
+const STATE_DOTS = { default: 3, search: 3, write: 3, read: 3, code: 4, think: 3 }
 /**
  * The head of the running row on the real host: the skin's own loader where the
  * host draws its whale tail, which is what the Claude brand stands in for it,
@@ -72,37 +54,38 @@ const readHead = (page) => page.evaluate(() => {
   const row = document.querySelector('[data-chat-running]')
   if (row === null) return null
   const loader = row.querySelector('.dsh-claude-chat-wait-loader')
-  // The loader carries one lane of dots per motion, of which the lane in play is
-  // the one drawn and the one whose animation is running
-  // (features/chat-wait/wait-loader.ts).
-  const lane = loader === null ? null : loader.querySelector('.dsh-claude-chat-wait-lane.is-active')
-  const dot = lane === null ? null : lane.firstElementChild
+  const block = loader === null ? null : loader.querySelector('.dsh-claude-chat-wait-dots')
+  const dots = block === null ? [] : Array.from(block.children)
+  const visible = dots.filter((dot) => Number(getComputedStyle(dot).opacity) > 0.5)
+  const dot = dots[0] || null
+  const label = loader === null ? '' : (loader.getAttribute('aria-label') || '')
   const icon = row.querySelector('[data-dsh-claude-part~="running-icon"]')
-  const label = row.querySelector('.dsh-claude-chat-wait-label')
-  const dotStyle = dot === null ? null : getComputedStyle(dot)
-  const box = (r) => ({ top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), height: +r.height.toFixed(1) })
+  const labelNode = row.querySelector('.dsh-claude-chat-wait-label')
+  const box = (rect) => ({ top: +rect.top.toFixed(1), bottom: +rect.bottom.toFixed(1), height: +rect.height.toFixed(1) })
   const seat = (element) => box(element.getBoundingClientRect())
   // The line's own text: while a wording swaps the label holds two copies, so
   // the one standing is the last of them.
-  const copies = label === null ? [] : label.querySelectorAll('.dsh-claude-swap-copy')
-  const standing = copies.length === 0 ? label : copies[copies.length - 1]
+  const copies = labelNode === null ? [] : labelNode.querySelectorAll('.dsh-claude-swap-copy')
+  const standing = copies.length === 0 ? labelNode : copies[copies.length - 1]
   let text = null
   if (standing !== null) {
     const range = document.createRange()
     range.selectNodeContents(standing)
     text = box(range.getBoundingClientRect())
   }
+  const ink = dot === null ? null : getComputedStyle(dot).backgroundColor
+  const noShadow = dot === null ? null : getComputedStyle(dot).boxShadow
+  const drawn = loader === null ? -1 : loader.getAnimations({ subtree: true }).length
+  const bounds = loader === null ? null : loader.getBoundingClientRect()
   return {
-    dots: lane === null ? 0 : lane.children.length,
+    state: label.indexOf('Loading: ') === 0 ? label.slice(9) : null,
+    dots: visible.length,
+    fill: ink,
+    shadow: noShadow,
+    animations: drawn,
+    width: bounds === null ? 0 : bounds.width,
+    height: bounds === null ? 0 : bounds.height,
     shown: loader !== null && getComputedStyle(loader).display !== 'none',
-    // Which of the loader's four motions stands: the dots ripple while the
-    // turn thinks, walk their own lines while it works, or swap the corners of
-    // their own rectangle. The reading beside it is the animation that motion
-    // runs, so the two are checked against each other.
-    motion: lane === null ? '' : lane.className,
-    animation: dotStyle === null ? null : dotStyle.animationName,
-    duration: dotStyle === null ? null : dotStyle.animationDuration,
-    shadow: dotStyle === null ? null : dotStyle.boxShadow,
     iconShown: icon !== null && getComputedStyle(icon).display !== 'none',
     seats: loader === null || text === null ? null : { row: seat(row), loader: seat(loader), text },
   }
@@ -200,10 +183,10 @@ function waitLineScenario({ check }) {
         check('一个说法锁住一秒：状态换得再快，这一行也只一秒换一次',
           gaps.length > 0 && gaps.every((gap) => gap >= MIN_GAP_MS),
           JSON.stringify({ gaps, words })),
-        check('Claude 品牌下这一行开头换成插件自己的加载点，宿主的鲸鱼尾让位，加载点不带阴影，走的是这一轮该走的那套动作',
+        check('Claude 品牌下这一行开头换成 corner-dots 的合成圆点：当前为六态之一、圆点数正确、取品牌主色且 Web Animations 数量等于可见圆点，宿主的鲸鱼尾让位',
           head !== null && head.shown === true && head.shadow === 'none' && head.iconShown === false &&
-            MOTIONS.some((motion) => head.motion.includes(motion.lane) && head.dots === motion.dots &&
-              head.animation === motion.animation && head.duration === motion.duration),
+            Object.hasOwn(STATE_DOTS, head.state) && head.dots === STATE_DOTS[head.state] &&
+            head.fill === 'rgb(217, 119, 87)' && head.animations === head.dots && head.width === 18 && head.height === 14,
           JSON.stringify(head)),
         check('加载点站在那一行里、落在说法的行上，不探出行外',
           seats !== null && seats.loader.top >= seats.row.top && seats.loader.bottom <= seats.row.bottom &&

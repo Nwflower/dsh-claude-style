@@ -1,16 +1,9 @@
 import { BAND_ANIMATION, basicChecks, check } from './_shared.mjs'
 import { bound } from '../../bounds.mjs'
-import { handoverCounts, handoverJumps } from './chat-handover.mjs'
-import { surfaceEntry } from '../../surface.mjs'
-
-const CROSS_LANE = surfaceEntry('chat-wait.lane-cross')
-if (CROSS_LANE?.selector === undefined) throw new Error('chat-wait: the cross lane surface is incomplete')
-const CROSS_NAME = CROSS_LANE.selector.split('.').pop()
-
 
 /**
  * The waiting line (packages/client/src/features/chat-wait/): the running row's
- * line beside the host's words, the loader's four motions and their rotation,
+ * line beside the host's words, the loader's six activity-selected compositor states,
  * the wording states and swaps, the overtime badge and the margin it waits out,
  * the row's pin and its ownership hand-overs.
  */
@@ -22,172 +15,49 @@ export default {
     check('the running row takes the skin\'s line beside the host\'s words, which step aside',
       working.marked === true && working.besideWords === true && working.wordsShown === false, JSON.stringify(working))
     const loader = working.loader || {}
-    const laneOf = (reading, name) => (reading.lanes || []).find((lane) => String(lane.name).includes(name)) || {}
-    // Browser-serialized px can carry an exponent when a value lands on zero
-    // (e.g. "-5.32907e-15px" at the cross lane's exact centre); a regex that
-    // stops at the "e" splits that token into a bogus "-5.32907" and a bogus
-    // "-15", so the exponent is part of the number here (D92).
-    const numbers = (text) => (String(text).match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || []).map(Number)
-    const LANE_DOTS = [['is-bounce', 3], ['is-line', 3], ['is-orbit', 4], [CROSS_NAME, 3]]
-    const OPENINGS = ['dsh-claude-wait-dot', 'dsh-claude-wait-dot-line', 'dsh-claude-wait-dot-orbit-1']
-    // The cross keyframes are the wave's own name with the lane's suffix (chat-wait.css).
-    const CROSS_ANIMATION = `${OPENINGS[0]}-${CROSS_NAME.replace('is-', '')}`
-    OPENINGS.push(CROSS_ANIMATION)
-    // 四条轨道都在页面上、各带自己的球数（3 / 3 / 4 / 3），其中一条在用；开哪一条是随机的，
-    // 所以这里只认「用的是四条之一」。
-    check('加载点把四条轨道都建好了——三颗波浪、三颗走路、四颗交换四角、三颗三轴穿越——其中一条在用，主机的鲸鱼尾让位',
-      loader.shown === true && (loader.lanes || []).length === 4 &&
-        LANE_DOTS.every(([name, count]) => (laneOf(loader, name).opacity || []).length === count) &&
-        LANE_DOTS.some(([name]) => String(loader.motion).includes(name)) &&
-        OPENINGS.includes(String(loader.animation)) && loader.background === 'rgb(217, 119, 87)' &&
-        loader.shadow === 'none' && working.whaleShown === false,
+    const STATES = ['default', 'search', 'write', 'read', 'code', 'think']
+    const STATE_DOTS = { default: 3, search: 3, write: 3, read: 3, code: 4, think: 3 }
+    const numeric = (text) => (String(text).match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) || []).map(Number)
+    const finitePose = (pose) => {
+      const translate = numeric(pose.translate)
+      const scale = numeric(pose.scale)
+      return translate.length === 2 && (scale.length === 1 || scale.length === 2) &&
+        [...translate, ...scale, pose.opacity].every(Number.isFinite)
+    }
+    const poses = loader.poses || []
+    const visiblePoses = poses.filter((pose) => pose.opacity > 0.5)
+    check('加载点由四个合成圆点组成：当前活动状态对应三或四个可见圆点、几何有效、颜色取品牌主色，Web Animations 只在可见圆点上运行',
+      loader.shown === true && STATES.includes(loader.state) && loader.dots === STATE_DOTS[loader.state] &&
+        poses.length === 4 && visiblePoses.length === loader.dots && poses.every(finitePose) &&
+        visiblePoses.every((pose) => numeric(pose.scale).every((one) => one > 0.2)) && loader.fill === 'rgb(217, 119, 87)' &&
+        loader.shadow === 'none' && loader.animations === loader.dots &&
+        loader.width === 18 && loader.height === 14 && working.whaleShown === false,
       JSON.stringify({ loader, whaleShown: working.whaleShown }))
-    // 每条轨道自己的动作：探针把它临时放到「在用」的位置、用它自己的时钟走完一圈，
-    // 所以读的是样式表写下的曲线，与此刻轮到谁无关。
-    const bounceFrames = (wait.bounceLane || { frames: [] }).frames || []
-    const bounceY = bounceFrames.map((frame) => numbers(frame.translate[0])[1]).filter((one) => Number.isFinite(one))
-    const bounceScales = bounceFrames.flatMap((frame) => frame.scale || []).map((one) => String(one))
-    const bounceRound = bounceScales.every((one) => one === 'none' || one === '1' || one === '1 1')
-    check('波浪那条：纯圆三点无压扁，一颗从顶端基线下落 8px 再回到顶端，1200ms 一周、三颗各错开 200ms',
-      bounceFrames.length >= 40 && bounceFrames[0].animation === 'dsh-claude-wait-dot' &&
-        bounceFrames[0].duration === '1.2s' && (bounceFrames[0].delays || []).join(',') === '-1.2s,-1s,-0.8s' &&
-        Math.min(...bounceY) <= -7.5 && Math.max(...bounceY) >= -0.5 && bounceRound,
-      JSON.stringify({ readings: bounceFrames.length, low: Math.min(...bounceY), high: Math.max(...bounceY), head: bounceFrames[0] }))
-    // 走路那条：一端走到另一端各占半个周期，所以过半个周期球落在中点另一侧、离中点的距离与
-    // 大小都一样；三颗各错开三分之一个周期（相差半个周期就是把同一个动作镜像过去），
-    // 而且两端最多就是球本来的大小。简谐运动在两端慢、中间快：离中点超过四分之三幅度的
-    // 时间约占一周的 46%，匀速往返只占 25%，读的就是这一项。
-    const lineFrames = (wait.lineLane || { frames: [] }).frames || []
-    const lineY = lineFrames.map((frame) => numbers(frame.translate[0])[1])
-    const lineScale = lineFrames.map((frame) => Number(String(frame.scale[0]).split(' ')[0]))
-    const trace = lineY.filter((one) => Number.isFinite(one))
-    const sizes = lineScale.filter((one) => Number.isFinite(one))
-    const lowest = trace.length === 0 ? 0 : Math.min(...trace)
-    const highest = trace.length === 0 ? 0 : Math.max(...trace)
-    const middle = (lowest + highest) / 2
-    const half = Math.floor(trace.length / 2)
-    const place = trace.slice(0, half).map((one, at) => Math.abs(one + trace[at + half] - 2 * middle))
-    const size = sizes.slice(0, half).map((one, at) => Math.abs(one - sizes[at + half]))
-    const drift = place.length === 0 ? Infinity : Math.max(...place)
-    const sizeDrift = size.length === 0 ? Infinity : Math.max(...size)
-    const reach = (highest - lowest) / 2
-    const dwell = trace.length === 0 ? 0 : trace.filter((one) => Math.abs(one - middle) > reach * 0.75).length / trace.length
-    const phaseOf = (delay) => {
-      const seconds = Number(String(delay).replace('s', ''))
-      return ((-seconds % 1.25) + 1.25) % 1.25 / 1.25
-    }
-    const phases = (lineFrames[0] === undefined ? [] : lineFrames[0].delays || []).map(phaseOf)
-    const clash = phases.some((one, at) => phases.some((two, other) => other > at &&
-      (Math.abs(one - two) < 0.02 || Math.abs(Math.abs(one - two) - 0.5) < 0.02)))
-    check('走路那条：三颗各沿自己的线走简谐、两端停得比中间久、相位各错三分之一，去程与回程是同一条曲线，最长的一帧也不比跳球大',
-      lineFrames.length >= 45 && lineFrames[0].animation === 'dsh-claude-wait-dot-line' &&
-        lineFrames[0].duration === '1.25s' && phases.length === 3 && !clash &&
-        highest - lowest >= 7 && Math.max(...sizes) <= 1.001 && drift <= 0.5 && sizeDrift <= 0.05 && dwell >= 0.38,
-      JSON.stringify({
-        readings: lineFrames.length,
-        phases,
-        travel: Number((highest - lowest).toFixed(2)),
-        drift: Number(drift.toFixed(2)),
-        sizeDrift: Number(sizeDrift.toFixed(3)),
-        dwell: Number(dwell.toFixed(2)),
-      }))
-    // 交换四角那条：四颗球站成 45 : 55 的矩形；一圈四个四分之一圈——A 段一对对角换位、
-    // B 段另一对，再各换回来，所以整圈走完每颗球回到原处。每颗球走的是一段椭圆弧：
-    // 弧的中点离「起点到终点那条直线」有明显距离，不是被直线搬过去。
-    const orbitFrames = (wait.orbitLane || { frames: [] }).frames || []
-    const spot = (frame, dot) => ({ x: numbers(frame.translate[dot])[0], y: numbers(frame.translate[dot])[1] })
-    const near = (one, two, allowance) => one !== undefined && two !== undefined &&
-      Math.abs(one.x - two.x) <= allowance && Math.abs(one.y - two.y) <= allowance
-    const shape = orbitFrames.length === 0 ? { width: 0, height: 0 } : (() => {
-      const xs = [0, 1, 2, 3].map((dot) => spot(orbitFrames[0], dot).x)
-      const ys = [0, 1, 2, 3].map((dot) => spot(orbitFrames[0], dot).y)
-      return { width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
-    })()
-    const bow = orbitFrames.length < 11 ? 0 : (() => {
-      const from = spot(orbitFrames[0], 0)
-      const to = spot(orbitFrames[10], 0)
-      const mid = spot(orbitFrames[5], 0)
-      const length = Math.hypot(to.x - from.x, to.y - from.y)
-      return length === 0 ? 0 : Math.abs((to.x - from.x) * (from.y - mid.y) - (from.x - mid.x) * (to.y - from.y)) / length
-    })()
-    const closes = orbitFrames.length > 60 &&
-      [0, 1, 2, 3].every((dot) => near(spot(orbitFrames[60], dot), spot(orbitFrames[0], dot), 0.05))
-    // 每段 400ms 走弧、随后 200ms 停住（= 0.5 倍那段用时），所以「刚走完」与「停顿结束」
-    // 读出来是同一个位置。
-    const dwells = [[10, 15], [25, 30], [40, 45], [55, 60]].every(([just, later]) =>
-      [0, 1, 2, 3].every((dot) => near(spot(orbitFrames[just], dot), spot(orbitFrames[later], dot), 0.05)))
-    check('交换四角那条：四颗球站成 45 : 55 的矩形，一圈里 A 段换一对对角、B 段换另一对、再各换回来，每颗走的是弧、走完停半段',
-      orbitFrames.length > 60 && shape.height > 0 && Math.abs(shape.width / shape.height - 45 / 55) <= 0.06 &&
-        near(spot(orbitFrames[10], 0), spot(orbitFrames[0], 2), 0.6) && near(spot(orbitFrames[10], 2), spot(orbitFrames[0], 0), 0.6) &&
-        near(spot(orbitFrames[10], 1), spot(orbitFrames[0], 1), 0.05) && near(spot(orbitFrames[10], 3), spot(orbitFrames[0], 3), 0.05) &&
-        near(spot(orbitFrames[25], 1), spot(orbitFrames[10], 3), 0.6) && near(spot(orbitFrames[25], 3), spot(orbitFrames[10], 1), 0.6) &&
-        near(spot(orbitFrames[25], 0), spot(orbitFrames[10], 0), 0.05) && dwells && closes && bow >= 1,
-      JSON.stringify({ readings: orbitFrames.length, shape, bow: Number(bow.toFixed(2)), closes, dwells }))
-    // 三轴穿越那条：三颗同相沿互成 120° 的直线往返，每条线相对中心切向偏置 1.6px；
-    // 中点三颗组成边长约 2.77px 的紧贴正三角形擦肩而过（不缩点、不重叠），两端是镜像三角形。
-    const crossFrames = (wait.crossLane || { frames: [] }).frames || []
-    const crossSpot = (frame, dot) => ({ x: numbers(frame.translate[dot])[0], y: numbers(frame.translate[dot])[1] })
-    const crossDist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y)
-    // The centre crossing is a quarter period in (frame 12 at 25ms a step), not the
-    // far end at half a period: there the three dots brush past as a tight triangle.
-    const crossMid = crossFrames.length > 12 ? [0, 1, 2].map((dot) => crossSpot(crossFrames[12], dot)) : []
-    const crossSides = crossMid.length === 3 ? [crossDist(crossMid[0], crossMid[1]), crossDist(crossMid[1], crossMid[2]), crossDist(crossMid[2], crossMid[0])] : []
-    const crossStart = crossFrames.length > 0 ? [0, 1, 2].map((dot) => crossSpot(crossFrames[0], dot)) : []
-    const crossEnd = crossFrames.length > 24 ? [0, 1, 2].map((dot) => crossSpot(crossFrames[24], dot)) : []
-    // Each walk is one straight line: its midpoint sits 1.6px from the centre (the offset),
-    // and the two ends are equidistant from that foot on opposite sides.
-    const mirrored = crossStart.length === 3 && crossEnd.length === 3 &&
-      [0, 1, 2].every((dot) => {
-        const p = crossStart[dot], q = crossEnd[dot]
-        const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2
-        const foot = Math.hypot(mx, my)
-        const dStart = Math.hypot(p.x - mx, p.y - my), dEnd = Math.hypot(q.x - mx, q.y - my)
-        return Math.abs(foot - 1.6) <= 0.1 && Math.abs(dStart - dEnd) <= 0.1 && Math.abs(dStart - 5.8) <= 0.15
-      })
-    const crossScales = crossFrames.flatMap((frame) => frame.scale || []).map((one) => String(one))
-    const crossRound = crossScales.every((one) => one === 'none' || one === '1' || one === '1 1')
-    check('三轴穿越那条：三颗同相往返、中点擦肩成 2.77px 正三角、两端镜像、全程纯圆',
-      crossFrames.length >= 48 && crossFrames[0].animation === CROSS_ANIMATION &&
-        crossFrames[0].duration === '1.2s' && (crossFrames[0].delays || []).every((one) => one === '0s') &&
-        crossSides.length === 3 && crossSides.every((one) => Math.abs(one - 2.77) <= 0.1) && mirrored && crossRound,
-      JSON.stringify({ readings: crossFrames.length, sides: crossSides.map((one) => Number(one.toFixed(2))), mirrored }))
-    // 轮换：模型输出时动作不动，输出结束且交接已站满最小间隔（2.5s）才换，换的是另一条
-    // 轨道（不会换到自己）；交接一开始新的那条就在场，所以从那一帧算换。
-    const rotation = (wait.rotation || []).filter((frame) => frame !== null && frame.loader !== null && frame.loader.motion !== null)
-    const seen = rotation.map((frame) => ({ at: frame.at, motion: String(frame.loader.motion), loader: frame.loader }))
-    const starts = seen.length === 0 ? [] : [0]
-    for (let at = 1; at < seen.length; at += 1) if (seen[at].motion !== seen[at - 1].motion) starts.push(at)
-    const motionOf = (at) => (String(seen[at].motion).match(/is-(bounce|line|orbit|cross)/) || [])[1]
-    const changes = starts.slice(1)
-    // 换与换之间隔多久：只看相邻两次换之间的那一段，采样起点不算一次变化。
-    const gaps = changes.slice(1).map((at, index) => seen[at].at - seen[changes[index]].at)
-    const rotated = changes.map((at, index) => motionOf(at) !== motionOf(starts[index]))
-    check('加载点在模型输出结束且交接站满最小间隔时换一条轨道，换的不会是正站着的那一条',
-      changes.length >= 2 &&
-        gaps.every((one) => one >= bound('loaderRotateGapMinMs') && one <= bound('loaderRotateGapMaxMs')) &&
-        rotated.every((one) => one === true),
-      JSON.stringify({ changes: changes.length, gaps: gaps.map((one) => Math.round(one)), motions: starts.map((at) => motionOf(at)) }))
-    // 交接读第一次换到第二次换之间的那些帧，从换之前的最后一帧起：旧轨道的每颗球在自己
-    // 静止的那一刻把位置交给新轨道里配对的那颗，新的那颗从原地出发走进自己的轨迹。所以框里
-    // 每一帧都有三到四颗球，每颗刚露面的球都站在上一帧某颗球的位置上，交接完只剩新的那条。
-    const laneShows = (frame, name, test) => {
-      const opacity = laneOf(frame.loader, name).opacity || []
-      return opacity.length > 0 && opacity.every(test)
-    }
-    const shown = (lane, dot) => (lane.opacity || [])[dot] > 0.5
-    const inView = (frame) => (frame.loader.lanes || []).flatMap((lane) => (lane.spots || []).filter((_, dot) => shown(lane, dot)))
-    const before = changes.length === 0 ? null : seen[changes[0] - 1]
-    const comeLane = changes.length === 0 ? null : ['is-bounce', 'is-line', 'is-orbit', CROSS_NAME].find((name) => name === `is-${motionOf(changes[0])}`) ?? null
-    const goneLane = before === null ? null : ['is-bounce', 'is-line', 'is-orbit', CROSS_NAME].find((name) => laneShows(before, name, (one) => one > 0.9)) ?? null
-    const handing = changes.length < 2 ? [] : seen.slice(changes[0] - 1, changes[1])
-    const settled = goneLane === null || comeLane === null ? null
-      : handing.find((frame) => laneShows(frame, goneLane, (one) => one < 0.1) && laneShows(frame, comeLane, (one) => one > 0.9)) ?? null
-    const counts = handoverCounts(handing, shown)
-    const jumps = handoverJumps(handing, { shown, bound })
-    check('换轨道是一次形变：每颗新出现的球都从旧轨道某颗球所在的位置出发，框里每一帧都有三到四颗球，交接完只剩新的那条',
-      goneLane !== null && comeLane !== null && goneLane !== comeLane && settled !== null && String(settled.motion).includes(comeLane) &&
-        counts.length > 0 && counts.every((one) => one >= 3 && one <= 4) && jumps.length === 0,
-      JSON.stringify({ gone: goneLane, come: comeLane, settled: settled === null ? null : settled.motion, fewest: Math.min(...counts), most: Math.max(...counts), jumps }))
+    // 语义选择：宿主快照依次进入思考、读取、搜索、写回答、编辑代码和未知工具，
+    // 探针记录每次从旧状态到目标状态循环的每帧状态与阶段，核对实际活动驱动了整个切换。
+    const semantic = wait.semantic || []
+    const semanticTargets = ['think', 'read', 'search', 'write', 'code', 'default']
+    const semanticValid = semantic.length === semanticTargets.length && semantic.every((entry, index) => {
+      const finalLoader = entry.loader || {}
+      return entry.expected === semanticTargets[index] && entry.states[entry.states.length - 1] === entry.expected &&
+        entry.expected === finalLoader.state && finalLoader.dots === STATE_DOTS[entry.expected] &&
+        finalLoader.animations === finalLoader.dots && finalLoader.running === finalLoader.animations &&
+        finalLoader.poses.every(finitePose)
+    })
+    check('加载点按真实活动选择状态：思考、读取、搜索、写回答、编辑代码和未知工具依次驱动对应姿态',
+      semanticValid,
+      JSON.stringify(semantic.map((entry) => ({ expected: entry.expected, states: entry.states, loader: entry.loader }))))
+    const phaseOrder = semantic.map((entry) => {
+      const phases = entry.phases || []
+      const outAt = phases.indexOf('out')
+      const inAt = phases.indexOf('in', outAt + 1)
+      const loopAt = phases.indexOf('loop', inAt + 1)
+      return outAt >= 0 && inAt > outAt && loopAt > inAt
+    })
+    check('每次语义切换都经过 out → in → loop：旧状态收向中心，in 开始时换状态，再从中心展开并回到循环',
+      semantic.length === semanticTargets.length && phaseOrder.every(Boolean) &&
+        semantic.every((entry) => entry.states.length >= 2),
+      JSON.stringify(semantic.map((entry) => ({ expected: entry.expected, states: entry.states, phases: entry.phases }))))
     check('the DeepSeek brand keeps the host\'s whale tail, stands the skin\'s dots down and waits on the host\'s own word',
       wait.deepseek?.loader?.shown === false && wait.deepseek?.whaleShown === true && wait.deepseek?.word === 'Deep diving',
       JSON.stringify(wait.deepseek))
@@ -328,9 +198,11 @@ export default {
       (reading.sweep === 'none' || reading.sweepState === 'paused')
     const stillSame = (one, two) => one !== undefined && one !== null && two !== undefined && two !== null &&
       one.loader !== undefined && two.loader !== undefined &&
-      one.loader.translate === two.loader.translate && one.loader.scale === two.loader.scale &&
-      held(one) && held(two)
-    check('「减弱」时加载点的球停在一个帧上、字上的画法也停住：相隔十分之一秒的两次读数一致',
+      STATES.includes(one.loader.state) && one.loader.state === two.loader.state &&
+      one.loader.phase === 'loop' && two.loader.phase === 'loop' &&
+      JSON.stringify(one.loader.poses) === JSON.stringify(two.loader.poses) &&
+      one.loader.animations === 0 && two.loader.animations === 0 && held(one) && held(two)
+    check('「减弱」时加载点停在当前活动所选状态的静态姿态、字上的画法也停住：相隔十分之一秒的两次读数一致',
       stillSame(still.first, still.second),
       JSON.stringify({ first: { loader: still.first?.loader, sweep: still.first?.sweep, sweepState: still.first?.sweepState }, second: { loader: still.second?.loader, sweep: still.second?.sweep, sweepState: still.second?.sweepState } }))
     check('words that settle shorter take the box down with them, so the clock sits right after them',

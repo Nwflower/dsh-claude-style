@@ -66,6 +66,7 @@
     "packages/client/src/features/composer-markdown/LICENSE-katex",
     "packages/client/src/features/composer-markdown/LICENSE-marked-katex-extension",
     "packages/client/src/features/mascot/LICENSE-fflate",
+    "packages/client/src/features/chat-wait/LICENSE-corner-dots",
     "docs/MASCOT-PACKS.md",
     "docs/THIRD_PARTY_NOTICES.md"
   ],

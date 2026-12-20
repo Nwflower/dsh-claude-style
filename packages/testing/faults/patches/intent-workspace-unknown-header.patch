@@ -1,0 +1,11 @@
+diff --git a/packages/client/src/features/workspace/workspace-view.ts b/packages/client/src/features/workspace/workspace-view.ts
+--- a/packages/client/src/features/workspace/workspace-view.ts
++++ b/packages/client/src/features/workspace/workspace-view.ts
+@@ -106,6 +106,5 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
+   }
+   function sectionRoot(label: Element) {
+     const header = label.parentElement
+-    if (header === null || !header.matches(SIDEBAR_WORKSPACE_HEADER_SELECTOR)) return null
+-    return header.parentElement
++    return header === null ? null : header.parentElement
+   }

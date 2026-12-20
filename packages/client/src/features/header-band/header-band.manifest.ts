@@ -4,9 +4,10 @@ export default {
   id: 'headerBand',
   order: 255,
   reads: ['viewTabs'],
-  overlay: { surface: 'conversation.windows-caption', yieldsTo: ['host.native-window-controls'] },
+  overlay: { surface: 'conversation.windows-caption', yieldsTo: ['host.native-window-controls', 'host.shell-overlay'] },
   contracts: [
     'api.window-controls', 'shell.fullscreen', 'shell.platform', 'shell.top-clearance', 'shell.windows-titlebar', 'shell.windows-menu',
+    'shell.overlay-slot', 'shell.overlay-controls',
     'shell.rightbar-toggle', 'shell.rightbar-toggle-control', 'shell.rightbar-panel', 'shell.rightbar-open',
     'header.row', 'header.title', 'header.title-cluster', 'header.actions', 'header.utilities', 'header.utilities-slot', 'header.utilities-outlet',
     'header.corner', 'header.element', 'header.more-trigger', 'header.context-menu-marker', 'header.label', 'header.open-target', 'header.bottom-toggle',

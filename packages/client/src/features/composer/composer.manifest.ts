@@ -4,7 +4,8 @@ import type { FeatureManifest } from '../../core/feature'
 export default {
   id: 'composer',
   order: 20,
-  contracts: ['chat.content', 'chat.main-slot', 'chat.scroller', 'composer.access-trigger', 'composer.activity-slot', 'composer.attachment-rail', 'composer.bar', 'composer.composing', 'composer.dialog-trigger', 'composer.file-input', 'composer.input', 'composer.mobile-portrait', 'composer.model-slot', 'composer.placeholder', 'composer.placeholder-attribute', 'composer.right-slot', 'composer.seat', 'composer.standard-controls', 'composer.stack', 'composer.variant', 'composer.widget', 'conversation.view-context', 'conversation.view-stats', 'conversation.view-storage', 'conversation.view-trajectory', 'shell.phase'],
+  overlay: { surface: 'conversation.composer-layout', yieldsTo: ['host.inspection-views', 'host.expanded-composer-activity', 'host.temporary-composer'] },
+  contracts: ['chat.flow', 'chat.main-slot', 'chat.scroller', 'composer.access-trigger', 'composer.activity-slot', 'composer.attachment-item', 'composer.attachment-rail', 'composer.bar', 'composer.card', 'composer.composing', 'composer.dialog-trigger', 'composer.file-input', 'composer.input', 'composer.mobile-portrait', 'composer.model-slot', 'composer.placeholder', 'composer.placeholder-attribute', 'composer.right-slot', 'composer.seat', 'composer.standard-controls', 'composer.stack', 'composer.variant', 'composer.widget', 'conversation.session', 'conversation.session-attribute', 'conversation.view-context', 'conversation.view-stats', 'conversation.view-storage', 'conversation.view-trajectory', 'shell.phase', 'sidebar.chat'],
   pref: 'composerScope',
   prefValues: [COMPOSER_SCOPE_HERO, COMPOSER_SCOPE_CONVERSATION, COMPOSER_SCOPE_ALL],
   stylesheets: [
