@@ -11,6 +11,14 @@ body[data-dsh-claude-style] [data-dsh-claude-home-hero] [data-dsh-claude-part~="
   justify-content: flex-start;
 }
 
+/* The studio column's visible content starts at the input field's text line:
+   the field's 1px border plus its 14px inset. Cards keep their outer edges; this
+   variable places the greeting mark, panel content, context control and
+   permission label on the same inner line. */
+body[data-dsh-claude-style] [data-dsh-claude-home-hero] {
+  --dsh-claude-home-content-inset: 15px;
+}
+
 body[data-dsh-claude-style] [data-dsh-claude-home-hero] [data-dsh-claude-part~="composer-seat"] {
   flex: 1 1 auto;
   min-height: 0;
@@ -39,12 +47,13 @@ body[data-dsh-claude-style] [data-dsh-claude-home-hero] [data-dsh-claude-part~="
 
 /* Order is written on the boxes the host's `display: contents` slot anchors
    expose, because an anchor with `display: contents` generates no box to sort. */
-body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-claude-part~="composer-hero"] > [data-dsh-claude-holds~="hero-headline"] {
+body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-claude-part~="composer-hero"] > :is([data-dsh-claude-holds~="hero-headline"], [data-dsh-claude-part~="hero-headline"]) {
   order: 0;
   height: auto;
   justify-content: flex-start;
-  /* The greeting's left edge lands on the panel's and the card's. */
   padding: 14px var(--dsh-composer-side-clearance, 0px) 0;
+  /* The mark opens on the page's content line; the words follow its 8px gap. */
+  padding-left: calc(var(--dsh-composer-side-clearance, 0px) + var(--dsh-claude-home-content-inset));
 }
 
 /* The skin's own seat on the cold start screen, where the host renders no dock
@@ -126,6 +135,7 @@ body[data-dsh-claude-style] [data-dsh-claude-home-hero] [data-dsh-claude-part~="
   box-sizing: border-box;
   height: 28px;
   padding: 0 10px;
+  padding-left: calc(var(--dsh-claude-home-content-inset) - 1px);
   border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #161616) 12%, transparent);
   border-radius: 8px;
   background: transparent;
@@ -190,9 +200,11 @@ body[data-dsh-claude-style] .dsh-claude-home-panel {
   gap: 12px;
   box-sizing: border-box;
   /* The card inside the stack carries the composer's side clearance; the panel
-     takes the same inset so the two read as one column. */
+     takes the same inset so the two keep one outer edge. Its content starts on
+     the page's content line inside that edge. */
   margin: 0 var(--dsh-composer-side-clearance, 0px);
   padding: 12px;
+  padding-left: var(--dsh-claude-home-content-inset);
   border-radius: 12px;
   /* Claude Code's panel is a flat warm-gray wash with no outline: a whisper of
      the label tone over the card tone, which flips with the theme on its own. */
@@ -321,4 +333,3 @@ body[data-dsh-claude-style] .dsh-claude-home-panel[data-dsh-claude-revealing] .d
   from { opacity: 0; filter: blur(var(--dsh-claude-blur-soft)); }
   to { opacity: 1; filter: blur(0); }
 }
-

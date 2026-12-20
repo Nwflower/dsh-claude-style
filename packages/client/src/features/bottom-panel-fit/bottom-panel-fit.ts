@@ -1,6 +1,5 @@
 import { BOTTOM_PANEL_SELECTOR, COMPOSER_SELECTOR, RIGHTBAR_COLUMN_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { observeLayoutElements } from '@dsh-claude-style/engine/layout-elements'
-import { cacheFirstMatch } from '@dsh-claude-style/engine/host'
 import { PAGE_ZOOM_ATTR } from '../../constants'
 import { heldWrites } from '../../shared/held-writes'
 import { pageZoomFactor } from '../../shared/page-zoom'
@@ -27,6 +26,9 @@ const SIDEBAR_DRAGGING_ATTRIBUTE = 'data-dsh-sidebar-dragging'
 export function install() {
   const writes = heldWrites()
   let panel: HTMLElement | null = null
+  let leftbar: HTMLElement | null = null
+  let rightbar: HTMLElement | null = null
+  let seat: HTMLElement | null = null
 
   function place(element: HTMLElement, property: string, value: number) {
     const current = element.style.getPropertyValue(property).trim()
@@ -44,10 +46,10 @@ export function install() {
       writes.restore()
       return
     }
-    const leftbar = leftColumn()
-    const rightbar = rightColumn()
-    const seat = composerSeat()
-    if (leftbar === null || rightbar === null || seat === null) return
+    if (leftbar === null || rightbar === null || seat === null) {
+      writes.restore(panel)
+      return
+    }
     const left = leftbar.getBoundingClientRect()
     const right = rightbar.getBoundingClientRect()
     const bottom = seat.getBoundingClientRect()
@@ -62,23 +64,27 @@ export function install() {
     writes.write(panel, 'bottom', writes.hostValue(panel, 'bottom', anchor), 'auto')
   }
 
-  // The panel mounts inside the frame, where the body's own child list does not
-  // reach; the bus's kept matches hear it arrive and leave.
-  const leftColumn = cacheFirstMatch<HTMLElement>(LEFT_COLUMN_SELECTOR)
-  const rightColumn = cacheFirstMatch<HTMLElement>(RIGHTBAR_COLUMN_SELECTOR)
-  const composerSeat = cacheFirstMatch<HTMLElement>(COMPOSER_SELECTOR)
-  // The factor rides an attribute on the body, so a change of zoom re-derives
-  // every edge; the drag flag rides the body too, and its end re-derives them.
+  // The panel and every geometry anchor are replaceable host nodes. Their
+  // arrival, departure and style writes all re-derive the panel's edges (D40).
   const stopLayout = observeLayoutElements({
-    selectors: [BOTTOM_PANEL_SELECTOR],
+    selectors: [BOTTOM_PANEL_SELECTOR, LEFT_COLUMN_SELECTOR, RIGHTBAR_COLUMN_SELECTOR, COMPOSER_SELECTOR],
     bodyAttributes: [PAGE_ZOOM_ATTR, SIDEBAR_DRAGGING_ATTRIBUTE],
-    sync([element]) { panel = element; fit() },
+    sync([element, left, right, composer]) {
+      panel = element
+      leftbar = left
+      rightbar = right
+      seat = composer
+      fit()
+    },
     release: element => writes.restore(element),
   })
 
   return () => {
     stopLayout()
     panel = null
+    leftbar = null
+    rightbar = null
+    seat = null
     writes.restore()
   }
 }

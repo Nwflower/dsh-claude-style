@@ -32,7 +32,7 @@ const DRAFT_SEED_POLL_MS = 60
 /** 一条读者消息：它所在的会话、它的事件序号、它发出的正文，以及那一轮是否还在跑。 */
 export interface ReaderMessage {
   sessionId: string
-  /** 消息事件的序号，分岔的边界取它前一个。 */
+  /** 消息事件的序号；分岔边界停在该消息所属轮次开始之前。 */
   seq: number
   /** 消息正文，图片与文件附件不在其中。 */
   text: string

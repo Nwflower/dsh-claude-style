@@ -220,6 +220,13 @@ export function createFooterVisibility() {
     // The pass measures one footer, and only that footer's sync may take the
     // reading: a sync for another element leaves it to the reader it belongs to.
     if (read !== null) fixedRead = null
+    // Direct plugin cards are meaningful only beside the host's identified
+    // action list. Without that anchor the footer's structure is unknown, so
+    // every takeover mark leaves and the host keeps its own layout (D43).
+    if (![...footArea.children].some(child => child.matches(FOOTER_ACTIONS_SELECTOR))) {
+      clear(footArea)
+      return []
+    }
     const entries = footerEntriesIn(footArea)
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i]

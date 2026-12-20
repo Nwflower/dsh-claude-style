@@ -9,9 +9,9 @@ import { buildElement, writeTextInPlace } from '@dsh-claude-style/engine/dom'
 import { formatHostDuration } from '../../shared/format'
 import { motionMs } from '../../shared/motion'
 import { releaseSwappingText, setSwappingText } from '../../shared/swapping-text'
-import { activityWords, waitingWord, THINKING_KEY } from './turn-activity'
+import { activityChoice, waitingWord, THINKING_KEY } from './turn-activity'
 import { sessionProjectionFaces } from '../../shared/session-projections'
-import { buildWaitLoader, startWaitLoader, releaseWaitLoader, resyncWaitLoader, setWaitLoaderOutputting } from './wait-loader'
+import { buildWaitLoader, startWaitLoader, releaseWaitLoader, resyncWaitLoader, setWaitLoaderActivity } from './wait-loader'
 import { CHAT_FLOW_SELECTOR, CHAT_RUNNING_SELECTOR, CHAT_RUNNING_HOLDING_ATTRIBUTE, CHAT_RUNNING_TEXT_SELECTOR, SHIMMER_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { createComposerHeightMirror, WAIT_COMPOSER_HEIGHT_VAR } from './composer-height'
 import { openTurn, overtimeMargin, waitStart, wordForPass } from './wait-state'
@@ -238,14 +238,11 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     line.append(loader, label, clock, badge)
     words.after(line)
     const parts = { line, loader, label, clock, badge, key }
-    // The line is recorded before its loader starts: wait-loader.ts throws on a
-    // lane, fade length or turn the stylesheet leaves out, and with the record
-    // unwritten every pass would put up another line and another set of dots
-    // beside the words.
+    // The line is recorded before its loader starts, so a pass cannot put up
+    // another line and another set of dots beside the words.
     lines.set(row, parts)
     // The loader is set going here, with the line, and lets go when the row does.
-    // Its motion holds while the model outputs and hands over at an output-end
-    // past the minimum gap (setWaitLoaderOutputting, called each pass below).
+    // setWaitLoaderActivity below makes its state follow the turn's activity.
     startWaitLoader(loader)
     return parts
   }
@@ -396,7 +393,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // words the one thing that stands between two of them.
     const prefs = readPrefs()
     const precise = prefs.statusDetail === true
-    const activity = activityWords(snapshot, turn, precise)
+    const choice = activityChoice(snapshot, turn, precise)
+    const activity = choice.words
     // One word stands for the model thinking and for a wait nothing can be read
     // from (features/chat-wait/turn-activity.ts): the skin's under Claude, the host's under
     // DeepSeek. The thinking state answers no word of its own, so the clause
@@ -415,10 +413,9 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }, wording.get(key), now)
     wording.set(key, pass.row)
     setSwappingText(label, pass.word, true)
-    // The loader holds its motion while the model outputs and hands over when an
-    // output ends past the minimum gap (wait-loader.ts): activity is non-null
-    // exactly while the model thinks, calls a tool or writes its answer.
-    setWaitLoaderOutputting(loader, activity !== null)
+    // The loader takes the activity's own state; repeated passes with the same
+    // state do not restart it, and a change is queued at the next seam.
+    setWaitLoaderActivity(loader, choice.state)
     const started = turn?.start?.time ?? null
     clock.hidden = started === null
     if (started !== null) writeTextInPlace(clock, formatHostDuration(Math.max(1000, now - started), t))

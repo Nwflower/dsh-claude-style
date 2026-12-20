@@ -3,6 +3,7 @@ import type { FeatureManifest } from '../../core/feature'
 export default {
   id: 'workspace',
   order: 150,
+  overlay: { surface: 'sidebar.workspace-view', yieldsTo: ['host.native-sidebar-section'] },
   contracts: ['sidebar.workspace-header'],
   pref: 'workspaceView',
   stylesheets: [{ file: 'workspace.css', rank: 120 }],
