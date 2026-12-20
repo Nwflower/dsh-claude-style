@@ -19,4 +19,16 @@ export default spec({ page: 'switches' }, ({ test }) => {
     t.expectThat.equal(reading && reading.delta, 0, 'the trigger\'s words stand on the heading\'s left edge')
     t.expectThat.equal(reading && reading.topDelta, 0, 'the trigger\'s words stand on the heading\'s own line')
   })
+
+  test('an unrecognised native header gives the section back to the host', async t => {
+    await mountSection(t)
+    const trigger = t.page.locator(t.surface('workspace.view-menu-trigger'))
+    await t.page.evaluate((selector) => {
+      const header = document.querySelector(selector).parentElement
+      header.className = ''
+    }, t.surface('workspace.view-menu-trigger'))
+    await t.settle()
+    t.expectThat.equal(await trigger.count(), 0, 'the skin removes its trigger when the direct header contract changes')
+    t.expectThat.equal(await t.page.getByText('Workspaces', { exact: true }).isVisible(), true, 'the native heading becomes visible again')
+  })
 })

@@ -14,14 +14,19 @@
  */
 import { spec, host, surface } from '../../fixtures/behaviour.mjs'
 import { openAttachmentForm, typeDraft } from '../../fixtures/attachment-form.mjs'
+import { CONVERSATION_PARTS } from '@dsh-claude-style/engine/parts-table'
+import { partClass } from '../../fixtures/parts.mjs'
 
 const CARD = host('composer.card')
 const FIELD = host('composer.input')
 const STAND_IN = surface.attribute('composer.hint-standin')
+const ATTACHED = surface.attribute('composer.has-attachments')
+const RAIL = host('composer.attachment-rail')
+const FILE_CLASS = partClass(CONVERSATION_PARTS, 'composer-card-box')
 
 /** The card's stand-in, where it stands, and whether it touches the rail's image. */
 async function readStandIn(t) {
-  return t.page.evaluate(([card, field, standIn]) => {
+  return t.page.evaluate(([card, field, standIn, attached]) => {
     const element = document.querySelector(card)
     const node = element.querySelector(`[${standIn}]`)
     const input = element.querySelector(field)
@@ -35,13 +40,14 @@ async function readStandIn(t) {
     const imageBox = box(image)
     const fieldBox = box(input)
     return {
+      attached: element.getAttribute(attached),
       count: element.querySelectorAll(`[${standIn}]`).length,
       // The seat the hint stands in: the field's own wrapper, beside the field.
       inFieldSeat: node !== null && node.parentElement === input.parentElement,
       onFieldLine: standBox !== null && fieldBox !== null && standBox.top >= fieldBox.top && standBox.top < fieldBox.bottom,
       clearsImage: standBox === null || imageBox === null || standBox.top >= imageBox.bottom || standBox.bottom <= imageBox.top,
     }
-  }, [CARD, FIELD, STAND_IN])
+  }, [CARD, FIELD, STAND_IN, ATTACHED])
 }
 
 export default spec({ page: 'composer' }, ({ test }) => {
@@ -59,6 +65,21 @@ export default spec({ page: 'composer' }, ({ test }) => {
     await typeDraft(t, '我们的文件')
     const state = await readStandIn(t)
     t.expectThat.equal(state.count, 0, 'a field with words in it draws no hint of the skin\'s: ' + JSON.stringify(state))
+  })
+
+  test('a rail holding only a native file card still takes the empty-draft hint', async (t) => {
+    await openAttachmentForm(t)
+    await t.page.evaluate(([card, rail, fileClass]) => {
+      const file = document.createElement('div')
+      file.className = fileClass
+      document.querySelector(card).querySelector(rail).replaceChildren(file)
+    }, [CARD, RAIL, FILE_CLASS])
+    await t.settle()
+    const state = await readStandIn(t)
+    t.expectThat.equal(await t.page.locator(`${CARD} img`).count(), 0, 'the rail holds no image that could satisfy attachment detection')
+    t.expectThat.equal(state.attached, 'true', 'the native file card marks the card as carrying attachments')
+    t.expectThat.equal(state.count, 1, 'the native file card keeps the card in its attachment form: ' + JSON.stringify(state))
+    t.expectThat.equal(state.onFieldLine, true, 'the empty-draft hint stays on the field line: ' + JSON.stringify(state))
   })
 
   test('a field the reader empties again takes the hint back', async (t) => {

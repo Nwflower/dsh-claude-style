@@ -1,0 +1,11 @@
+diff --git a/packages/client/src/features/header-band/placement.ts b/packages/client/src/features/header-band/placement.ts
+--- a/packages/client/src/features/header-band/placement.ts
++++ b/packages/client/src/features/header-band/placement.ts
+@@ -149,6 +149,6 @@ export function placeCaptionRow(inputs: CaptionInputs): CaptionPlacement {
+   const { width, bandHeight, controls, rowLeft, menuRight, title, trail, utilities, corner, menu } = inputs
+   const held = inputs.previous ?? null
+-  const obstacles = inputs.obstacles ?? []
++  const obstacles: readonly CaptionInterval[] = []
+   // The shell's own menu seat takes the row's left end, and the collapsed
+   // sidebar's control sits left of it whether the seat is mounted or not.
+   const furniture = menuRight === null ? FURNITURE : Math.max(FURNITURE, menuRight)

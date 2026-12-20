@@ -99,50 +99,31 @@
           opacity: movingStyle === null ? '1' : movingStyle.opacity,
           clock: clock.hidden ? null : clock.textContent,
           badge: badge.hidden ? null : badge.textContent,
-          // The loader the Claude brand leads the line with, and the host's own
-          // whale tail it stands in for: four lanes of dots in the accent in
-          // force, one lane for each motion, of which the lane in play is drawn
-          // and the others wait out of the page
-          // (features/chat-wait/wait-loader.ts). A change between the motions
-          // hands each dot of one lane to a dot of the other at its own moment,
-          // so both lanes are read whole — their opacities, the poses their
-          // motions stand them at, where each dot stands in the loader's own
-          // pixels, and their own starts — and the animation beside them is the
-          // one the lane in play runs.
+          // The loader the Claude brand leads the line with: four compositor dots
+          // running precomputed Web Animations. The loader's aria label names the
+          // state chosen by the turn activity, and its phase marks the seam/hub
+          // hand-over (features/chat-wait/corner-dots-player.ts).
           loader: (function () {
-            var lanes = Array.from(loader.children).map(function (lane) {
-              var laneDots = Array.from(lane.children)
-              return {
-                name: lane.className,
-                opacity: laneDots.map(function (one) { return Number(getComputedStyle(one).opacity) }),
-                translate: laneDots.map(function (one) { return getComputedStyle(one).translate }),
-                spots: laneDots.map(function (one) {
-                  var moved = getComputedStyle(one).translate
-                  var by = moved === 'none' ? [] : moved.split(' ').map(parseFloat)
-                  return [one.offsetLeft + one.offsetWidth / 2 + (by[0] || 0), one.offsetTop + one.offsetHeight + (by[1] || 0)]
-                }),
-                scale: laneDots.map(function (one) { return getComputedStyle(one).scale }),
-                delays: laneDots.map(function (one) { return getComputedStyle(one).animationDelay }),
-                animation: laneDots.length === 0 ? null : getComputedStyle(laneDots[0]).animationName,
-              }
-            })
-            var playing = loader.querySelector('.dsh-claude-chat-wait-lane.is-active')
-            var playingDots = playing === null ? [] : Array.from(playing.children)
-            var playingStyle = playingDots.length === 0 ? null : getComputedStyle(playingDots[0])
+            var block = loader.querySelector('.dsh-claude-chat-wait-dots')
+            var dots = block === null ? [] : Array.from(block.children)
+            var shownDots = dots.filter(function (one) { return Number(getComputedStyle(one).opacity) > 0.5 })
+            var label = loader.getAttribute('aria-label') || ''
+            var running = loader.getAnimations({ subtree: true })
             return {
               shown: getComputedStyle(loader).display !== 'none',
-              lanes: lanes,
-              motion: playing === null ? null : playing.className,
-              animation: playingStyle === null ? null : playingStyle.animationName,
-              duration: playingStyle === null ? null : playingStyle.animationDuration,
-              delay: playingDots.length < 3 ? null : getComputedStyle(playingDots[2]).animationDelay,
-              background: playingStyle === null ? null : playingStyle.backgroundColor,
-              shadow: playingStyle === null ? null : playingStyle.boxShadow,
-              translate: playingStyle === null ? null : playingStyle.translate,
-              scale: playingStyle === null ? null : playingStyle.scale,
-              // Each dot's own start in its motion: the phase a dot stands at,
-              // which is what tells two dots doing the same walk apart.
-              delays: playingDots.map(function (one) { return getComputedStyle(one).animationDelay }),
+              state: label.indexOf('Loading: ') === 0 ? label.slice(9) : null,
+              phase: loader.getAttribute(probe.surface('chat-wait.loader-phase')),
+              dots: shownDots.length,
+              poses: dots.map(function (one) {
+                var style = getComputedStyle(one)
+                return { translate: style.translate, scale: style.scale, opacity: Number(style.opacity) }
+              }),
+              fill: dots.length === 0 ? null : getComputedStyle(dots[0]).backgroundColor,
+              shadow: dots.length === 0 ? null : getComputedStyle(dots[0]).boxShadow,
+              animations: running.length,
+              running: running.filter(function (one) { return one.playState === 'running' }).length,
+              width: loader.getBoundingClientRect().width,
+              height: loader.getBoundingClientRect().height,
             }
           })(),
           whaleShown: getComputedStyle(whale).display !== 'none',
@@ -212,104 +193,61 @@
       words.parentElement.appendChild(foreignLine)
       await probe.settle()
       r.wait.foreignAfter = lineOf()
-      // One lane's motion read off the animation itself: a lane's dots run the
-      // same clock, so stepping that clock through a whole turn — all of them
-      // together, which keeps their own phases — reads the motion's own curve
-      // rather than what the display happened to render, at even steps with no
-      // frame timing in them. The lane is put in play for the reading (the
-      // loader's own choice is put back afterwards, and the next rotation puts
-      // every lane back in its place anyway).
-      var watchLane = async function (laneName, rounds, step) {
-        var line = row.querySelector('.dsh-claude-chat-wait')
-        var loader = line === null ? null : line.querySelector('.dsh-claude-chat-wait-loader')
-        var lane = loader === null ? null : loader.querySelector('.dsh-claude-chat-wait-lane.' + laneName)
-        if (lane === null) return null
-        var lanes = Array.prototype.slice.call(loader.children)
-        var saved = lanes.map(function (one) { return one.className })
-        lanes.forEach(function (one) { one.classList.remove('is-active', 'is-leaving', 'is-resting') })
-        lane.classList.add('is-active')
-        var dots = Array.prototype.slice.call(lane.children)
-        var running = dots.map(function (dot) { return dot.getAnimations()[0] })
-        var read = function () {
-          return dots.map(function (dot) { return getComputedStyle(dot) })
-        }
-        if (running.some(function (animation) { return animation === undefined })) {
-          lanes.forEach(function (one, at) { one.className = saved[at] })
-          return null
-        }
-        var stood = running[0].currentTime
-        var began = performance.now()
-        var frames = []
-        for (var round = 0; round < rounds; round += 1) {
-          var at = round * step
-          running.forEach(function (animation) { animation.currentTime = at })
-          var styles = read()
-          frames.push({
-            at: at,
-            translate: styles.map(function (style) { return style.translate }),
-            scale: styles.map(function (style) { return style.scale }),
-            opacity: styles.map(function (style) { return Number(style.opacity) }),
-            delays: styles.map(function (style) { return style.animationDelay }),
-            animation: styles[0].animationName,
-            duration: styles[0].animationDuration,
-          })
-        }
-        running.forEach(function (animation) { animation.currentTime = stood + (performance.now() - began) })
-        lanes.forEach(function (one, at) { one.className = saved[at] })
-        return { step: step, frames: frames }
+      // Real activities choose the loader's state. Each step sets the host fixture
+      // to one activity and records every frame until the new state has crossed
+      // its hub and returned to loop, so the semantic choice and phase sequence
+      // are both read off the live loader.
+      var semanticHost = window.__dshSmokeHost
+      var semanticStep = function (status, blocks) {
+        return { data: { get: function (kind) { return kind === 'assistant-step' ? { status: status, step: 1, blocks: blocks } : undefined } } }
       }
-      // The rotation: the loader holds its motion while the model outputs and
-      // takes another up only when an output ends past the minimum gap, never
-      // the one already standing. Drive alternating output/silent stretches so
-      // two output-ends land far enough apart to each lay down a motion, and
-      // record every frame with its moment until two changes have landed: the
-      // stretch one motion stood and the hand-over between two of them are both
-      // read off it. The lane arriving comes into play the moment a hand-over
-      // begins, so a change is counted then.
-      var watchRotation = function () {
-        var host = window.__dshSmokeHost
-        // A running call is an output (readTurnActivity reads it as tools); no
-        // call and no running step is silence. Toggle the call to make output-ends.
-        host.turnFixtureRunning.steps = []
-        host.turnFixtureCalls.length = 0
-        host.turnFixtureCalls.push({ turn: 2 })
-        var lastToggle = performance.now()
-        var outputting = true
+      var setSemantic = function (kind) {
+        semanticHost.turnFixtureCalls.length = 0
+        if (kind === 'think') {
+          semanticHost.turnFixtureRunning.steps = [semanticStep('running', [{ kind: 'reasoning' }])]
+        } else if (kind === 'write') {
+          semanticHost.turnFixtureRunning.steps = [semanticStep('running', [{ kind: 'reasoning' }, { kind: 'text', text: 'Answering' }])]
+        } else {
+          semanticHost.turnFixtureRunning.steps = [semanticStep('settled', [{ kind: 'reasoning' }, { kind: 'tool-call' }])]
+          if (kind === 'read') semanticHost.turnFixtureCalls.push({ turn: 2, phase: 'start', name: 'read', argsRaw: JSON.stringify({ file_path: 'C:\\work\\app.js' }) })
+          if (kind === 'search') semanticHost.turnFixtureCalls.push({ turn: 2, phase: 'start', name: 'grep', argsRaw: '{"pattern":"needle"}' })
+          if (kind === 'code') semanticHost.turnFixtureCalls.push({ turn: 2, phase: 'start', name: 'edit', argsRaw: JSON.stringify({ file_path: '/work/app.js' }) })
+          if (kind === 'default') semanticHost.turnFixtureCalls.push({ turn: 2, phase: 'start', name: 'unknown_tool', argsRaw: '{}' })
+        }
+      }
+      var semanticFrames = function (expected, what) {
         return probe.until(function () {
-          var now = performance.now()
-          if (now - lastToggle > 2700) {
-            lastToggle = now
-            outputting = !outputting
-            host.turnFixtureCalls.length = 0
-            if (outputting) host.turnFixtureCalls.push({ turn: 2 })
-          }
           var reading = lineOf()
-          return { at: now, loader: reading === null ? null : reading.loader }
+          return { at: performance.now(), loader: reading === null ? null : reading.loader }
         }, function (frames) {
-          var changes = 0
-          var standing = null
-          frames.forEach(function (frame) {
-            if (frame.loader === null || frame.loader.motion === null) return
-            if (standing !== null && standing !== frame.loader.motion) changes += 1
-            standing = frame.loader.motion
-          })
-          return changes >= 2
-        }, 'two output-end hand-overs of the loader', 16000)
+          var last = frames[frames.length - 1].loader
+          return last !== null && last.state === expected && last.phase === 'loop'
+        }, what, 7000)
+      }
+      var semanticReading = function (frames, expected) {
+        var states = []
+        var phases = []
+        frames.forEach(function (frame) {
+          var loader = frame.loader
+          if (loader === null) return
+          if (states[states.length - 1] !== loader.state) states.push(loader.state)
+          if (phases[phases.length - 1] !== loader.phase) phases.push(loader.phase)
+        })
+        var last = frames[frames.length - 1].loader
+        return { expected: expected, states: states, phases: phases, at: performance.now(), loader: last }
       }
       // A tool call in flight is a state of its own, with no block streaming.
-      window.__dshSmokeHost.turnFixtureRunning.steps = [{ data: { get: function (kind) { return kind === 'assistant-step' ? { status: 'settled', step: 1, blocks: [{ kind: 'reasoning' }, { kind: 'tool-call' }] } : undefined } } }]
-      var calls = window.__dshSmokeHost.turnFixtureCalls
+      semanticHost.turnFixtureRunning.steps = [semanticStep('settled', [{ kind: 'reasoning' }, { kind: 'tool-call' }])]
+      var calls = semanticHost.turnFixtureCalls
       calls.push({ turn: 2 })
       r.wait.tools = await awaitWord(function (reading) { return reading.word === 'Running tools…' && reading.copies === 1 })
-      // Each lane's own motion, one at a time: the hopping wave reads a whole
-      // bounce, the walk a whole period, the corner swap a whole turn.
-      r.wait.bounceLane = await watchLane('is-bounce', 48, 25)
-      r.wait.lineLane = await watchLane('is-line', 50, 25)
-      r.wait.orbitLane = await watchLane('is-orbit', 61, 40)
-      r.wait.crossLane = await watchLane('is-cross', 49, 25)
-      // And the rotation itself: long enough for two changes to land, so the
-      // stretch between two of them can be timed.
-      r.wait.rotation = await watchRotation()
+      await semanticFrames('default', 'the loader to reach default for the unnamed call')
+      r.wait.semantic = []
+      for (var semantic of ['think', 'read', 'search', 'write', 'code', 'default']) {
+        setSemantic(semantic)
+        var semanticRead = await semanticFrames(semantic, 'the loader to choose ' + semantic)
+        r.wait.semantic.push(semanticReading(semanticRead, semantic))
+      }
       // A call that has its arguments names the file it works on; one whose
       // arguments are still arriving names nothing yet.
       calls[0] = { turn: 2, phase: 'start', name: 'read', argsRaw: JSON.stringify({ file_path: 'C:\\work\\app.js' }) }

@@ -137,21 +137,6 @@
       "reason": "How far the tail has to sit from the end for the pin to have something to hold against."
     },
     {
-      "name": "loaderRotateGapMinMs",
-      "value": 2400,
-      "reason": "The least stretch between two changes of the waiting line's loader motion. A change is laid down only by an output-end past the 2.5s minimum gap (--dsh-claude-duration-dot-handover-gap), read the moment the arriving lane comes into play; the gap less the frames of sampling on either end is the floor."
-    },
-    {
-      "name": "loaderRotateGapMaxMs",
-      "value": 9000,
-      "reason": "The most the same stretch may come to in the probe: it toggles output/silent every 2.7s, so two output-ends that each pass the gate land about 5.4s apart, with room for a change landing between two frames of the probe's own reading and a loaded machine."
-    },
-    {
-      "name": "loaderHandOverStepPx",
-      "value": 1.5,
-      "reason": "How far a loader dot coming into view during a hand-over may stand from the nearest dot drawn the frame before. It takes the place of its partner at the frame that partner stands still, so the distance is what the partner drifts in one frame of the probe's reading around its still moment: under half a pixel at 50ms a frame for the slowest of the three motions' still moments."
-    },
-    {
       "name": "remoteSettingsFollowTimeoutMs",
       "value": 15000,
       "reason": "How long a setting written on one page may take to reach the other page."

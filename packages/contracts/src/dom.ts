@@ -293,8 +293,10 @@ export const COMPOSER_STACK_SELECTOR = '[data-dsh-claude-part~="composer-stack"]
 export const COMPOSER_DOCK_SELECTOR = '[data-dsh-claude-part~="composer-dock"]'
 /** The toolbar's trailing cluster containing the model and context controls. */
 export const COMPOSER_TRAILING_SELECTOR = '[data-dsh-claude-part~="trailing"]'
-/** ui-attachment's local class remains usable before part marking reaches a newly mounted rail. */
-export const COMPOSER_ATTACHMENT_RAIL_SELECTOR = '[class*="_rail"]'
+/** The ui-attachment rail, named by the parts walk before the composer reads it (D3). */
+export const COMPOSER_ATTACHMENT_RAIL_SELECTOR = '[data-dsh-claude-part~="attachment-rail"]'
+/** Every draft attachment shape named by the parts walk: image, generic item, or file card. */
+export const COMPOSER_ATTACHMENT_ITEM_SELECTOR = ':is([data-dsh-claude-part~="attachment-image-item"], [data-dsh-claude-part~="attachment-thumbnail"], [data-dsh-claude-part~="attachment-item"], [data-dsh-claude-part~="composer-card-box"])'
 /** The placeholder the host's own editor draws inside the draft. */
 export const COMPOSER_PLACEHOLDER_SELECTOR = '[data-composer-placeholder]'
 /** The host's own sentence for the composer card's field, which the skin reads beside whether the card carries it. */
@@ -305,7 +307,7 @@ export const COMPOSER_STAT_SELECTOR = '[data-composer-stat]'
 export const MOBILE_PORTRAIT_SELECTOR = 'body.dsh-remote-portrait'
 /** The filled meter circle has a dash array; its track circle does not. */
 export const CONTEXT_METER_FILL_SELECTOR = '[data-dsh-claude-context-meter] circle[stroke-dasharray]'
-/** The composer variant the host puts on the card (`hero` / `default`). */
+/** The composer variant mirrored by the skin onto each card and stack (`hero` / `inline`). */
 export const COMPOSER_VARIANT_ATTRIBUTE = 'data-composer-variant'
 /** The permission slot the host mounts in a composer card's toolbar. */
 export const PERMISSION_SLOT_SELECTOR = '[data-slot="conversation.input.permission"]'
@@ -393,11 +395,18 @@ export const SIDEBAR_CHAT_SELECTOR = '[data-sidebar-chat]'
 /** Slot anchors delimit part-walk regions, avoiding document-wide queries (D3). */
 export const SIDEBAR_SLOT_SELECTOR = '[data-slot="sidebar"]'
 
-/** The host's workspace section header in the sidebar: the row the view switch lays over. */
-export const SIDEBAR_WORKSPACE_HEADER_SELECTOR = '[data-sidebar-workspace-header]'
+/** The workspace header by host marker, or by the parts walk on hosts before that marker (D3). */
+export const SIDEBAR_WORKSPACE_HEADER_SELECTOR = ':is([data-sidebar-workspace-header], [data-dsh-claude-part~="section-header"])'
 export const CONVERSATION_HEADER_SLOT_SELECTOR = '[data-slot="conversation.header"]'
 /** The root slot: the shell frame is its own element child, and the three columns are inside. */
 export const ROOT_SLOT_SELECTOR = '[data-slot="root"]'
+/** The public shell overlay slot: what other plugins contribute above the shell frame. */
+export const SHELL_OVERLAY_SLOT_SELECTOR = '[data-slot="shell.overlay"]'
+/**
+ * Interactive controls contributed to that slot. One standing inside an open
+ * menu or dialog is transient foreground, not a control of the caption row.
+ */
+export const SHELL_OVERLAY_CONTROL_SELECTOR = `${SHELL_OVERLAY_SLOT_SELECTOR} :is(button, a[href], input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]):not(:is([role="menu"], [role="dialog"], [aria-modal="true"], dialog) *)`
 /** The right sidebar's own column: the host marks it, and its docked panels are the skin's cards. */
 export const RIGHTBAR_COLUMN_SELECTOR = '[data-rightbar-col]'
 /**

@@ -362,35 +362,13 @@ License: Apache-2.0.
    limitations under the License.
 ```
 
-## Uiverse — "Loader" by mobinkakei
+## corner-dots
 
-The waiting line's loader under the Claude brand (`packages/client/src/features/chat-wait/chat-wait.ts` and the `dsh-claude-chat-wait-loader` rules in its stylesheet) began as a port of a Uiverse loader: its three accent dots in a row, the staggered phases and the vertical travel are kept from that snippet, renamed into this package's own classes and read from its own motion tokens. The motion itself has since been rewritten from a reference recording: the dots are pure circles with no squash-and-stretch, the period is 1200ms with a sixth-period stagger, and the hand-overs between the loader's four motions swirl in polar coordinates. The snippet's three shadow ellipses were left out from the start, so the loader carries no shadow at all.
+The waiting line's loader (`packages/client/src/features/chat-wait/corner-dots.ts` and `corner-dots-player.ts`) adapts corner-dots' six analytical dot motions and its `seam → out → hub → in → loop` state sequence. The skin precomputes the equations as Web Animations keyframes, supplies its own motion tokens and visibility gate, and picks states from the turn's activity; the loader's colour follows the active brand accent through `currentColor`.
 
-Source: <https://uiverse.io/mobinkakei/grumpy-turtle-41>
+Source: <https://github.com/sentacraft/corner-dots>
 
-```
-MIT License
-
-Copyright - 2026 mobinkakei (Mobeen)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+License: MIT. The copyright and license notices are shipped in `packages/client/src/features/chat-wait/LICENSE-corner-dots`.
 
 ## dsh-plugin-msg-nav
 
