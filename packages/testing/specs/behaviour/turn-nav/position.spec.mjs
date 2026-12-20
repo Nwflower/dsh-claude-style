@@ -308,7 +308,7 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
         nav.addEventListener('click', record)
         const row = document.querySelectorAll(selector)[3]
         row.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))
-        row.click()
+        row.dispatchEvent(new PointerEvent('click', { bubbles: true, detail: 1, pointerType: 'touch' }))
         nav.removeEventListener('click', record)
         return indexes
       }, t.surface('turn-nav.row'))
@@ -316,6 +316,16 @@ export default spec({ page: 'turn-nav' }, ({ test }) => {
       t.expectThat.equal(pressed[0], '3', 'selecting turn four presses its native mark')
       t.expectThat.equal((await readGeometry(t)).cardOpen, 'false', 'the card closes after touch selection')
     }
+
+    await t.page.evaluate((selector) => {
+      document.querySelector(selector).dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))
+    }, rail)
+    await t.settle()
+    const row = t.page.locator(t.surface('turn-nav.row')).nth(3)
+    await row.focus()
+    await t.page.keyboard.press('Enter')
+    await t.settle()
+    t.expectThat.equal((await readGeometry(t)).cardOpen, 'true', 'keyboard activation after a touch selection stays a keyboard selection')
   })
 
   test('a scroll reuses the rail measurements and still follows the host current mark', async (t) => {

@@ -479,7 +479,11 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (!open || row === null || rowItems === null) return
     const item = rowItems[Number(row.dataset.index)]
     if (item === undefined) return
-    jump.jumpTo(item.turn, touchSelection ? closeCard : undefined)
+    // Only a pointer-generated click carries a positive detail; keyboard
+    // activation must not inherit the previous touch selection it never made.
+    const fromTouch = touchSelection && event.detail > 0
+    touchSelection = false
+    jump.jumpTo(item.turn, fromTouch ? closeCard : undefined)
   }
 
   registerPopover(TURN_NAV_POPOVER, closeCard)
