@@ -21,7 +21,7 @@ import {
   settle,
 } from '../../fixtures/slot-host'
 import { afterEach, expect, test, vi } from 'vitest'
-import { createPluginOptions, MODEL_OPTIONS_SLOT_KEY } from '@dsh-claude-style/client/mechanisms'
+import { createPluginOptions, createPluginPane, MODEL_OPTIONS_SLOT_KEY, MODEL_PANE_SLOT_KEY } from '@dsh-claude-style/client/mechanisms'
 import type { HostSlotRegistration } from '@dsh-claude-style/contracts/services'
 import { MODEL_PLUGIN_OPTION_ID_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 
@@ -31,13 +31,14 @@ afterEach(() => {
 })
 
 /** A picker's option rows on the harness; the menu's own controls stay idle unless a test hands in its own. */
-function createPicker(host: ReturnType<typeof createSlotHost>, controls: { locked?: () => boolean, schedule?: () => void } = {}) {
+function createPicker(host: ReturnType<typeof createSlotHost>, controls: { locked?: () => boolean, schedule?: () => void, openPane?: (pane: { key: string, title: string }) => boolean } = {}) {
   return createPluginOptions({
     ctx: host.ctx,
     slots: () => host.slots,
     locked: controls.locked ?? (() => false),
     dismiss: () => {},
     notice: () => {},
+    openPane: controls.openPane ?? (() => false),
     schedule: controls.schedule,
   })
 }
@@ -188,4 +189,40 @@ test('isolates failing rows and dynamic slot updates, and ref-counts bridge tear
   expect(host.bridgeRegistrations.length).toBe(1)
   secondPicker.dispose()
   expect(host.bridgeRegistrations.length).toBe(0)
+})
+
+test('opens a keyed plugin pane with the session kit and menu controls, and releases it on close', async () => {
+  const host = createSlotHost('sess-pane')
+  let locked = false
+  const back = vi.fn()
+  const pane = createPluginPane({
+    ctx: host.ctx,
+    slots: () => host.slots,
+    locked: () => locked,
+    dismiss: () => {},
+    notice: () => {},
+    onBack: back,
+  })
+  cleanups.push(() => pane.dispose())
+  document.body.appendChild(pane.root)
+  host.mountBridge('sess-pane')
+  host.addEntry(MODEL_PANE_SLOT_KEY, {
+    options: { key: 'targets' },
+    component: (props: Record<string, unknown>) => React.createElement('div', { id: 'pane-probe' }, `${String(props.sessionId)}|${props.locked === true ? 'locked' : 'open'}|${typeof props.dismiss}`),
+  })
+  expect(pane.open({ key: 'missing', title: 'Missing' }, null)).toBe(false)
+  expect(pane.open({ key: 'targets', title: 'Squads & Harness' }, document.body)).toBe(true)
+  await settle()
+  expect(pane.root.hidden).toBe(false)
+  expect(pane.root.getAttribute('aria-label')).toBe('Squads & Harness')
+  expect(pane.root.textContent).toContain('Squads & Harness')
+  expect(pane.root.querySelector('#pane-probe')?.textContent).toBe('sess-pane|open|function')
+  locked = true
+  expect(pane.refresh()).toBe(true)
+  await settle()
+  expect(pane.root.querySelector('#pane-probe')?.textContent).toBe('sess-pane|locked|function')
+  pane.close()
+  await settle()
+  expect(pane.root.hidden).toBe(true)
+  expect(pane.root.querySelector('#pane-probe')).toBeNull()
 })

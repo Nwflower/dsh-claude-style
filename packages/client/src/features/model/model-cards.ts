@@ -4,7 +4,11 @@ import { closestFrom } from '@dsh-claude-style/engine/dom'
 import { POPOVER_MARGIN, POPOVER_OPEN_DELAY, canOpenPopover, closeOtherPopovers, createHoverIntent, createPointerWatch, positionAnchoredPopover, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
 import { pageViewport } from '../../shared/page-zoom'
 import { releaseCardHeight } from './card-resize'
+import { MODEL_PANE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { createModelSubMenu } from './sub-menu'
+import type { createPluginPane, ModelPaneRequest } from './plugin-pane'
+
+type PluginPane = ReturnType<typeof createPluginPane>
 
 /**
  * The model picker's two cards: the open, close, dwell and placement of the
@@ -19,6 +23,8 @@ export function createModelCards(options: {
   onOpen(): void
   /** Build level 2's content module when its card is first built (sub-menu.ts). */
   createSub(): ReturnType<typeof createModelSubMenu>
+  /** Build the keyed plugin pane that shares level 2's card and gets focus back when it closes. */
+  createPane(onBack: (origin: HTMLElement | null) => void): PluginPane
   /** The box both cards hang from: the seat box, with the trigger as its stand-in. */
   anchor(): HTMLElement | null
   /** The trigger the open card hands the focus back to on close. */
@@ -38,6 +44,8 @@ export function createModelCards(options: {
   let modelFooter: HTMLElement | null = null
   /** Level 2's content: the search field and the list it filters (features/model/sub-menu.ts). */
   let modelSub: ReturnType<typeof createModelSubMenu> | null = null
+  /** A keyed plugin detail pane drawn in the same second card as More models. */
+  let modelPane: PluginPane | null = null
   /**
    * The picker is two cards wide, and the level-2 card only cancels a pending
    * close once the pointer is ON it — so the grace has to cover the journey
@@ -110,6 +118,20 @@ export function createModelCards(options: {
   const modelHoverIntent = createHoverIntent(openModelPopover, closeModelIfAway, POPOVER_OPEN_DELAY, MODEL_CLOSE_DELAY, pointerInPicker)
   registerPopover(popoverKey, closeModelPopovers)
 
+  /** Show the model list in the second card again after a plugin pane has owned it. */
+  function showModelsView() {
+    modelPane?.close()
+    if (modelSubPop !== null) {
+      modelSubPop.setAttribute('data-view', 'models')
+      modelSubPop.setAttribute('role', 'menu')
+      modelSubPop.removeAttribute('aria-label')
+    }
+    if (modelSub !== null) {
+      modelSub.head.hidden = false
+      modelSub.body.hidden = false
+    }
+  }
+
   function closeModelPopovers() {
     cancelCloseModel()
     // The shared registry calls every closer on each hand-off, and the host
@@ -120,6 +142,7 @@ export function createModelCards(options: {
     const subOpen = modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true'
     const hasQuery = modelSub !== null && modelSub.hasQuery()
     if (!mainOpen && !subOpen && !hasQuery) return
+    showModelsView()
     if (modelSub !== null) modelSub.forget()
     if (mainOpen && modelPop !== null) setMenuPopoverOpen(modelPop, false, options.trigger())
     if (subOpen && modelSubPop !== null) setMenuPopoverOpen(modelSubPop, false)
@@ -127,8 +150,70 @@ export function createModelCards(options: {
 
   function foldSubMenu() {
     if (modelSubPop?.getAttribute('data-open') !== 'true') return
+    showModelsView()
     modelSub?.forget()
     setMenuPopoverOpen(modelSubPop, false)
+  }
+
+  /** Open a plugin-owned keyed pane in the second card and return focus to its entry on Back. */
+  /** The option row that requested a pane, so its own key returns focus there. */
+  function paneOrigin(key: string): HTMLElement | null {
+    if (modelPop === null) return null
+    for (const node of modelPop.querySelectorAll<HTMLElement>(`[${MODEL_PANE_ATTRIBUTE}]`)) {
+      if (node.getAttribute(MODEL_PANE_ATTRIBUTE) === key) return node
+    }
+    return null
+  }
+
+  function openModelDetail(request: ModelPaneRequest, _suggestedOrigin: HTMLElement | null = null): boolean {
+    if (modelPane === null || modelSubPop === null) return false
+    const origin = paneOrigin(request.key)
+    if (!canOpenPopover(options.trigger())) return false
+    cancelCloseModel()
+    if (modelSub !== null) {
+      modelSub.forget()
+      modelSub.head.hidden = true
+      modelSub.body.hidden = true
+    }
+    modelSubPop.setAttribute('data-view', 'pane')
+    // The pane focuses its frame before mounting the entry, so the card must
+    // already be visible for that focus to land.
+    if (modelSubPop.getAttribute('data-open') !== 'true') setMenuPopoverOpen(modelSubPop, true)
+    // setMenuPopoverOpen gives the open card its menu role; a pane holds
+    // plugin controls and prose and keeps the host's group role instead.
+    modelSubPop.setAttribute('role', 'group')
+    modelSubPop.setAttribute('aria-label', request.title)
+    if (!modelPane.open(request, origin)) {
+      showModelsView()
+      setMenuPopoverOpen(modelSubPop, false)
+      return false
+    }
+    positionModelPopovers()
+    return true
+  }
+
+  function closeModelDetail(origin: HTMLElement | null) {
+    if (!openDetail()) return
+    // Park focus on the stable first card before hiding the focused pane: the
+    // host folds the menu when focus drops to the document body or enters the
+    // composer trigger. The footer refreshes after the pane's portal unmounts,
+    // replacing its rows, so focus returns to the freshly rendered origin row
+    // on the next frame.
+    const key = origin?.getAttribute(MODEL_PANE_ATTRIBUTE) ?? null
+    modelPop?.focus({ preventScroll: true })
+    showModelsView()
+    modelSub?.forget()
+    if (modelSubPop !== null) setMenuPopoverOpen(modelSubPop, false)
+    if (key === null) return
+    requestAnimationFrame(() => {
+      if (modelPop?.getAttribute('data-open') !== 'true') return
+      const target = paneOrigin(key) ?? options.trigger()
+      target?.focus({ preventScroll: true })
+    })
+  }
+
+  function openDetail() {
+    return modelPane?.active() === true
   }
 
   function openModelPopover() {
@@ -155,6 +240,7 @@ export function createModelCards(options: {
   function openModelSub(focusField?: boolean) {
     if (!canOpenPopover(options.trigger())) return
     cancelCloseModel()
+    if (openDetail()) showModelsView()
     // Open BEFORE placing: the placement pass reads the sub card only while
     // it is marked open, so positioning first would skip it and leave the
     // card at its previous position — every open has to place it fresh.
@@ -215,6 +301,8 @@ export function createModelCards(options: {
       modelPop.className = 'dsh-claude-popover-card dsh-claude-model-popover'
       modelPop.setAttribute('data-dsh-claude-model-owner', owner)
       modelPop.setAttribute(QUIET_ATTR, '')
+      // A stable focus parking spot while a level-2 view unmounts its rows.
+      modelPop.tabIndex = -1
       setMenuPopoverOpen(modelPop, false)
       modelBody = document.createElement('div')
       modelBody.className = 'dsh-claude-popover-body'
@@ -262,6 +350,10 @@ export function createModelCards(options: {
       // footer still. Only the body scrolls (the sheet).
       modelSubPop.appendChild(modelSub.head)
       modelSubPop.appendChild(modelSub.body)
+      modelPane?.dispose()
+      modelPane = options.createPane(origin => { closeModelDetail(origin) })
+      modelSubPop.appendChild(modelPane.root)
+      showModelsView()
       // The card holds the reader's typing, so a press anywhere inside it must
       // not be read as a press outside: the scheduler's own `owns` covers it.
       modelSubPop.addEventListener('mouseenter', cancelCloseModel)
@@ -286,7 +378,21 @@ export function createModelCards(options: {
     subPopover: () => modelSubPop,
     sub: () => modelSub,
     mainOpen() { return modelPop !== null && modelPop.getAttribute('data-open') === 'true' },
-    subOpen() { return modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true' },
+    subOpen() { return modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true' && modelSubPop.getAttribute('data-view') !== 'pane' },
+    detailOpen() { return openDetail() },
+    openDetail: openModelDetail,
+    closeDetail() {
+      const key = modelPane?.activeKey() ?? null
+      closeModelDetail(key === null ? null : paneOrigin(key))
+    },
+    refreshDetail() {
+      if (!openDetail() || modelPane === null) return true
+      if (modelPane.refresh()) return true
+      showModelsView()
+      modelSub?.forget()
+      if (modelSubPop !== null) setMenuPopoverOpen(modelSubPop, false)
+      return false
+    },
     hoverOn,
     scheduleOpenMain: () => modelHoverIntent.scheduleOpen(),
     scheduleClose: scheduleCloseModel,
@@ -299,6 +405,8 @@ export function createModelCards(options: {
     sweep() { removeStrayNodes(document, popoverSelector, [modelPop, modelSubPop]) },
     /** Take both cards out of the document and forget their nodes; the seat is the pass's to sweep. */
     dropNodes() {
+      modelPane?.dispose()
+      modelPane = null
       modelSub?.release()
       removeStrayNodes(document, popoverSelector, [])
       options.onDrop?.()
@@ -314,6 +422,8 @@ export function createModelCards(options: {
     dispose() {
       subIntent.cancel()
       unregisterPopover(popoverKey)
+      modelPane?.dispose()
+      modelPane = null
       modelSub?.release()
       releaseCardHeight()
     },

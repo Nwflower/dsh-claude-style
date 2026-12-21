@@ -162,7 +162,7 @@ export interface HostSidebarPins {
 /** One registered slot entry: how it was declared, the component the owner renders, and the store it hands out. */
 export interface HostSlotRegistration {
   /** A label is a string or a thunk the owner re-reads on every projection, so it follows the locale. */
-  options: { id?: string, label?: string | (() => string), priority?: number }
+  options: { id?: string, key?: string, label?: string | (() => string), priority?: number }
   /** The React component the slot's owner renders for this entry. */
   component?: unknown
   /** The dictionary namespace the owner binds into the entry's `t` prop. */

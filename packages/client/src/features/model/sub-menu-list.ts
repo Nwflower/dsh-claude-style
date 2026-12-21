@@ -479,5 +479,6 @@ export function createSubMenuList(options: SubMenuListOptions) {
     clearActive,
     release,
     totalCount: () => totalCatalogModels,
+    visibleCount: () => totalVisible,
   }
 }

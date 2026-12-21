@@ -1,0 +1,225 @@
+/* Plugin-owned model menu rows and keyed detail panes share the picker's
+   row metrics, hover plate, radius, ink and controls. These rules key on the
+   semantic attributes the plugins already publish. */
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-row,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"],
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="model-menu-item"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 100%;
+  min-height: 27px;
+  height: 27px;
+  margin: 0;
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #161616);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-row:hover,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"]:hover:not(:disabled),
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"]:focus-visible,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="model-menu-item"]:hover:not(:disabled),
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="model-menu-item"]:focus-visible {
+  background: var(--dsh-claude-hover-bg, rgba(0, 0, 0, 0.08));
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"]:disabled,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="model-menu-item"]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-name,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"] > span:first-child {
+  flex: 0 0 auto;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-info,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-back {
+  cursor: pointer;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-info:hover,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-back:hover {
+  color: var(--dsw-alias-label-secondary, #70686a);
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-switch {
+  position: relative;
+  flex: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 30px;
+  height: 18px;
+  margin: 0 0 0 auto;
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  corner-shape: round;
+  background: var(--dsw-specific-selector);
+  cursor: pointer;
+}
+body[data-dsh-claude-style]:not([data-ds-dark-theme]) .dsh-claude-model-plugin-option .dshcat-switch {
+  background: var(--dsh-claude-chip);
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-switch[aria-checked="true"] {
+  background: var(--dsw-alias-brand-primary, #d97757);
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-switch[aria-checked="true"]::after {
+  translate: 12px 0;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-switch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"] > span:nth-child(2):empty {
+  flex: 1 1 auto;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"] > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--dsw-alias-label-caption, #b2acad);
+}
+/* The second card hosts either the model search/list or one keyed plugin pane. */
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub[data-view="pane"] .dsh-claude-model-search,
+body[data-dsh-claude-style] .dsh-claude-model-popover-sub[data-view="pane"] .dsh-claude-model-sub-body {
+  display: none;
+}
+body[data-dsh-claude-style] .dsh-claude-model-popover:focus {
+  outline: none;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-pane[hidden] {
+  display: none;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(520px, calc(var(--dsh-claude-page-height, 100vh) - 96px));
+  outline: none;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: 32px;
+  padding: 0 2px 6px;
+  border-bottom: 0.5px solid var(--dsh-claude-divider);
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-title {
+  min-width: 0;
+  color: var(--dsw-alias-label-primary, #161616);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 2px 2px;
+  scrollbar-width: thin;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] {
+  width: 100%;
+  max-height: none;
+  color: var(--dsw-alias-label-primary, #161616);
+  font-family: inherit;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] input[role="searchbox"] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--dsw-alias-border-l1, #e9e9e9);
+  border-radius: 8px;
+  outline: none;
+  background: var(--dsw-specific-input-major, #ffffff);
+  color: var(--dsw-alias-label-primary, #161616);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] input[role="searchbox"]:focus {
+  border-color: var(--dsw-alias-brand-primary, #d97757);
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] input[role="searchbox"]::placeholder {
+  color: var(--dsw-alias-label-tertiary, #91888a);
+}
+/* Panel options are taller than footer rows so a title and caption can share the line. */
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="model-menu-item"] {
+  height: auto;
+  padding: 4px 7px;
+  line-height: 18px;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="mirror-runtime-settings"] {
+  margin: 2px 0 4px;
+  padding: 2px 0 6px;
+  border-bottom: 0.5px solid var(--dsh-claude-divider);
+  gap: 2px;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="mirror-runtime-settings"] select {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--dsw-alias-border-l1, #e9e9e9);
+  border-radius: 6px;
+  background: var(--dsw-specific-input-major, #ffffff);
+  color: var(--dsw-alias-label-primary, #161616);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="mirror-runtime-settings"] button:not([data-dsh-part="model-menu-item"]) {
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #70686a);
+  font: inherit;
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="mirror-runtime-settings"] button:not([data-dsh-part="model-menu-item"]):hover:not(:disabled) {
+  background: var(--dsh-claude-hover-bg, rgba(0, 0, 0, 0.08));
+  color: var(--dsw-alias-label-primary, #161616);
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [role="status"],
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [role="alert"] {
+  padding: 6px 7px;
+  color: var(--dsw-alias-label-tertiary, #91888a);
+  font-size: 12px;
+  line-height: 18px;
+}
+body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [role="alert"] {
+  color: var(--dsw-alias-state-error-primary, var(--dsw-alias-label-primary, #161616));
+}

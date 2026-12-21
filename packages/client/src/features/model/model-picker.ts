@@ -19,6 +19,7 @@ import type manifest from './model-picker.manifest'
 import type { CatalogProvider, ModelCatalog } from '../../shared/model-catalog'
 import { copy } from './copy'
 import { createModelCards } from './model-cards'
+import { createPluginPane } from './plugin-pane'
 import { createModelFooter } from './model-footer'
 import { createModelLabel } from './model-label'
 import { releaseTag } from './release-tag'
@@ -160,6 +161,18 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
         pickModel,
       })
     },
+    createPane(onBack) {
+      return createPluginPane({
+        ctx,
+        slots: () => slots,
+        locked: () => modelCatalog.inFlight(),
+        dismiss: () => cards.closeAll(),
+        notice(text) { modelFooter.notify(text) },
+        schedule() { if (ui.schedule) ui.schedule() },
+        onBack(origin) { onBack(origin) },
+        reposition() { cards.position() },
+      })
+    },
     anchor() { return labels.seatBox() ?? labels.trigger() },
     trigger() { return labels.trigger() },
     onDrop() { modelRows.pruneDisconnected() },
@@ -209,6 +222,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     dismiss() { cards.closeAll() },
     restoreFocus() { labels.trigger()?.focus() },
     locked() { return modelCatalog.inFlight() },
+    openPane(pane) { return cards.openDetail(pane) },
   })
 
   /**
@@ -384,6 +398,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     renderModelBody()
     modelLabel.publish()
     modelFooter.refresh()
+    cards.refreshDetail()
     if (cards.subOpen()) {
       const modelSub = cards.sub()
       if (modelSub !== null) modelSub.render()
@@ -436,6 +451,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
      * composer fold both levels.
      */
     close(reason) {
+      if (reason === 'escape' && cards.detailOpen()) {
+        cards.closeDetail()
+        return
+      }
       const modelSub = cards.sub()
       if (reason === 'escape' && modelSub !== null && modelSub.hasQuery()) {
         modelSub.clearQuery()

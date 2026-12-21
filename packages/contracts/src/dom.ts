@@ -322,6 +322,8 @@ export const WORKSPACE_COMPOSER_AUXILIARY_SELECTOR = ':is([data-slot="conversati
 export const WORKSPACE_CHIP_LABEL_SELECTOR = '[data-dsh-claude-part~="workspace-chip-label"]'
 /** The option id one third-party model menu row carries, written by the picker so the row and its portal target stay matched (D76). */
 export const MODEL_PLUGIN_OPTION_ID_ATTRIBUTE = 'data-option-id'
+/** The key of the plugin pane a host model-menu entry opens; the host reads the same attribute for its own panels. */
+export const MODEL_PANE_ATTRIBUTE = 'data-model-menu-pane'
 /** A host button that opens a dialog: the model and effort pickers in the composer stack. */
 export const DIALOG_TRIGGER_SELECTOR = 'button[aria-haspopup="dialog"]'
 /** The sidebar footer block; the skin's account entry lives inside it. */

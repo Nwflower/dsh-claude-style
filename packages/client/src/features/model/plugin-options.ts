@@ -7,6 +7,7 @@ import { activeLocale } from '../../core/i18n'
 import { acquireSlotBridge } from './slot-bridge'
 import type { BridgeCell } from './slot-bridge'
 import { copy } from './copy'
+import type { ModelPaneRequest } from './plugin-pane'
 
 /** The host's list slot under the model and effort rows of its own model menu. */
 export const MODEL_OPTIONS_SLOT_KEY = 'conversation.input.model.options'
@@ -30,8 +31,8 @@ interface WrittenRow {
  * alongside the menu's own controls (`locked`, `dismiss`, `reportFailure`,
  * `openPane`), `entry.inject(sessionId)` and `t`.
  *
- * The picker has no detail pane, so an entry that asks for one gets a notice
- * saying so.
+ * A request to open a detail pane goes to the picker's keyed pane card; a
+ * request with no registered component gets a notice.
  */
 export function createPluginOptions(options: {
   ctx: HostContext
@@ -40,8 +41,10 @@ export function createPluginOptions(options: {
   /** Whether the seat refuses changes right now (a model selection is in flight). */
   locked(): boolean
   dismiss(): void
-  /** Show a notice: an entry's reported failure, or the picker having no detail pane. */
+  /** Show a notice: an entry's reported failure, or a missing detail pane. */
   notice(text: string): void
+  /** Open a keyed plugin pane; false when no registrant supplied it. */
+  openPane(request: ModelPaneRequest): boolean
   /** The scheduler wake-up asked for when registrations change. */
   schedule?: () => void
 }) {
@@ -55,7 +58,9 @@ export function createPluginOptions(options: {
   const controls = {
     dismiss: options.dismiss,
     reportFailure(message: string) { options.notice(message) },
-    openPane() { options.notice(copy('pluginPaneUnsupported')) },
+    openPane(pane: ModelPaneRequest) {
+      if (!options.openPane(pane)) options.notice(copy('pluginPaneMissing', { title: pane.title }))
+    },
   }
 
   /** What the footer's entries receive besides the standard kit, `locked` read fresh. */

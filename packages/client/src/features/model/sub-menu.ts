@@ -148,8 +148,9 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
 
   /**
    * Draw the list the query and the catalog call for.
-   * Large catalogs lock card height via `data-large` and render only the chunks
-   * near the viewport so scrolling and filtering stay jitter-free.
+   * Large visible lists carry `data-large` and render only the chunks near the
+   * viewport so scrolling and filtering stay jitter-free. The card follows its
+   * content up to the height cap, including after a search narrows the list.
    */
   function render() {
     cancelPendingSearch()
@@ -170,7 +171,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     const card = head.parentElement
     const isOpen = card !== null && card.isConnected && card.getAttribute('data-open') === 'true'
     const catalogKey = options.catalogSignature ? options.catalogSignature() : signature
-    const wasLarge = list.totalCount() > LARGE_CATALOG_THRESHOLD
+    const wasLarge = card?.hasAttribute('data-large') === true
     const before = searched && isOpen && !wasLarge ? card.getBoundingClientRect().height : 0
     const catalogChanged = catalogKey !== builtCatalogKey
 
@@ -191,7 +192,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     if (needFilter) list.applyFilter(query)
     else list.syncWindow()
 
-    const isLarge = list.totalCount() > LARGE_CATALOG_THRESHOLD
+    const isLarge = list.visibleCount() > LARGE_CATALOG_THRESHOLD
     card?.toggleAttribute('data-large', isLarge)
 
     if (searched) {

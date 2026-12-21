@@ -7,9 +7,9 @@ export default {
   reads: ['composer', 'peakrate'],
   // The seat stands in the page's main composer card; a sub-agent's docked
   // conversation draws one of its own (packages/engine/src/host.ts::findPrimaryModelSlot).
-  contracts: ['composer.model-slot', 'sidebar.chat', 'model.plugin-option-id'],
+  contracts: ['composer.model-slot', 'sidebar.chat', 'model.plugin-option-id', 'model.plugin-part', 'model.pane-entry'],
   pref: 'modelPicker',
-  stylesheets: [{ file: 'model-picker.css', rank: 260 }],
+  stylesheets: [{ file: 'model-picker.css', rank: 260 }, { file: 'model-plugins.css', rank: 261 }],
   settingsRows: [{
     tab: 'composer',
     rank: 30,

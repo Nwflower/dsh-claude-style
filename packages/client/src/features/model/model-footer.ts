@@ -1,9 +1,13 @@
 import { buildElement } from '@dsh-claude-style/engine/dom'
+import { MODEL_PLUGIN_OPTION_ID_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { HostSlotsService } from '@dsh-claude-style/contracts/services'
 import { createHostToast } from '../../shared/host-toast'
 import { createPluginOptions } from './plugin-options'
 import { createTeamMode } from './team-mode'
+
+/** Plugin entry that drills into a pane and sits with the picker's own rows above its switches. */
+const PANE_ENTRY_ID = 'dsh-agents-targets'
 
 /**
  * Level 1's pinned footer: the divider, the More-models row, the Agent Teams
@@ -20,6 +24,8 @@ export function createModelFooter(options: {
   dismiss(): void
   /** Hand the focus back to the picker's trigger once a dialog is gone. */
   restoreFocus(): void
+  /** Open a keyed plugin detail pane; false when none is registered. */
+  openPane(pane: { key: string; title: string }): boolean
   /** Whether the seat refuses selection changes right now (a model selection is in flight). */
   locked(): boolean
 }) {
@@ -40,6 +46,7 @@ export function createModelFooter(options: {
     locked: options.locked,
     dismiss: options.dismiss,
     notice: (text) => toast.show({ text }),
+    openPane: options.openPane,
     schedule: options.schedule,
   })
 
@@ -61,6 +68,8 @@ export function createModelFooter(options: {
       for (let i = 0; i < stale.length; i++) footer.removeChild(stale[i])
       const showTeam = teamMode.available()
       const pluginRows = pluginOptions.rows()
+      const paneEntries = pluginRows.filter(row => row.getAttribute(MODEL_PLUGIN_OPTION_ID_ATTRIBUTE) === PANE_ENTRY_ID)
+      const optionRows = pluginRows.filter(row => row.getAttribute(MODEL_PLUGIN_OPTION_ID_ATTRIBUTE) !== PANE_ENTRY_ID)
       if (!showMore && !showTeam && pluginRows.length === 0) return
       // The role is what the shared separator rule reads (shared/popover.css), so
       // this line is the same line as every separator the host draws in a card.
@@ -68,9 +77,11 @@ export function createModelFooter(options: {
       divider.setAttribute('role', 'separator')
       footer.appendChild(divider)
       if (showMore) footer.appendChild(options.moreCell())
+      for (const row of paneEntries) footer.appendChild(row)
       if (showTeam) footer.appendChild(teamMode.row())
-      for (const row of pluginRows) footer.appendChild(row)
+      for (const row of optionRows) footer.appendChild(row)
     },
+    notify(text: string) { toast.show({ text }) },
     refresh() {
       teamMode.refresh()
       pluginOptions.refresh()

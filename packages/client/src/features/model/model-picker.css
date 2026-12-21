@@ -51,11 +51,8 @@ body[data-dsh-claude-style] .dsh-claude-model-footer:empty {
 body[data-dsh-claude-style] .dsh-claude-model-popover-sub {
   overflow: hidden;
   width: min(336px, calc(var(--dsh-claude-page-width, 100vw) - 16px));
+  max-height: min(520px, calc(var(--dsh-claude-page-height, 100vh) - 96px));
   contain: layout style paint;
-}
-body[data-dsh-claude-style] .dsh-claude-model-popover-sub[data-large] {
-  height: min(520px, calc(var(--dsh-claude-page-height, 100vh) - 96px));
-  contain: strict;
 }
 body[data-dsh-claude-style] .dsh-claude-model-popover-sub .dsh-claude-model-sub-body {
   position: relative;
@@ -350,6 +347,7 @@ body[data-dsh-claude-style] .dsh-claude-model-label {
   gap: 6px;
   min-width: 0;
   font-size: 13px;
+  font-weight: 500;
   line-height: 16px;
 }
 /* The release marker is metadata, not a second accent: a neutral plate and the
@@ -365,19 +363,11 @@ body[data-dsh-claude-style] .dsh-claude-model-tag {
   font-weight: 500;
   line-height: 16px;
 }
-/* Claude's wordmark is set in Anthropic's serif, so the rest of the label follows
-   it — the row reads as one piece of lettering rather than serif art beside sans. */
-body[data-dsh-claude-style] .dsh-claude-model-option[data-brand='claude'] .dsh-claude-model-name {
-  font-family: var(--dsh-claude-font-brand) !important;
-}
-/* A vendor lockup: the mark and the vendor's own wordmark as one piece of art,
-   drawn in place of the vendor's name in the label. Its viewBox is the wordmark's
-   capital band, so the label's own cap height sizes it and the mark — which is
-   taller — paints outside the box, which is what the visible overflow is for.
-   Two mark layers ship inside the file: the colour artwork on the ivory canvas,
-   the mono one in currentColor on the warm black canvas, where a brand colour
-   like #000 or #F1F0E8 would disappear. A vendor with no colour artwork carries
-   both classes on its single layer, so it shows on either canvas. */
+/* A vendor mark: the vendored artwork is a lockup, so its own wordmark is
+   hidden and the box reserves only the compact symbol. The label next to it
+   always prints the complete catalog name. The mark paints at its natural
+   height inside the visible overflow; colour and mono layers keep their
+   existing light and dark treatment. */
 body[data-dsh-claude-style] .dsh-claude-model-combine {
   display: inline-block;
   /* The label's own cap height sizes the mark, so the mark — which is taller —
@@ -389,13 +379,11 @@ body[data-dsh-claude-style] .dsh-claude-model-combine {
      the four carries a weight — the class is the skin's own and nothing else
      styles it, which the audit confirmed by dropping each one (D9). */
   height: 0.72em;
-  margin-right: 0.25em;
+  width: 1.05em;
   vertical-align: baseline;
 }
-/* A lockup that follows a name prefix (`azure-`) needs the same separator the
-   tail gets; the margin is the gap, not a second space in the text. */
-body[data-dsh-claude-style] .dsh-claude-model-combine[data-after-head] {
-  margin-left: 0.25em;
+body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-text {
+  display: none;
 }
 @supports (height: 1cap) {
   body[data-dsh-claude-style] .dsh-claude-model-combine {
@@ -420,15 +408,6 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme]) .dsh-claude-model-combine 
 }
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) .dsh-claude-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color) {
   display: none;
-}
-/* The word the lockup stands in for stays in the accessibility tree. */
-body[data-dsh-claude-style] .dsh-claude-model-combine-alt {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 /* The row carries one description line, in the shell's language: the copy
    document is localized rather than stacked, so there is no second-language
@@ -564,7 +543,9 @@ body[data-dsh-claude-style] .dsh-claude-model-team-label {
   gap: 4px;
   min-width: 0;
 }
-body[data-dsh-claude-style] .dsh-claude-model-team-info {
+body[data-dsh-claude-style] .dsh-claude-model-team-info,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-info,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -576,6 +557,8 @@ body[data-dsh-claude-style] .dsh-claude-model-team-info {
   border-radius: 5px;
   background: transparent;
   color: var(--dsw-alias-label-caption, #b2acad);
+}
+body[data-dsh-claude-style] .dsh-claude-model-team-info {
   cursor: help;
 }
 body[data-dsh-claude-style] .dsh-claude-model-team-info:hover {
@@ -607,7 +590,9 @@ body[data-dsh-claude-style] .dsh-claude-model-team-switch:disabled {
   cursor: default;
   opacity: 0.5;
 }
-body[data-dsh-claude-style] .dsh-claude-model-team-knob {
+body[data-dsh-claude-style] .dsh-claude-model-team-knob,
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-switch::after {
+  content: "";
   display: block;
   width: 14px;
   height: 14px;

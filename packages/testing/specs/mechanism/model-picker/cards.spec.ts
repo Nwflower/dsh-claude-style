@@ -11,12 +11,29 @@
  */
 import { afterEach, expect, test, vi } from 'vitest'
 import { createModelCards } from '@dsh-claude-style/client/mechanisms'
+import { MODEL_PANE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 
 type SubMenu = ReturnType<Parameters<typeof createModelCards>[0]['createSub']>
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
+
+function fakePane() {
+  const root = document.createElement('section')
+  root.hidden = true
+  let open = false
+  let key: string | null = null
+  return {
+    root,
+    open(request: { key: string }) { open = true; key = request.key; root.hidden = false; return true },
+    refresh() { return true },
+    active: () => open,
+    activeKey: () => key,
+    close() { open = false; root.hidden = true },
+    dispose() { root.remove() },
+  } as unknown as ReturnType<Parameters<typeof createModelCards>[0]['createPane']>
+}
 
 function makeSub(forget: () => void, hasQuery: () => boolean): SubMenu {
   const head = document.createElement('div')
@@ -44,6 +61,7 @@ test('leaves a closed level-2 picker alone until it holds a query', () => {
   const cards = createModelCards({
     onOpen() {},
     createSub: () => sub,
+    createPane() { return fakePane() },
     anchor: () => null,
     trigger: () => null,
   })
@@ -56,5 +74,34 @@ test('leaves a closed level-2 picker alone until it holds a query', () => {
   cards.closeAll()
   expect(forget).toHaveBeenCalledTimes(1)
 
+  cards.dispose()
+})
+
+test('opens a keyed pane in the second card and returns to the model list on Back', async () => {
+  const sub = makeSub(() => {}, () => false)
+  const trigger = document.createElement('button')
+  document.body.appendChild(trigger)
+  const cards = createModelCards({
+    onOpen() {},
+    createSub: () => sub,
+    createPane() { return fakePane() },
+    anchor: () => trigger,
+    trigger: () => trigger,
+  })
+  cards.ensureChrome()
+  cards.openMain()
+  const origin = document.createElement('button')
+  cards.popover()!.appendChild(origin)
+  origin.setAttribute(MODEL_PANE_ATTRIBUTE, 'squad-targets')
+  expect(cards.openDetail({ key: 'squad-targets', title: 'Squads \u0026 Harness' })).toBe(true)
+  expect(cards.detailOpen()).toBe(true)
+  expect(cards.subOpen()).toBe(false)
+  expect(cards.subPopover()!.getAttribute('aria-label')).toBe('Squads \u0026 Harness')
+  cards.closeDetail()
+  expect(document.activeElement).toBe(cards.popover())
+  await new Promise<void>(resolve => { requestAnimationFrame(() => resolve()) })
+  expect(document.activeElement).toBe(origin)
+  expect(cards.detailOpen()).toBe(false)
+  expect(sub.head.hidden).toBe(false)
   cards.dispose()
 })

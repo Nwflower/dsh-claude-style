@@ -79,20 +79,20 @@ function combineBox(svg: string) {
 }
 
 /**
- * The vendor lockup alone, or null when the brand table has no artwork for it.
- * A row whose words a plugin draws still keeps the vendor's mark; the mark is
- * hidden from assistive technology because the row itself carries its name.
+ * The vendor's compact mark, or null when no artwork is available. The
+ * vendored files combine the mark with a wordmark; the CSS hides the latter
+ * so the row can print the catalog's complete model name beside the mark.
  */
 export function buildModelCombineMark(name: unknown, brand: string | null) {
   const text = typeof name === 'string' ? name : ''
   const mark = modelCombine(brand, text)
-  return mark === null ? null : combineBox(mark.svg)
+  if (mark === null || !mark.svg.includes('class="dsh-combine-text"')) return null
+  return combineBox(mark.svg)
 }
 
 /**
- * A row's name line when a plugin owns its words: the vendor lockup still
- * belongs to the skin, followed by the contribution exactly where it stands.
- * The contribution decides the words and badges; the lockup is not its to draw.
+ * A row's name line when a plugin owns its words: the mark belongs to the
+ * skin, followed by the contribution exactly where the host puts it.
  */
 export function buildClaimedModelLabel(name: unknown, brand: string | null, words: HTMLElement) {
   const fragment = document.createDocumentFragment()
@@ -103,33 +103,18 @@ export function buildClaimedModelLabel(name: unknown, brand: string | null, word
 }
 
 /**
- * The model's display name, with the vendor's word drawn as the lockup in its
- * place. The lockup is art, so it is hidden from assistive technology and the
- * hidden segment beside it carries the whole display name instead: the row is
- * then addressed by the name the catalog holds, whatever the label draws.
+ * The model's full display name after its vendor mark. The mark is decorative
+ * and the visible text is the catalog name, so assistive technology reads it
+ * once and controls can keep addressing the name the catalog holds.
  */
 export function buildModelLabel(name: unknown, brand: string | null) {
   const el = buildElement('span', 'dsh-claude-model-name')
   const text = typeof name === 'string' ? name : ''
-  const mark = modelCombine(brand, text)
-  if (mark === null) {
-    el.textContent = text
-    return el
+  const mark = buildModelCombineMark(text, brand)
+  if (mark !== null) {
+    mark.setAttribute('aria-hidden', 'true')
+    el.appendChild(mark)
   }
-  const box = combineBox(mark.svg)
-  // The head keeps its punctuation (`azure-`) but not a free-floating space:
-  // the gap before the lockup is the lockup's own margin, so one separator is
-  // drawn, not two.
-  const head = mark.at === -1 ? '' : text.slice(0, mark.at).replace(/\s+$/, '')
-  // The word's own separator goes with the word: the lockup's margin stands in
-  // for it, so the label does not end up with two gaps.
-  const tail = mark.at === -1 ? text : text.slice(mark.at + mark.word.length).replace(/^[\s\-–—]+/, '')
-  if (head) {
-    el.appendChild(document.createTextNode(head))
-    box.setAttribute('data-after-head', '')
-  }
-  el.appendChild(box)
-  el.appendChild(document.createTextNode(tail))
-  el.appendChild(buildElement('span', 'dsh-claude-model-combine-alt', text))
+  el.appendChild(document.createTextNode(text))
   return el
 }

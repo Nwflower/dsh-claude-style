@@ -65,6 +65,8 @@ export const RETIRED_OVERLAY_DEPENDENCIES = [
 
 export const HOST_DOM: HostDomEntry[] = [
   { id: 'model.plugin-option-id', value: dom.MODEL_PLUGIN_OPTION_ID_ATTRIBUTE, probe: { state: 'any', kind: 'none' }, use: 'the option id a third-party model menu row carries, written by the picker so the row and its portal target stay matched (D76)' },
+  { id: 'model.plugin-part', value: dom.PLUGIN_ENTRY_ATTRIBUTE, name: 'data-dsh-part', probe: { state: 'any', kind: 'none' }, use: 'the semantic part a plugin-owned model menu row or keyed pane publishes, so the picker can style its controls and panes without hashed class names' },
+  { id: 'model.pane-entry', value: dom.MODEL_PANE_ATTRIBUTE, name: 'data-model-menu-pane', probe: { state: 'any', kind: 'none' }, use: 'the pane key an option row asks the host model menu to open; the picker finds that originating row by its key to restore focus on Back' },
   { id: 'workspace.leading-outlet', value: dom.SESSION_STATUS_OUTLET_SELECTOR, probe: { state: 'conversation', kind: 'selector', min: 0 }, use: 'native idle leading outlet; third-party decoration in this outlet stays leading rather than treated as a status' },
   { id: 'chat.flow-block', value: dom.FLOW_BLOCK_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'a flow block: a direct call\u2019s own block is the box its row takes in the list; the flow children the sodium rewrite buckets its gap rules on (D114)' },
   { id: 'chat.group-key', value: dom.CHAT_GROUP_KEY_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'the process group preceding a user row in the chat gap rule (D114)' },
