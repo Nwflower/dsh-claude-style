@@ -123,7 +123,8 @@ export function createModelCards(options: {
     modelPane?.close()
     if (modelSubPop !== null) {
       modelSubPop.setAttribute('data-view', 'models')
-      modelSubPop.setAttribute('role', 'menu')
+      if (modelSubPop.getAttribute('data-open') === 'true') modelSubPop.setAttribute('role', 'menu')
+      else modelSubPop.removeAttribute('role')
       modelSubPop.removeAttribute('aria-label')
     }
     if (modelSub !== null) {

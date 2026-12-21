@@ -54,6 +54,18 @@ function makeSub(forget: () => void, hasQuery: () => boolean): SubMenu {
   } as unknown as SubMenu
 }
 
+function makeCards(sub: SubMenu) {
+  const trigger = document.createElement('button')
+  document.body.appendChild(trigger)
+  return createModelCards({
+    onOpen() {},
+    createSub: () => sub,
+    createPane() { return fakePane() },
+    anchor: () => trigger,
+    trigger: () => trigger,
+  })
+}
+
 test('leaves a closed level-2 picker alone until it holds a query', () => {
   const forget = vi.fn()
   let query = false
@@ -77,17 +89,23 @@ test('leaves a closed level-2 picker alone until it holds a query', () => {
   cards.dispose()
 })
 
+test('keeps the menu role on the second card only while the model list is open', () => {
+  const sub = makeSub(() => {}, () => false)
+  const cards = makeCards(sub)
+  cards.ensureChrome()
+  expect(cards.subPopover()!.getAttribute('role')).toBeNull()
+  cards.openMain()
+  expect(cards.subPopover()!.getAttribute('role')).toBeNull()
+  cards.openSub()
+  expect(cards.subPopover()!.getAttribute('role')).toBe('menu')
+  cards.closeAll()
+  expect(cards.subPopover()!.getAttribute('role')).toBeNull()
+  cards.dispose()
+})
+
 test('opens a keyed pane in the second card and returns to the model list on Back', async () => {
   const sub = makeSub(() => {}, () => false)
-  const trigger = document.createElement('button')
-  document.body.appendChild(trigger)
-  const cards = createModelCards({
-    onOpen() {},
-    createSub: () => sub,
-    createPane() { return fakePane() },
-    anchor: () => trigger,
-    trigger: () => trigger,
-  })
+  const cards = makeCards(sub)
   cards.ensureChrome()
   cards.openMain()
   const origin = document.createElement('button')
