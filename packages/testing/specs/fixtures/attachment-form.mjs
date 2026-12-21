@@ -46,3 +46,37 @@ export async function typeDraft(t, words) {
   }, [CARD, FIELD, words])
   await t.settle()
 }
+/**
+ * Write words into the card's field the way the host's editor applies them:
+ * the edit lands in the DOM with no native input event behind it.
+ * @param t - the test's page and its settle.
+ * @param words - the draft to write; an empty string empties the field.
+ */
+/**
+ * Mount the host's conversation frame around the card: a seat inside a
+ * phase-marked root, within the conversation scroller the page already draws.
+ * A batch the scroller holds alone is then a content-only pass, which skips
+ * the composer's full sync once the transcript mark stands stable — the
+ * condition an edit from the host's own editor lands in.
+ * @param t - the test's page and its settle.
+ */
+export async function mountConversationFrame(t) {
+  await t.page.evaluate(([card]) => {
+    const stack = document.querySelector(card).parentElement
+    const seat = document.createElement('div')
+    seat.setAttribute('data-composer-seat', '')
+    seat.setAttribute('data-phase', 'active')
+    stack.replaceWith(seat)
+    seat.appendChild(stack)
+  }, [CARD])
+  await t.settle()
+}
+
+export async function editDraftWithoutInput(t, words) {
+  await t.page.evaluate(([card, field, text]) => {
+    const input = document.querySelector(card).querySelector(field)
+    input.focus()
+    input.replaceChildren(...(text === '' ? [] : [document.createTextNode(text)]))
+  }, [CARD, FIELD, words])
+  await t.settle()
+}

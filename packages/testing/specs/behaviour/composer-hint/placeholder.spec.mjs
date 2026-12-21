@@ -9,7 +9,7 @@
  * @risk A reader on a Chinese interface types into a field hinted in English, or a card the host leaves without a hint stands without one at all.
  */
 import { spec, host, surface } from '../../fixtures/behaviour.mjs'
-import { openAttachmentForm } from '../../fixtures/attachment-form.mjs'
+import { mountConversationFrame, openAttachmentForm } from '../../fixtures/attachment-form.mjs'
 
 const CARD = host('composer.card')
 const FIELD = host('composer.input')
@@ -104,5 +104,17 @@ export default spec({ page: 'composer' }, ({ test }) => {
     t.expectThat.equal((await readHint(t)).standIns, ['输入 / 以使用命令'], 'the stand-in once the composition has landed')
     t.expectThat.equal((await readHint(t)).standInVisibility, ['visible'], 'the stand-in visible once the composition has landed')
     await t.page.evaluate(() => window.__dshSmokeHost.setSmokeLocale('en'))
+  })
+
+  test('the empty-draft mark leaves when the host takes its hint away without an input event', async (t) => {
+    await mountConversationFrame(t)
+    const draftEmpty = surface.attribute('composer.draft-empty')
+    const marked = () => t.page.evaluate(([card, mark]) => document.querySelector(card).hasAttribute(mark), [CARD, draftEmpty])
+    t.expectThat.equal(await marked(), true, 'the idle composer carries the empty-draft mark')
+    await t.page.evaluate(([card, hint, standIn]) => {
+      document.querySelector(card).querySelector(`${hint}:not([${standIn}])`)?.remove()
+    }, [CARD, HINT, STAND_IN])
+    await t.settle()
+    t.expectThat.equal(await marked(), false, 'the mark leaves with the host hint the editor took away without an input event')
   })
 })
