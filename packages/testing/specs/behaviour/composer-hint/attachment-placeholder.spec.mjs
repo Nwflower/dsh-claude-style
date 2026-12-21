@@ -13,7 +13,7 @@
  * @risk A reader who attaches an image sees the composer's hint lying across the image, or sees the hint over words they have typed.
  */
 import { spec, host, surface } from '../../fixtures/behaviour.mjs'
-import { openAttachmentForm, typeDraft } from '../../fixtures/attachment-form.mjs'
+import { editDraftWithoutInput, mountConversationFrame, openAttachmentForm, typeDraft } from '../../fixtures/attachment-form.mjs'
 import { CONVERSATION_PARTS } from '@dsh-claude-style/engine/parts-table'
 import { partClass } from '../../fixtures/parts.mjs'
 
@@ -89,5 +89,23 @@ export default spec({ page: 'composer' }, ({ test }) => {
     const state = await readStandIn(t)
     t.expectThat.equal(state.count, 1, 'the emptied field draws the hint again: ' + JSON.stringify(state))
     t.expectThat.equal(state.clearsImage, true, 'the hint does not lie across the attachment image: ' + JSON.stringify(state))
+  })
+
+  test('an edit the host applies without an input event takes the hint away', async (t) => {
+    await mountConversationFrame(t)
+    await openAttachmentForm(t)
+    await editDraftWithoutInput(t, '我们的文件')
+    const state = await readStandIn(t)
+    t.expectThat.equal(state.count, 0, 'a field the host editor filled without an input event draws no hint: ' + JSON.stringify(state))
+  })
+
+  test('emptying the field without an input event brings the hint back', async (t) => {
+    await mountConversationFrame(t)
+    await openAttachmentForm(t)
+    await editDraftWithoutInput(t, '我们的文件')
+    await editDraftWithoutInput(t, '')
+    const state = await readStandIn(t)
+    t.expectThat.equal(state.count, 1, 'the field the host editor emptied without an input event draws the hint again: ' + JSON.stringify(state))
+    t.expectThat.equal(state.onFieldLine, true, 'the returned hint stands on the field line: ' + JSON.stringify(state))
   })
 })

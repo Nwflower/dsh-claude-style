@@ -2,6 +2,13 @@
   "about": "Known defects as patches on the product sources (D92): fixes from history that still reverse on the current tree, and defects written down from a spec's intent. packages/testing/faults.mjs applies each in a scratch copy and reports which specs turn red.",
   "faults": [
     {
+      "id": "composer-standin-refresh",
+      "from": "local fix composer-standin-refresh",
+      "apply": "reverse",
+      "patch": "patches/composer-standin-refresh.patch",
+      "defect": "undoes: 宿主编辑器无 input 事件时同帧刷新替身占位与草稿标记"
+    },
+    {
       "id": "chat-send-27603238",
       "from": "history 27603238",
       "apply": "reverse",

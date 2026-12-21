@@ -430,6 +430,12 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // records outside every known composer card so streaming chat traffic pays no
     // selector walk.
     let controlsChanged = false
+    // The host's editor applies an edit itself and emits no native input event,
+    // and a batch the conversation scroller holds alone skips the full pass
+    // (skipOnContentOnly). The hint and the draft mark therefore refresh here,
+    // in the frame the edit paints in, when a record lands in a field's seat.
+    let hintChanged = false
+    let seats: HTMLElement[] | null = null
     if (currentCards.length > 0) {
       for (let i = 0; i < records.length; i += 1) {
         const target = records[i]!.target
@@ -442,13 +448,32 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
             break
           }
         }
-        if (insideCard && element.closest(TRAILING_SELECTOR) !== null) {
-          controlsChanged = true
-          break
+        if (!insideCard) continue
+        if (!controlsChanged && element.closest(TRAILING_SELECTOR) !== null) controlsChanged = true
+        if (!hintChanged) {
+          if (seats === null) {
+            seats = []
+            for (const card of currentCards) {
+              const seat = card.querySelector<HTMLElement>(COMPOSER_INPUT_SELECTOR)?.parentElement ?? null
+              if (seat !== null) seats.push(seat)
+            }
+          }
+          for (const seat of seats) {
+            if (seat.contains(element)) {
+              hintChanged = true
+              break
+            }
+          }
         }
+        if (controlsChanged && hintChanged) break
       }
     }
     if (controlsChanged) responsive.measure()
+    if (hintChanged) {
+      readState()
+      placeholderCopy.onInput(hero, active)
+      syncDraftState(currentCards)
+    }
     // Streaming batches confined to the conversation flow cannot mount a composer card.
     const flow = conversationColumn()
     let mayHaveCard = false
