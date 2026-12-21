@@ -17,12 +17,16 @@
    card being stood on. Lifting the box by that 3px lands the sprite's last row
    on the card's top edge instead, which leaves the shadow resting on the card
    and nothing painted across it. */
+body[data-dsh-claude-style] {
+  --dsh-claude-deepy-frame-width: 104px;
+}
+
 body[data-dsh-claude-style] .dsh-claude-deepy {
   position: absolute;
   right: 8px;
   bottom: calc(100% - 4px);
   z-index: 1;
-  width: 104px;
+  width: var(--dsh-claude-deepy-frame-width);
   height: 104px;
   pointer-events: none;
 }

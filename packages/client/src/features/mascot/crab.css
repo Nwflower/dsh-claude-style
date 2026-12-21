@@ -14,13 +14,17 @@
 /* Claude Code's spacing on the home page's single-line card: the right claw
    8px inside the card's right edge (the grid's four spare cells), so the feet
    stand where the 18px corner starts to round. */
+body[data-dsh-claude-style] {
+  --dsh-claude-crab-frame-width: 104px;
+}
+
 body[data-dsh-claude-style] .dsh-claude-crab {
   position: absolute;
   right: 0;
   /* Feet on the card's edge: the card draws its outline inside its own box. */
   bottom: 100%;
   z-index: 1;
-  width: 104px;
+  width: var(--dsh-claude-crab-frame-width);
   height: 72px;
   pointer-events: none;
 }
