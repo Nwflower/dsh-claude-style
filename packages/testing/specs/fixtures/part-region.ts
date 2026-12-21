@@ -21,7 +21,7 @@ export function partRegion(within: string, vocabulary: PartsVocabulary) {
     /** One host element of the region, carrying the class name and its children. */
     box(local: string, ...children: Node[]) {
       const element = document.createElement('div')
-      element.className = `_${known(local)}_ab`
+      element.className = `_${known(local)}_ab_1`
       element.append(...children)
       return element
     },

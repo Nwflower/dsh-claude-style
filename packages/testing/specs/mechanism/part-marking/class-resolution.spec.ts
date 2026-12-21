@@ -36,7 +36,7 @@ const selected = (part: string) => [...document.querySelectorAll(partSelector(wr
 /** One element carrying a local name under a hash, the way one host module names it. */
 function box(local: string, hash: string, ...children: Node[]) {
   const element = document.createElement('div')
-  element.className = `_${local}_${hash}`
+  element.className = `_${local}_${hash}_1`
   element.append(...children)
   return element
 }
@@ -69,7 +69,7 @@ function mountEveryRegion() {
       anchor.append(deeper)
       if (region.skip !== undefined) {
         const skipped = hostElement(region.skip)
-        skipped.className = `_${locals[0]}_ab`
+        skipped.className = `_${locals[0]}_ab_1`
         for (const local of locals) skipped.append(box(local, 'cd', box(local, 'ab')))
         anchor.append(skipped)
       }
@@ -187,6 +187,14 @@ test('a class name that opens with a digit is written into the selector escaped'
   expect(selected(sidebar.part('title'))).toEqual([title])
 })
 
+test('a hash that reads as a local name stays in front of the local name', () => {
+  const root = document.createElement('div')
+  root.className = '_oiwwW_' + 'root'
+  document.body.append(root)
+  followPage()
+  expect(root.getAttribute(PART_ATTR)).toBe('host-root')
+})
+
 test('a part a feature stamps by hand is read from the stamp, and the marking pass\'s own attribute from nowhere', () => {
   const stamped = document.createElement('div')
   stamped.setAttribute(STAMP_ATTR, STAMPED)
@@ -203,7 +211,7 @@ test('a part a feature stamps by hand is read from the stamp, and the marking pa
 
 test('incremental finishSheet stays consistent across direct meetClass, unrelated classes, multi-part rules and re-adoption', () => {
   adoptPartClasses(VOCABULARY)
-  const hashed = (local: string, hash: string) => `_${local}_${hash}`
+  const hashed = (local: string, hash: string) => `_${local}_${hash}_1`
   const titlePart = sidebar.part('title')
   const activePart = sidebar.part('active')
   const sheetA = {
