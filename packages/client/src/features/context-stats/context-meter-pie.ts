@@ -138,7 +138,7 @@ function placeImage(trigger: HTMLElement) {
   trigger.style.backgroundRepeat = 'no-repeat'
   trigger.style.backgroundSize = `${PIE_SIZE}px ${PIE_SIZE}px`
   trigger.style.backgroundOrigin = 'content-box'
-  trigger.style.backgroundPosition = `${-(PIE_SIZE - ICON_SIZE) / 2}px center`
+  trigger.style.backgroundPosition = `var(--dsh-claude-context-pie-position, ${-(PIE_SIZE - ICON_SIZE) / 2}px center)`
 }
 
 /**

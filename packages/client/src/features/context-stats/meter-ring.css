@@ -88,3 +88,11 @@ body[data-dsh-claude-style] [data-dsh-claude-context-meter][data-dsh-claude-mete
 body[data-dsh-claude-style][data-dsh-claude-page-under-480] [data-dsh-claude-meter-ring] > button > span {
   display: none;
 }
+
+/* The touch box extends into the toolbar gutter. Put the face's right edge
+   under the input's bottom-right tangent without moving or narrowing the box. */
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-composer-active][data-dsh-claude-page-under-480] [data-dsh-claude-composer-toolbar] [data-dsh-claude-meter-ring] > button {
+  --dsh-claude-context-pie-position: right center;
+  justify-content: flex-end;
+  padding-right: calc(var(--dsh-claude-input-corner-radius) + var(--dsh-claude-composer-mobile-end-room, 0px) - var(--dsh-claude-input-frame-stroke));
+}

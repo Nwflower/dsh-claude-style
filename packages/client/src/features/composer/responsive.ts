@@ -6,10 +6,12 @@ import { setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { findMainConversationFrame } from '@dsh-claude-style/engine/host'
 
 const TOOLBAR = 'data-dsh-claude-composer-toolbar'
+const TRAILING_OVERFLOW = 'data-dsh-claude-composer-trailing-overflow'
 const LAYOUT = 'data-dsh-claude-composer-layout'
 const FRAME = 'data-dsh-claude-composer-frame'
 const HEIGHT = '--dsh-claude-composer-toolbar-height'
 const TRAILING_MIN = '--dsh-claude-composer-trailing-min'
+const MOBILE_FIT = '--dsh-claude-composer-mobile-fit'
 const LABEL_NATURAL = '--dsh-claude-model-label-natural'
 const TRAILING = '[data-dsh-claude-part~="trailing"]'
 const HOST_MODEL_ROOT = `${MODEL_SLOT_SELECTOR} > [data-dsh-claude-part~="host-root"]`
@@ -63,40 +65,41 @@ function flexItems(container: HTMLElement): FlexItem[] {
   return items
 }
 
-/**
- * The width at which the trailing cluster has every fixed control and the
- * model's ten-character recognition floor. Only the controls group and the
- * model's nested flex boxes need their contents summed; every other effective
- * item has a fixed width.
- */
-function minimumItemWidth(item: FlexItem, state: { sawLabel: boolean }): number {
+/** The label can shrink; every remaining item contributes its usable width. */
+function minimumItemWidth(item: FlexItem, state: { sawLabel: boolean; mobile: boolean }): number {
   const { element, style } = item
   const margins = horizontalMargins(item)
+  const minimum = number(style.minWidth)
   if (element.matches(MODEL_LABEL)) {
     state.sawLabel = true
-    const cap = style.minWidth.startsWith('min(') ? number(style.minWidth.slice(4)) : number(style.minWidth)
-    const floor = Math.min(cap, element.getBoundingClientRect().width) + (style.boxSizing === 'border-box' ? 0 : horizontalInsets(style))
+    const cap = style.minWidth.startsWith('min(') ? number(style.minWidth.slice(4)) : minimum
+    const width = state.mobile ? labelTextWidth(element) : element.getBoundingClientRect().width
+    const floor = Math.min(cap, width) + (style.boxSizing === 'border-box' ? 0 : horizontalInsets(style))
     return floor + margins
   }
-  if (element.matches(MODEL_FLEX)) return minimumFlexWidth(element, state, style) + margins
+  if (element.matches(MODEL_FLEX)) {
+    const contents = minimumFlexWidth(element, state, style)
+    const floor = minimum + (style.boxSizing === 'border-box' ? 0 : horizontalInsets(style))
+    return (state.mobile ? Math.max(contents, floor) : contents) + margins
+  }
   return element.getBoundingClientRect().width + margins
 }
 
-function minimumFlexWidth(container: HTMLElement, state: { sawLabel: boolean }, style = getComputedStyle(container)): number {
+function minimumFlexWidth(container: HTMLElement, state: { sawLabel: boolean; mobile: boolean }, style = getComputedStyle(container)): number {
   const items = flexItems(container)
   const gap = number(style.columnGap) * Math.max(0, items.length - 1)
   return horizontalInsets(style) + gap + items.reduce((sum, item) => sum + minimumItemWidth(item, state), 0)
 }
 
-/** Null while no independent right-hand control or visible model label occupies the cluster. */
-export function composerTrailingMinimum(card: HTMLElement, row: HTMLElement): number | null {
+/** On the dedicated page, every themed toolbar can wrap at its fixed-control floor. */
+function composerTrailingMinimum(card: HTMLElement, row: HTMLElement, mobile: boolean): number | null {
   const held = (card.getAttribute(HOLDS_ATTR) ?? '').split(/\s+/).includes('composer-right-filled')
-  if (!held) return null
+  if (!held && !mobile) return null
   const trailing = row.querySelector<HTMLElement>(TRAILING)
   if (trailing === null) return null
-  const state = { sawLabel: false }
+  const state = { sawLabel: false, mobile }
   const width = Math.ceil(minimumFlexWidth(trailing, state))
-  return state.sawLabel ? width : null
+  return state.sawLabel || mobile ? width : null
 }
 
 /** Share the composer's scheduler and size notifications; no second observer. */
@@ -119,6 +122,7 @@ export function createComposerResponsive() {
 
   function clear(card: HTMLElement, row: HTMLElement) {
     row.removeAttribute(TOOLBAR)
+    row.removeAttribute(TRAILING_OVERFLOW)
     card.removeAttribute(LAYOUT)
     card.style.removeProperty(HEIGHT)
     row.style.removeProperty(TRAILING_MIN)
@@ -148,7 +152,7 @@ export function createComposerResponsive() {
 
   function measure() {
     if (cancel !== null || rows.size === 0) return
-    const readings: { card: HTMLElement; row: HTMLElement; layout: string; height: number; trailingMin: number | null; labels: { element: HTMLElement; width: number }[] }[] = []
+    const readings: { card: HTMLElement; row: HTMLElement; layout: string; height: number; trailingMin: number | null; trailingOverflow: boolean; labels: { element: HTMLElement; width: number }[] }[] = []
     cancel = requestFrame({
       read() {
         for (const [card, row] of rows) {
@@ -156,13 +160,18 @@ export function createComposerResponsive() {
           const width = card.clientWidth
           const inline = card.getAttribute(COMPOSER_VARIANT_ATTRIBUTE) === 'inline'
           const layout = inline ? (width <= 320 ? 'stacked' : width < 440 ? 'compact' : 'wide') : 'wide'
-          readings.push({ card, row, layout, height: row.offsetHeight, trailingMin: composerTrailingMinimum(card, row), labels: Array.from(card.querySelectorAll<HTMLElement>(MODEL_LABEL), element => ({ element, width: labelTextWidth(element) })) })
+          const style = getComputedStyle(row)
+          const mobile = number(style.getPropertyValue(MOBILE_FIT)) === 1
+          const trailingMin = composerTrailingMinimum(card, row, mobile)
+          const trailingOverflow = mobile && trailingMin !== null
+            && trailingMin > row.getBoundingClientRect().width - horizontalInsets(style)
+          readings.push({ card, row, layout, height: row.offsetHeight, trailingMin, trailingOverflow, labels: Array.from(card.querySelectorAll<HTMLElement>(MODEL_LABEL), element => ({ element, width: labelTextWidth(element) })) })
         }
       },
       write() {
         cancel = null
         let changed = false
-        for (const { card, row, layout, height, trailingMin, labels } of readings) {
+        for (const { card, row, layout, height, trailingMin, trailingOverflow, labels } of readings) {
           if (rows.get(card) !== row) continue
           for (const { element, width } of labels) {
             const value = String(width) + 'px'
@@ -171,8 +180,10 @@ export function createComposerResponsive() {
             changed = true
           }
           const minimum = trailingMin === null ? '' : String(trailingMin) + 'px'
-          changed = changed || card.getAttribute(LAYOUT) !== layout || row.style.getPropertyValue(TRAILING_MIN) !== minimum
+          changed ||= card.getAttribute(LAYOUT) !== layout || row.style.getPropertyValue(TRAILING_MIN) !== minimum
+            || row.hasAttribute(TRAILING_OVERFLOW) !== trailingOverflow
           setAttributeIfChanged(card, LAYOUT, layout)
+          row.toggleAttribute(TRAILING_OVERFLOW, trailingOverflow)
           if (trailingMin === null) row.style.removeProperty(TRAILING_MIN)
           else row.style.setProperty(TRAILING_MIN, minimum)
           const value = `${height}px`

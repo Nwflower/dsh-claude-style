@@ -17,7 +17,7 @@ import path from 'node:path'
 import { HOST, SKIN, readFlow, check, observe } from './lane.mjs'
 import { recordProbes } from './scenarios/contract-probe.mjs'
 import { sendPrompt, waitForTurn } from './prompt.mjs'
-import { importanceScenario } from './scenarios/importance.mjs'
+import { importanceScenario, mobileImportanceScenario } from './scenarios/importance.mjs'
 import { readerScrollScenario } from './scenarios/reader-scroll.mjs'
 import { returnTailScenario } from './scenarios/return-tail.mjs'
 import { turnSpacerScenario } from './scenarios/turn-spacer.mjs'
@@ -638,6 +638,7 @@ const SCENARIOS = {
   longSession: { ...longSessionScenario({ check }), frames: true },
   /** Every `!important` the skin writes is needed on the real page (packages/testing/scenarios/importance.mjs, D9). */
   importance: { ...importanceScenario({ check, observe, sendPrompt, waitForTurn, host: HOST }), deadlineMs: 5 * 60 * 1000 },
+  mobileImportance: mobileImportanceScenario({ check }),
   /** A page under a non-loopback name reads and writes the host's settings beside the loopback one (packages/testing/scenarios/remote-settings.mjs, D75). */
   remoteSettings: remoteSettingsScenario({ check }),
   /** Slow IME composition and cancellation in the real host's username field. */

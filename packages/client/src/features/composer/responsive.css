@@ -216,3 +216,32 @@ body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-comp
 body[data-dsh-claude-style] [data-dsh-claude-composer-frame][data-phase="active"] {
   overflow: clip;
 }
+/* D9: Mobile caps the row at 100% and gives the trailing cluster an important
+   intrinsic flex basis. Use the card's right gutter and wrap at the measured
+   floor, leaving Mobile's button hit sizes intact. */
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar] {
+  --dsh-claude-composer-mobile-fit: 1;
+  --dsh-claude-composer-mobile-end-room: max(0px, calc(6px - env(safe-area-inset-right, 0px)));
+  align-self: stretch;
+  width: auto;
+  max-width: none !important;
+  margin-inline-end: calc(-1 * var(--dsh-claude-composer-mobile-end-room));
+  padding-inline-end: 0;
+}
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar] > [data-dsh-claude-part~="trailing"] {
+  flex: 1 1 0 !important;
+  min-width: min(100%, var(--dsh-claude-composer-trailing-min, 0px)) !important;
+  justify-content: flex-end;
+}
+/* The outer row handles a shortage after the model name has given up its
+   width; Mobile's inner wrap would move the meter down first. */
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar]:not([data-dsh-claude-composer-trailing-overflow]) [data-dsh-claude-part~="composer-controls"] {
+  flex-wrap: nowrap !important;
+  justify-content: flex-end;
+}
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768][data-dsh-claude-composer-active] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout] [data-dsh-claude-composer-toolbar] .dsh-claude-model-seat {
+  flex-wrap: nowrap;
+}
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768][data-dsh-claude-composer-active] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout] [data-dsh-claude-composer-toolbar] .dsh-claude-model-btn-label {
+  min-width: min(4ch, var(--dsh-claude-model-label-natural, 4ch));
+}

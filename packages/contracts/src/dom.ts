@@ -305,6 +305,8 @@ export const COMPOSER_PLACEHOLDER_ATTRIBUTE = 'data-placeholder'
 export const COMPOSER_STAT_SELECTOR = '[data-composer-stat]'
 /** dsh-remote-web-ui portrait mark; mirror it to the skin so phone rules avoid competing transforms. */
 export const MOBILE_PORTRAIT_SELECTOR = 'body.dsh-remote-portrait'
+/** dsh-mobile's documented marker for the lifetime of its dedicated page. */
+export const DEDICATED_MOBILE_SELECTOR = 'html.dsh-native-mobile-active'
 /** The filled meter circle has a dash array; its track circle does not. */
 export const CONTEXT_METER_FILL_SELECTOR = '[data-dsh-claude-context-meter] circle[stroke-dasharray]'
 /** The composer variant mirrored by the skin onto each card and stack (`hero` / `inline`). */
