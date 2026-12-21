@@ -504,5 +504,12 @@ export function holdRelations(vocabulary: PartsTableVocabulary): HoldRelation[] 
     held: SHIMMER_DECORATION_SELECTOR,
     attributes: [],
   },
+  // features/chat-fold/fold-motion.css: suspend native scroll anchoring only on a conversation scroller carrying a height roll.
+  {
+    name: 'fold-rolling',
+    holder: CONVERSATION_SCROLL_SELECTOR,
+    held: '[data-dsh-claude-rolling]',
+    attributes: ['data-dsh-claude-rolling'],
+  },
   ]
 }

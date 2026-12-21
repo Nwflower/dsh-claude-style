@@ -1,6 +1,6 @@
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { motionReduced, systemPrefersReducedMotion } from '../../core/prefs'
-import { FOLD_INTENT_TTL_MS, FOLD_POPUP_SELECTOR, FOLD_ROLL_MS, FOLD_SKIPPED_CONTROL_SELECTOR, FOLD_VISIBLE_SHARE, foldBeginHeightClip, foldConfirmCollapsed, foldControlAt, foldControlAtBottom, foldExpandedBody, foldHoldThroughStalls, foldProcessBody, foldSettleAfter, foldVisibleReach, foldWatchReader, markChatFoldBusy } from './fold-glide-parts'
+import { FOLD_INTENT_TTL_MS, FOLD_POPUP_SELECTOR, FOLD_SKIPPED_CONTROL_SELECTOR, FOLD_VISIBLE_SHARE, foldBeginHeightClip, foldConfirmCollapsed, foldControlAt, foldControlAtBottom, foldExpandedBody, foldProcessBody, foldRollMs, foldSettleAfter, foldVisibleReach, foldWatchReader, markChatFoldBusy } from './fold-glide-parts'
 import type { FoldWatch } from './fold-glide-parts'
 import { beginChatFoldToggle, chatFoldPressReading, endChatFoldToggle, isChatFoldToggle } from '../../shared/fold-toggle'
 import { CHAT_FLOW_SELECTOR, CHAT_MOTION_SCOPE_SELECTOR, PROCESS_GROUP_SELECTOR, THINK_ROW_SELECTOR } from '@dsh-claude-style/contracts/dom'
@@ -24,7 +24,7 @@ export function installChatFoldGlide() {
     watch: FoldWatch
     takenAt: number
   } | null = null
-  /** A collapse is rolling: for these 200 ms no new fold starts, so two folds cannot pile up. */
+  /** A collapse is rolling: until it lands no new fold starts, so two folds cannot pile up. */
   let glideShutting = false
   /**
    * The click that arrived while a collapse was rolling. It is replayed once
@@ -35,7 +35,6 @@ export function installChatFoldGlide() {
   /** The intercepted click is being replayed to React, and that one must not be intercepted again. */
   let glideReplaying = false
   /** These waits write scroll or click host controls; teardown and a new fold must cancel them. */
-  let stopStallWatch: (() => void) | null = null
   let stopSettleWait: (() => void) | null = null
   let stopConfirmWait: (() => void) | null = null
 
@@ -77,10 +76,11 @@ export function installChatFoldGlide() {
 
   /** Animate visible and offscreen height separately; border-box prevents padding from moving twice. */
   const rollOpen = (target: HTMLElement, from: number) => {
-    markChatFoldBusy()
     const height = inPagePixels(target.getBoundingClientRect().height)
     if (height <= from) return null
     const travel = Math.max(from, foldVisibleReach(target))
+    const duration = foldRollMs(travel - from)
+    markChatFoldBusy(duration)
     const restore = foldBeginHeightClip(target)
     const growing = target.animate(
       travel >= height
@@ -90,9 +90,8 @@ export function installChatFoldGlide() {
             { height: String(travel) + 'px', offset: FOLD_VISIBLE_SHARE, easing: 'linear' },
             { height: String(height) + 'px', offset: 1 },
           ],
-      { duration: FOLD_ROLL_MS, easing: motionEase('--dsh-claude-ease-out') },
+      { duration, easing: motionEase('--dsh-claude-ease-out') },
     )
-    stopStallWatch = replaceWait(stopStallWatch, foldHoldThroughStalls(growing))
     growing.onfinish = () => {
       growing.cancel()
       restore()
@@ -105,21 +104,21 @@ export function installChatFoldGlide() {
 
   /** Shrink the still-mounted element before replaying the click so React removes no visible height. */
   const rollShut = (fold: { target: HTMLElement, floor: number, collapsed: () => boolean, control: HTMLElement, own: boolean, watch: FoldWatch }) => {
-    markChatFoldBusy()
     // A press this feature's own scan made carries the height its read phase took.
     const height = chatFoldPressReading()?.heights.get(fold.target) ?? inPagePixels(fold.target.getBoundingClientRect().height)
-    // A backstop: if onfinish never arrives for any reason, the click must not stay locked.
-    const release = window.setTimeout(() => {
-      glideShutting = false
-      flushQueued()
-    }, FOLD_ROLL_MS + FOLD_ROLL_BACKSTOP_MS)
     if (height <= fold.floor) {
-      window.clearTimeout(release)
       replay(fold.control, fold.own)
       stopSettleWait = replaceWait(stopSettleWait, foldSettleAfter(fold.watch))
       return
     }
     const travel = Math.max(fold.floor, foldVisibleReach(fold.target))
+    const duration = foldRollMs(travel - fold.floor)
+    markChatFoldBusy(duration)
+    // A backstop: if onfinish never arrives for any reason, the click must not stay locked.
+    const release = window.setTimeout(() => {
+      glideShutting = false
+      flushQueued()
+    }, duration + FOLD_ROLL_BACKSTOP_MS)
     const restore = foldBeginHeightClip(fold.target)
     const shrinking = fold.target.animate(
       travel >= height
@@ -129,9 +128,8 @@ export function installChatFoldGlide() {
             { height: String(travel) + 'px', offset: 1 - FOLD_VISIBLE_SHARE, easing: motionEase('--dsh-claude-ease-out') },
             { height: String(fold.floor) + 'px', offset: 1 },
           ],
-      { duration: FOLD_ROLL_MS, easing: motionEase('--dsh-claude-ease-out'), fill: 'forwards' },
+      { duration, easing: motionEase('--dsh-claude-ease-out'), fill: 'forwards' },
     )
-    stopStallWatch = replaceWait(stopStallWatch, foldHoldThroughStalls(shrinking))
     shrinking.onfinish = () => {
       window.clearTimeout(release)
       replay(fold.control, fold.own)
@@ -183,7 +181,7 @@ export function installChatFoldGlide() {
     // Only the chat area is taken over. aria-expanded is used page-wide — the
     // model picker, the settings dropdowns, the sidebar's rows, the task panel
     // — and their opening has nothing to do with the chat flow's movement;
-    // taking them over would squash menus and delay a click by 200 ms.
+    // taking them over would squash menus and delay their click by a roll.
     if (target.closest(CHAT_FLOW_SELECTOR) === null) return
     // A popup opens no folding body: menus and dialogs must not move the chat flow.
     if (target.closest(FOLD_POPUP_SELECTOR) !== null) return
@@ -262,10 +260,8 @@ export function installChatFoldGlide() {
   return () => {
     document.removeEventListener('click', onClick, true)
     stopMutations()
-    // The waits go before the intent does: each of them ends by writing the
-    // scroll position or pressing the host's button.
-    if (stopStallWatch !== null) stopStallWatch()
-    stopStallWatch = null
+    // The waits go before the intent does: they end by writing the scroll
+    // position or pressing the host's button.
     if (stopSettleWait !== null) stopSettleWait()
     stopSettleWait = null
     if (stopConfirmWait !== null) stopConfirmWait()

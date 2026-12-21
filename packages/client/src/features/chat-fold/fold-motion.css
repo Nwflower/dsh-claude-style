@@ -15,6 +15,12 @@ body[data-dsh-claude-style][data-dsh-claude-chat-fold]:not([data-dsh-claude-moti
   transition: opacity var(--dsh-claude-duration-reveal) var(--dsh-claude-ease-out), translate var(--dsh-claude-duration-reveal) var(--dsh-claude-ease-out);
 }
 
+/* Suspend native scroll anchoring on the scroller while one of its folds changes height:
+   Chrome would otherwise move scrollTop against the door on every frame of the roll. */
+body[data-dsh-claude-style][data-dsh-claude-chat-fold] [data-conversation-scroll][data-dsh-claude-holds~="fold-rolling"] {
+  overflow-anchor: none;
+}
+
 /* Keep children at natural height while the frame clips; flex shrinking would collapse code cards
    in stages. !important protects this invariant for the whole roll. */
 body[data-dsh-claude-style] [data-dsh-claude-rolling] > * {

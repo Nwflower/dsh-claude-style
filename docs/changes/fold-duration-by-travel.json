@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-21",
+  "group": "improvements",
+  "order": 641,
+  "external": true,
+  "zh": "让折叠行的开合时长随可见位移缩放，短内容更快收放，长内容保持原有节奏，并在高度动画期间暂停浏览器滚动锚定",
+  "en": "Scale each fold's duration with its visible travel so short disclosures open and close sooner while long ones keep their pace, and suspend browser scroll anchoring during the height animation"
+}

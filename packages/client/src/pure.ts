@@ -15,7 +15,7 @@ export { chatFileOperationTitle, chatFileReadCard, chatFileReadEnvelope, chatFil
 export type { FileHunk, FileReadCard, FileRowState } from './features/chat-files/file-row-model'
 export { byDocumentOrder, createFileMerge, mergeViews, rowCarrier } from './features/chat-files/file-row-merge'
 export type { FileMergeRow } from './features/chat-files/file-row-merge'
-export { foldControlAt, foldExpandedBody } from './features/chat-fold/fold-glide-parts'
+export { foldControlAt, foldExpandedBody, foldRollMs } from './features/chat-fold/fold-glide-parts'
 export { createRowHeightCache, ROW_HEIGHT_CACHE_LIMIT, rowHeightKey } from './features/row-skip/row-heights'
 export { appendRevealSnapshot, revealEntryAt, revealTextSlice } from './features/chat-reveal/reveal-text'
 export { CHAT_REVEAL_ACTIVE_LIMIT, CHAT_REVEAL_COLOR_VAR, CHAT_REVEAL_MS, CHAT_REVEAL_SLOW_FRAME_MS, CHAT_REVEAL_SLOW_FRAME_RUN, createRevealState } from './features/chat-reveal/reveal-params'
