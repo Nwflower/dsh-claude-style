@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import postcss from 'postcss'
 import selectorParser from 'postcss-selector-parser'
+import { DEDICATED_MOBILE_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { minifyCss } from '../../../scripts/shared/minify-css.mjs'
 import { ruleKey } from '../../../scripts/shared/rule-key.mjs'
 import { surfaceAttribute } from '../surface.mjs'
@@ -52,6 +53,8 @@ const TRANSIENT_SELECTORS = [
   '[data-dsh-theme-transitioning]',
   '[data-measuring]',
 ]
+
+const mobileSelector = (selector) => selector.startsWith(`${DEDICATED_MOBILE_SELECTOR} `)
 
 /**
  * Pseudo-classes that need an interaction or a form state: the sweep asks
@@ -134,9 +137,11 @@ function planImportance(text) {
     }
     const important = rule.nodes.filter((node) => node.type === 'decl' && node.important).map((node) => node.prop.toLowerCase())
     const key = ruleKey(rule)
+    // The mobile preview reaches these composer rules with both plugins active (D9).
+    const transient = !mobileSelector(rule.selector) && TRANSIENT_SELECTORS.some((needle) => rule.selector.includes(needle))
     // Every rule feeds the sweep, `!important` or not: a selector no page state
     // ever matches is weight whether or not its declarations carry any.
-    const sweepKeep = thirdParty.has(key) ? 'third-party' : TRANSIENT_SELECTORS.some((needle) => rule.selector.includes(needle)) ? 'transient state' : rule.parent.type === 'rule' ? 'nested' : null
+    const sweepKeep = thirdParty.has(key) ? 'third-party' : transient ? 'transient state' : rule.parent.type === 'rule' ? 'nested' : null
     for (const part of sweepParts(rule.selector)) if (!selectors.has(part)) selectors.set(part, sweepKeep)
     rule.prepend({ prop: MARK, value: String(id) })
     if (important.length === 0) return
@@ -163,7 +168,7 @@ function planImportance(text) {
     // no state carries the mark, the declarations match no element there, and
     // whether the weight is needed is what the rule's own contract says. It
     // stays untried, like a third-party answer.
-    else if (TRANSIENT_SELECTORS.some((needle) => rule.selector.includes(needle))) keep = 'transient state'
+    else if (transient) keep = 'transient state'
     else if (rule.parent.type === 'rule') keep = 'nested'
     else if (props.length !== important.length) keep = 'declared twice'
     else if (parts.every((part) => part.pseudo !== null && !READABLE_PSEUDO.has(part.pseudo))) keep = 'unreadable pseudo-element'
@@ -428,7 +433,7 @@ function culpritsInPage({ rules, dropped, differences }) {
  *     entry per candidate that held it, `{ kind, owner }` — `kind` one of
  *     `inline`, `host-important`, `host-rule`, `another-skin-rule`.
  */
-function opponentsInPage({ sheet, selector, prop, pseudo }) {
+function opponentsInPage({ sheet, selector, prop, pseudo, peer }) {
   const style = document.querySelector(sheet)
   let targets = []
   try { targets = [...document.querySelectorAll(selector)] } catch { return null }
@@ -449,14 +454,15 @@ function opponentsInPage({ sheet, selector, prop, pseudo }) {
     const found = []
     const walk = (list, owner) => {
       for (const rule of list) {
+        // CSSStyleRule can declare properties and also own nested CSS rules.
+        if (rule instanceof CSSStyleRule) found.push({ rule, owner })
         if (rule.cssRules !== undefined) walk(rule.cssRules, owner)
-        else if (rule.style !== undefined) found.push({ rule, owner })
       }
     }
     for (const sheet of document.styleSheets) {
       let list = null
       try { list = sheet.cssRules } catch { continue }
-      walk(list, sheet.ownerNode === style ? 'skin' : 'host')
+      walk(list, sheet.ownerNode === style ? 'skin' : sheet.ownerNode?.dataset?.plugin === peer && peer !== undefined ? peer : 'host')
     }
     return found
   }
@@ -489,8 +495,10 @@ function opponentsInPage({ sheet, selector, prop, pseudo }) {
     if (declaredNames(element.style).length === 0) continue
     if (held(() => takeAway(element.style))) note('inline', 'element')
   }
+  const peerRules = []
   for (const { rule, owner } of rulesOf()) {
     if (!targets.some((element) => { try { return element.matches(rule.selectorText) } catch { return false } })) continue
+    if (owner === peer && rule.style.getPropertyPriority(prop) === 'important') peerRules.push(rule.style)
     // On the rule the audit is asking about, only the declaration under test has
     // lost its importance: what may still be holding the value there is another
     // declaration of the same property's names — a longhand written beside the
@@ -504,6 +512,12 @@ function opponentsInPage({ sheet, selector, prop, pseudo }) {
     if (owner === 'skin') note('another-skin-rule', rule.selectorText)
     else note(priority === 'important' ? 'host-important' : 'host-rule', rule.selectorText)
   }
+  // A peer can repeat the same declaration in its base and viewport rules.
+  // Remove those competing declarations together to detect that case (D9).
+  if (peerRules.length > 0 && held(() => {
+    const restore = peerRules.map((style) => takeAway(style))
+    return () => { for (const putBack of restore) putBack() }
+  })) note('host-important', peer)
   return { after, opponents }
 }
 
@@ -525,25 +539,25 @@ function sweepInPage(selectors) {
 }
 
 /**
- * An audit of one page: call `state(name)` once per page state, in order, then
- * `result()`.
+ * An audit of the page states owned by one lane: call `state(name)` for each,
+ * then `result()`.
  *
- * @param page - a Playwright page with the skin running.
+ * @param page - the Playwright page with the skin running.
  * @param reference - an earlier stylesheet the page's own must paint exactly
  *     like, state by state: a change that only takes `!important` away (or
  *     any other refactor) shows here as zero drift.
+ * @param peer - the peer stylesheet owner for the dedicated mobile lane.
  */
-async function createImportanceAudit(page, reference) {
+async function createImportanceAudit(page, reference, peer) {
   // The authored sheet the build recorded its verdicts against: the page runs a
   // finished sheet whose part selectors read host class names (D101), while the
   // ledger and the build's own check read the sources' spelling (D9).
-  const authored = fs.readFileSync(path.join(ROOT, 'lib', 'audit', 'importance-sheet.css'), 'utf8')
-  const original = authored
-  // The page functions below share one helper, defined on the page's window.
+  const original = fs.readFileSync(path.join(ROOT, 'lib', 'audit', 'importance-sheet.css'), 'utf8')
   await page.evaluate(`(() => { ${SETTLE}\nwindow.settleTransitions = settleTransitions })()`)
-  const plan = planImportance(original)
-  const annotated = plan.annotated
-  const { rules, selectors } = plan
+  const { annotated, rules: allRules, selectors: allSelectors } = planImportance(original)
+  const inScope = (selector) => mobileSelector(selector) === (peer !== undefined)
+  const rules = allRules.filter((rule) => inScope(rule.selector))
+  const selectors = new Map([...allSelectors].filter(([selector]) => inScope(selector)))
   const tried = rules.filter((rule) => rule.keep === null)
   const props = [...new Set(rules.flatMap((rule) => rule.props))]
   // The drift check compares every property either sheet holds an `!important` on.
@@ -559,14 +573,9 @@ async function createImportanceAudit(page, reference) {
   const unparsed = new Set()
   const states = []
   const install = (text) => page.evaluate(([sheet, value]) => { document.querySelector(sheet).textContent = value }, [SHEET, text])
-  /** The computed values that move when these declarations lose their importance. */
   const differencesWith = (keys) => page.evaluate(diffInPage, { sheet: SHEET, original: annotated, candidate: dropImportance(annotated, new Set(keys)), props })
 
-  /**
-   * The first dropped declaration, in the order they were dropped, whose drop
-   * brings back one of these differences: the shortest prefix of the dropped
-   * set that still shows one ends with it.
-   */
+  /** The shortest prefix of the dropped declarations that still moves a value. */
   async function bisectCulprit(differences) {
     const order = [...dropped]
     const wanted = new Set(differences.map((item) => `${item.element}|${item.pseudo}|${item.prop}`))
@@ -629,7 +638,7 @@ async function createImportanceAudit(page, reference) {
       const prop = key.slice(separatrix + 1)
       await install(dropImportance(annotated, new Set([key])))
       for (const part of rule.parts) {
-        const found = await page.evaluate(opponentsInPage, { sheet: SHEET, selector: part.base, prop, pseudo: part.pseudo })
+        const found = await page.evaluate(opponentsInPage, { sheet: SHEET, selector: part.base, prop, pseudo: part.pseudo, peer })
         if (found === null) continue
         evidence.set(key, { ruleKey: rule.key, selector: rule.selector, prop, state: name, after: found.after, opponents: found.opponents })
         break
@@ -698,4 +707,4 @@ async function createImportanceAudit(page, reference) {
   return { state, hoverTargets, result }
 }
 
-export { createImportanceAudit, planImportance, dropImportance, ruleKey, ruleKeys, sweepParts, ROOT }
+export { createImportanceAudit, planImportance, dropImportance, mobileSelector, ruleKey, ruleKeys, sweepParts, ROOT }

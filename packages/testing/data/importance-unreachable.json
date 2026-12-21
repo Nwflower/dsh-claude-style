@@ -520,14 +520,6 @@
         "body[data-dsh-claude-style] .dsh-claude-scheme-specimen[data-link=\"derived\"][data-appearance=\"light\"]",
         "body[data-dsh-claude-style] .dsh-claude-scheme-specimen[data-link=\"derived\"][data-appearance=\"dark\"]"
       ]
-    },
-    {
-      "reason": "dsh-mobile 专用页面的标记：这些规则只在专用手机页生效（其样式表后注入、带同等权重，皮肤须以同等权重压回），走查的宿主页面从不携带该标记；已在该页面手机真机人工验证明暗双主题",
-      "selectors": [
-        "html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-composer-active][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar]",
-        "html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-composer-active][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar]>[data-dsh-claude-part~=trailing]",
-        "html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-composer-active][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar]:not([data-dsh-claude-composer-trailing-overflow]) [data-dsh-claude-part~=composer-controls]"
-      ]
     }
   ]
 }

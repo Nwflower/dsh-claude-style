@@ -18,10 +18,16 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { createImportanceAudit, planImportance, dropImportance, ROOT } from './importance-audit.mjs'
+import { createImportanceAudit, planImportance, dropImportance, mobileSelector, ROOT } from './importance-audit.mjs'
 import { openSkinSettings } from './settings-route.mjs'
 import { readAppearance, compareAppearance, writeAppearance, HOST_DEPENDENT_STATES } from './appearance.mjs'
+import { DEDICATED_MOBILE_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { surfaceAttribute } from '../surface.mjs'
+import { dismissOverlays, firstRunOverlayText } from '../dsh-web.mjs'
+
+const MOBILE_PLUGIN = 'dsh-mobile'
+const MOBILE_VERSION = '0.9.18'
+const MOBILE_TOOLBAR = `${DEDICATED_MOBILE_SELECTOR} [${surfaceAttribute('composer.responsive-toolbar')}][data-dsh-mobile-composer-row]`
 
 /** The brand in force: the mark the page carries, set by the walk and read back around it. */
 const BRAND = 'data-dsh-claude-brand'
@@ -54,6 +60,28 @@ const EITHER = new Set(UNREACHABLE_FILE.groups.filter((group) => group.either ==
 const LEDGER_FILE = path.join(import.meta.dirname, '..', 'data', 'importance-ledger.json')
 const LEDGER = JSON.parse(fs.readFileSync(LEDGER_FILE, 'utf8'))
 const evidenceKey = (item) => `${item.ruleKey}|${item.prop}`
+
+function auditEntries({ declarations, evidence }) {
+  const findings = new Map(evidence.map((item) => [evidenceKey(item), item]))
+  return Object.fromEntries(declarations.map((item) => {
+    const key = evidenceKey(item)
+    const beaten = findings.get(key)
+    return [key, {
+      ...(item.ruleKey === item.selector ? {} : { selector: item.selector }),
+      verdict: item.verdict,
+      ...(beaten === undefined ? {} : { state: beaten.state, opponents: beaten.opponents }),
+    }]
+  }))
+}
+
+/** Each lane regenerates the declarations it exercises; the other lane's readings stand (D9). */
+function writeLedger(entries, mobile) {
+  const current = JSON.parse(fs.readFileSync(LEDGER_FILE, 'utf8'))
+  const other = Object.entries(current.entries).filter(([key]) => mobileSelector(key) !== mobile)
+  const own = Object.entries(entries)
+  const lines = (mobile ? [...other, ...own] : [...own, ...other]).map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+  fs.writeFileSync(LEDGER_FILE, `{\n  "note": ${JSON.stringify(LEDGER.note)},\n  "entries": {\n${lines.join(',\n')}\n  }\n}\n`)
+}
 /** The skin's own triggers, each opening the surface its rules paint. */
 const SURFACES = [
   ['model picker', '.dsh-claude-model-btn'],
@@ -246,13 +274,9 @@ function importanceScenario(lane) {
       context.appearance = {}
       const auditState = audit.state
       audit.state = async (name, only) => {
-        const audited = await auditState(name, only)
-        // The states read inside the host's own menus are audited but not
-        // snapshotted: which controls the walk's query finds and what each menu
-        // holds belong to the host version it runs against, so the readings of
-        // one host describe another (appearance.mjs, HOST_DEPENDENT_STATES).
+        await auditState(name, only)
+        // Host menus vary independently of the skin's appearance snapshot (D92).
         if (!HOST_DEPENDENT_STATES.test(name)) context.appearance[name] = await readAppearance(page)
-        return audited
       }
       context.audit = audit
       // Whether the host's own autofocus has reached the composer by the first
@@ -260,6 +284,8 @@ function importanceScenario(lane) {
       // dresses its rows by that focus: the walk puts it there itself.
       await page.focus('[data-composer-input]')
       await context.audit.state('hero')
+      // First-run overlays can arrive while the stylesheet is being audited.
+      if (!(await dismissOverlays(page))) throw new Error(`the welcome overlay stayed open: ${await firstRunOverlayText(page)}`)
       await withDraft(page, context.audit, 'hero draft')
       await withOpen(page, context.audit, 'hero host surface', HOST_TRIGGERS, 6)
     },
@@ -354,22 +380,10 @@ function importanceScenario(lane) {
       const dead = new Set(sweep.dead)
       const unrecorded = sweep.dead.filter((selector) => !UNREACHABLE.has(selector))
       const reached = [...UNREACHABLE.keys()].filter((selector) => !dead.has(selector) && !EITHER.has(selector))
-      if (process.env.DSH_IMPORTANCE_LEDGER === 'write') {
-        const lines = []
-        for (const item of declarations) {
-          const beaten = evidence.find((own) => own.ruleKey === item.ruleKey && own.prop === item.prop)
-          const key = evidenceKey(item)
-          const value = {
-            ...(item.ruleKey === item.selector ? {} : { selector: item.selector }),
-            verdict: item.verdict,
-            ...(beaten === undefined ? {} : { state: beaten.state, opponents: beaten.opponents }),
-          }
-          lines.push(`    ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
-        }
-        fs.writeFileSync(LEDGER_FILE, `{\n  "note": ${JSON.stringify(LEDGER.note)},\n  "entries": {\n${lines.join(',\n')}\n  }\n}\n`)
-      }
+      const result = { declarations, evidence }
+      if (process.env.DSH_IMPORTANCE_LEDGER === 'write') writeLedger(auditEntries(result), false)
       const ledgerNow = process.env.DSH_IMPORTANCE_LEDGER === 'write' ? JSON.parse(fs.readFileSync(LEDGER_FILE, 'utf8')) : LEDGER
-      const recorded = new Set(Object.keys(ledgerNow.entries))
+      const recorded = new Set(Object.keys(ledgerNow.entries).filter((key) => !mobileSelector(key)))
       const needed = declarations.filter((item) => item.verdict === 'needed')
       const missingEvidence = needed.filter((item) => !recorded.has(evidenceKey(item)))
       const unrecordedDeclarations = declarations.filter((item) => !recorded.has(evidenceKey(item)))
@@ -414,4 +428,39 @@ function importanceScenario(lane) {
   }
 }
 
-export { createImportanceAudit, importanceScenario, planImportance, dropImportance }
+/** The real Mobile bundle gets its own host and does not change the desktop walk (D92). */
+function mobileImportanceScenario({ check }) {
+  return {
+    plugins: [`${MOBILE_PLUGIN}@${MOBILE_VERSION}`],
+    viewport: { width: 420, height: 844 },
+    script: 'greeting',
+    prompt: 'hello there',
+    async assert({ page, out }) {
+      // The initial token exchange can redirect without the preview flag.
+      const url = new URL(page.url())
+      url.searchParams.set('dsh-mobile-preview', '')
+      await page.goto(url.href, { waitUntil: 'domcontentloaded' })
+      await page.locator(MOBILE_TOOLBAR).filter({ visible: true }).first().waitFor()
+      const audit = await createImportanceAudit(page, undefined, MOBILE_PLUGIN)
+      await audit.state('mobile composer')
+      const result = audit.result()
+      const entries = auditEntries(result)
+      fs.writeFileSync(path.join(out, 'mobile-importance-verdicts.json'), `${JSON.stringify(result.evidence, null, 2)}\n`)
+      if (process.env.DSH_IMPORTANCE_LEDGER === 'write') writeLedger(entries, true)
+      const ledgerNow = process.env.DSH_IMPORTANCE_LEDGER === 'write' ? JSON.parse(fs.readFileSync(LEDGER_FILE, 'utf8')) : LEDGER
+      const recorded = Object.keys(ledgerNow.entries).filter(mobileSelector)
+      const keys = Object.keys(entries)
+      const unproven = keys.filter((key) => entries[key].verdict !== 'needed'
+        || !entries[key].opponents?.some((own) => own.kind === 'host-important' && own.owner === MOBILE_PLUGIN))
+      return [
+        check('专用手机页覆盖移动样式的选择器', result.sweep.total > 0 && result.sweep.dead.length === 0 && result.sweep.unparsed.length === 0,
+          `${result.sweep.matched}/${result.sweep.total}；${[...result.sweep.dead, ...result.sweep.unparsed].join('；')}`),
+        check('专用手机页的重要声明均覆盖 Mobile 自带的重要声明', keys.length > 0 && unproven.length === 0,
+          unproven.length === 0 ? `${keys.length} 处有层叠证据` : JSON.stringify(unproven.map((key) => [key, entries[key]]))),
+        check('移动样式的台账与走查声明一致', keys.length === recorded.length && recorded.every((key) => Object.hasOwn(entries, key)), `${keys.length} 处，登记 ${recorded.length} 处`),
+      ]
+    },
+  }
+}
+
+export { createImportanceAudit, importanceScenario, mobileImportanceScenario, planImportance, dropImportance }
