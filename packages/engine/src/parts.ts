@@ -87,6 +87,8 @@ let SKIP_SELECTOR = ''
  */
 let NOTABLE_SELECTOR = ''
 
+/** Every local name the installed region tables read, used to resolve ambiguous underscore-prefixed classes. */
+const KNOWN_LOCALS = new Set<string>()
 /** The local name of each class token met, so a token is taken apart once however many elements carry it. */
 const LOCAL_NAMES = new Map<string, string | null>()
 /** The tokens kept before the record starts over: a page shows a few thousand names, and one that mints them without end must not grow this without end. */
@@ -96,7 +98,7 @@ function localOf(token: string): string | null {
   const known = LOCAL_NAMES.get(token)
   if (known !== undefined) return known
   if (LOCAL_NAMES.size >= LOCAL_NAMES_LIMIT) LOCAL_NAMES.clear()
-  const local = localClassName(token)
+  const local = localClassName(token, KNOWN_LOCALS)
   LOCAL_NAMES.set(token, local)
   return local
 }
@@ -520,6 +522,12 @@ export function installParts(next: PartsVocabulary, onMarked?: () => void) {
   const generation = ++lastPartsGeneration
   adopted = next
   LOOKUPS = buildLookups(next)
+  KNOWN_LOCALS.clear()
+  for (const lookup of LOOKUPS) {
+    for (const local of lookup.parts.keys()) KNOWN_LOCALS.add(local)
+    if (lookup.rootParts !== null) for (const local of lookup.rootParts.keys()) KNOWN_LOCALS.add(local)
+  }
+  LOCAL_NAMES.clear()
   ANCHOR_SELECTOR = partRegions(next).map((region) => region.within).join(', ')
   SKIP_SELECTOR = partRegions(next).flatMap((region) => region.skip === undefined ? [] : [region.skip]).join(', ')
   HOLD_STATES = holdRelations(next).map((spec) => ({ spec, held: new Map() }))

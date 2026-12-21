@@ -45,19 +45,27 @@ const LOCAL_NAME = /^[a-z][A-Za-z0-9]*$/
 
 /**
  * Extract the stable local segment from `<hash>_<local>` or `_<local>_<hash>_<n>` (D3).
- * The numeric index at the end tells the underscore-prefixed shapes apart, so a
- * hash that reads as camelCase still stays the hash in front of the local name.
+ * The numeric index at the end identifies the local-first shape. Without it, the
+ * two underscore-prefixed shapes can both read as identifiers; a caller that
+ * supplies its known local names lets the one in its vocabulary resolve them.
  */
-export function localClassName(token: string): string | null {
+export function localClassName(token: string, knownLocals?: ReadonlySet<string>): string | null {
   const parts = token.split('_')
   if (parts.length < 2) return null
   const last = parts[parts.length - 1]
-  if (parts[0] !== '') return LOCAL_NAME.test(last) ? last : null
+  const second = LOCAL_NAME.test(parts[1]) ? parts[1] : null
+  const trailing = LOCAL_NAME.test(last) ? last : null
+  if (parts[0] !== '') return trailing
   // `_<local>_<hash>_<n>`: the local name is the second segment; `_<hash>_<local>`:
   // the local name is the last segment even when the hash reads as camelCase.
   const indexed = parts.length >= 4 && /^\d+$/.test(last)
-  if (indexed) return LOCAL_NAME.test(parts[1]) ? parts[1] : null
-  return LOCAL_NAME.test(last) ? last : LOCAL_NAME.test(parts[1]) ? parts[1] : null
+  if (indexed) return second
+  if (second !== null && trailing !== null && knownLocals !== undefined) {
+    const secondKnown = knownLocals.has(second)
+    const trailingKnown = knownLocals.has(trailing)
+    if (secondKnown !== trailingKnown) return secondKnown ? second : trailing
+  }
+  return trailing ?? second
 }
 
 /** Whole-token skin prefix distinguishes skin nodes from host and other plugins (D3, D73). */

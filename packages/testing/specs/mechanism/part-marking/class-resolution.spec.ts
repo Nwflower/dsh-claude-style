@@ -195,6 +195,16 @@ test('a hash that reads as a local name stays in front of the local name', () =>
   expect(root.getAttribute(PART_ATTR)).toBe('host-root')
 })
 
+test('a local name before an unindexed hash stays the local name', () => {
+  const anchor = hostElement(SIDEBAR_SLOT_SELECTOR)
+  const title = document.createElement('div')
+  title.className = '_title_' + 'ab'
+  anchor.append(title)
+  document.body.append(anchor)
+  followPage()
+  expect(selected(sidebar.part('title'))).toEqual([title])
+})
+
 test('a part a feature stamps by hand is read from the stamp, and the marking pass\'s own attribute from nowhere', () => {
   const stamped = document.createElement('div')
   stamped.setAttribute(STAMP_ATTR, STAMPED)
