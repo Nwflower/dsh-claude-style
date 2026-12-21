@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-21",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "手机端把会话底栏的用量饼图右缘对齐输入框底部圆角起点，长模型名先经省略号让位，档位与用量控件不再提前换行。",
+  "en": "On phones the context pie aligns with the start of the input's bottom-right corner, long model names yield through their ellipsis first, and the effort and usage controls stop wrapping early."
+}

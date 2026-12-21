@@ -14,6 +14,8 @@ body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"]
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"]:focus-within,
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card]:focus-within {
+  --dsh-claude-input-corner-radius: 14px;
+  --dsh-claude-input-frame-stroke: 0px;
   background: transparent;
   border: none;
   /* No canvas wash here: the seat behind the composer paints the opaque bar and
@@ -108,7 +110,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   background: var(--dsw-specific-input-major, #ffffff);
   border: 1px solid var(--dsw-alias-border-l1);
   border-bottom: none;
-  border-radius: 14px 14px 0 0;
+  border-radius: var(--dsh-claude-input-corner-radius) var(--dsh-claude-input-corner-radius) 0 0;
   padding: 12px 14px 10px 14px;
   margin: 0;
   width: 100%;
@@ -199,7 +201,7 @@ body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"]
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-input-scroll] {
   background: var(--dsw-specific-input-major, #ffffff);
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 14px;
+  border-radius: var(--dsh-claude-input-corner-radius);
   min-height: 38px;
   height: auto;
   max-height: var(--dsh-composer-text-max-height, 180px);
@@ -220,7 +222,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"][data-has-attachments="true"] [data-input-scroll],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-has-attachments="true"] [data-input-scroll] {
   border-top: none;
-  border-radius: 0 0 14px 14px;
+  border-radius: 0 0 var(--dsh-claude-input-corner-radius) var(--dsh-claude-input-corner-radius);
   /* Seamless join with attachment rail above: 1px negative margin prevents subpixel seam without clipping thumbnails */
   margin-top: -1px;
   min-height: 32px;

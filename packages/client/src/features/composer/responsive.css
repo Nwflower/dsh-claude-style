@@ -1,9 +1,10 @@
 /* @composer-gate */
 /* The actual toolbar, including the hero, owns its natural height. Compact
    with no foreign right-hand control spends a shortage on the model label;
-   a conversation row with one spends it there too, wrapping only when the
-   measured recognition floor and the fixed controls no longer fit. Stacked
-   always takes the second line. */
+   a conversation row with one spends it there too and keeps one line, giving
+   the name to its own ellipsis once even the recognition floor no longer fits.
+   Wide holds the floor and wraps the cluster instead. Stacked always takes
+   the second line. */
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout] [data-dsh-claude-composer-toolbar] {
   flex-wrap: wrap;
   height: auto;
@@ -25,9 +26,10 @@ body[data-dsh-claude-style] [data-composer-card][data-composer-variant] [data-ds
   max-width: 100%;
 }
 /* A wrapping flex row places an item from its content width before shrinking
-   it. Starting the occupied trailing cluster at min-content lets a long model
-   name shorten on the first line; once its recognition floor and the fixed
-   controls no longer fit, the cluster wraps whole. */
+   it. In the wide layout the occupied trailing cluster starts at min-content
+   so a long model name shortens on the first line, and once its recognition
+   floor and the fixed controls no longer fit, the cluster wraps whole; the
+   compact rules below keep that row on one line instead. */
 body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-phase="active"] [data-composer-card][data-composer-variant]:is([data-dsh-claude-composer-layout="wide"], [data-dsh-claude-composer-layout="compact"])[data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] > [data-dsh-claude-part~="trailing"] {
   flex: 1 1 0;
   min-width: var(--dsh-claude-composer-trailing-min, min-content);
@@ -157,8 +159,9 @@ body[data-dsh-claude-style][data-dsh-claude-page-under-600] [data-dsh-claude-par
   flex: 1 0 100%;
 }
 /* The conversation row stays single through wide and compact. With no foreign
-   right-hand control it never wraps; with one, the min-content rules above keep
-   it single until the model's recognition floor, then let the cluster wrap. */
+   right-hand control it never wraps; with one, the wide layout keeps it single
+   until the model's recognition floor and then wraps the cluster, and the
+   compact rules below give the shortage to the name's own ellipsis. */
 body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-phase="active"] [data-composer-card][data-composer-variant]:is([data-dsh-claude-composer-layout="wide"], [data-dsh-claude-composer-layout="compact"]):not([data-dsh-claude-holds~="composer-right-filled"]) [data-dsh-claude-composer-toolbar] {
   flex-wrap: nowrap;
 }
@@ -215,4 +218,48 @@ body[data-dsh-claude-style] [data-phase="active"] [data-composer-card][data-comp
    the inner transcript retains its own native scrolling and sticky seat. */
 body[data-dsh-claude-style] [data-dsh-claude-composer-frame][data-phase="active"] {
   overflow: clip;
+}
+/* A compact conversation row with an occupied right slot keeps one line above
+   the stacked floor: the model name gives way through its own ellipsis, the
+   way the hero card already yields on the same widths, and the fixed controls
+   keep their places. Stacked keeps the second line it was drawn for. The
+   measured cluster floor follows the released label minimum, so the trailing
+   cluster still shields every fixed control. */
+body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-phase="active"] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout="compact"][data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] {
+  flex-wrap: nowrap;
+}
+body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-phase="active"] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout="compact"][data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] .dsh-claude-model-seat > .dsh-claude-model-seat-model,
+body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-phase="active"] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout="compact"][data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] .dsh-claude-model-btn-label,
+body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-phase="active"] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout="compact"][data-dsh-claude-holds~="composer-right-filled"] [data-dsh-claude-composer-toolbar] [data-slot="conversation.input.model"] > [data-dsh-claude-part~="host-root"] > [data-dsh-claude-part~="trigger"] [data-dsh-claude-part~="trigger-label"] {
+  min-width: 0;
+}
+
+/* D9: Mobile caps the row at 100% and gives the trailing cluster an important
+   intrinsic flex basis. Use the card's right gutter and wrap at the measured
+   floor, leaving Mobile's button hit sizes intact. */
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar] {
+  --dsh-claude-composer-mobile-fit: 1;
+  --dsh-claude-composer-mobile-end-room: max(0px, calc(6px - env(safe-area-inset-right, 0px)));
+  align-self: stretch;
+  width: auto;
+  max-width: none !important;
+  margin-inline-end: calc(-1 * var(--dsh-claude-composer-mobile-end-room));
+  padding-inline-end: 0;
+}
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar] > [data-dsh-claude-part~="trailing"] {
+  flex: 1 1 0 !important;
+  min-width: min(100%, var(--dsh-claude-composer-trailing-min, 0px)) !important;
+  justify-content: flex-end;
+}
+/* The outer row handles a shortage after the model name has given up its
+   width; Mobile's inner wrap would move the meter down first. */
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-composer-card] [data-dsh-claude-composer-toolbar]:not([data-dsh-claude-composer-trailing-overflow]) [data-dsh-claude-part~="composer-controls"] {
+  flex-wrap: nowrap !important;
+  justify-content: flex-end;
+}
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768][data-dsh-claude-composer-active] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout] [data-dsh-claude-composer-toolbar] .dsh-claude-model-seat {
+  flex-wrap: nowrap;
+}
+html.dsh-native-mobile-active body[data-dsh-claude-style][data-dsh-claude-page-under-768][data-dsh-claude-composer-active] [data-composer-card][data-composer-variant][data-dsh-claude-composer-layout] [data-dsh-claude-composer-toolbar] .dsh-claude-model-btn-label {
+  min-width: min(4ch, var(--dsh-claude-model-label-natural, 4ch));
 }
