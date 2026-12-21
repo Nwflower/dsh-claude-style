@@ -1,9 +1,13 @@
+body[data-dsh-claude-style] {
+  --dsh-claude-pack-frame-width: 120px;
+}
+
 body[data-dsh-claude-style] .dsh-claude-pack {
   position: absolute;
   right: 8px;
   bottom: calc(100% - 4px);
   z-index: 1;
-  width: 120px;
+  width: var(--dsh-claude-pack-frame-width);
   height: 120px;
   transform-origin: right bottom;
   transform: scale(var(--dsh-claude-pack-scale, 1));

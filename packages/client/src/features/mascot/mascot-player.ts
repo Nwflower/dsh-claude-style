@@ -104,6 +104,15 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
   const SHEETS = character.sheets
   const FRAME_MS = character.frameMs
   const custom = character.custom
+  const PACK_SCALE = '--dsh-claude-pack-scale'
+  const packScale = custom === undefined ? '' : String(custom.size / 100)
+
+  function clearStandingStack() {
+    if (standingStack === null) return
+    standingStack.removeAttribute(MASCOT_STANDING_ATTR)
+    if (custom !== undefined) standingStack.style.removeProperty(PACK_SCALE)
+    standingStack = null
+  }
 
   let root: HTMLElement | null = null
   let sprite: HTMLElement | null = null
@@ -156,7 +165,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
   function build() {
     const built = buildElement('span', PREFIX)
     if (custom) {
-      built.style.setProperty('--dsh-claude-pack-scale', String(custom.size / 100))
+      built.style.setProperty(PACK_SCALE, packScale)
       built.setAttribute('data-pack', custom.id)
     }
     built.setAttribute('aria-hidden', 'true')
@@ -237,9 +246,10 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     // character (features/home/home-panel.css).
     const stack = stand.element.closest<HTMLElement>(COMPOSER_STACK)
     if (stack !== standingStack) {
-      standingStack?.removeAttribute(MASCOT_STANDING_ATTR)
+      clearStandingStack()
       standingStack = stack
       standingStack?.setAttribute(MASCOT_STANDING_ATTR, character.name)
+      if (custom !== undefined) standingStack?.style.setProperty(PACK_SCALE, packScale)
     }
     if (stand.session !== stage.sessionId) {
       stage.sessionId = stand.session
@@ -517,8 +527,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     bubble.leave()
     if (root !== null && root.parentNode !== null) root.parentNode.removeChild(root)
     anchorStamp.release()
-    standingStack?.removeAttribute(MASCOT_STANDING_ATTR)
-    standingStack = null
+    clearStandingStack()
     if (signals !== null) signals.dispose()
     signals = null
     stage = freshStage(Date.now())

@@ -125,7 +125,19 @@ body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-clau
    row spans the whole stack while the card sits inside the side clearance,
    so the clearance joins the sum. */
 body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-claude-part~="composer-hero"][data-dsh-claude-mascot-standing] [data-dsh-claude-part~="hero-workspace-row"] {
-  padding-right: calc(var(--dsh-composer-side-clearance, 16px) + 150px);
+  padding-right: calc(var(--dsh-composer-side-clearance, 16px) + var(--dsh-claude-home-mascot-room, 150px));
+}
+
+/* Leave the width of the character actually above the card, plus an air gap.
+   The stack is wider than the card by its existing side clearance. */
+body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-dsh-claude-mascot-standing="crab"] {
+  --dsh-claude-home-mascot-room: calc(var(--dsh-claude-crab-frame-width) + 4px);
+}
+body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-dsh-claude-mascot-standing="deepy"] {
+  --dsh-claude-home-mascot-room: calc(var(--dsh-claude-deepy-frame-width) + 12px);
+}
+body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-dsh-claude-mascot-standing="pack"] {
+  --dsh-claude-home-mascot-room: calc(var(--dsh-claude-pack-frame-width) * var(--dsh-claude-pack-scale, 1) + 12px);
 }
 
 /* The context row's triggers wear Claude's chip: a hairline box on the canvas
