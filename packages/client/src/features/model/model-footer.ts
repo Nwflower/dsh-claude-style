@@ -22,6 +22,11 @@ export function createModelFooter(options: {
   restoreFocus(): void
   /** Whether the seat refuses selection changes right now (a model selection is in flight). */
   locked(): boolean
+  /** The side card's pane host; a plugin pane requested by an option row mounts into it. */
+  paneHost(): HTMLElement | null
+  /** Open the side card's pane view under `title`, and fold it again. */
+  showPane(title: string): void
+  hidePane(): void
 }) {
   const teamMode = createTeamMode({
     ctx: options.ctx,
@@ -41,6 +46,10 @@ export function createModelFooter(options: {
     dismiss: options.dismiss,
     notice: (text) => toast.show({ text }),
     schedule: options.schedule,
+    paneHost: options.paneHost,
+    showPane: options.showPane,
+    hidePane: options.hidePane,
+    restoreFocus: options.restoreFocus,
   })
 
   return {
@@ -74,6 +83,18 @@ export function createModelFooter(options: {
     refresh() {
       teamMode.refresh()
       pluginOptions.refresh()
+    },
+    /** Whether a plugin pane currently stands in the side card. */
+    paneOpen(): boolean {
+      return pluginOptions.paneOpen()
+    },
+    /** Whether the open pane stays through focus when the pointer leaves; false while it is only a hover preview. */
+    panePinned(): boolean {
+      return pluginOptions.panePinned()
+    },
+    /** Close the open plugin pane; answers whether one stood. */
+    closePane(restoreFocus = false): boolean {
+      return pluginOptions.closePane(restoreFocus)
     },
     dispose() {
       teamMode.dispose()

@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-21",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "重绘模型选择器现在会在侧边卡片中打开其他插件注册的模型菜单面板，支持悬停打开并在移开后收起，不再要求先关闭重绘模型选择器",
+  "en": "The redrawn model picker now opens the pane other plugins register for a model-menu option in the side card, opening it on hover and folding it when the pointer leaves, instead of asking to turn the picker restyle off first"
+}

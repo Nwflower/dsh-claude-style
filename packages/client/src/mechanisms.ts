@@ -65,7 +65,7 @@ export { buildWaitLoader, releaseWaitLoader, startWaitLoader } from './features/
 export { CornerDotsPlayer } from './features/chat-wait/corner-dots-player'
 export type { CornerDotsPlayerOptions, TransitionPhase } from './features/chat-wait/corner-dots-player'
 export { createComposerHeightMirror, WAIT_COMPOSER_HEIGHT_VAR } from './features/chat-wait/composer-height'
-export { createPluginOptions, MODEL_OPTIONS_SLOT_KEY } from './features/model/plugin-options'
+export { createPluginOptions, MODEL_OPTIONS_SLOT_KEY, MODEL_PANE_SLOT_KEY } from './features/model/plugin-options'
 export { mountEffortCard } from './external-effort-card'
 export { createModelLabel, MODEL_LABEL_SLOT_KEY } from './features/model/model-label'
 export { buildClaimedModelLabel, buildModelLabel } from './features/model/brand'

@@ -135,6 +135,7 @@ export function createModelLabel(options: {
     },
     dispose() {
       bridge.detach(sinkId)
+      bridge.release()
       standing = []
       fresh = []
     },

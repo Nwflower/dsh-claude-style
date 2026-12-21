@@ -43,6 +43,11 @@ body[data-dsh-claude-style] .dsh-claude-model-footer {
 body[data-dsh-claude-style] .dsh-claude-model-footer:empty {
   display: none;
 }
+/* A plugin option's pane (plugin-options.ts) fills the same side card as More
+   models: the card owns the frame and the pane body scrolls inside it. */
+body[data-dsh-claude-style] .dsh-claude-model-pane-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+}
 /* The sub popover splits the way level 1 does: the search field is pinned at
    the top and only the list under it scrolls, so the reader keeps what they
    typed in front of them while they walk the matches. Provider labels stay
@@ -626,6 +631,16 @@ body[data-dsh-claude-style] .dsh-claude-model-team-switch[aria-checked="true"] .
 body[data-dsh-claude-style] .dsh-claude-model-plugin-option {
   flex: none;
   min-width: 0;
+}
+/* The plugin draws its own row button on host metrics; the picker's
+   single-line rows share this compact height and inset. */
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option > button[role="menuitem"],
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option > button[role="menuitemradio"],
+body[data-dsh-claude-style] .dsh-claude-model-plugin-option > button[role="switch"] {
+  box-sizing: border-box;
+  height: auto;
+  min-height: 27px;
+  padding: 1px 7px;
 }
 /* They are drawn with the host's tokens, so under the Claude palette the
    container points those tokens at the picker's own: the hover plate, the row

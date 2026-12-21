@@ -139,10 +139,15 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * when its card is first built.
    */
   let positionSub: (() => void) | null = null
+  /** Closes the side card's plugin pane; wired to the footer once the footer exists. */
+  let closePaneView: (restoreFocus?: boolean) => boolean = () => false
+  /** Whether the open pane stays through focus when the pointer leaves; wired to the footer once it exists. */
+  let panePinnedView: () => boolean = () => true
   const cards = createModelCards({
     popoverKey: mount.popoverKey,
     owner: mount.owner,
     onOpen() {
+      closePaneView()
       const dir = modelCatalog.directory()
       if (dir && typeof dir.load === 'function') dropHostRejection(dir.load())
       renderModelBody()
@@ -163,6 +168,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     anchor() { return labels.seatBox() ?? labels.trigger() },
     trigger() { return labels.trigger() },
     onDrop() { modelRows.pruneDisconnected() },
+    onClose() { closePaneView() },
+    onOpenSub() { closePaneView() },
+    onPaneClose() { closePaneView() },
+    panePinned() { return panePinnedView() },
   })
   positionSub = () => cards.position()
 
@@ -209,7 +218,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     dismiss() { cards.closeAll() },
     restoreFocus() { labels.trigger()?.focus() },
     locked() { return modelCatalog.inFlight() },
+    paneHost() { return cards.paneHost() },
+    showPane(title: string) {
+      cards.showPane(title)
+    },
+    hidePane() { cards.hidePane() },
   })
+  closePaneView = (restoreFocus = false) => modelFooter.closePane(restoreFocus)
+  panePinnedView = () => modelFooter.panePinned()
 
   /**
    * What a group's rows read as, in one string the render signatures carry: a
@@ -436,6 +452,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
      * composer fold both levels.
      */
     close(reason) {
+      if (reason === 'escape' && modelFooter.closePane(true)) {
+        ui.schedule?.()
+        return
+      }
       const modelSub = cards.sub()
       if (reason === 'escape' && modelSub !== null && modelSub.hasQuery()) {
         modelSub.clearQuery()
@@ -450,6 +470,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
      */
     onKey(event: KeyboardEvent) {
       if (!cards.mainOpen()) return
+      if (modelFooter.paneOpen()) return
       if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
       // The field the reader is typing in keeps every key: the composer's own
       // field holds the message under the picker, and the search field holds
@@ -489,7 +510,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       const trigger = labels.trigger()
       return (trigger !== null && trigger.contains(target)) ||
              (cards.popover() !== null && cards.popover()!.contains(target)) ||
-             (cards.subPopover() !== null && cards.subPopover()!.contains(target))
+             (cards.subPopover() !== null && cards.subPopover()!.contains(target)) ||
+             (cards.panePopover() !== null && cards.panePopover()!.contains(target))
     },
     /**
      * A viewport change moves the trigger the open card is anchored to. A card

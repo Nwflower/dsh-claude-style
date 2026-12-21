@@ -75,6 +75,8 @@ export interface SlotBridge {
   attach(sink: BridgeSink): number
   publish(id: number, next: Partial<BridgeSink>): void
   detach(id: number): void
+  /** Release this participant's hold on the bridge; the hub disposes with its last holder. */
+  release(): void
   /** How many registration changes one watched slot has seen: render signatures carry it. */
   revision(key: string): number
 }
@@ -422,9 +424,13 @@ function acquireBridgeHub(ctx: HostContext, schedule: () => void): BridgeHub {
   return hub
 }
 
-function releaseBridgeHub(hub: BridgeHub, schedule: () => void, sinkId: number): void {
+function detachBridgeSink(hub: BridgeHub, sinkId: number): void {
   const removed = hub.sinks.delete(sinkId)
   if (removed) hub.notify()
+  syncWatches(hub)
+}
+
+function releaseBridgeHub(hub: BridgeHub, schedule: () => void): void {
   hub.schedules.delete(schedule)
   hub.refs -= 1
   if (hub.refs <= 0) {
@@ -476,8 +482,10 @@ export function acquireSlotBridge(ctx: HostContext, schedule: () => void): SlotB
       if (changed) hub.notify()
     },
     detach(id) {
-      releaseBridgeHub(hub, schedule, id)
-      syncWatches(hub)
+      detachBridgeSink(hub, id)
+    },
+    release() {
+      releaseBridgeHub(hub, schedule)
     },
     revision(key) {
       return hub.revisions.get(key) ?? 0
