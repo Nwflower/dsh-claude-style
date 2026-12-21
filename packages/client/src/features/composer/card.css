@@ -20,10 +20,11 @@ body[data-dsh-claude-style][data-dsh-claude-palette="claude"] [data-composer-car
    so it separates from the canvas, and an outline 4px tighter than the
    shipped 22px. */
 body[data-dsh-claude-style] [data-composer-card] {
-  --dsh-claude-input-corner-radius: 18px;
+  --dsh-claude-card-corner-radius: 18px;
+  --dsh-claude-input-corner-radius: var(--dsh-claude-card-corner-radius);
   --dsh-claude-input-frame-stroke: 1px;
   font-size: calc(15px * var(--dsh-claude-interface-font-scale, 1));
-  border-radius: var(--dsh-claude-input-corner-radius);
+  border-radius: var(--dsh-claude-card-corner-radius);
   border: var(--dsh-claude-input-frame-stroke) solid var(--dsw-alias-border-l1);
   position: relative;
   z-index: 2;

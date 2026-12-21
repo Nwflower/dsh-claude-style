@@ -2,11 +2,9 @@
  * The conversation composer keeps one control row when the host has mounted a
  * session: a long model name is shortened inside it, and the row does not wrap
  * into a second line above the layout where it is drawn to. An independent
- * right-hand control keeps its content width and shares that row; at compact
- * widths the model name spends the whole shortage through its own ellipsis, at
- * wide widths it keeps its recognition floor and the cluster wraps first. The
- * width bands below are card widths, the same ones the composer's breakpoints
- * read.
+ * right-hand control keeps its content width and shares that row until the
+ * model's recognition floor. The width bands below are card widths, the same
+ * ones the composer's breakpoints read.
  *
  * @capability composer
  * @features composer, model
@@ -221,7 +219,7 @@ export default spec({ page: 'model-meter' }, ({ test }) => {
     t.expectThat.equal(changed.model.width + 1 >= changed.model.minWidth, true, 'the wider control leaves the recognition floor' + after)
   })
 
-  test('a foreign right-hand control keeps its width while the compact row spends the shortage on the model name', async (t) => {
+  test('a foreign right-hand control keeps its width and shares the row until the model recognition floor', async (t) => {
     await mountPhase(t)
     await mountForeignControl(t)
     for (const width of [600, 367]) {
@@ -230,15 +228,15 @@ export default spec({ page: 'model-meter' }, ({ test }) => {
       const at = ' at ' + width + 'px: ' + JSON.stringify(state)
       t.expectThat.visible(state.foreign, 'the independent control is drawn' + at)
       t.expectThat.visible(state.model, 'the model name keeps a drawn box' + at)
+      t.expectThat.equal(state.model.width + 1 >= state.model.minWidth, true, 'the model name keeps its recognition floor' + at)
       t.expectThat.boxesApart(state.foreign, state.model, 'the independent control and the model name do not overlap' + at)
       t.expectThat.equal(state.overflow <= 1, true, 'the card has no horizontal overflow' + at)
       t.expectThat.equal(state.shortened, true, 'the over-long name is shortened inside the row' + at)
-      t.expectThat.equal(state.sameLine, true, 'the row keeps its controls on one line' + at)
-      t.expectThat.equal(state.toolbarHeight <= 30, true, 'the toolbar stands one line tall' + at)
       if (width === 600) {
-        t.expectThat.equal(state.model.minWidth > 0, true, 'the wide row keeps the recognition floor' + at)
+        t.expectThat.equal(state.sameLine, true, 'the row stays single while its controls fit' + at)
+        t.expectThat.equal(state.toolbarHeight <= 30, true, 'the roomy row stands one line tall' + at)
       } else {
-        t.expectThat.equal(state.model.minWidth, 0, 'the compact row releases the floor to the name\'s own ellipsis' + at)
+        t.expectThat.equal(state.sameLine, false, 'the cramped row wraps before its controls overlap' + at)
       }
     }
   })
