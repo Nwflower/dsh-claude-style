@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -452,6 +452,54 @@
       },
       "source": "https://help.aliyun.com/zh/model-studio/confidential-inference",
       "verifiedAt": "2026-12-19"
+    },
+    {
+      "id": "huawei-maas-deepseek",
+      "slug": "huawei-maas",
+      "provider": "Huawei Cloud MaaS",
+      "model": "DeepSeek V4.1 Flash 1017",
+      "product": "Built-in online inference",
+      "shortName": "HW",
+      "title": "Huawei Cloud MaaS DeepSeek pricing clock",
+      "subtitle": "Built-in Flash 1017 pricing in your local time",
+      "kicker": "Half-price tokens overnight",
+      "policyNote": "Only DeepSeek-V4.1-Flash-1017 on the MaaS built-in service. Per million uncached input / cache-hit input / output tokens, peak vs off-peak: international USD 0.30 / 0.006 / 1.20 vs 0.15 / 0.003 / 0.60; mainland China CNY 2 / 0.04 / 8 vs 1 / 0.02 / 4 (https://support.huaweicloud.com/price-maas/price-maas-0002.html). No separate holiday exception, request boundary rule or cutoff is published.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "peakWindows": [
+          {
+            "start": "08:00",
+            "end": "21:00"
+          }
+        ],
+        "windowName": "peak",
+        "sourceTitle": "Daily peak hours (Beijing):",
+        "sourceWindows": "08:00–21:00",
+        "sourceNote": "Every day, UTC+8. Period 2 starts at 21:00 and lasts until 08:00 the following day."
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak rate",
+          "status": "Peak rate is active now",
+          "badge": "2× off-peak"
+        },
+        "offPeak": {
+          "name": "Off-peak rate",
+          "status": "Off-peak rate is active now",
+          "badge": "0.5× peak"
+        }
+      },
+      "source": "https://support.huaweicloud.com/intl/en-us/price-maas/price-maas-0002.html",
+      "verifiedAt": "2026-12-21"
     },
     {
       "id": "bai-deepseek-v4",
