@@ -1,198 +1,59 @@
 # AGENTS.md
 
-`dsh-claude-style` is a theme plugin for DeepSeek Harness that replicates the look and interaction of Claude Code Desktop. It is a layer over the host: until the host offers an extension point for something, the effect is made with CSS and DOM overrides in the browser (D43).
+`dsh-claude-style` 是 DeepSeek Harness 的主题插件，复现 Claude Code Desktop 的外观与交互。它是宿主之上的一层：在宿主为某项能力提供扩展点之前，效果由浏览器中的 CSS 和 DOM 覆盖实现（D43）。
 
-The tree, the two halves and their invariants are in [ARCHITECTURE.md](docs/ARCHITECTURE.md). A direction is recorded in [docs/adr/](docs/adr/README.md): read the decisions a change touches, and cite those file numbers in code comments.
+本文件只保留每项任务都需要的规则。代码地图与跨模块不变量见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)；方向性决策见 [`docs/adr/README.md`](docs/adr/README.md)。编辑前先阅读改动涉及的决策；当某项决策约束代码时，在代码注释中引用其编号。
 
-## Writing Rules
+## 任务指南
 
-- When no comparison is requested, do not use contrast constructions like "not X but Y" or "do X instead of Y".
-- Proposals are fully considered and complete in one pass; never phrase work as "first do a version, then observe and adjust". When several proposals are genuinely needed, each stands on its own in parallel; never order them as tiers from conservative to aggressive.
-- Do not enumerate or report results that were ruled out during searching and troubleshooting.
-- Answers have no preamble and no summary.
-- Code identifiers keep their original English names; never invent abbreviations; describe concrete operations with complete verb–object phrasing.
-- A reply written in Chinese uses full words of two or more characters (崩溃, 终止, 判定, 推断, 抛出, 挂起, 卡死), never single-character abbreviations; jargon like 「落地」「钉死」「对齐」「栈」 is banned.
+开始符合触发条件的工作前，先阅读对应指南。
 
-## Behavioral Red Lines
-
-- Import needed libraries directly; never guard imports with try/catch. The one exception is the host half's guarded schemastery import in `packages/host/src/settings.ts`, its reason beside it; any new exception carries its reason beside the import the same way (D12).
-- Never enter plan mode on your own initiative.
-- Never use Git to roll back code. "Roll back" from the user always means restoring the previous state by hand with the edit tools.
-- Never read from or write to the system temp directory; intermediate artifacts go to `.debug/` (gitignored).
-- When the user provides a web link, read its full content before starting; when a library turns out to be used wrongly, re-read that link in full first.
-- Do not reinvent a wheel to avoid a dependency. The package has zero *runtime* dependencies: React and the host packages come from the host at runtime, while browser helper libraries such as Marked, DOMPurify and KaTeX stay in `devDependencies` and bundle into their deferred chunk (D36).
-- Fail fast: throw where the error is, never swallow it, never fall back silently. A catch is allowed only where it isolates one failure from the rest or where the comment beside it states why the error may stop there (D12).
-- No mocks, no fake implementations, no workarounds that exist only to make tests pass.
-- The user may withdraw or modify your changes at any time: re-read a file before continuing to edit it, build on the latest state, never re-add what the user deleted.
-- If the user asks about something else mid-task, answer at once if you can, then resume the original task; never leave a task half-done.
-- When fixing an error in documentation or code, leave no trace of the error.
-- Every feature is implemented and iterated until it works; never stop after a first version and ask the user to test. During development a change is carried by `npm run build` and the live page, and a commit or push waits on no test run; the browser lanes are run together before a release (D92). A spec the change touches may be run on its own (`npx vitest run <path>`, `node packages/testing/stand-in.mjs --spec <id>`) when its answer is what the work needs.
-- Never inline long multi-line scripts on the command line; write the script to `.debug/` and run it.
-- Authored changes — new logic, copy, rules — go through the edit tools. Mechanical transformations across files (moving, renaming, rewriting paths, migrating syntax) may be scripted: the script lives in `.debug/`, its whole diff is read afterwards and the gates are passed; the script never writes new logic.
-- Never hand-write a parser for a mature file format; use a library, or avoid parsing.
-- A user message ending in a question mark is a question: answer only the question; no better approach, no counter-question, no "ready when you are".
-- After the user points out a mistake, continue from the premise that the spot is wrong; do not restate why.
-- Output stays in a clean final state: replies, code, comments and commit messages carry no trace of earlier mistakes or of the correction process.
-- Conflict priority: the user's current instruction > current repository code > this file > `docs/`. Whether a convention overturned by a current instruction is written back into the documents is the user's call.
-
-## Principles
-
-- Read the ADRs a structural change touches before making it; never contradict one. A direction is overturned by writing the replacing ADR first, naming the numbers it replaces (D48).
-- A change earns an ADR only by D48's threshold: one-time moves go to `docs/changes/` and the commit message, tool-enforceable rules go to lint or the build checks, and an ADR constrains future changes with reasoning the code and tests cannot carry. An ADR keeps its own number for good: a replaced one is recorded as void on the replacing ADR's 取代 line, and amendments are never stacked as separate files.
-- Public documentation (the bilingual READMEs, the CHANGELOG) never shows decision numbers.
-- The Anthropic Sans/Serif/Mono fonts are Anthropic's, for personal use, not covered by MIT, and never shipped in the npm package; `packages/assets/src/fonts/anthropic/` is a repository-only download, and a user's own copy is served from `$DSH_HOME/dsh-claude-style/fonts/`. JetBrains Mono, Inter, Noto Serif and the PoxiaoPixel subset (`ClaudeStylePixel.woff2`, cut by `scripts/art/pixel-font.py`) ship under the SIL OFL 1.1. The pixel crab is Anthropic's character and its sheets are not covered by MIT. Deepy's sheets are by calmly-eating-bugs (@wp3171216237); `docs/gifs/` holds that author's GIFs and stays out of the package.
-- Local debug scripts, screenshots and intermediate artifacts go into `.debug/` and are never committed. Drafts are deleted when the task ends; a probe worth keeping becomes a spec under `packages/testing/specs/` or a scenario in `packages/testing/scenarios.mjs` (D92).
-
-## Stop Lines
-
-Hard stops: stop the moment one triggers, without first judging whether it is worth it.
-
-- A source file approaching 750 lines: stop adding features to it and propose splitting it by responsibility inside its feature directory; wait for the user's confirmation, and until then the file gets bug fixes only. `npm run lint` fails when a file crosses the line; a file it lets past records the size it stood at.
-- The same host query or the same pattern appearing a 2nd time: stop and move it into the shared layer (host accessors into the host access module). `npm run lint` scans for copied stretches and fails on any of them, so a second copy is the last one.
-
-## Conventions
-
-### Comments
-
-- A comment earns its place when it preserves information the code cannot carry by itself: the reason for a shape, a host or external contract, an ordering or timing constraint, a failure mode, or an invariant a future change must preserve.
-- Delete comments that restate names or control flow, repeat a nearby comment or document, narrate a change, record temporary debugging or one-off measurements, or preserve commented-out code.
-- Keep each comment beside the code it constrains. Combine adjacent comments that state one fact, and use the language and comment syntax already used by the file.
-- Update an attached comment in the same change as its code. Verify a questionable claim against the current implementation, its callers, its tests and the cited ADR; remove a claim that cannot be established.
-- Comments describe the current code. They never address an agent, quote a conversation, preserve a work log, or direct a future cleanup.
-- A `TODO` or `FIXME` stays only while it names a concrete follow-up and the condition that makes it necessary. Remove it once that condition is gone.
-- Preserve machine-readable and legal text exactly: shebangs, license notices, generated markers, tool and suppression directives, schema `$comment` fields, and the command-table markers in this file. Preserve an ADR citation when that decision constrains the code. A generated comment is changed in its generator or source data.
-- Do not add a comment merely to satisfy a style rule. Prefer a clearer name or a smaller function when the code itself can carry the fact.
-
-### CSS and Host Contracts
-
-- Stylesheets are plain CSS. Dark tokens are the base, light overrides go under `:not([data-ds-dark-theme])`; token values and host aliases live in `packages/client/src/theme/tokens.json`. A time, easing curve and z-index above 9 are read from it (D9).
-- `!important` only over a host `!important`, an inline style or another skin rule; the `importance` scenario checks each one. A feature never borrows another feature's class names; shared looks use the neutral shared classes.
-- Read [docs/STYLE.md](docs/STYLE.md) before changing visuals. Read D3 before adding a host selector: selectors live in `packages/contracts/src/dom.ts` and `table.ts`, and every reading feature claims the entry in its manifest.
-
-### Work Orders and Temporary Files
-
-- Small changes with a clear scope, read-only checks and one-off experiments proceed without a work order. Create or reuse one when the user requests it or the task needs cross-session recovery, handoff or sustained acceptance evidence.
-- `npm run work -- new <slug> --title "…"` creates an order under `.debug/work/<id>/`; `npm run work -- path <id> [tmp|refs|shots]` locates its material, and `paths <id>` lists the files it owns. Closing an order removes its directory after verification.
-- One-off artifacts use `npm run tmp -- new <label>` or `npm run tmp -- run <label> -- <command>`. `npm run tmp -- gc` previews expired sessions (dry run by default); pass `npm run tmp -- gc -- --yes` to delete them. Live owners and filesystem links are protected.
-- `.debug/` has only the homes declared in `scripts/shared/debug-paths.mjs`; lint rejects other top-level entries. Build, test, screenshot and cache tools own their output retention. Durable documents never name a work-order or temporary-session instance.
-
-### Privacy
-
-Captures go through `scripts/shared/privacy.mjs`; a failed leak scan fails the run and is never bypassed. Reader-provided attachments are read in place and never copied into a document or capture.
-
-## Repository Index
-
-### Packages and Typecheck
-
-| Package | Role | Typecheck config |
-|---|---|---|
-| `packages/client/` | Browser half: entry, `core/`, `shared/`, `theme/`, 50 feature dirs (52 manifests), `data/model-descriptions.json` | `tsconfig.json` |
-| `packages/host/` | Node host half: private routes, settings/overlay, usage, cost, search, session panel, checkpoints/rewind, sound, `data/` snapshots | `packages/host/tsconfig.json` |
-| `packages/contracts/` | Shared selectors (`dom.ts`, `table.ts`), routes, services, prefs, tokens, pricing, billing, records (zero DOM runtime state) | both configs |
-| `packages/engine/` | Skin-agnostic host mechanisms (D73): `src/` (browser bus, scheduler, scroll owner, parts, stylesheet, settings binding) and `node/` (HTTP fence, static files, cache files, log reader) | `src/` in `tsconfig.json`; `node/` in `packages/host/tsconfig.json` |
-| `packages/assets/` | Source SVGs, brand marks, mascot sheets, shipped OFL fonts (`fonts/OFL.txt`), asset pipeline (`assets.mjs`) | — |
-| `packages/testing/` | Layered specs (`specs/logic/`, `specs/mechanism/`, `specs/behaviour/`), stand-in/host smoke (`smoke/`), real-host `scenarios/`, `faults/`, and snapshot/ledger `data/` | `packages/testing/tsconfig.json` |
-| `scripts/` | `build/`, `checks/`, `release/`, `ci/`, `data/`, `art/`, `dev/`, and cross-tool `shared/` | — |
-| `locale/` | Plugin metadata copy exported via `"./locale/*"` in `package.json` | — |
-
-### Core Entrypoints and Virtual Modules
-
-- Browser entry: `packages/client/src/entry.ts`; host entry: `packages/host/src/index.ts` and `packages/host/src/routes.ts`.
-- Shared host-service accessors: `packages/engine/src/host.ts`; skin seam: `packages/engine/src/skin.ts`.
-- Spec entry surfaces (D92): `packages/client/src/pure.ts` (stateless logic specs) and `packages/client/src/mechanisms.ts` (DOM mechanism specs); every export must be imported by at least one spec.
-- Build-time virtual modules (declared in `packages/client/src/generated.d.ts`): `virtual:dsh-claude-style/generated`, `virtual:dsh-claude-style/chunk-modules`, `virtual:dsh-claude-style/features`, `virtual:dsh-claude-style/settings-controls`.
-
-### Common Change Entrypoints
-
-| Task | Starting files |
+| 适用情形 | 先读 |
 |---|---|
-| Add a preference or host selector | `packages/contracts/src/prefs.ts`, `packages/contracts/src/dom.ts`, `packages/contracts/src/table.ts`, feature `*.manifest.ts` |
-| Add a feature handle or global stylesheet | `Handles` in `packages/client/src/core/scheduler.ts`; `THEME_SHEETS` in `scripts/build/build.mjs` |
-| Edit design tokens, motion, palette cards | `packages/client/src/theme/tokens.json` (regenerates tables in `docs/STYLE.md` on build) |
-| Edit model copy or vendor ordering | `packages/client/data/model-descriptions.json` (read D5, D79) |
-| Edit message actions, fork lineage, or workspace checkpoints | `packages/host/src/session-rewind.ts`, `packages/client/src/features/message-actions/` (read [D111](docs/adr/D111-rewind-yields-to-dsh-rewind.md); keep plan–confirm–fork–commit, inherited checkpoints, active-revision visibility and teardown in sync; run real Git host checks and all three message-action browser scenarios) |
-| Add a browser or host spec | `packages/testing/specs/<layer>/<capability>/<name>.spec.ts` (`@capability`, `@features`, `@risk` header required); Node host/property checks in `packages/testing/smoke/` |
+| 修改实现、注释或贡献者文档 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) |
+| 创建或关闭工单、制作临时产物或生成运行时捕获内容 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)（含工单、临时产物与隐私规则） |
+| 编写或修改规范，或者改动门禁与账本 | [`docs/TESTING.md`](docs/TESTING.md) |
+| 修改视觉效果、样式表、令牌或宿主选择器 | [`docs/STYLE.md`](docs/STYLE.md)；新增宿主选择器前先读 [`docs/adr/D3-host-selectors.md`](docs/adr/D3-host-selectors.md) |
+| 添加、打包或再分发字体与美术资源 | [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md) |
+| 打标签或发布版本 | [`docs/RELEASING.md`](docs/RELEASING.md) |
 
-### Gates and Ledgers
+## 写作规则
 
-| Ledger / Gate | Enforced by | Policy |
-|---|---|---|
-| `importance-unreachable.json`, `document-lookups.json`, `quarantine.json`, `skin-literals.json`, `unkeyed-selectors.json` (under `packages/testing/data/`) | `scripts/ci/ci-scope.mjs` (`--ledgers`) and `npm run lint` | Ratchet only (counts may shrink or stay equal, never grow) |
-| `packages/testing/data/element-collections.json` | `npm run lint` (regenerate via `npm run element-collections`) | Exact match with browser element-keyed collections; document lifetime tier (`docs/ARCHITECTURE.md`) |
-| `packages/testing/data/appearance.json` & `importance-ledger.json` | `scripts/ci/ci-scope.mjs` (`--appearance`), `appearance` & `importance` scenarios | Compact v2 mode-baseline appearance snapshot and `!important` justification ledger |
-| File size stop line (750 lines) & copy-paste (`jscpd`, 0 clones) | `npm run lint` (`scripts/checks/lint.mjs`) | Hard fail across TS/JS/CSS sources |
+- 未要求比较时，不要使用“不是 X，而是 Y”或“做 X，而不是 Y”这类对比结构。
+- 方案要一次完整考虑并完整给出；不得把工作表述为“先做一版，再观察调整”。确有多个方案需要给出时，每个方案独立并行呈现；不得按从保守到激进的顺序把它们排成层级。
+- 不要列举或汇报搜索与排查过程中已经排除的结果。
+- 回答不写开场白，也不写总结。
+- 代码标识符保留原有英文名称；不得杜撰缩写；描述具体操作时使用完整的动宾短语。
+- 中文回复使用两个或更多汉字组成的完整词语（崩溃、终止、判定、推断、抛出、挂起、卡死），不得使用单字缩写；禁用「落地」「钉死」「对齐」「栈」等行话。
 
-### Active ADR Index
+## 行为红线
 
-Generated catalog and voided numbers live in [docs/adr/README.md](docs/adr/README.md).
+- 绝不主动进入计划模式。
+- 绝不使用 Git 回退代码。用户所说的“回退”始终是指使用编辑工具手工恢复之前的状态。
+- 绝不读取或写入系统临时目录；中间产物放入 `.debug/`（已被 gitignore 忽略）。绝不在命令行中内联长篇多行脚本；把脚本写入 `.debug/` 后运行。
+- 用户给出网页链接时，开始前完整读取其内容；发现某个库的使用方式有误时，先完整重读该链接。
+- 用户可以随时撤回或修改你的改动：继续编辑前重新读取文件，在最新状态上继续修改，绝不重新加入用户已删除的内容。
+- 任务进行中用户询问其他事情时，如果能够回答就立即回答，然后继续原任务；绝不让任务半途而废。
+- 修复代码或文档中的错误时，不留下该错误的痕迹。输出保持干净的最终状态：回复、代码、注释和提交信息都不带先前错误或纠正过程的痕迹。
+- 每个功能都要实现并反复迭代，直到确实可用；绝不完成第一版就停下让用户测试。
+- 以问号结尾的用户消息是提问：只回答该问题，不提出更优做法，不反问，不说“随时可以开始”。
+- 用户指出错误后，以该处确实有错为前提继续，不要复述原因。
+- 冲突优先级：用户的当前指令 > 当前仓库代码 > 本文件 > `docs/`。当前指令推翻了某项约定时，是否把它写回文档由用户决定。
 
-- **Architecture & boundaries**: D3 (host selectors), D12 (fail fast & isolation), D36 (TS/esbuild, zero runtime deps), D40 (single observation bus & frame pipeline), D43 (overlay & upstream), D47 (`lib/` build output), D48 (documentation layers), D73 (contract prefs & `packages/engine`), D75 (private routes & fence), D76 (feature manifests).
-- **Coexistence & yield**: D74 (yield whole page to peers), D88 (yield borrowed view state), D111 (fork lineage & yield to `dsh-rewind`), D114 (Sodium silent switch).
-- **Visual, tokens & compilation**: D9 (CSS evidence & tokens), D81 (page scale vs host overlays), D93 (canvas per-block motion), D97 (palette text seeds), D98 (settings copy scope), D101 (bucketed selector compilation), D108 (feature-owned stylesheet).
-- **Conversation, scroll & input**: D5 (model copy as data), D70 (clause from reasoning), D79 (model rules read id & name), D84 (answer first-line anchor), D90 (kept row heights), D91 (session-switch broadcast), D116 (dense stream follow), D107 (reveal step subject), D115 (in-place composer Markdown).
-- **Telemetry, panel & cues**: D80 (price/schedule snapshots & host billing), D89 (host sound cues), D100 (manual `/compact` offer), D103 (streaming underestimate layer), D104 (eight context categories), D113 (session panel & section fold).
-- **Workflow & testing**: D83 (work orders & temporary files), D92 (layered testing evidence & selection).
+## 停止线
 
-## Commands
+硬性停止条件：任何一条一旦触发就立即停止，不先判断它是否值得处理。
 
-Each script states its purpose at the top of the script. `node scripts/checks/verify.mjs --help` defines the three request forms and their selectors; [docs/DEBUGGING.md](docs/DEBUGGING.md) describes live-page inspection. The table below is written by `npm run agents`.
+- 源文件接近 750 行：停止向其中添加功能，并提议按职责拆分到该功能自己的目录，等待用户确认；确认前该文件只接受缺陷修复。文件越过该行数时 `npm run lint` 会失败；对已经获准越线的文件，lint 会记录它当时的行数。
+- 同一个宿主查询或同一种模式第二次出现：停止并把它移入共享层（宿主访问器移入宿主访问模块）。`npm run lint` 会扫描复制出的代码段，任何重复都会导致失败，因此同一段逻辑只能保留一处。
 
-<!-- commands:start — written by npm run agents, not by hand -->
+## 命令
 
-| Command | What it does |
-|---|---|
-| `npm install` | the dev dependencies: TypeScript, esbuild, PostCSS, culori, Ajv, Vitest, fast-check, Playwright, jscpd, Marked, DOMPurify, KaTeX, and React/Node types |
-| `npm run build` | type-check and bundle the client, generated modules, assets and host half |
-| `npm run dev` | rebuild inputs in a fresh process to avoid stale evaluated constants |
-| `npm run changelog` | validate change fragments and render pending, released or GitHub Release sections |
-| `npm run changelog:check` | fail when a `docs/changes/` fragment does not validate or `docs/CHANGELOG.md` holds an `[Unreleased]` section; the cloud job runs this |
-| `npm run docs:index` | generate and check the ADR index from decision and retirement files |
-| `npm run docs:check` | fail when the committed ADR index differs from the ADR files; the cloud job runs this |
-| `npm run agents` | write this table into AGENTS.md from `package.json` and each script's own header |
-| `npm run agents:check` | fail when AGENTS.md's command table differs from `package.json`; the cloud job runs this |
-| `npm run lint` | check source limits, repository references, dependency direction and spec contracts (D76, D92) |
-| `npm run element-collections` | the element-keyed collections the browser half keeps, by file |
-| `npm run stand-in` | the built plugin's one stand-in-page lane (D92): host-half and installation checks, then the behaviour specs a reader can observe |
-| `npm run behaviour` | live-page debugging and focused spec listing for the stand-in page (D92), driven from outside through Playwright on the BUILT plugin (`lib/`); no running DSH instance is needed |
-| `npm run faults` | whether the specs catch known defects |
-| `npm run coverage` | which layer guards which feature (D92), as an observation |
-| `npm test` | the logic and mechanism specs on their own, as the cloud job runs them: Vitest in browser mode on the local Chrome or Edge |
-| `npm run verify` | the one entry a test run goes through (D92): serialized lanes, staged gates, and verdicts cached by tree and selection |
-| `npm run work` | keep task context under .debug/work for continuation, handoff and review; close deletes the order |
-| `npm run tmp` | manage owned scratch directories, preserving failure evidence and collecting expired sessions |
+在仓库根目录运行 npm 命令。`npm run build` 做类型检查并打包；`npm run dev` 重新构建被监视的输入。`npm run verify` 是测试运行的唯一入口；`node scripts/checks/verify.mjs --help` 定义默认、完整和点名三种请求形式。[`docs/COMMANDS.md`](docs/COMMANDS.md)列出全部受维护的命令，[`docs/DEBUGGING.md`](docs/DEBUGGING.md)说明实时页面的检查方法。
 
-<!-- commands:end -->
+## Git 与发布
 
-## Change Workflow
-
-0. Change source and data files under `packages/client/src/`, `packages/host/src/`, `packages/contracts/src/`, `packages/engine/`, `packages/assets/`, `packages/client/data/`, `packages/host/data/`, or `locale/`; never touch `lib/`.
-1. Run `npm run build`, or keep `npm run dev` running while iterating. The live page answers what only it shows; a build never waits on the test lock. Browser verification goes through the browser tools the session provides when it has them: `browser_navigate`, `browser_snapshot`, `browser_screenshot`, `browser_console` and `browser_network` read the live page. The Playwright entrypoints carry page-context expressions, viewport and theme matrices, feature isolation, scripted scenario runs and the staged lanes `npm run verify` dispatches (D92).
-2. Check visual changes in light and dark. Re-shoot stale README screenshots through the privacy sweep.
-3. Sync documents: bilingual READMEs change together, a behavior change adds one file under `docs/changes/`, and a direction change adds its replacing ADR before the code. Regenerate affected indexes. Committed judgment records move with the change that moves them.
-4. Test layers, selection and cloud verdicts follow D92 and `.github/workflows/`; those files carry the operational detail. A red run on master over this session's push is this session's to fix and re-push.
-
-### Spec timing and expectations
-
-A spec runs on a cloud runner whose frame takes far longer than a local one, and on a host that moves under it:
-
-- Wait for an observable condition — text reaching a width, a colour settling, three consecutive frames that do not overflow, a fixture leaving — where a fixed pause reads a value mid-transition.
-- Compute a tolerance from the measured frame duration and the distance the value covers in one frame, never from a figure estimated on a fast machine.
-- Start from the state the walkthrough assumes: close the host panel an earlier scenario opened, and stop at conditions rather than at an index that a collapsed section has since invalidated.
-- Take an expected value from the table it comes from — the copy table, the surface table, the token set — so a renamed label or a moved colour leaves no stale expectation behind.
-
-## Git and Release
-
-- Use conventional commit prefixes and Chinese commit titles and bodies. One logical change per commit, no WIP or unrelated changes; moves are committed apart from logic changes.
-- Several sessions work in the main tree at once: stage only the change in hand and leave the rest uncommitted. `npm run work -- paths <id>` prints an order's declared files; a file two sessions touched is merged into one change before commits are split.
-- `lib/` is build output and never committed (D47).
-- Release requires a green full matrix on the commit you tag, locally `npm run verify -- --full` or the cloud CI workflow. The Release workflow and `scripts/release/` carry versioning, verdict checking, packing, publishing and GitHub Release details. `scripts/release/changelog.mjs` defines and validates the CHANGELOG format.
-
-### Releasing
-
-- Start the cloud matrix on the commit you are about to tag: `gh workflow run CI --ref master`. Only a `workflow_dispatch` run carries every lane — `smoke-windows` and `e2e` skip pushes, the macOS lane runs nothing else — and the verdict keeps the run whose `head_sha` is the tagged commit (D92).
-- Tag a commit that carries code. On `push` and `pull_request`, a documentation-only commit skips the build and spec lanes (`workflow_dispatch` runs every lane), and the verdict reads a skipped lane as no judgement at all.
-- Bump `version` in `package.json` by hand. No script writes that field, and the tag is compared against it only after the tag is pushed.
-- Write the release section before tagging: `npm run changelog -- --release <version>` moves `docs/changes/` into `docs/CHANGELOG.md` and empties the directory. `changelog:check` refuses an `[Unreleased]` heading and knows nothing about whether the current version has a section.
-- Run the five checks the release job reruns after publishing `dev`: `npm run lint`, `npm run docs:check`, `npm run changelog:check`, `npm run agents:check`, and `npm run build` (plus `node scripts/release/changelog.mjs --notes <version>` to verify the version section exists).
-- Push `git tag v<version>`. The workflow verifies the manual CI verdict, checks the tag against `package.json` and `docs/CHANGELOG.md`, packs once, publishes `dev`, rechecks the tree and rebuilds, writes `dist` and moves the tag onto the packaged commit, publishes `latest` (or `next` for a version carrying a hyphen), and creates or updates the GitHub Release.
-- The tag ends on the dist commit, which has no run of its own: pushing the same tag again finds no matrix. Fix forward with a new version.
+- 使用 Conventional Commits 前缀，提交标题与正文使用中文。每个提交只做一项逻辑改动，不留 WIP 或无关改动；文件移动与逻辑修改分开提交。
+- 多个会话同时使用主工作树：只暂存手头的改动，其余改动保持未提交；两个会话都改过的文件，在拆分提交前先合并为一项改动。
+- `lib/` 是生成的构建产物：绝不编辑，也绝不提交（D47）。
+- 发布要求被标记的提交上完整矩阵全部通过。矩阵、版本号、发布说明、打标签和发布的流程见[`docs/RELEASING.md`](docs/RELEASING.md)。master 上因本次会话推送而出现的失败运行，由本次会话负责修复并重新推送。

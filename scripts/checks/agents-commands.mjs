@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * agents-commands.mjs — write AGENTS.md's command table from package.json
+ * agents-commands.mjs — write docs/COMMANDS.md's command table from package.json
  * and each script's own `file — purpose` header (D48).
  */
 import fs from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
-const AGENTS = path.join(ROOT, 'AGENTS.md')
+const COMMANDS = path.join(ROOT, 'docs', 'COMMANDS.md')
 const START = '<!-- commands:start — written by npm run agents, not by hand -->'
 const END = '<!-- commands:end -->'
 
@@ -16,8 +16,8 @@ const OVERRIDES = {
   test: 'the logic and mechanism specs on their own, as the cloud job runs them: Vitest in browser mode on the local Chrome or Edge',
   'changelog:check': 'fail when a `docs/changes/` fragment does not validate or `docs/CHANGELOG.md` holds an `[Unreleased]` section; the cloud job runs this',
   'docs:check': 'fail when the committed ADR index differs from the ADR files; the cloud job runs this',
-  agents: 'write this table into AGENTS.md from `package.json` and each script\'s own header',
-  'agents:check': 'fail when AGENTS.md\'s command table differs from `package.json`; the cloud job runs this',
+  agents: 'write this table into `docs/COMMANDS.md` from `package.json` and each script\'s own header',
+  'agents:check': 'fail when `docs/COMMANDS.md` differs from `package.json`; the cloud job runs this',
 }
 
 /** A script whose file is the script itself, so the header line can be read. */
@@ -60,11 +60,11 @@ function table() {
 
 /** The committed table between the markers, or a failure naming what to add. */
 function committed() {
-  const text = fs.readFileSync(AGENTS, 'utf8')
+  const text = fs.readFileSync(COMMANDS, 'utf8')
   const start = text.indexOf(START)
   const end = text.indexOf(END)
   if (start === -1 || end === -1) {
-    throw new Error(`agents: AGENTS.md has no command table markers; add these two lines where the table belongs:\n  ${START}\n  ${END}`)
+    throw new Error(`agents: docs/COMMANDS.md has no command table markers; add these two lines where the table belongs:\n  ${START}\n  ${END}`)
   }
   return text.slice(start, end + END.length)
 }
@@ -78,21 +78,21 @@ if (process.argv.includes('--print')) {
   console.log(section())
 } else if (process.argv.includes('--check')) {
   if (committed() !== section()) {
-    console.error('agents: AGENTS.md\'s command table is not what package.json says; run `npm run agents`')
+    console.error('agents: docs/COMMANDS.md\'s command table is not what package.json says; run `npm run agents`')
     process.exitCode = 1
   } else {
     console.log('agents: the command table is up to date')
   }
 } else {
-  const text = fs.readFileSync(AGENTS, 'utf8')
+  const text = fs.readFileSync(COMMANDS, 'utf8')
   const start = text.indexOf(START)
   const end = text.indexOf(END)
-  if (start === -1 || end === -1) throw new Error(`agents: AGENTS.md has no command table markers; add these two lines:\n  ${START}\n  ${END}`)
+  if (start === -1 || end === -1) throw new Error(`agents: docs/COMMANDS.md has no command table markers; add these two lines:\n  ${START}\n  ${END}`)
   const next = text.slice(0, start) + section() + text.slice(end + END.length)
   if (next !== text) {
-    fs.writeFileSync(AGENTS, next)
-    console.log('agents: wrote AGENTS.md\'s command table')
+    fs.writeFileSync(COMMANDS, next)
+    console.log('agents: wrote docs/COMMANDS.md\'s command table')
   } else {
-    console.log('agents: AGENTS.md\'s command table is already what package.json says')
+    console.log('agents: docs/COMMANDS.md\'s command table is already what package.json says')
   }
 }

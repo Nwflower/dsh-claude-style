@@ -6,6 +6,17 @@ Design tokens and cross-feature visual rules for `dsh-claude-style`.
 
 Colours, durations, easings and nonlocal stacking levels live in `packages/client/src/theme/tokens.json` (D9, D48). Component-local lengths stay in each feature's stylesheet under `packages/client/src/features/<feature>/`, mascot frame geometry stays in `packages/client/src/features/mascot/sheets.ts`, and page-scale math stays in `packages/client/src/shared/page-zoom.ts` and `packages/client/src/shared/page-scale.ts`. The three tables below are generated from `packages/client/src/theme/tokens.json` by `npm run build`; edit `tokens.json` directly.
 
+## CSS and host contracts
+
+- Stylesheets are plain CSS. Dark tokens are the base, light overrides go under `:not([data-ds-dark-theme])`; token values and host aliases live in `packages/client/src/theme/tokens.json`. A time, easing curve and z-index above 9 are read from it (D9).
+- `!important` only over a host `!important`, an inline style or another skin rule; the `importance` scenario checks each one. A feature never borrows another feature's class names; shared looks use the neutral shared classes.
+- Before adding a host selector, read [D3](adr/D3-host-selectors.md): selectors live in `packages/contracts/src/dom.ts` and `table.ts`, and every reading feature claims the entry in its manifest.
+
+## Visual change checklist
+
+- Check visual changes in light and dark.
+- Re-shoot stale README screenshots through the privacy sweep.
+
 ## Palette and colour cards
 
 Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`, `rose`) and user-defined schemes share one five-seed model (`accent`, `background`, `text`, `code`, `link`) with dark outline modes (`highlight` or `surface`), per-card default mark ink (`card.logoInk`: `ink` or `accent` in the table below), and user-selectable brand mark ink preference (`brandInk`: `original`, `accent`, `text`, D97).
