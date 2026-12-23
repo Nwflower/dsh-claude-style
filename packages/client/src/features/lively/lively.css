@@ -1,0 +1,196 @@
+/* Press physics: controls dip on press and spring back. The `scale` property
+   composes with whatever transform the control already carries. */
+body[data-dsh-claude-style][data-dsh-claude-motion="full"]:is([data-dsh-claude-liveliness="calm"], [data-dsh-claude-liveliness="lively"], [data-dsh-claude-liveliness="party"]) :is(button, [role="button"], [role="menuitem"]):not([data-disclosure-row]) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
+  transition-duration: var(--dsh-claude-duration-feedback);
+  transition-timing-function: var(--dsh-claude-ease-spring);
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"][data-dsh-claude-liveliness] :is(button, [role="menuitem"]):not(:disabled):active {
+  scale: 0.92;
+}
+
+/* The composer glows brighter as the draft grows, and breathes while a turn runs. */
+body[data-dsh-claude-style][data-dsh-claude-liveliness] [data-composer-card] {
+  box-shadow: 0 0 calc(var(--dsh-claude-lively-charge, 0) * 22px) color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--dsh-claude-lively-charge, 0) * 45%), transparent);
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"][data-dsh-claude-lively-running]:is([data-dsh-claude-liveliness="lively"], [data-dsh-claude-liveliness="party"]) [data-composer-card] {
+  animation: dsh-claude-lively-aura var(--dsh-claude-period-breathe) var(--dsh-claude-ease-in-out) infinite;
+}
+
+@keyframes dsh-claude-lively-aura {
+  50% { box-shadow: 0 0 24px color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent); }
+}
+
+body[data-dsh-claude-style][data-dsh-claude-lively-drop] [data-composer-card] {
+  scale: 1.025;
+  outline: 2px dashed var(--dsw-alias-brand-primary);
+  outline-offset: 4px;
+  transition: scale var(--dsh-claude-duration-enter) var(--dsh-claude-ease-spring);
+}
+
+/* Code banner stays in view while its block scrolls past. */
+body[data-dsh-claude-style][data-dsh-claude-liveliness] .md-code-block > div:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--dsw-alias-markdown-code-block);
+  border-radius: 12px 12px 0 0;
+}
+
+body[data-dsh-claude-style] [data-dsh-claude-lively-folded] [data-code-block-content] {
+  max-height: 24lh;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
+body[data-dsh-claude-style] :is(.dsh-claude-lively-more, .dsh-claude-lively-csv, .dsh-claude-lively-quote) {
+  cursor: pointer;
+  font: 500 12px/1 var(--dsw-font-family);
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-3);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-more {
+  display: block;
+  margin: 4px auto 8px;
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-csv {
+  float: right;
+  margin-left: 8px;
+  padding: 2px 6px;
+  opacity: 0;
+}
+
+body[data-dsh-claude-style] table:hover .dsh-claude-lively-csv,
+body[data-dsh-claude-style] .dsh-claude-lively-csv:focus-visible {
+  opacity: 1;
+}
+
+body[data-dsh-claude-style][data-dsh-claude-liveliness] [data-chat-flow] thead th {
+  cursor: pointer;
+}
+
+body[data-dsh-claude-style] [data-chat-flow] th[aria-sort="ascending"]::after { content: " ↑"; }
+body[data-dsh-claude-style] [data-chat-flow] th[aria-sort="descending"]::after { content: " ↓"; }
+
+body[data-dsh-claude-style] .dsh-claude-lively-quote {
+  position: fixed;
+  z-index: var(--dsh-claude-layer-float);
+  translate: 0 0;
+  transform: translateX(-50%);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+  animation: dsh-claude-lively-pop var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring);
+}
+
+@keyframes dsh-claude-lively-pop {
+  from { scale: 0.5; opacity: 0; }
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-bit {
+  position: fixed;
+  z-index: var(--dsh-claude-layer-float);
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+  background: oklch(from var(--dsw-alias-brand-primary) l c calc(h + var(--dsh-claude-bit) * 55));
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-live {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Atmosphere stays on the new-conversation page, behind nothing it could obscure. */
+body[data-dsh-claude-style] .dsh-claude-lively-ambient {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-ambient span {
+  position: absolute;
+  top: 100%;
+  width: var(--dsh-claude-bit-size);
+  height: var(--dsh-claude-bit-size);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+  opacity: 0;
+  animation: dsh-claude-lively-rise var(--dsh-claude-period-ambient) linear infinite;
+  animation-delay: calc(var(--dsh-claude-bit) * var(--dsh-claude-period-ambient) * -1);
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-ambient[data-dsh-claude-lively-season="snow"] span {
+  top: -10px;
+  background: color-mix(in srgb, var(--dsw-alias-label-caption) 60%, transparent);
+  animation-name: dsh-claude-lively-snow;
+}
+
+@keyframes dsh-claude-lively-rise {
+  15%, 80% { opacity: 1; }
+  to { transform: translate(40px, -105vh); }
+}
+
+@keyframes dsh-claude-lively-snow {
+  15%, 80% { opacity: 1; }
+  to { transform: translate(-40px, 105vh); }
+}
+
+body[data-dsh-claude-style] :is(.dsh-claude-crab, .dsh-claude-whalegirl) {
+  rotate: var(--dsh-claude-lively-look, 0deg);
+  transition: rotate var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring);
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"]:is([data-dsh-claude-liveliness="lively"], [data-dsh-claude-liveliness="party"]) :is(.dsh-claude-crab, .dsh-claude-whalegirl):active {
+  translate: 0 -10px;
+  transition: translate var(--dsh-claude-duration-enter) var(--dsh-claude-ease-recoil);
+}
+
+/* Turn rail ticks swell under the pointer, and their neighbours a little. */
+body[data-dsh-claude-style][data-dsh-claude-motion="full"][data-dsh-claude-liveliness] .dsh-claude-turn-rail-mark {
+  transition: scale var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring);
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"][data-dsh-claude-liveliness] .dsh-claude-turn-rail-mark:hover {
+  scale: 1.7 1.3;
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"][data-dsh-claude-liveliness] :is(.dsh-claude-turn-rail-mark:has(+ .dsh-claude-turn-rail-mark:hover), .dsh-claude-turn-rail-mark:hover + .dsh-claude-turn-rail-mark) {
+  scale: 1.35 1.15;
+}
+
+/* Search results cascade in. */
+body[data-dsh-claude-style][data-dsh-claude-motion="full"]:is([data-dsh-claude-liveliness="lively"], [data-dsh-claude-liveliness="party"]) .dsh-claude-search-item {
+  animation: dsh-claude-lively-result var(--dsh-claude-duration-open) var(--dsh-claude-ease-settle) backwards;
+  animation-delay: calc(min(sibling-index(), 10) * var(--dsh-claude-duration-hint-exit) / 2);
+}
+
+@keyframes dsh-claude-lively-result {
+  from { opacity: 0; translate: -10px 0; }
+}
+
+@media (prefers-contrast: more) {
+  body[data-dsh-claude-style] :is([data-composer-card], .md-code-block, [data-chat-flow] table) {
+    outline: 2px solid var(--dsw-alias-label-secondary);
+  }
+}
+
+@media print {
+  body[data-dsh-claude-style] :is([data-composer-seat], [data-slot="shell.sidebar"], .dsh-claude-lively-ambient, .dsh-claude-lively-quote, .dsh-claude-lively-more, .dsh-claude-lively-csv) {
+    display: none;
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-lively-folded] [data-code-block-content] {
+    max-height: none;
+    mask-image: none;
+  }
+}

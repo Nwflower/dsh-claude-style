@@ -584,3 +584,12 @@ export const CONVERSATION_INPUT_RIGHT_SLOT_SELECTOR = '[data-slot="conversation.
 export const PLUGIN_BAR_ATTRIBUTE = 'data-plugin-bar'
 export const PLUGIN_MEASURING_ATTRIBUTE = 'data-measuring'
 export const PLUGIN_HEADER_MEASURING_SELECTOR = `[${PLUGIN_BAR_ATTRIBUTE}][${PLUGIN_MEASURING_ATTRIBUTE}]`
+
+/** One fenced code block of an answer, and the box holding its source. */
+export const CODE_BLOCK_SELECTOR = '.md-code-block'
+export const CODE_BLOCK_CONTENT_SELECTOR = '[data-code-block-content]'
+/** A Markdown table of the conversation, and its header cells. */
+export const MARKDOWN_TABLE_SELECTOR = '[data-chat-flow] table'
+export const MARKDOWN_TABLE_CELL_SELECTOR = '[data-chat-flow] thead th'
+/** A tool view's phase: running, then ok or error. */
+export const TOOL_STATE_ATTRIBUTE = 'data-state'

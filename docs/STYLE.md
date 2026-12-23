@@ -234,6 +234,8 @@ Every duration, easing curve, travel distance, blur and scale reads a token from
 | `--dsh-claude-period-dot-think` | `3666.7ms` | two eased turns of the waiting line's corner-dots loader on its pitching three-dimensional ring |
 | `--dsh-claude-duration-dot-hub-out` | `180ms` | how long the waiting line's corner-dots loader takes to collapse from a seam into its shared centre pose |
 | `--dsh-claude-duration-dot-hub-in` | `220ms` | how long the waiting line's corner-dots loader takes to bloom from its shared centre pose into the next motion |
+| `--dsh-claude-duration-burst` | `900ms` | the pixel bubbles rising when a long turn finishes |
+| `--dsh-claude-period-ambient` | `14000ms` | one speck drifting across the new-conversation page |
 | `--dsh-claude-duration-reduced` | `0.01ms` | every skin animation and transition under the Reduced animation choice (D40) |
 | `--dsh-claude-period-status-title` | `3000ms` | the running title's strong shimmer: 15 percent rest, 70 percent travel, 15 percent rest |
 | `--dsh-claude-period-status-breathe` | `1200ms` | one opacity cycle of the sidebar's running dot, matching Claude Desktop's status-dot cadence |

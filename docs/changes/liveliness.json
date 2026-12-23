@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-23",
+  "group": "new",
+  "order": 0,
+  "external": true,
+  "zh": "新增「活跃程度」设置，带来按压回弹、输入框光晕、完成气泡、标签页状态、代码折叠与吸顶标题、表格排序与复制 CSV、划词引用、↑ 召回提问、首页飘浮粒子和吉祥物跟随指针，并可复制与粘贴配色",
+  "en": "Add a Liveliness setting with press springs, a composer glow, completion bubbles, tab status, long code folding with a pinned header, table sorting and CSV copy, quote reply, ↑ prompt recall, home page specks and a mascot that leans toward the pointer, plus copy and paste for colour themes"
+}

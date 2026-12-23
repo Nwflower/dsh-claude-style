@@ -48,6 +48,7 @@ export interface Handles {
   processColumn: FeatureHandle
   chatWait: FeatureHandle
   chatReveal: FeatureHandle
+  lively: FeatureHandle
   chatAnchor: FeatureHandle
   chatFiles: FeatureHandle
   messageActions: FeatureHandle

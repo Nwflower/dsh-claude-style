@@ -295,3 +295,13 @@ export const SESSION_PANEL_FOLD_HEAD_ATTR = 'data-dsh-claude-fold-head'
 export const SESSION_PANEL_CLEAR_ATTR = 'data-dsh-claude-session-panel-clear'
 /** Custom document event dispatched by the active-shelf toggle and heard by date-groups. */
 export const DATE_VIEW_TOGGLE_EVENT = 'dsh-claude-toggle-date-view'
+
+/** The liveliness level and the marks features/lively writes while it runs. */
+export const LIVELINESS_ATTR = 'data-dsh-claude-liveliness'
+export const LIVELY_RUNNING_ATTR = 'data-dsh-claude-lively-running'
+export const LIVELY_DROP_ATTR = 'data-dsh-claude-lively-drop'
+export const LIVELY_FOLDED_ATTR = 'data-dsh-claude-lively-folded'
+export const LIVELY_SEASON_ATTR = 'data-dsh-claude-lively-season'
+export const LIVELY_CHARGE_VAR = '--dsh-claude-lively-charge'
+export const LIVELY_LOOK_VAR = '--dsh-claude-lively-look'
+export const MASCOT_HIT_SELECTORS = '.dsh-claude-crab, .dsh-claude-whalegirl'

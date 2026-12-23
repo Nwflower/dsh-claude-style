@@ -1,0 +1,16 @@
+{
+  "livelinessTitle": { "zh": "活跃程度", "en": "Liveliness" },
+  "livelinessDesc": { "zh": "动画、反应与阅读辅助的强度。系统要求减少动效时保持静止。", "en": "How much the page animates and reacts. Reading tools stay on at every level except Off." },
+  "livelinessOff": { "zh": "关闭", "en": "Off" },
+  "livelinessCalm": { "zh": "安静", "en": "Calm" },
+  "livelinessLively": { "zh": "活跃", "en": "Lively" },
+  "livelinessParty": { "zh": "狂欢", "en": "Party" },
+  "showMore": { "zh": "再显示 {count} 行", "en": "Show {count} more lines" },
+  "showLess": { "zh": "收起", "en": "Show less" },
+  "quote": { "zh": "引用", "en": "Quote" },
+  "copyCsv": { "zh": "复制 CSV", "en": "Copy CSV" },
+  "copied": { "zh": "已复制", "en": "Copied" },
+  "done": { "zh": "回答已完成", "en": "Response finished" },
+  "needsInput": { "zh": "会话需要你处理请求", "en": "A session needs your input" },
+  "newBelow": { "zh": "新内容", "en": "New" }
+}

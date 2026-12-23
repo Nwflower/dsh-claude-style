@@ -84,6 +84,11 @@ export const CARET_MOTION_TYPING = 'typing'
 export const CARET_MOTIONS = [CARET_MOTION_TYPING, CARET_MOTION_OFF] as const
 
 /** Whether the characters arriving in a streaming answer fade in. */
+export const LIVELINESS_OFF = 'off'
+export const LIVELINESS_CALM = 'calm'
+export const LIVELINESS_LIVELY = 'lively'
+export const LIVELINESS_PARTY = 'party'
+export const LIVELINESS_LEVELS = [LIVELINESS_OFF, LIVELINESS_CALM, LIVELINESS_LIVELY, LIVELINESS_PARTY] as const
 export const CHAT_REVEAL_OFF = 'off'
 export const CHAT_REVEAL_ON = 'on'
 export const CHAT_REVEAL_MODES = [CHAT_REVEAL_ON, CHAT_REVEAL_OFF] as const
@@ -448,6 +453,7 @@ export const PREFS = {
   chatAnimations: { type: 'boolean', default: true, legacy: { [CHAT_ANIMATIONS_OFF]: false } },
   chatWait: { type: 'boolean', default: true },
   chatSend: { type: 'boolean', default: true },
+  liveliness: { type: 'choice', values: LIVELINESS_LEVELS, default: LIVELINESS_LIVELY },
   chatReveal: { type: 'choice', values: CHAT_REVEAL_MODES, default: CHAT_REVEAL_ON },
   reasoningDisplay: { type: 'choice', values: REASONING_DISPLAYS, default: REASONING_DISPLAY_STEPPED },
   /** Moves the reading position when an answer starts; default off because this is unsolicited movement. */

@@ -2,7 +2,8 @@ import * as React from 'react'
 import { BRAND_DEFAULT_PRESETS, PALETTE_COLORING_BRAND } from '../../constants'
 import { readPrefs, savePrefs, subscribePrefs } from '../../core/prefs'
 import { canAddScheme, newSchemeId, selectSchemePatch, storedSchemes } from '../../shared/palette-scheme'
-import { PALETTE_SCHEME_LIMIT } from '@dsh-claude-style/contracts/palette-schemes'
+import { PALETTE_PRESETS } from '@dsh-claude-style/contracts/prefs'
+import { PALETTE_SCHEME_LIMIT, parsePaletteScheme, serializePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { editedScheme, PaletteEditor } from './palette-editor'
 import { cardSchemes, isPresetScheme, schemeDiscs, SchemeDots, schemeLabel } from './palette-parts'
 import { createModalHost, SchemeItem, SchemeModal } from './scheme-modal'
@@ -35,6 +36,33 @@ interface View {
 /** The scheme the page paints: the selected one, or the brand's default while the selection follows the brand. */
 function paintedScheme(prefs: Prefs) {
   return prefs.paletteColors === PALETTE_COLORING_BRAND ? BRAND_DEFAULT_PRESETS[prefs.brand] : prefs.paletteColors
+}
+
+/** Copy the open scheme as one line of text, or add a scheme from such a line. */
+function PaletteShare({ prefs, current, open }: { prefs: Prefs, current: string, open: (id: string, created: PaletteScheme) => void }) {
+  const [note, setNote] = React.useState('')
+  const share = () => {
+    const scheme = editedScheme(prefs, current, undefined)
+    if (scheme === undefined) return
+    void navigator.clipboard.writeText(serializePaletteScheme(scheme)).then(() => setNote(copy('paletteShared')))
+  }
+  const add = () => {
+    void navigator.clipboard.readText().then((text) => {
+      const latest = readPrefs()
+      const read = parsePaletteScheme(text.trim(), PALETTE_PRESETS)
+      const id = newSchemeId(latest)
+      // An imported scheme is always a new one of the reader's own, so it replaces nothing.
+      const scheme: PaletteScheme = { ...read, id, name: read.name === '' ? copy('paletteDefaultName') : read.name }
+      savePrefs(selectSchemePatch(latest, scheme))
+      open(id, scheme)
+      setNote(copy('paletteImported'))
+    }).catch(() => setNote(copy('paletteImportFailed')))
+  }
+  return React.createElement(React.Fragment, null,
+    React.createElement('button', { type: 'button', className: 'dsh-claude-palette-reset', onClick: share }, copy('paletteShare')),
+    React.createElement('button', { type: 'button', className: 'dsh-claude-palette-reset', disabled: !canAddScheme(prefs), onClick: add }, copy('paletteImport')),
+    note === '' ? null : React.createElement('span', { role: 'status', className: 'dsh-claude-scheme-limit' }, note),
+  )
 }
 
 function Manager(props: PaletteManagerOpen & { close(): void }) {
@@ -77,6 +105,7 @@ function Manager(props: PaletteManagerOpen & { close(): void }) {
     add: { label: copy('paletteNew'), disabled: !canAddScheme(prefs), run: create },
     foot: [
       following ? null : React.createElement('button', { key: 'follow', type: 'button', className: 'dsh-claude-palette-reset', onClick: () => { savePrefs({ paletteColors: PALETTE_COLORING_BRAND }) } }, copy('paletteUseBrand')),
+      React.createElement(PaletteShare, { key: 'share', prefs, current, open }),
       React.createElement('span', { key: 'limit', className: 'dsh-claude-scheme-limit' }, copy('paletteLimit', { count: String(PALETTE_SCHEME_LIMIT) })),
     ],
     pane: React.createElement(PaletteEditor, {
