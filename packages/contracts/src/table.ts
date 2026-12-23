@@ -82,6 +82,7 @@ export const HOST_DOM: HostDomEntry[] = [
   { id: 'chat.message-clock', value: dom.MESSAGE_ACTION_ROW_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the same contract as an attribute name: which side the clock of a message’s controls stands on' },
   { id: 'chat.call', value: dom.CHAT_CALL_SELECTOR, probe: { state: 'conversation', kind: 'selector' }, use: 'one tool call row: the estimate prices the call by the tool it runs' },
   { id: 'chat.call-attribute', value: dom.CHAT_CALL_ID_ATTRIBUTE, probe: { state: 'conversation', kind: 'attribute' }, use: 'the host\'s stable identity for a call row, which survives a view switch remount' },
+  { id: 'chat.code-banner', value: dom.CODE_BLOCK_BANNER_SELECTOR, probe: { state: 'conversation', kind: 'selector', min: 0 }, use: 'the banner of a code block, whose copy press is answered' },
   { id: 'chat.code-block', value: dom.CODE_BLOCK_SELECTOR, probe: { state: 'conversation', kind: 'selector', min: 0 }, use: 'a fenced code block: folded when long, its banner kept in view' },
   { id: 'chat.code-content', value: dom.CODE_BLOCK_CONTENT_SELECTOR, probe: { state: 'conversation', kind: 'selector', min: 0 }, use: 'the source box of a code block, clipped while the block is folded' },
   { id: 'chat.markdown-table', value: dom.MARKDOWN_TABLE_SELECTOR, probe: { state: 'conversation', kind: 'selector', min: 0 }, use: 'a table of an answer, sorted by its header and copied as CSV' },

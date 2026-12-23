@@ -8,10 +8,12 @@ import { LIVELY_CHARGE_VAR, LIVELY_DROP_ATTR } from '../../constants'
 /** A draft this long glows fully. */
 const FULL_CHARGE_CHARS = 600
 
-/** Put `text` at the caret through the browser's editing command, which the host's editor records and can undo. */
+/** Put `text` at the caret as a plain-text paste: the host's editor keeps its line breaks and can undo it. */
 export function typeInto(input: HTMLElement, text: string) {
   input.focus()
-  document.execCommand('insertText', false, text)
+  const data = new DataTransfer()
+  data.setData('text/plain', text)
+  input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
 }
 
 /** Composer charge glow, file drop swell, and ↑ on an empty composer recalling sent prompts. */
@@ -49,7 +51,7 @@ export function installInputEffects() {
     // The host's editor learns of the selection on the next frame; the edit follows it.
     cancel?.()
     const apply = () => {
-      if (text !== '') document.execCommand('insertText', false, text)
+      if (text !== '') typeInto(input, text)
       // The editor ignores the delete command; it does answer the key.
       else input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', keyCode: 8, bubbles: true, cancelable: true }))
     }

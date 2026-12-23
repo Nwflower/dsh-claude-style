@@ -593,3 +593,5 @@ export const MARKDOWN_TABLE_SELECTOR = '[data-chat-flow] table'
 export const MARKDOWN_TABLE_CELL_SELECTOR = '[data-chat-flow] thead th'
 /** A tool view's phase: running, then ok or error. */
 export const TOOL_STATE_ATTRIBUTE = 'data-state'
+/** A code block's banner, holding its language and buttons. */
+export const CODE_BLOCK_BANNER_SELECTOR = '[data-code-block-banner]'

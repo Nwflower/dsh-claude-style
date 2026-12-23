@@ -13,7 +13,7 @@ import type { HostContext } from '@dsh-claude-style/engine/host'
 const LONG_RUN_MS = 20000
 
 /** Reactions to a turn starting, ending and asking: tab dot, completion burst, screen reader line. */
-export function installRunEffects(ctx: HostContext) {
+export function installRunEffects(ctx: HostContext, say: (text: string) => void) {
   const status = createTabStatus()
   const live = buildElement('div', 'dsh-claude-lively-live')
   live.setAttribute('role', 'status')
@@ -40,6 +40,9 @@ export function installRunEffects(ctx: HostContext) {
       return
     }
     if (document.hidden) status.set('done')
+    const late = new Date().getHours() < 5
+    if (startedAt > 0 && performance.now() - startedAt > LONG_RUN_MS) say(copy('thoughtLong'))
+    else if (late) say(copy('thoughtLate'))
     const card = cards.all()[0]
     const long = startedAt > 0 && performance.now() - startedAt > LONG_RUN_MS
     if (card === undefined || !animates() || !(partying() || long)) return

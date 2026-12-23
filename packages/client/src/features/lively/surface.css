@@ -1,0 +1,165 @@
+body[data-dsh-claude-style] div.dsh-claude-lively-quote {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-3) 85%, transparent);
+}
+
+body[data-dsh-claude-style] div.dsh-claude-lively-quote button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 9px;
+  cursor: pointer;
+}
+
+body[data-dsh-claude-style] div.dsh-claude-lively-quote button:hover {
+  background: var(--dsw-alias-border-l1);
+}
+
+body[data-dsh-claude-style] :is(.dsh-claude-lively-note, .dsh-claude-lively-link, .dsh-claude-lively-thought, .dsh-claude-lively-turnbar) {
+  position: fixed;
+  z-index: var(--dsh-claude-layer-float);
+  white-space: nowrap;
+  font: 500 12px/1 var(--dsw-font-family);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-3);
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  padding: 7px 11px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 14%);
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-note {
+  translate: -100% -120%;
+  pointer-events: none;
+  animation: dsh-claude-lively-note var(--dsh-claude-period-breathe) var(--dsh-claude-ease-standard) forwards;
+}
+
+@keyframes dsh-claude-lively-note {
+  0% { opacity: 0; transform: translateY(8px); }
+  15%, 80% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; }
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent) 50%, transparent 65%);
+  animation: dsh-claude-lively-sheen var(--dsh-claude-duration-burst) var(--dsh-claude-ease-standard) forwards;
+}
+
+@keyframes dsh-claude-lively-sheen {
+  from { translate: -100% 0; }
+  to { translate: 100% 0; }
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-link {
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+  animation: dsh-claude-lively-pop var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring);
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-link span {
+  color: var(--dsw-alias-label-caption);
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-thought {
+  translate: -50% 0;
+  font-family: "Claude Style Pixel", var(--dsw-font-family);
+  animation: dsh-claude-lively-note var(--dsh-claude-period-thought) var(--dsh-claude-ease-standard) forwards;
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-turnbar {
+  translate: -50% 0;
+  max-width: min(440px, 60vw);
+  overflow: hidden;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-3) 80%, transparent);
+  animation: dsh-claude-lively-drop var(--dsh-claude-duration-enter) var(--dsh-claude-ease-spring);
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-turnbar span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-turnbar i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  transform-origin: left;
+  background: var(--dsw-alias-brand-primary);
+}
+
+@keyframes dsh-claude-lively-drop {
+  from { opacity: 0; transform: translateY(-14px); }
+}
+
+body[data-dsh-claude-style] .dsh-claude-lively-glide {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  transition: transform var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring), height var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring);
+}
+
+/* Markdown structure draws itself in while the answer is still arriving. */
+body[data-dsh-claude-style][data-dsh-claude-motion="full"]:is([data-dsh-claude-liveliness="lively"], [data-dsh-claude-liveliness="party"]) [data-streaming] hr {
+  animation: dsh-claude-lively-rule var(--dsh-claude-duration-burst) var(--dsh-claude-ease-settle) backwards;
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"]:is([data-dsh-claude-liveliness="lively"], [data-dsh-claude-liveliness="party"]) [data-streaming] blockquote {
+  animation: dsh-claude-lively-quotebar var(--dsh-claude-duration-burst) var(--dsh-claude-ease-settle) backwards;
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"]:is([data-dsh-claude-liveliness="lively"], [data-dsh-claude-liveliness="party"]) [data-streaming] tbody tr {
+  animation: dsh-claude-lively-result var(--dsh-claude-duration-enter) var(--dsh-claude-ease-settle) backwards;
+}
+
+@keyframes dsh-claude-lively-rule {
+  from { clip-path: inset(0 50%); }
+}
+
+@keyframes dsh-claude-lively-quotebar {
+  from { clip-path: inset(0 0 100% 0); }
+}
+
+/* Send arrow: nudges up and out under the pointer. */
+body[data-dsh-claude-style][data-dsh-claude-motion="full"][data-dsh-claude-liveliness] button[data-dsh-claude-control="send"] svg {
+  transition: translate var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring), rotate var(--dsh-claude-duration-open) var(--dsh-claude-ease-spring);
+}
+
+body[data-dsh-claude-style][data-dsh-claude-motion="full"][data-dsh-claude-liveliness] button[data-dsh-claude-control="send"]:hover:not(:disabled) svg {
+  translate: 1px -2px;
+  rotate: 8deg;
+}
+
+/* A hairline of light along the top of raised surfaces in the dark. */
+body[data-dsh-claude-style][data-ds-dark-theme][data-dsh-claude-liveliness] :is([data-composer-card], .md-code-block) {
+  border-top-color: rgb(255 255 255 / 14%);
+}
+
+/* The sidebar dissolves at its ends. */
+body[data-dsh-claude-style][data-dsh-claude-liveliness] [data-slot="sidebar"] [data-dsh-claude-part~="sidebar-root"] {
+  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 10px), transparent);
+}
+
+/* A slow wash of the accent behind the new-conversation page. */
+body[data-dsh-claude-style] .dsh-claude-lively-ambient {
+  background: radial-gradient(ellipse 60% 45% at 50% 55%, color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent), transparent);
+}
+
+body[data-dsh-claude-style][data-dsh-claude-lively-zen] :is(.dsh-claude-turn-rail, .dsh-claude-crab, .dsh-claude-whalegirl) {
+  opacity: 0.15;
+}

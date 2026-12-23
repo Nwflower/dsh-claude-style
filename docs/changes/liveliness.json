@@ -3,6 +3,6 @@
   "group": "new",
   "order": 0,
   "external": true,
-  "zh": "新增「活跃程度」设置，带来按压回弹、输入框光晕、完成气泡、标签页状态、代码折叠与吸顶标题、表格排序与复制 CSV、划词引用、↑ 召回提问、首页飘浮粒子和吉祥物跟随指针，并可复制与粘贴配色",
-  "en": "Add a Liveliness setting with press springs, a composer glow, completion bubbles, tab status, long code folding with a pinned header, table sorting and CSV copy, quote reply, ↑ prompt recall, home page specks and a mascot that leans toward the pointer, plus copy and paste for colour themes"
+  "zh": "新增「活跃程度」设置，带来按压回弹、输入框光晕、完成气泡、标签页状态、代码折叠与吸顶标题、表格排序与复制 CSV、划词引用、↑ 召回提问、首页飘浮粒子和吉祥物跟随指针，并可复制与粘贴配色；另有复制反馈、链接预览、提问定位条、划词解释与复制、Ctrl/⌘ + . 专注模式、侧栏滑动高亮、结构化内容入场与吉祥物气泡",
+  "en": "Add a Liveliness setting with press springs, a composer glow, completion bubbles, tab status, long code folding with a pinned header, table sorting and CSV copy, quote reply, ↑ prompt recall, home page specks and a mascot that leans toward the pointer, plus copy and paste for colour themes; also copy feedback, link previews, a prompt bar with reading progress, explain and copy on selection, a Ctrl/Cmd + . focus mode, a gliding sidebar highlight, Markdown entrances and mascot thoughts"
 }
