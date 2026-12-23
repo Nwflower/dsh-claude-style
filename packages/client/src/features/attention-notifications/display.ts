@@ -8,6 +8,19 @@ export function notificationPermission(browser: { Notification?: typeof Notifica
   return api.permission
 }
 
+/** Windows silently drops page notifications whose tag reaches 40 characters. */
+export function notificationTag(sessionId: string): string {
+  let first = 0x811c9dc5
+  let second = 0x9e3779b9
+  for (let index = 0; index < sessionId.length; index += 1) {
+    const code = sessionId.charCodeAt(index)
+    first = Math.imul(first ^ code, 16777619) >>> 0
+    second = Math.imul(second ^ code, 0x85ebca6b) >>> 0
+  }
+  const hash = first.toString(16).padStart(8, '0') + second.toString(16).padStart(8, '0')
+  return `dsh-claude-style:${hash}`
+}
+
 /** Each page owns the notifications it opened, including the ones still in the system tray. */
 export function createNotificationDisplay() {
   const open = new Set<Notification>()
@@ -30,7 +43,7 @@ export function createNotificationDisplay() {
       }
       try {
         const note = new Notification(copy('notificationTitle'), {
-          body: copy(change.event), tag: `dsh-claude-style:attention:${change.sessionId}`, silent: true,
+          body: copy(change.event), tag: notificationTag(change.sessionId), silent: true,
         })
         open.add(note)
         note.onclick = () => { close(note); window.focus() }
