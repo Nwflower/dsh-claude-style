@@ -446,6 +446,48 @@ async function hostUsage({ mod, fakeHost, request, browser, scratchHome, scratch
       JSON.stringify(picked))
   }
 
+  // DSH 0.4+ renames a session directory to `<encoded-id>~deleting-<hex>` before
+  // removing it; a crash can leave that residue holding its log. The listing
+  // and the roll-up must see only real session directories, never the residue.
+  console.log('\nhost half — deletion residue directories are skipped by listing and usage')
+  {
+    const home = runsPath(ROOT, 'smoke', 'home-usage-residue')
+    fs.rmSync(home, { recursive: true, force: true })
+    const cwd = path.join(home, 'sessions', '--D-smoke--')
+    const storedNames = ['keep-a', 'tilde~007Ekeep']
+    const residues = ['keep-a~deleting-0123456789ab', 'plugin~003Akeep~deleting-a1b2c3d4e5f6']
+    for (const name of [...storedNames, ...residues]) {
+      fs.mkdirSync(path.join(cwd, name), { recursive: true })
+      fs.writeFileSync(path.join(cwd, name, 'session.v4.jsonl.zstd'), 'x')
+    }
+    fs.writeFileSync(path.join(cwd, 'loose~deleting-abcdef.txt'), 'x')
+    const fold = await import(pathToFileURL(path.join(ROOT, 'lib', 'host', 'usage-fold.js')).href)
+    const listed = await fold.listSessionLogs(path.join(home, 'sessions'))
+    check('listSessionLogs returns normal directories (escaped tildes included) and skips deletion residue',
+      same(listed.map((log) => log.storedName).sort(), [...storedNames].sort()) &&
+        same(listed.map((log) => log.id).sort(), ['keep-a', 'tilde~keep']) &&
+        listed.every((log) => !log.path.includes('~deleting-')),
+      JSON.stringify(listed))
+
+    const events = {}
+    for (const [index, name] of [...storedNames, ...residues].entries()) {
+      const logicalId = name === 'tilde~007Ekeep' ? 'tilde~keep' : name
+      events[logicalId] = [settlement(at(0, 15), index + 1)]
+    }
+    const reads = []
+    const host = fakeHost(mod, { fenced: true, home, events, reads })
+    const value = (await settledUsage(host)).value ?? {}
+    const record = JSON.parse(fs.readFileSync(path.join(home, 'dsh-claude-style', 'usage.json'), 'utf8'))
+    check('the usage pass reads and folds only real sessions and records no residue entry',
+      value.sessions === 2 && value.read === 2 && value.failed === 0 &&
+        value.totals?.input === 20 && value.totals?.sessions === 2 &&
+        same([...reads].sort(), ['keep-a', 'tilde~keep']) &&
+        same(Object.keys(record.sessions ?? {}).sort(), [...storedNames].sort()),
+      JSON.stringify({ sessions: value.sessions, read: value.read, failed: value.failed, totals: value.totals, reads, keys: Object.keys(record.sessions ?? {}) }))
+    host.dispose()
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+
   // Scope filters use the host's session origin and Workspace registry. Every
   // answer counts its own main-session population, including retained main logs
   // in the all-record scope and no subagents in any scope.

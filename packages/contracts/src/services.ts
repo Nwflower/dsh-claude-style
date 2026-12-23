@@ -511,7 +511,7 @@ export interface HostChatSnapshot {
   legacy?: { runningCalls?: HostRunningCall[] }
   /** The turn navigator's own list of the loaded window's turns. */
   navigation?: { items?(): HostLoadedTurn[] }
-  /** Loaded nodes map to rows by `data-chat-node-key`; user-message data carries its event `seq`. */
+  /** Loaded nodes map to rows by `data-chat-node-key`; user-message data carries its event `seq`, and a visible `tool-call` node's `data.root` carries the call's root lifecycle block. */
   nodes?: { values?(): HostChatNode[] }
 }
 
@@ -520,8 +520,10 @@ export interface HostChatNode {
   key: string
   kind: string
   anchorSeq?: number
-  /** A reader's message carries `seq`; every renderer's own payload rides the rest. */
-  data?: { seq?: unknown, messageId?: unknown, content?: unknown, [field: string]: unknown }
+  /** `visible` or `hidden` where the host keeps hidden nodes in the store. */
+  visibility?: string
+  /** A reader's message carries `seq`; a tool-call node's `data.root` is running while it has no `kind`; every renderer's own payload rides the rest. */
+  data?: { seq?: unknown, messageId?: unknown, content?: unknown, root?: HostChatBlock & { turn?: number }, [field: string]: unknown }
 }
 
 /** One turn of the loaded window, as the chat snapshot's turn navigation lists them. */

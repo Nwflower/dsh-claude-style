@@ -41,9 +41,9 @@ body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"]
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* ModelSelect gives triggerEffort flex-shrink: 1000 so the level collapses
-   before the model name. Keep the level whole in every restyled card so a
-   tight row shortens the model label instead. */
+/* ModelSelect gives triggerEffort (triggerCaption on DSH 0.4+) flex-shrink:
+   1000 so the level collapses before the model name. Keep the level whole in
+   every restyled card so a tight row shortens the model label instead. */
 body[data-dsh-claude-style] [data-composer-card] [data-slot="conversation.input.model"] > [data-dsh-claude-part~="host-root"] > [data-dsh-claude-part~="trigger"] > [data-dsh-claude-part~="trigger-effort"] {
   flex: none;
 }

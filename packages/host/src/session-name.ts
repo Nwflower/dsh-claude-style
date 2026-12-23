@@ -62,3 +62,15 @@ export function sessionIdFromDirectoryName(name: string): string {
   }
   return id
 }
+
+/**
+ * Whether an entry inside a project directory is deletion residue rather than a
+ * stored session (`DELETION_RESIDUE_INFIX` in `session-persistence-jsonl/deletion`,
+ * DSH 0.4+). Deletion renames `<dir>` to `<dir>~deleting-<hex>` before removing it,
+ * so a crash can leave a directory still holding session logs under a name that
+ * is not a session id. `encodeSegment` writes `~` only before four uppercase hex
+ * digits, so no encoded session id contains `~deleting-`.
+ */
+export function isDeletionResidue(name: string): boolean {
+  return name.includes('~deleting-')
+}

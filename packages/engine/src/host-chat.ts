@@ -5,7 +5,7 @@
  */
 
 import { CONVERSATION_VIEW_STORAGE_PREFIX } from '@dsh-claude-style/contracts/dom'
-import type { HostAssistantStep, HostChatSnapshot, HostOutlineTurn, HostRunningCall, HostSession, HostTurn } from '@dsh-claude-style/contracts/services'
+import type { HostAssistantStep, HostChatBlock, HostChatSnapshot, HostOutlineTurn, HostRunningCall, HostSession, HostTurn } from '@dsh-claude-style/contracts/services'
 import { hostSessions } from './host-services'
 import type { HostContext } from './host-types'
 
@@ -41,14 +41,38 @@ export function readTurnActivity(snapshot: HostChatSnapshot, turn: HostTurn): Tu
     const blocks = assistant.blocks
     return { kind: 'assistant', assistant, newest: blocks.length === 0 ? null : blocks[blocks.length - 1].kind }
   }
-  // The host orders the calls in flight by where they stand in the turn, so the
-  // last of this turn's is the one the model is on now.
-  const calls = snapshot.legacy?.runningCalls ?? []
+  // The host orders legacy runningCalls by where they stand in the turn; nodes
+  // supply them in anchorSeq order when legacy is absent. Either way the last
+  // of this turn's is the one the model is on now.
+  const calls = snapshot.legacy?.runningCalls ?? runningCallsFromNodes(snapshot)
   let running: HostRunningCall | undefined
   for (let i = 0; i < calls.length; i++) {
     if (calls[i].turn === turn.turn) running = calls[i]
   }
   return running === undefined ? null : { kind: 'tools', call: running }
+}
+
+/**
+ * In-flight tool calls derived from `snapshot.nodes` where the host no longer
+ * publishes `legacy.runningCalls` (DSH 0.4). A tool root is running while it has
+ * no `kind` (the host's `isRunningTool`), hidden nodes are left out, and the
+ * store's `values()` order is replaced with ascending `anchorSeq`.
+ */
+function runningCallsFromNodes(snapshot: HostChatSnapshot): HostRunningCall[] {
+  const nodes = snapshot.nodes?.values?.() ?? []
+  const inFlight: { anchorSeq: number, call: HostRunningCall }[] = []
+  for (const node of nodes) {
+    if (node.kind !== 'tool-call' || node.visibility !== 'visible') continue
+    const root = node.data?.root
+    if (!isRunningRoot(root)) continue
+    inFlight.push({ anchorSeq: node.anchorSeq ?? 0, call: root })
+  }
+  inFlight.sort((left, right) => left.anchorSeq - right.anchorSeq)
+  return inFlight.map(entry => entry.call)
+}
+
+function isRunningRoot(root: (HostChatBlock & { turn?: number }) | undefined): root is HostRunningCall {
+  return root !== undefined && root !== null && typeof root === 'object' && !('kind' in root) && typeof root.turn === 'number'
 }
 
 export type TurnActivity = { kind: 'assistant', assistant: HostAssistantStep, newest: string | null } | { kind: 'tools', call: HostRunningCall }

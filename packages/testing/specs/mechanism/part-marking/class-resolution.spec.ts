@@ -17,7 +17,7 @@ import { adoptPartClasses, announceClasses, finishSheet, meetClass, onPartClasse
 import type { PartClassVocabulary } from '@dsh-claude-style/engine/part-classes'
 import { partNames, partRegions } from '@dsh-claude-style/engine/parts-table'
 import { mountStylesheet, mountTemplateStylesheet, bindStylesheetRules, patchStylesheetRules, rewriteStylesheet } from '@dsh-claude-style/engine/stylesheet'
-import { SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_SCROLL_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { hostElement } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
 import { partRegion } from '../../fixtures/part-region'
@@ -92,6 +92,23 @@ test('every part selects on one tree the elements the marking pass names', () =>
   }
   // The tree names every part somewhere, so an empty answer on both sides would prove nothing.
   expect(total).toBeGreaterThan(partNames(TEST_PARTS).length)
+})
+
+test('both triggerEffort and triggerCaption resolve to trigger-effort inside the conversation region alone', () => {
+  const conversation = partRegion(CONVERSATION_SCROLL_SELECTOR, TEST_PARTS)
+  const anchor = hostElement(CONVERSATION_SCROLL_SELECTOR)
+  const effort = box('triggerEffort', 'ab')
+  const caption = box('triggerCaption', 'ab')
+  const outside = box('triggerCaption', 'ab')
+  anchor.append(effort, caption)
+  document.body.append(anchor, outside)
+  followPage()
+  expect(conversation.part('triggerEffort')).toBe('trigger-effort')
+  expect(conversation.part('triggerCaption')).toBe('trigger-effort')
+  expect(effort.getAttribute(PART_ATTR)).toBe('trigger-effort')
+  expect(caption.getAttribute(PART_ATTR)).toBe('trigger-effort')
+  expect(selected('trigger-effort')).toEqual([effort, caption])
+  expect(partSelector(written('trigger-effort'))).toContain(`.${caption.className}`)
 })
 
 test('a finished rule weighs one class, whatever region condition it carries', () => {

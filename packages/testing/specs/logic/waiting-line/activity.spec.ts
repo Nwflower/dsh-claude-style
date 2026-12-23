@@ -9,8 +9,11 @@
  */
 import { expect, test } from 'vitest'
 import { ACTIVITY_THINKING, activityChoice, activityWords, openTurn, waitStart, waitingWord } from '@dsh-claude-style/client/pure'
+import { readTurnActivity } from '@dsh-claude-style/engine/host'
 import { BRAND_CLAUDE, BRAND_DEEPSEEK } from '@dsh-claude-style/contracts/prefs'
-import type { HostChatSnapshot, HostTurn } from '@dsh-claude-style/contracts/services'
+import type { HostChatNode, HostChatSnapshot, HostTurn } from '@dsh-claude-style/contracts/services'
+
+type ToolRoot = NonNullable<NonNullable<HostChatNode['data']>['root']>
 
 function step(status: string, blocks: (string | { kind: string, text: string })[]) {
   const assistant = { status, blocks: blocks.map(block => typeof block === 'string' ? { kind: block } : block) }
@@ -23,6 +26,14 @@ function turn(number: number, status: string, steps: ReturnType<typeof step>[], 
 
 function snapshot(turns: HostTurn[], runningCalls: object[] = []): HostChatSnapshot {
   return { timeline: { turns: new Map(turns.map(entry => [entry.turn, entry])), turnOrder: turns.map(entry => entry.turn) }, legacy: { runningCalls } } as HostChatSnapshot
+}
+
+function nodesSnapshot(turns: HostTurn[], nodes: HostChatNode[]): HostChatSnapshot {
+  return { timeline: { turns: new Map(turns.map(entry => [entry.turn, entry])), turnOrder: turns.map(entry => entry.turn) }, nodes: { values: () => nodes } } as HostChatSnapshot
+}
+
+function toolNode(key: string, anchorSeq: number, root?: ToolRoot, visibility?: string, kind = 'tool-call'): HostChatNode {
+  return { key, kind, anchorSeq, visibility, data: root === undefined ? {} : { root } }
 }
 
 test('no state can be read before any step, and while a started step has written nothing', () => {
@@ -121,6 +132,67 @@ test('the running row speaks for the newest open turn', () => {
   const open = turn(2, 'open', [])
   expect(openTurn(snapshot([closed, open]))).toBe(open)
   expect(openTurn(snapshot([closed]))).toBeUndefined()
+})
+
+test('legacy runningCalls win over nodes when the snapshot carries both', () => {
+  const tooling = turn(1, 'open', [step('settled', ['reasoning', 'tool-call'])])
+  const legacyCall = { turn: 1, phase: 'start', name: 'read', argsRaw: '{"file_path":"/work/legacy.ts"}' }
+  const nodeCall: ToolRoot = { turn: 1, phase: 'start', name: 'edit', argsRaw: '{"file_path":"/work/node.ts"}' }
+  const nodes = { values: () => [toolNode('n1', 20, nodeCall, 'visible')] }
+  const activity = readTurnActivity({ ...snapshot([tooling], [legacyCall]), nodes }, tooling)
+  expect(activity?.kind).toBe('tools')
+  if (activity?.kind === 'tools') expect(activity.call).toBe(legacyCall)
+  expect(readTurnActivity({ ...snapshot([tooling], []), nodes }, tooling)).toBeNull()
+})
+
+test('without legacy, running calls come from visible unsettled tool-call nodes in anchorSeq order', () => {
+  const tooling = turn(1, 'open', [step('settled', ['reasoning', 'tool-call'])])
+  const earlier: ToolRoot = { turn: 1, phase: 'start', name: 'read', argsRaw: '{"file_path":"/work/earlier.ts"}' }
+  const later: ToolRoot = { turn: 1, phase: 'start', name: 'edit', argsRaw: '{"file_path":"/work/later.ts"}' }
+  const otherTurn: ToolRoot = { turn: 2, phase: 'start', name: 'read', argsRaw: '{"file_path":"/work/other-turn.ts"}' }
+  // The store hands its nodes in key insertion order; the turn's newest call has anchorSeq 30 and sits first.
+  const snap = nodesSnapshot([tooling], [toolNode('t1-late', 30, later, 'visible'), toolNode('t2', 50, otherTurn, 'visible'), toolNode('t1-early', 10, earlier, 'visible')])
+  const activity = readTurnActivity(snap, tooling)
+  expect(activity?.kind).toBe('tools')
+  if (activity?.kind === 'tools') expect(activity.call).toBe(later)
+  const words = activityWords(snap, tooling, true)
+  expect(words?.key).toBe('chatWaitEditing')
+  expect(words?.params).toEqual({ file: 'later.ts' })
+
+  const otherOnly = nodesSnapshot([tooling], [toolNode('t2', 50, otherTurn, 'visible')])
+  expect(readTurnActivity(otherOnly, tooling)).toBeNull()
+  expect(activityWords(otherOnly, tooling, true)).toBeNull()
+  expect(activityChoice(otherOnly, tooling, true).state).toBe('think')
+})
+
+test('hidden, settled, non-tool and rootless nodes never count as a running call', () => {
+  const tooling = turn(1, 'open', [step('settled', ['tool-call'])])
+  const running: ToolRoot = { turn: 1, phase: 'start', name: 'grep', argsRaw: '{"pattern":"needle"}' }
+  const noise: HostChatNode[] = [
+    toolNode('hidden', 40, { turn: 1, phase: 'start', name: 'edit', argsRaw: '{"file_path":"/work/hidden.ts"}' }, 'hidden'),
+    toolNode('settled', 35, { kind: 'tool-result', name: 'edit', callId: 'c-settled' }, 'visible'),
+    toolNode('other-kind', 30, { turn: 1, phase: 'start', name: 'edit', argsRaw: '{}' }, 'visible', 'turn-process'),
+    toolNode('no-root', 25, undefined, 'visible'),
+    { key: 'no-visibility', kind: 'tool-call', anchorSeq: 20, data: { root: { turn: 1, phase: 'start', name: 'read' } } },
+  ]
+  const liveNode = toolNode('running', 10, running, 'visible')
+  const withRunning = nodesSnapshot([tooling], [...noise, liveNode])
+  const activity = readTurnActivity(withRunning, tooling)
+  expect(activity?.kind).toBe('tools')
+  if (activity?.kind === 'tools') expect(activity.call).toBe(running)
+  expect(activityChoice(withRunning, tooling, true).state).toBe('search')
+  expect(readTurnActivity(nodesSnapshot([tooling], noise), tooling)).toBeNull()
+
+  const preparing = nodesSnapshot([tooling], [toolNode('prep', 11, { turn: 1, phase: 'preparing', name: 'read' }, 'visible')])
+  expect(activityWords(preparing, tooling, true)?.key).toBe('chatWaitTools')
+})
+
+test('an assistant step still streaming outranks tool calls derived from nodes', () => {
+  const streaming = turn(1, 'open', [step('running', ['reasoning', { kind: 'text', text: 'Working' }])])
+  const running: ToolRoot = { turn: 1, phase: 'start', name: 'read', argsRaw: '{"file_path":"/work/a.ts"}' }
+  const snap = nodesSnapshot([streaming], [toolNode('t1', 10, running, 'visible')])
+  expect(readTurnActivity(snap, streaming)?.kind).toBe('assistant')
+  expect(activityChoice(snap, streaming, true).state).toBe('write')
 })
 
 test('the one word a wait stands on is the brand\'s own, whichever word the host would have said', () => {

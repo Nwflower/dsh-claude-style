@@ -139,7 +139,9 @@ export const CONVERSATION_PARTS: PartTable = {
   activityExpanded: 'composer-activity',
   primary: 'composer-primary',
   trigger: 'trigger',
+  // The model trigger's effort span was local `triggerEffort` before DSH 0.4 and is `triggerCaption` there; both mark the same part.
   triggerEffort: 'trigger-effort',
+  triggerCaption: 'trigger-effort',
   chevron: 'trigger-chevron',
   rail: 'attachment-rail',
   image: 'attachment-image',

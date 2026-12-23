@@ -17,7 +17,7 @@
 import { existsSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { sessionIdFromDirectoryName } from './session-name.js'
+import { isDeletionResidue, sessionIdFromDirectoryName } from './session-name.js'
 import { BUCKET_KEYS, addBuckets, emptyBuckets } from './usage-ledger.js'
 import type { Buckets, DayBuckets } from './usage-ledger.js'
 
@@ -307,7 +307,8 @@ async function newestLog(dir: string): Promise<{ path: string, size: number, mti
 /**
  * Every stored session: its logical id, the directory name it is stored under,
  * its newest log and that log's fingerprint. A harness home that has never
- * stored a session has no sessions root yet.
+ * stored a session has no sessions root yet. Deletion residue directories
+ * (`~deleting-`) are skipped so they count neither as sessions nor as usage.
  */
 const LOG_LIST_CONCURRENCY = 24
 
@@ -326,7 +327,7 @@ export async function listSessionLogs(root: string): Promise<SessionLog[]> {
       throw error
     }
     for (const session of sessions) {
-      if (session.isDirectory()) candidates.push({ dir: join(projectDir, session.name), storedName: session.name })
+      if (session.isDirectory() && !isDeletionResidue(session.name)) candidates.push({ dir: join(projectDir, session.name), storedName: session.name })
     }
   }))
   for (let i = 0; i < candidates.length; i += LOG_LIST_CONCURRENCY) {
