@@ -69,10 +69,20 @@ export interface PanelOutput {
   origin: 'presented' | 'written'
 }
 
+/** The non-local execution host selected for a session's tool calls (`workingDirectoryHost` projection). */
+export interface SessionPanelExecutionHost {
+  /** Execution host handle. */
+  id: string
+  /** Absolute working directory on that execution host. */
+  cwd: string
+}
+
 /** What the skin's context and outputs sections show about one session. */
 export interface SessionPanelValue {
-  /** The session's working directory, or the reader's home when the session recorded none; outputs resolve and open against it. */
+  /** Local working directory from `workingDirectory` (fallback `header.cwd`, else the reader's home), or null before the first fold. */
   directory: string | null
+  /** Non-local execution host and its directory, or null while tool calls run on this machine. */
+  host: SessionPanelExecutionHost | null
   context: PanelContext | null
   outputs: readonly PanelOutput[]
 }

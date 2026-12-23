@@ -1,11 +1,13 @@
 import { SESSION_SEARCH_PATH } from '@dsh-claude-style/contracts/routes'
 import { readHostJson } from '@dsh-claude-style/engine/resource'
-import { currentSessionId, hostConversation, hostLayout, hostLocale, hostPluginNavigation, hostRemoteSkills, profileBundles, hostSessions, hostShortcuts, hostSlots, hostUiWorkspace, hostWorkspaces } from '@dsh-claude-style/engine/host'
+import { currentSessionId, hostConversation, hostLayout, hostLocale, hostPluginNavigation, hostPluginSectionNavigation, hostRemoteSkills, profileBundles, hostSessions, hostShortcuts, hostSlots, hostUiWorkspace, hostWorkspaces, watchSlotDeclared } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { ContentHit, SearchAnswer } from '@dsh-claude-style/contracts/usage'
 import { isNonPrimarySessionOrigin } from '@dsh-claude-style/contracts/services'
-import type { HostPluginBundle, HostSessionBinding, HostSessionSummary, HostShortcutRow, HostSkill, HostSkillListAnswer, HostSlotStore, HostWorkspaceListSnapshot } from '@dsh-claude-style/contracts/services'
+import type { HostPluginBundle, HostPluginPackagesSnapshot, HostPluginSectionGroup, HostSessionBinding, HostSessionSummary, HostShortcutRow, HostSkill, HostSkillListAnswer, HostSlotStore, HostWorkspaceListSnapshot } from '@dsh-claude-style/contracts/services'
 import { createIdentityMemo } from '../../shared/identity-memo'
+import { PLUGINS_SECTION_DETAIL_SLOT, listedPackageNames, pluginSectionRows } from './plugin-sections'
+import { createSectionSourceController } from './section-source'
 import { copy } from './copy'
 
 /** The kinds of thing the palette lists, and the filter that shows them all. */
@@ -54,6 +56,11 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
   let skills: HostSkill[] | null = null
   let skillSessionId: string | null = null
   let generation = 0
+  /** Contributed `plugins.section.detail` support, probed through `slots.inject` (D43). */
+  let sectionDetailDeclared = false
+  let sectionGroups: readonly HostPluginSectionGroup[] = []
+  let packageSnapshot: HostPluginPackagesSnapshot | null = null
+  let openNotify: (() => void) | null = null
   /** Each source's rows, reused across keystrokes in one palette opening while the host objects they came from stand. */
   const rowMemos = {
     sessions: createIdentityMemo<{ summary: HostSessionSummary, workspace: string }[]>(),
@@ -243,21 +250,52 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
     return slash === -1 ? name : name.slice(slash + 1)
   }
 
+  const sectionController = createSectionSourceController(ctx, {
+    onGroups(groups) {
+      sectionGroups = groups
+      rowMemos.plugins.clear()
+    },
+    onPackages(snapshot) {
+      packageSnapshot = snapshot
+      rowMemos.plugins.clear()
+    },
+    onLoaded() {
+      if (openNotify !== null) openNotify()
+    },
+  })
+
+  const sectionSlotFiber = watchSlotDeclared(ctx, PLUGINS_SECTION_DETAIL_SLOT, 'dsh-claude-style: plugins.section.detail slot', declared => {
+    sectionDetailDeclared = declared
+    rowMemos.plugins.clear()
+    sectionController.setDeclared(declared)
+    if (openNotify !== null) openNotify()
+  })
+
   function pluginRows(): SearchRow[] {
     const bundles = plugins
-    if (bundles === null) return []
-    return rowMemos.plugins.get([bundles], () => bundles.map(bundle => {
-      const title = (bundle.meta && pluginText(bundle.meta.title)) || shortPackageName(bundle.name)
-      return {
-        kind: 'plugin',
-        id: `plugin:${bundle.name}`,
-        title,
-        detail: (bundle.meta && pluginText(bundle.meta.description)) || bundle.description || '',
-        image: bundle.meta && typeof bundle.meta.icon === 'string' ? bundle.meta.icon : '',
-        label: bundle.name,
-        run() { hostPluginNavigation(ctx).openBundle(bundle.name) },
-      }
-    }))
+    const nav = sectionDetailDeclared ? hostPluginSectionNavigation(ctx) : null
+    const packageState = packageSnapshot
+    return rowMemos.plugins.get([bundles, sectionGroups, packageState, nav], () => {
+      const bundleRows: SearchRow[] = bundles === null ? [] : bundles.map(bundle => {
+        const title = (bundle.meta && pluginText(bundle.meta.title)) || shortPackageName(bundle.name)
+        return {
+          kind: 'plugin',
+          id: `plugin:${bundle.name}`,
+          title,
+          detail: (bundle.meta && pluginText(bundle.meta.description)) || bundle.description || '',
+          image: bundle.meta && typeof bundle.meta.icon === 'string' ? bundle.meta.icon : '',
+          label: bundle.name,
+          run() { hostPluginNavigation(ctx).openBundle(bundle.name) },
+        }
+      })
+      if (nav === null) return bundleRows
+      // Mirror `listedByName` from the manager store; before it loads, fall back to loaded bundles (all installed).
+      const candidates = Array.isArray(packageState?.packages)
+        ? packageState.packages
+        : (bundles ?? []).map(bundle => ({ name: bundle.name, installed: true }))
+      const listed = listedPackageNames(candidates, 'dshDesktop' in globalThis)
+      return [...bundleRows, ...pluginSectionRows(sectionGroups, (sectionId, entryId) => nav.openSection(sectionId, entryId), listed)]
+    })
   }
 
   /**
@@ -445,6 +483,8 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
     plugins = null
     skills = null
     skillSessionId = null
+    openNotify = onLoaded
+    sectionController.start()
     const settle = () => { if (owner === generation) onLoaded() }
     // The host half reads every stored session once before its first
     // answer; starting that as the palette opens keeps the first query quick.
@@ -465,7 +505,17 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
 
   function close() {
     generation++
+    openNotify = null
+    sectionController.stop()
+    sectionGroups = []
+    packageSnapshot = null
     clearRowMemos()
+  }
+
+  function dispose() {
+    close()
+    if (sectionSlotFiber !== null) sectionSlotFiber.dispose()
+    sectionController.dispose()
   }
 
   /**
@@ -506,5 +556,5 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
     return false
   }
 
-  return { open, close, sections, searchContent, pending }
+  return { open, close, dispose, sections, searchContent, pending }
 }

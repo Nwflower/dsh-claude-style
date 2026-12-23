@@ -9,6 +9,8 @@ import { pageHidden, subscribePageHidden } from '../../core/page-visibility'
 import { motionMs } from '../../shared/motion'
 import { HOME_RANGES, createHomeUsage, homePanelData } from './data'
 import { createGreetingCopy } from './greeting-copy'
+import { createHeroHeadline } from './hero-headline'
+import { installWorkspaceExecutionMark } from './workspace-mark'
 import { createHomeModels } from './models'
 import { createHomeOverview } from './overview'
 import { buildElement } from '@dsh-claude-style/engine/dom'
@@ -38,6 +40,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let bookPick = Math.random()
   /** The hero headline's greeting, renewed on every return to the hero page. */
   const greeting = createGreetingCopy()
+  /** Native headline layer on hosts declaring `conversation.hero.headline`; DOM pass remains the fallback (D43). */
+  const headline = createHeroHeadline(ctx, (native) => {
+    if (native) greeting.restore()
+    else greeting.sync(lastHero)
+    ui.schedule?.()
+  })
+  const workspaceMark = installWorkspaceExecutionMark(ctx)
   let slotsFiber: HostFiber | null = null
   let coldSeat: { stack: Element, element: HTMLElement, root: ReactDOM.Root } | null = null
 
@@ -191,13 +200,18 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     coldSeat = { stack, element, root }
   }
 
+  function syncGreeting(hero: boolean) {
+    if (headline.native()) greeting.restore()
+    else greeting.sync(hero)
+  }
+
   /** Re-render on preference or phase changes, and use the period's pass to refresh stale figures. */
   function sync() {
     const next = readPrefs().homeLayout
     if (next !== layout) {
       setLayout(next)
       syncColdSeat()
-      greeting.sync(lastHero)
+      syncGreeting(lastHero)
       return
     }
     syncRootMark()
@@ -207,7 +221,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       if (hero) bookPick = Math.random()
       usage.notify()
     }
-    greeting.sync(hero)
+    syncGreeting(hero)
     syncColdSeat()
     if (next === HOME_LAYOUT_STUDIO) {
       usage.load(false)
@@ -237,6 +251,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     stopWatchingVisibility()
     unmountColdSeat()
     usage.stop()
+    headline.dispose()
+    workspaceMark.dispose()
     greeting.restore()
     document.body.removeAttribute(HOME_LAYOUT_ATTR)
     markedRoot?.removeAttribute(HOME_HERO_ATTR)

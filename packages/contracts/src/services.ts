@@ -159,10 +159,36 @@ export interface HostSidebarPins {
   setPinned(id: string, pinned: boolean): void
 }
 
+/** One sidebar entry of a contributed Plugins workspace section (`pluginSections` snapshot). */
+export interface HostPluginSectionEntry {
+  id: string
+  label: string
+  packageName?: string
+  iconSrc?: string
+}
+
+/** One contributed Plugins workspace section's current snapshot (`plugins.section.detail` keys its renderer by section id). */
+export interface HostPluginSectionSnapshot {
+  label: string
+  entries: readonly HostPluginSectionEntry[]
+  action?: { entryId?: string, label?: string }
+}
+
+/** One entry of the aggregated `sections` observable on the Plugins page's `main` slot face. */
+export interface HostPluginSectionGroup {
+  id: string
+  snapshot: HostPluginSectionSnapshot
+}
+
+/** `pluginNavigation` members for opening a contributed section's entry without changing the session. */
+export interface HostPluginSectionNavigation {
+  openSection(sectionId: string, entryId: string): void
+}
+
 /** One registered slot entry: how it was declared, the component the owner renders, and the store it hands out. */
 export interface HostSlotRegistration {
-  /** A label is a string or a thunk the owner re-reads on every projection, so it follows the locale. */
-  options: { id?: string, key?: string, label?: string | (() => string), priority?: number }
+  /** A label is a string or a thunk the owner re-reads on every projection, so it follows the locale; `order` orders hoc layers, lowest outermost. */
+  options: { id?: string, key?: string, label?: string | (() => string), priority?: number, order?: number }
   /** The React component the slot's owner renders for this entry. */
   component?: unknown
   /** The dictionary namespace the owner binds into the entry's `t` prop. */
@@ -218,6 +244,23 @@ export interface HostPluginBundle {
   meta?: { title?: unknown, description?: unknown, icon?: string }
   /** The installed package's version, when its manifest declares one. */
   version?: string
+}
+
+/** One package record in the Plugins manager's `pluginManager` store (`PackageView` fields the page's `listed` filter reads). */
+export interface HostPluginPackageInfo {
+  name: string
+  official?: boolean
+  installed?: boolean
+  enabled?: boolean
+  listedByDefault?: boolean
+  error?: unknown
+  rows?: readonly { enabled?: boolean }[]
+}
+
+/** The Plugins manager store snapshot `PluginManagerPage` filters into `listed` and `listedByName` (`state.packages`). */
+export interface HostPluginPackagesSnapshot {
+  status?: string
+  packages?: readonly HostPluginPackageInfo[]
 }
 
 /** The plugin manager's answer to `listBundles({})`. */

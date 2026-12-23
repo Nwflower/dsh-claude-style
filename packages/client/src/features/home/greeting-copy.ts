@@ -47,6 +47,7 @@ export function createGreetingCopy() {
     },
     /** Hand the host's own lines back to the spans that still show this copy's. */
     restore() {
+      if (replaced.size === 0) return
       for (const [span, line] of replaced) {
         if (span.isConnected && span.textContent === line.written) span.textContent = line.host
       }

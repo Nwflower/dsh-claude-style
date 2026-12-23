@@ -2,6 +2,7 @@ import * as React from 'react'
 import { copy } from './copy'
 import { openPanelFile } from './session-panel-host'
 import { usePanelReading } from './session-panel-data'
+import { outputDirectoryOf } from './reading-state'
 import { Chip, FoldedList, Row, detailsCard, panelEntry } from './panel-rows'
 import { PictureMark, SheetMark } from './session-panel-marks'
 import type { PanelOutput } from '@dsh-claude-style/contracts/session-panel'
@@ -30,7 +31,7 @@ function outputMark(kind: PanelOutput['kind']) {
 export const OutputsSection = panelEntry(function OutputsBody({ sessionId, factories }) {
   const { value } = usePanelReading(sessionId)
   if (value === null || value.outputs.length === 0) return null
-  const directory = value.directory ?? undefined
+  const directory = outputDirectoryOf(value)
   return h(FoldedList, {
     list: copy('outputs'),
     factories,

@@ -4,6 +4,7 @@ import { SESSION_DELETE_PATH } from '@dsh-claude-style/contracts/routes'
 import { HostHttpError, readHostJson } from '@dsh-claude-style/engine/resource'
 import type { HostSessionsService } from '@dsh-claude-style/contracts/services'
 import type { createHostToast } from '../../shared/host-toast'
+import { archiveDeleteNoticeKey } from './archive-delete-copy'
 import { copy } from './copy'
 
 /** Archived-session deletion through the host half's route and service (D43, D75). */
@@ -32,9 +33,10 @@ export function createArchivedActions(options: {
   }
 
   /**
-   * Delete one stored session. A missing directory or an old host's JSON 404
-   * counts as already gone; 409 keeps the row because the agent still holds it,
-   * and every other refusal shows the route's message.
+   * Delete one stored session. Only a confirmed removal refreshes the session
+   * list. An old host's JSON 404 counts as already gone; local occupancy (409),
+   * cross-writer lock conflicts and unsupported backends keep the row and each
+   * show their own reason (D75).
    */
   function removeArchived(id: string) {
     readHostJson(SESSION_DELETE_PATH, {
@@ -54,10 +56,9 @@ export function createArchivedActions(options: {
       }
       console.warn('dsh-claude-style: session delete rejected:', reason)
       const status = reason instanceof HostHttpError ? reason.status : undefined
+      const code = reason instanceof HostHttpError ? reason.code : undefined
       const detail = reason instanceof Error ? reason.message : String(reason)
-      notifyToast(status === 409
-        ? copy('archiveDeleteOpen')
-        : copy('archiveDeleteFailed', { detail }))
+      notifyToast(copy(archiveDeleteNoticeKey(status, code), { detail }))
     })
   }
 

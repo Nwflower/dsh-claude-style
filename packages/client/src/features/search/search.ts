@@ -626,7 +626,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (contentAbort !== null) contentAbort.abort()
     cancelReveal?.()
     cancelReveal = null
-    sources.close()
+    sources.dispose()
     hostTurns.stop()
     filterPill.release()
     dialog.dispose()

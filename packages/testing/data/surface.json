@@ -224,6 +224,9 @@
     { "id": "turn-nav.row", "selector": ".dsh-claude-turn-nav-row", "feature": "turn-nav", "sees": "one turn row inside the turn navigator card" },
     { "id": "turn-nav.dash", "selector": ".dsh-claude-turn-nav-dash", "feature": "turn-nav", "sees": "the dash mark inside a turn row, aligned over its rail mark" },
     { "id": "turn-nav.text", "selector": ".dsh-claude-turn-nav-text", "feature": "turn-nav", "sees": "the turn prompt label beside the dash inside a turn row" },
-    { "id": "turn-nav.current", "attribute": "data-current", "feature": "turn-nav", "sees": "the active mark and row matching the current reading position" }
+    { "id": "turn-nav.current", "attribute": "data-current", "feature": "turn-nav", "sees": "the active mark and row matching the current reading position" },
+    { "id": "home.hero-greeting", "selector": ".dsh-claude-hero-greeting", "feature": "home", "sees": "the custom home greeting text rendered by the native conversation.hero.headline layer in place of the default headline words" },
+    { "id": "home.hero-host-mark", "selector": ".dsh-claude-hero-host-mark", "feature": "home", "sees": "the remote execution-machine mark before the folder icon in the home workspace control while a non-local workingDirectoryHost is selected" },
+    { "id": "model.team-icon", "selector": ".dsh-claude-model-team-icon", "feature": "model", "sees": "the official team icon seat at the end of the skin's self-drawn model trigger while teamwork is enabled and conversation.input.model.teamIcon is declared" }
   ]
 }

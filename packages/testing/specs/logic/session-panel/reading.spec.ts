@@ -14,7 +14,7 @@ import { expect, test } from 'vitest'
 import { EMPTY_READING, answeredReading, failedReading, readingFor } from '@dsh-claude-style/client/pure'
 import type { SessionPanelValue } from '@dsh-claude-style/contracts/session-panel'
 
-const VALUE: SessionPanelValue = { directory: null, context: null, outputs: [] }
+const VALUE: SessionPanelValue = { directory: null, host: null, context: null, outputs: [] }
 
 test('a reading belongs to the session that answered it', () => {
   const state = answeredReading('session-a', VALUE)

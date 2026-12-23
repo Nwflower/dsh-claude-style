@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-23",
+  "group": "improvements",
+  "order": 10,
+  "external": true,
+  "zh": "在宿主声明对应原生插槽时改用首页标题问候层、工作区执行机标记和模型座位官方团队图标，并让搜索中的扩展分组与自定义条目直接打开对应插件分组详情，旧宿主未声明插槽时保留原有问候覆盖与模型座位及搜索行为",
+  "en": "Adopt native hero headline and workspace mark slots plus the official team icon slot entry on the self-drawn model seat when declared, open contributed plugin groups and custom entries directly from search results, and keep the existing DOM and search fallbacks on older hosts"
+}

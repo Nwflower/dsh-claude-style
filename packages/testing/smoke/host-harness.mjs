@@ -2,7 +2,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 
 function fakeHost(mod, options = {}) {
-  const { fenced, home, live = [], events, stored, reads, releases, lists, listCalls, registry, tails, queryShapes, broken, onRead, projections, jobs, agents, commands, directories = {}, filesystem, loader, listen = false, config, sessions: providedSessions } = options
+  const { fenced, home, live = [], events, stored, reads, releases, lists, listCalls, registry, tails, queryShapes, broken, onRead, projections, observeCwds, sessionProjections, persistence: providedPersistence, jobs, agents, commands, directories = {}, filesystem, loader, listen = false, config, sessions: providedSessions } = options
   const shapes = queryShapes ?? ['observeSession', 'readTitleSnapshots']
   const routes = {}
   const listeners = {}
@@ -51,9 +51,11 @@ function fakeHost(mod, options = {}) {
       // reads them: the press runs the host's own `/compact` (D100).
       if (name === 'agents' && agents !== undefined) return agents
       if (name === 'commands' && commands !== undefined) return commands
+      if (name === 'sessionPersistence' && providedPersistence !== undefined) return providedPersistence
       if (name === 'sessionPersistence' && stored !== undefined) {
         return { list: async () => { if (lists !== undefined) lists.push(stored.length); return stored } }
       }
+      if (name === 'sessionProjections' && sessionProjections !== undefined) return sessionProjections
       if (name === 'sessionQuery' && events !== undefined) {
         // The host reads one log per id; the fake records the id and answers the
         // same complete event array the real service hands back.
@@ -80,7 +82,7 @@ function fakeHost(mod, options = {}) {
               if (!known(id)) throw missing(id)
               return {
                 source: 'prepared',
-                header: { id },
+                header: { id, ...(observeCwds?.[id] === undefined ? {} : { cwd: observeCwds[id] }) },
                 events: log(id),
                 cursor: -1,
                 revision: 'r',

@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-23",
+  "group": "fixes",
+  "order": 10,
+  "external": true,
+  "zh": "会话删除在宿主支持时先持有跨进程写锁预留再删除存储并清理归档，写锁冲突返回可重试提示，SQLite 等不支持删除的后端明确拒绝且不再删除本地同名目录或移除归档，旧宿主保持原目录删除方式",
+  "en": "Delete sessions through a cross-process write-lock reservation before storage and archive removal where supported, return retryable conflicts on lock contention, refuse SQLite and other non-deleting backends explicitly without removing local directories or archive entries, and keep directory deletion on older hosts"
+}

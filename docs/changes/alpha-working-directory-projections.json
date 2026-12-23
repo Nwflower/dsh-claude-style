@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-23",
+  "group": "fixes",
+  "order": 11,
+  "external": true,
+  "zh": "会话面板优先读取工作目录投影并回退到原始目录，新增远程执行机字段与行内执行机及远程目录标识，回退检查点在轮次开始时使用当前工作目录并支持目录切换，远程执行机上的轮次只记录消息回退而不在本机运行 Git 或读取文件",
+  "en": "Prefer the working-directory projection with header cwd fallback in the session panel, expose the execution host and show remote host and directory, checkpoint turns in the current working directory across directory moves, and keep turns on a remote execution host message-only without local Git or file reads"
+}

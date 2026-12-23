@@ -42,3 +42,8 @@ export function answeredReading(sessionId: string, value: SessionPanelValue): Pa
 export function failedReading(state: PanelReadingState): PanelReadingState {
   return { session: state.session, reading: { value: state.reading.value, failed: true } }
 }
+
+/** Base directory for resolving and opening relative outputs: the execution host's `cwd` when remote, else local `directory`. */
+export function outputDirectoryOf(value: SessionPanelValue): string | undefined {
+  return value.host?.cwd ?? value.directory ?? undefined
+}

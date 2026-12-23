@@ -44,7 +44,7 @@ React 与宿主包按名字导入，始终外部化，由宿主提供。构建�
 
 ## 宿主半边
 
-宿主半边在 node 里运行，与浏览器半边同属一个包。入口是 `packages/host/src/index.ts`，路由在 `packages/host/src/routes.ts`；它注册私有路由(D75)、读会话日志与用户设置、管理外观覆盖层与品牌图片、维护工作区检查点与逻辑回退版本、汇总用量与会话费用、向小组件面板提供用量能力、执行会话手动压缩、提供搜索与峰值费率、播放系统提示音、写缓存文件，并把一段补丁打进宿主。路由读的是用户自己的数据，所以每一条前面都站着同一道栅栏，借用宿主自己给 `/api` 的那套校验。
+宿主半边在 node 里运行，与浏览器半边同属一个包。入口是 `packages/host/src/index.ts`，路由在 `packages/host/src/routes.ts`；它注册私有路由(D75)、读会话日志与用户设置、管理外观覆盖层与品牌图片、维护工作区检查点与逻辑回退版本、汇总用量与会话费用、向小组件面板提供用量能力、执行会话手动压缩、提供搜索与峰值费率、播放系统提示音、写缓存文件，并把一段补丁打进宿主。会话删除的规则在 `packages/host/src/session-delete.ts`：宿主 `sessionPersistence` 提供 `capabilities` 与 `reserveDeletion` 时先预留写锁、用 `reservation.delete()` 删除并在 `finally` 释放，不支持删除的后端明确拒绝而不走目录删除，旧宿主保留 realpath 校验与目录删除分支。工作目录与执行机目录的读取集中在 `packages/host/src/session-directory.ts`（`workingDirectory` 优先、回退 `header.cwd`，并校验 `workingDirectoryHost`），由会话面板与回退记录器共用。路由读的是用户自己的数据，所以每一条前面都站着同一道栅栏，借用宿主自己给 `/api` 的那套校验。
 
 契约模块是两半边的公共语言：一个宿主选择器、一条私有路由、一项宿主服务、一个偏好键、一段时间或一个用量桶的形状，只在那里定义一次。
 

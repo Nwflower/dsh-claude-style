@@ -1,9 +1,12 @@
 import * as React from 'react'
 import { observeMarker, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { PART_ATTR } from '../../constants'
+import { useExecutionHost } from '../../shared/execution-host'
 import { copy } from './copy'
 import { Row, detailsCard, panelEntry } from './panel-rows'
-import { ComputerMark, PresetMark } from './session-panel-marks'
+import { ComputerMark, PresetMark, RemoteHostMark } from './session-panel-marks'
+import { panelHost } from './session-panel-host'
+import type { PanelEntryProps } from './panel-rows'
 
 const h = React.createElement
 
@@ -11,14 +14,23 @@ const h = React.createElement
 const PRESET = `[${PART_ATTR}~="header-label"]`
 
 /**
- * The machine the session runs on (D113): the row before the host's working
- * folder, written on the first frame because nothing has to be asked for it.
- * Hidden by CSS while `dsh-client-ui-exec-host` mounts its own active
- * execution-host row in the same section.
+ * The machine the session's tool calls run on (D113): the row before the host's
+ * working folder, read straight from `workingDirectoryHost` so a directory or
+ * host switch shows on the frame it commits without waiting on a route poll. On
+ * a remote host the row names the host and its remote directory; locally it keeps
+ * "This computer". Hidden by CSS while `dsh-client-ui-exec-host` or a native
+ * environment row occupies the section's machine slot.
  */
-export function ComputerRow() {
-  return h(Row, { kind: 'dsh-claude-panel-computer', mark: h(ComputerMark), title: copy('thisComputer') })
-}
+export const ComputerRow = panelEntry(function ComputerBody({ sessionId }: PanelEntryProps) {
+  const remote = useExecutionHost(panelHost(), sessionId)
+  if (remote === null) return h(Row, { kind: 'dsh-claude-panel-computer', mark: h(ComputerMark), title: copy('thisComputer') })
+  return h(Row, {
+    kind: 'dsh-claude-panel-computer',
+    mark: h(RemoteHostMark),
+    title: remote.id,
+    detail: remote.cwd,
+  })
+})
 
 /** The preset's own words and its description, as the header's label carries them (D113). */
 function usePresetLabel() {

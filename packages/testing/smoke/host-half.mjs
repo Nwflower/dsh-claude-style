@@ -26,6 +26,8 @@ import { hostProperties } from './host-half-properties.mjs'
 import { hostSessionDisposal } from './host-half-session-disposal.mjs'
 import { hostSessionDisposalSharing } from './host-half-session-disposal-sharing.mjs'
 import { hostSessionDisposalDomain } from './host-half-session-disposal-domain.mjs'
+import { hostSessionDeleteReservations } from './host-half-session-delete.mjs'
+import { hostWorkingDirectory } from './host-half-working-directory.mjs'
 
 /**
  * lib/host/index.js applied to a fake cordis context.
@@ -43,7 +45,10 @@ import { hostSessionDisposalDomain } from './host-half-session-disposal-domain.m
  *   the fake `sessionPersistence` answers (each listing is pushed onto `lists`);
  *   `registry` is the fake `workspaceRegistry` service object itself, whose
  *   `unarchived` list records every call; `loader` is the fake host loader,
- *   whose `entries()` the rewind's peer check walks.
+ *   whose `entries()` the rewind's peer check walks. Optional `persistence`
+ *   overrides the `sessionPersistence` service (for reservation deletion
+ *   checks), `sessionProjections` supplies the projection registry, and
+ *   `observeCwds` adds `cwd` to `observeSession` headers.
  */
 
 async function hostHalf() {
@@ -187,6 +192,8 @@ async function hostHalf() {
   await hostSessionDisposal({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSessionDisposalSharing({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSessionDisposalDomain({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
+  await hostSessionDeleteReservations({ mod, fakeHost, request, browser, crossSite })
+  await hostWorkingDirectory({ mod, fakeHost, request, browser })
   await hostUsage({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSearch({ mod, fakeHost, request, browser, crossSite, scratchHome })
   await hostCache()

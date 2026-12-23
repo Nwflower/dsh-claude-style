@@ -7,10 +7,17 @@ import { createHostResource } from '@dsh-claude-style/engine/resource'
 export let accountName = ''
 export let accountAvatar = ''
 
+const identityListeners = new Set<() => void>()
+
+function notifyAccountIdentity() {
+  for (const listener of [...identityListeners]) listener()
+}
+
 /** The account profile's contribution; called when its read answers. */
 export function setAccountIdentity(name: unknown, avatar: unknown) {
   accountName = typeof name === 'string' ? name.trim() : ''
   accountAvatar = typeof avatar === 'string' ? avatar : ''
+  notifyAccountIdentity()
 }
 
 /**
@@ -45,6 +52,16 @@ const usernameResource = createHostResource(USERNAME_PATH, (data) => {
 
 export function onUsernameLoaded(listener: (username: string) => void) {
   return usernameResource.onLoaded(listener)
+}
+
+/** Subscribe to OS-username and account-identity changes; the returned function unsubscribes both. */
+export function subscribeIdentity(listener: () => void): () => void {
+  identityListeners.add(listener)
+  const offUsername = onUsernameLoaded(() => listener())
+  return () => {
+    identityListeners.delete(listener)
+    offUsername()
+  }
 }
 
 export function loadUsername() {

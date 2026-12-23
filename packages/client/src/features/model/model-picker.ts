@@ -24,6 +24,7 @@ import { createModelFooter } from './model-footer'
 import { createModelLabel } from './model-label'
 import { releaseTag } from './release-tag'
 import { createSeatLabels } from './seat-labels'
+import { createModelTeamIcon } from './team-icon'
 
 /** What the effort picker and the settings page read off the model picker (ui.model). */
 export interface ModelHandle extends FeatureHandle {
@@ -128,6 +129,11 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * reading, so a registration or a hand-back repaints the rows.
    */
   const modelLabel = createModelLabel({
+    ctx,
+    slots: () => slots,
+    schedule() { if (ui.schedule) ui.schedule() },
+  })
+  const teamIcon = createModelTeamIcon({
     ctx,
     slots: () => slots,
     schedule() { if (ui.schedule) ui.schedule() },
@@ -378,7 +384,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
    * the model mark. Read from the cards' callbacks and the handle below, all of
    * which run after this assignment.
    */
-  const labels = createSeatLabels({ ctx, mount, ui, cards, modelCatalog, slots: () => slots })
+  const labels = createSeatLabels({ ctx, mount, ui, cards, modelCatalog, slots: () => slots, teamIcon })
 
   /**
    * The pass's write: the seat first, then level 1's paint from the same
@@ -539,6 +545,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       cards.dispose()
       modelFooter.dispose()
       modelLabel.dispose()
+      teamIcon.dispose()
       if (stopSlotsChanged !== null) {
         stopSlotsChanged()
         stopSlotsChanged = null

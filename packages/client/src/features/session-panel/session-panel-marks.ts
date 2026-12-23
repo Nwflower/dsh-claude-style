@@ -30,6 +30,14 @@ export function ComputerMark() {
   return draw([['rect', { x: 2.5, y: 2.5, width: 11, height: 8, rx: 1.5 }], ['path', { d: 'M1 13.5h14' }]])
 }
 
+/** A remote execution host: a hub node linked to two peers. */
+export function RemoteHostMark() {
+  return draw([
+    ['circle', { cx: 8, cy: 8, r: 2 }], ['circle', { cx: 3, cy: 3, r: 1.2 }], ['circle', { cx: 13, cy: 3, r: 1.2 }], ['circle', { cx: 3, cy: 13, r: 1.2 }], ['circle', { cx: 13, cy: 13, r: 1.2 }],
+    ['path', { d: 'M6.5 6.5 3.9 3.9M9.5 6.5l2.6-2.6M6.5 9.5l-2.6 2.6M9.5 9.5l2.6 2.6' }],
+  ])
+}
+
 /** The session's preset: two sliders, the settings it runs with. */
 export function PresetMark() {
   return draw([['path', { d: 'M1.5 4.5h7M12 4.5h2.5M10.25 2.5v4M1.5 11.5H4M7.5 11.5h7M5.75 9.5v4' }]])

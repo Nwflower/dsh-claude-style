@@ -1,6 +1,16 @@
 /* Plugin-owned model menu rows and keyed detail panes share the picker's
    row metrics, hover plate, radius, ink and controls. These rules key on the
    semantic attributes the plugins already publish. */
+body[data-dsh-claude-style] .dsh-claude-model-team-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  color: var(--dsw-alias-button-info-fill);
+  line-height: 0;
+}
+
 body[data-dsh-claude-style] .dsh-claude-model-plugin-option .dshcat-row,
 body[data-dsh-claude-style] .dsh-claude-model-plugin-option [data-dsh-part="model-menu-entry"],
 body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] [data-dsh-part="model-menu-item"] {

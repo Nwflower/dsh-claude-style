@@ -1,3 +1,5 @@
+import { HOME_LAYOUT_STUDIO } from '../../constants'
+
 /** English weekday names, indexed by Date#getDay() (0 = Sunday). */
 export const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -71,4 +73,9 @@ export function pickHeroGreeting(username: string, draw: number) {
  */
 export function pickStudioGreeting(username: string) {
   return `What's up next, ${username || 'User'}?`
+}
+
+/** The greeting line for one home layout value, shared by the native headline layer and the legacy DOM pass. */
+export function homeGreetingText(layout: string, username: string, draw: number): string {
+  return layout === HOME_LAYOUT_STUDIO ? pickStudioGreeting(username) : pickHeroGreeting(username, draw)
 }

@@ -30,6 +30,7 @@ import { compactionThresholdOf } from './session-compact.js'
 import type { PanelContextState } from './session-panel-context.js'
 import { createPanelRound, foldPanelRound } from './session-panel-round.js'
 import type { PanelRoundState } from './session-panel-round.js'
+import { directoryReadingOf } from './session-directory.js'
 
 /** Most sessions whose folded answer is kept; the panel reads the session on screen. */
 const KEPT_SESSIONS = 32
@@ -60,7 +61,8 @@ interface AgentsRegistry {
 
 /** The projections the fold reads, as the host's merged table types them. */
 interface PanelProjections extends PanelContextProjections {
-  workingDirectory?: string | null
+  workingDirectory?: unknown
+  workingDirectoryHost?: unknown
 }
 
 interface Entry {
@@ -140,9 +142,11 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     const observation = await observe(sessionId)
     try {
       const projections = (observation.projections?.values ?? {}) as PanelProjections
-      // A session that recorded no directory works in the reader's home, as the host's own default does.
-      const recorded = text(observation.header?.cwd) ?? text(projections.workingDirectory)
-      const resolvedDirectory = resolve(recorded ?? homedir())
+      // workingDirectory reflects directory moves; header.cwd only names the original project.
+      // A session with neither works in the reader's home, as the host's own default does.
+      const working = directoryReadingOf(observation.projections?.values, observation.header?.cwd)
+      const resolvedDirectory = resolve(working.directory ?? homedir())
+      const outputBase = working.host?.cwd ?? resolvedDirectory
       const events = observation.events ?? []
       const lastSeq = events.length > 0 ? (events[events.length - 1].seq ?? -1) : -1
       // Reset cached fold when the session log truncated or rewound to a lower seq.
@@ -154,7 +158,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       if (entry.cursor === -1 || events.length > 0) {
         const incoming = arrivals(events, entry.cursor)
         foldPanelContext(entry.context, incoming)
-        foldPanelRound(entry.round, incoming, resolvedDirectory)
+        foldPanelRound(entry.round, incoming, outputBase)
         const last = incoming[incoming.length - 1]
         if (last !== undefined) entry.cursor = last.seq ?? entry.cursor
       }
@@ -164,6 +168,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       const thresholdTokens = compactionThresholdOf(ctx, agents, sessionId, entry.context, projections.contextPressure?.contextWindow)
       const value: SessionPanelValue = {
         directory: resolvedDirectory,
+        host: working.host,
         context: panelContextOf(projections, entry.context, thresholdTokens),
         // Newest first: the row a reader just caused stands at the top of the list.
         outputs: [...entry.round.outputs].reverse(),
@@ -193,7 +198,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       }
     }
     const entry: Entry = held ?? {
-      value: { directory: null, context: null, outputs: [] },
+      value: { directory: null, host: null, context: null, outputs: [] },
       at: 0,
       cursor: -1,
       context: createPanelContext(),

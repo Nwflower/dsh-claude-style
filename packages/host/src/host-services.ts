@@ -74,15 +74,25 @@ export interface HostStoredSession {
   revision?: string | number
 }
 
+/** A deletion reservation returned by `sessionPersistence.reserveDeletion`: delete stored history or release without deleting. */
+export interface SessionDeletionReservationLike {
+  delete(): Promise<void>
+  release(): Promise<void>
+}
+
 /**
  * The `sessionPersistence` service: the stored sessions.
  *
  * `Snapshot` is the record this reader's `list()` answers: the search fold
  * relies on a complete header and revision, while the rewind store accepts a
- * record whose header it may not read.
+ * record whose header it may not read. `capabilities`, `reserveDeletion` and
+ * `stat` are optional because hosts before deletion support omit them.
  */
 export interface HostSessionPersistence<Snapshot = HostStoredSession> {
   list(): Promise<readonly Snapshot[]>
+  capabilities?(): { readonly delete: boolean }
+  reserveDeletion?(id: string): Promise<SessionDeletionReservationLike>
+  stat?(id: string): Promise<unknown>
 }
 
 /** The `workspaceRegistry` service: the archive and pin sets of the host's workspace domain. */

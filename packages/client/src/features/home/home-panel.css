@@ -345,3 +345,37 @@ body[data-dsh-claude-style] .dsh-claude-home-panel[data-dsh-claude-revealing] .d
   from { opacity: 0; filter: blur(var(--dsh-claude-blur-soft)); }
   to { opacity: 1; filter: blur(0); }
 }
+
+/* Native workspace mark seat: phrasing inside the workspace button before the folder, giving way before the title. */
+body[data-dsh-claude-style] .dsh-claude-hero-host-mark {
+  display: inline-flex;
+  flex: 0 1000000 auto;
+  align-items: center;
+  min-width: 20px;
+  max-width: calc(24px + 12em);
+  height: 20px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 400;
+}
+
+body[data-dsh-claude-style] .dsh-claude-hero-host-glyph {
+  flex: none;
+}
+
+body[data-dsh-claude-style] .dsh-claude-hero-host-name {
+  min-width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body[data-dsh-claude-style] .dsh-claude-hero-host-sep {
+  flex: none;
+  width: 0.5px;
+  height: 12px;
+  margin-right: 2px;
+  margin-left: 6px;
+  background: var(--dsw-alias-border-l3);
+}

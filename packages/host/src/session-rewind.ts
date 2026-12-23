@@ -2,10 +2,11 @@
  * Plugin-owned turn checkpoints and logical conversations (D111).
  *
  * DSH still owns every physical Session and every configured Agent. This module
- * records exact turn-start trees, records whole files before file-tool mutations,
- * and joins the browser's fork to one logical conversation. The source Session is
- * never rewritten. A plan binds a confirmation to the source head and work-tree
- * tree so a late press cannot restore over newer activity.
+ * records local turn-start trees and whole files before local file-tool mutations
+ * on the local host, and joins the browser's fork to one logical conversation. On
+ * remote `workingDirectoryHost` turns it records message-only checkpoints. The
+ * source Session is never rewritten. A plan binds a confirmation to the source head
+ * and work-tree tree so a late press cannot restore over newer activity.
  */
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
@@ -28,6 +29,7 @@ import { RewindMaintenance } from './session-rewind-maintenance.js'
 import { forkBoundaryBeforeTurn } from './session-rewind-boundary.js'
 import { planCapturedFiles, restorePlannedFiles, verifyCapturedFiles, type PlannedFile } from './session-rewind-files.js'
 import { readRewindConfig, type HostConfigSource, type RewindRuntimeConfig } from './session-rewind-config.js'
+import { rewindTurnTarget } from './session-directory.js'
 import {
   applyTree,
   DEFAULT_MAX_SNAPSHOT_BYTES,
@@ -119,10 +121,6 @@ function validDocument(value: unknown): RewindDocument {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
-}
-
-function sessionCwd(session: HostLiveSession | undefined): string | null {
-  return typeof session?.header?.cwd === 'string' && session.header.cwd !== '' ? session.header.cwd : null
 }
 
 /**
@@ -235,12 +233,12 @@ export class SessionRewind {
     return sessions !== null && typeof sessions === 'object' ? sessions : null
   }
 
-  private recorderFor(session: HostLiveSession, cwd: string): SessionRecorder {
+  private recorderFor(session: HostLiveSession, target: { cwd: string, remote: boolean }): SessionRecorder {
     let recorder = this.recorders.get(session.id)
     if (recorder === undefined) {
-      recorder = new SessionRecorder(this, session.id, cwd)
+      recorder = new SessionRecorder(this, session.id, target.cwd, target.remote)
       this.recorders.set(session.id, recorder)
-    }
+    } else recorder.setTarget(target.cwd, target.remote)
     return recorder
   }
 
@@ -260,8 +258,8 @@ export class SessionRewind {
           this.recorders.delete(session.id)
           return
         }
-        const cwd = sessionCwd(session)
-        if (cwd !== null && session.header?.origin !== 'subagent') this.recorderFor(session, cwd).start(event.data.turn)
+        const target = rewindTurnTarget(this.ctx, session)
+        if (target !== null) this.recorderFor(session, target).start(event.data.turn)
       } else if (event.type === 'turn/end' && typeof event.data?.turn === 'number') {
         recorder?.end(event.data.turn)
       }
@@ -639,7 +637,8 @@ class SessionRecorder {
   private chain: Promise<void> = Promise.resolve()
   private active: (TurnCheckpoint & { storage: string }) | null = null
 
-  constructor(private readonly owner: SessionRewind, private readonly sessionId: string, private readonly cwd: string) {}
+  constructor(private readonly owner: SessionRewind, private readonly sessionId: string, private cwd: string, private remote: boolean) {}
+  setTarget(cwd: string, remote: boolean): void { this.cwd = cwd; this.remote = remote }
 
   start(turn: number): void {
     const state: TurnCheckpoint & { storage: string } = {
@@ -650,15 +649,15 @@ class SessionRecorder {
       storage: this.owner.checkpointStorage(),
       captures: {},
       git: null,
-      complete: true,
-      reason: '',
+      complete: !this.remote,
+      reason: this.remote ? 'remote-environment' : '',
     }
     this.enqueue(async () => {
       this.release()
       this.active = state
       this.owner.activeCheckpoints.add(state)
       try {
-        const workspace = await locateGit(state.cwd, state.storage, this.owner.signal())
+        const workspace = state.complete ? await locateGit(state.cwd, state.storage, this.owner.signal()) : null
         if (workspace !== null) {
           const snap = await snapshotTree(workspace, state.storage, this.owner.snapshotOptions())
           state.git = { cwd: state.cwd, root: workspace.root, gitDir: workspace.gitDir,
@@ -684,7 +683,7 @@ class SessionRecorder {
   async capture(path: string): Promise<void> {
     await this.enqueue(async () => {
       const state = this.active
-      if (state === null || Object.hasOwn(state.captures, path)) return
+      if (state === null || state.reason === 'remote-environment' || Object.hasOwn(state.captures, path)) return
       try {
         const capture = await captureFile(path, state.storage, DEFAULT_MAX_FILE_BYTES)
         state.captures[path] = capture

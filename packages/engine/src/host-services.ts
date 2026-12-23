@@ -5,7 +5,7 @@
  */
 
 import type { HostAccountService } from '@dsh-claude-style/contracts/account'
-import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
+import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostPluginPackagesSnapshot, HostPluginSectionGroup, HostPluginSectionNavigation, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
 // The engine's only runtime import from a host npm package: the host process
 // provides it at runtime and the plugin ships no copy (D36).
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
@@ -274,6 +274,81 @@ export function openHostFile(lookup: HostServiceLookup, sessionId: string, direc
 
 export function hostPluginNavigation(lookup: HostServiceLookup | null | undefined): HostValue {
   return lookup?.get('pluginNavigation')
+}
+
+/**
+ * Report whether a host slot is declared through `slots.inject`'s declaration
+ * lifetime, for callers that read or bridge an existing slot rather than
+ * registering into it. `listener` receives true while the declaration stands and
+ * false when it is withdrawn or the returned fiber is disposed. Null fiber where
+ * the host carries no slot service.
+ */
+export function watchSlotDeclared(ctx: HostContext, name: string, label: string, listener: (declared: boolean) => void): HostFiber | null {
+  return withSlots(ctx, (slots, scope) => {
+    scope.effect(() => slots.inject(name, () => {
+      listener(true)
+      return () => { listener(false) }
+    }), label)
+  })
+}
+
+const pluginSectionNavigations = new WeakMap<object, HostPluginSectionNavigation>()
+
+/** `pluginNavigation.openSection` when the host serves it (DSH 0.4 section navigation), else null. */
+export function hostPluginSectionNavigation(lookup: HostServiceLookup | null | undefined): HostPluginSectionNavigation | null {
+  const nav = lookup?.get('pluginNavigation') as object | null | undefined
+  if (nav === null || nav === undefined || typeof (nav as { openSection?: unknown }).openSection !== 'function') return null
+  const held = pluginSectionNavigations.get(nav)
+  if (held !== undefined) return held
+  const openSection = (nav as { openSection: (sectionId: string, entryId: string) => void }).openSection
+  const face: HostPluginSectionNavigation = { openSection: (sectionId, entryId) => { openSection.call(nav, sectionId, entryId) } }
+  pluginSectionNavigations.set(nav, face)
+  return face
+}
+
+/**
+ * The contributed workspace sections' aggregated observable, read from the
+ * Plugins page's `main` slot registration face (`hooks.sections`, the same seat
+ * the page itself renders from). Subscribing attaches each section's source.
+ * Null on hosts without a contributed-section ledger or face.
+ */
+interface PluginManagerMainFace {
+  hooks?: Record<string, unknown>
+  ensure?: unknown
+}
+
+function pluginManagerMainFace(slots: HostSlotsService | null): PluginManagerMainFace | null {
+  if (slots === null || typeof slots.entries !== 'function') return null
+  for (const entry of slots.entries('main')) {
+    if (entry.options.key !== 'plugins' || typeof entry.inject !== 'function') continue
+    const face = entry.inject() as PluginManagerMainFace
+    if (face !== null && typeof face === 'object') return face
+  }
+  return null
+}
+
+function faceSnapshotSource<Snapshot>(face: PluginManagerMainFace | null, key: string): HostSnapshotSource<Snapshot> | null {
+  const source = face?.hooks?.[key] as Partial<HostSnapshotSource<Snapshot>> | undefined
+  if (source === undefined || source === null || typeof source !== 'object') return null
+  return typeof source.getSnapshot === 'function' && typeof source.subscribe === 'function'
+    ? source as HostSnapshotSource<Snapshot>
+    : null
+}
+
+export function hostPluginSectionsSource(slots: HostSlotsService | null): HostSnapshotSource<readonly HostPluginSectionGroup[]> | null {
+  return faceSnapshotSource(pluginManagerMainFace(slots), 'sections')
+}
+
+/**
+ * The Plugins page's own `pluginManager` store (`hooks.pluginManager`) and `ensure` hook from the `main` slot face:
+ * `state.packages` is the exact input the page filters into `listedByName` to choose package detail vs section detail.
+ */
+export function hostPluginPackagesSource(slots: HostSlotsService | null): { source: HostSnapshotSource<HostPluginPackagesSnapshot>, ensure: (() => void) | null } | null {
+  const face = pluginManagerMainFace(slots)
+  const source = faceSnapshotSource<HostPluginPackagesSnapshot>(face, 'pluginManager')
+  if (face === null || source === null) return null
+  const ensure = face.ensure
+  return { source, ensure: typeof ensure === 'function' ? () => { (ensure as () => void)() } : null }
 }
 
 export function hostLayout(lookup: HostServiceLookup | null | undefined): HostValue {

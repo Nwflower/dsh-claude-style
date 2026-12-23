@@ -19,6 +19,7 @@ import { releaseSwappingText, setSwappingText } from '../../shared/swapping-text
 import { loadModelCopy } from '../../shared/model-copy'
 import { thirdPartyHoldsSeat } from './seat-ledger'
 import { releaseTag } from './release-tag'
+import type { createModelTeamIcon } from './team-icon'
 import { copy } from './copy'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './model-picker.manifest'
@@ -49,6 +50,8 @@ export interface SeatLabelOptions {
   modelCatalog: ModelCatalog
   /** The slot registry from the scope that injected it (D75); null while the host serves none. */
   slots(): HostSlotsService | null
+  /** Official `conversation.input.model.teamIcon` drawn into the skin trigger while teamwork is enabled. */
+  teamIcon: ReturnType<typeof createModelTeamIcon>
 }
 
 /**
@@ -85,6 +88,7 @@ export function createSeatLabels(options: SeatLabelOptions) {
    * skin's trigger and popovers, drop the catalog subscription.
    */
   function dropModelControl() {
+    options.teamIcon.sync(null, false)
     const allHosts = (modelSlot ?? document).querySelectorAll('[data-dsh-claude-model-host]')
     for (let h = 0; h < allHosts.length; h++) {
       allHosts[h].removeAttribute('data-dsh-claude-model-host')
@@ -251,6 +255,8 @@ export function createSeatLabels(options: SeatLabelOptions) {
       }
       if (seatTagEl.textContent !== seatTag) seatTagEl.textContent = seatTag
     }
+    // Official team icon from `conversation.input.model.teamIcon` when declared and teamwork is on.
+    const teamIconShown = options.teamIcon.sync(modelBtn, current !== null)
     // The level is NOT part of this trigger any more: it has its own button
     // beside it (packages/client/src/features/effort/effort-picker.ts). A stale "· High" span from
     // an older generation is swept rather than reused.
@@ -258,7 +264,7 @@ export function createSeatLabels(options: SeatLabelOptions) {
     if (staleEffortEl !== null) staleEffortEl.remove()
     // The tag is part of the model's name for a screen reader too, the way the
     // host's own label reads the badge beside the words.
-    const triggerAria = copy('triggerLabel', { model: label }) + (seatTag === null ? '' : ` ${seatTag}`)
+    const triggerAria = copy('triggerLabel', { model: label }) + (seatTag === null ? '' : ` ${seatTag}`) + (teamIconShown ? ` · ${copy('teamShort')}` : '')
     setAttributeIfChanged(modelBtn, 'aria-label', triggerAria)
     modelBtn.disabled = mount.disabled === true
     return newChrome ? 'drawnInNewChrome' : 'drawn'
