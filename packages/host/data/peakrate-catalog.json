@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-22",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -500,6 +500,58 @@
       },
       "source": "https://support.huaweicloud.com/intl/en-us/price-maas/price-maas-0002.html",
       "verifiedAt": "2026-12-21"
+    },
+    {
+      "id": "toapis-deepseek",
+      "slug": "toapis",
+      "provider": "ToAPIs",
+      "model": "DeepSeek V4.1 Flash / Flash 1214",
+      "product": "Online Chat Completions API",
+      "shortName": "TA",
+      "title": "ToAPIs DeepSeek Flash pricing clock",
+      "subtitle": "Published ToAPIs windows in your local time",
+      "kicker": "Half-price off-peak tokens",
+      "policyNote": "Only ToAPIs model IDs deepseek-v4.1-flash and deepseek-v4.1-flash-1214. USD per million input / cached text input / output tokens: peak 0.20 / 0.004 / 0.80; off-peak 0.10 / 0.002 / 0.40. Credit estimates are not final ledger deductions. The rate cards list UTC windows without weekday or holiday exceptions; no cutoff or request billing boundary rule is stated. Flash 1214: https://toapis.com/model-guide/deepseek-v4-1-flash-1214",
+      "schedule": {
+        "timeZone": "UTC",
+        "peakDays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "peakWindows": [
+          {
+            "start": "01:00",
+            "end": "04:00"
+          },
+          {
+            "start": "06:00",
+            "end": "10:00"
+          }
+        ],
+        "windowName": "peak",
+        "sourceTitle": "Published peak hours (UTC):",
+        "sourceWindows": "01:00–04:00 · 06:00–10:00",
+        "sourceNote": "Other hours are off-peak; no weekday or holiday restriction listed on the model rate cards."
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak rate",
+          "status": "Peak rate is active now",
+          "badge": "2× off-peak"
+        },
+        "offPeak": {
+          "name": "Off-peak rate",
+          "status": "Off-peak rate is active now",
+          "badge": "0.5× peak"
+        }
+      },
+      "source": "https://toapis.com/model-guide/deepseek-v4-1-flash",
+      "verifiedAt": "2026-12-22"
     },
     {
       "id": "bai-deepseek-v4",
