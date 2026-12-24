@@ -2,15 +2,19 @@ import { APPEARANCE_OVERLAY_DEFAULT } from '@dsh-claude-style/contracts/appearan
 import type { AppearanceOverlay } from '@dsh-claude-style/contracts/appearance-overlays'
 import { APPEARANCE_OVERLAY_PATH } from '@dsh-claude-style/contracts/routes'
 import { createHostResource, readHostJson } from '@dsh-claude-style/engine/resource'
+import { readBootAppearance, rememberBootOverlay } from './boot-appearance'
 
-let current: AppearanceOverlay = APPEARANCE_OVERLAY_DEFAULT
+let current: AppearanceOverlay = readBootAppearance().overlay ?? APPEARANCE_OVERLAY_DEFAULT
 let saved = false
 let writes: Promise<unknown> = Promise.resolve()
 let generation = 0
 
 const resource = createHostResource(APPEARANCE_OVERLAY_PATH, data => {
   if (data?.ok !== true || data.value === null || typeof data.value !== 'object') throw new Error('appearance overlays did not answer successfully')
-  if (!saved) current = { ...APPEARANCE_OVERLAY_DEFAULT, ...data.value as AppearanceOverlay }
+  if (!saved) {
+    current = { ...APPEARANCE_OVERLAY_DEFAULT, ...data.value as AppearanceOverlay }
+    rememberBootOverlay(current)
+  }
   return current
 })
 
@@ -30,7 +34,7 @@ export function onAppearanceOverlayLoaded(listener: () => void) {
 export function resetAppearanceOverlay() {
   generation += 1
   resource.reset()
-  current = APPEARANCE_OVERLAY_DEFAULT
+  current = readBootAppearance().overlay ?? APPEARANCE_OVERLAY_DEFAULT
   saved = false
   writes = Promise.resolve()
 }
@@ -45,6 +49,7 @@ async function persist(patch: Record<string, unknown>, started: number) {
   if (started !== generation) return current
   saved = true
   current = { ...APPEARANCE_OVERLAY_DEFAULT, ...response.value as AppearanceOverlay }
+  rememberBootOverlay(current)
   return current
 }
 

@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-24",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "记住上一次采用的配色与字体，设置表单和外观叠加返回前先恢复它们，启动时不再先显示默认的 Claude 配色。",
+  "en": "Remember the last adopted colors and typefaces until settings and appearance overlays answer, avoiding the default Claude palette flash at startup."
+}
