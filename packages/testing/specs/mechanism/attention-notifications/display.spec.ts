@@ -35,6 +35,7 @@ test('site permission, notification clicks and cleanup use the browser Notificat
     expect(prompt).toBeInstanceOf(Notification)
     expect(prompt.body).not.toBe(finished.body)
     expect(prompt.tag).not.toBe(finished.tag)
+    expect(prompt.tag.length).toBeLessThan(40)
     expect(prompt.silent).toBe(true)
     expect(typeof prompt.onclick).toBe('function')
     // Vitest runs this page inside a same-origin frame. Focus its parent first
