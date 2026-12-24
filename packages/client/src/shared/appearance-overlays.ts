@@ -2,9 +2,10 @@ import { APPEARANCE_OVERLAY_DEFAULT } from '@dsh-claude-style/contracts/appearan
 import type { AppearanceOverlay } from '@dsh-claude-style/contracts/appearance-overlays'
 import { APPEARANCE_OVERLAY_PATH } from '@dsh-claude-style/contracts/routes'
 import { createHostResource, readHostJson } from '@dsh-claude-style/engine/resource'
-import { readBootAppearance, rememberBootOverlay } from './boot-appearance'
+import { rememberBootOverlay } from './boot-appearance'
 
-let current: AppearanceOverlay = readBootAppearance().overlay ?? APPEARANCE_OVERLAY_DEFAULT
+/** Only a host answer can supply the base for edits or automatic migrations (D75). */
+let current: AppearanceOverlay | null = null
 let saved = false
 let writes: Promise<unknown> = Promise.resolve()
 let generation = 0
@@ -34,7 +35,7 @@ export function onAppearanceOverlayLoaded(listener: () => void) {
 export function resetAppearanceOverlay() {
   generation += 1
   resource.reset()
-  current = readBootAppearance().overlay ?? APPEARANCE_OVERLAY_DEFAULT
+  current = null
   saved = false
   writes = Promise.resolve()
 }

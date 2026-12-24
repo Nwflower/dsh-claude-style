@@ -5,7 +5,7 @@ import type { BrandingAppearance, BrandingPreset, BrandingSlot } from '@dsh-clau
 import { DARK_THEME_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { BRAND_MARK_PATH, BRAND_PATH, BRAND_WORDMARK_PATH, BRANDING_ASSET_PATH, BRANDING_STATUS_PATH } from '@dsh-claude-style/contracts/routes'
 import type { Prefs } from '../constants'
-import { prefsFromForm, readPrefs, savePrefs, subscribePrefs } from '../core/prefs'
+import { appearanceFromHost, readPrefs, savePrefs, subscribePrefs } from '../core/prefs'
 import { notifyAll } from '@dsh-claude-style/engine/notify'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { createHostRequest, readHostJson } from '@dsh-claude-style/engine/resource'
@@ -129,9 +129,8 @@ export function subscribeBrandImages(listener: (images: BrandImages) => void) {
  * Images uploaded before presets existed sit outside any preset (BRAND_ROUTE).
  * They move once into a preset of their own, inked as they were, which the
  * page selects while it paints the theme style's art; the originals leave the
- * host after the copy is stored. The move waits for the stored preferences
- * (prefsFromForm): the defaults that hold until then carry none of the
- * reader's presets, so a new id taken from them would overwrite one. The name
+ * host after the copy is stored. Wait for both the form and the overlay:
+ * taking a new id from a startup hint could overwrite a preset (D75). The name
  * is read as the record is stored, once the host's locale is up. The move and
  * the legacy brand routes retire at v0.23.0, after every reader's first load
  * of a carrying build has taken the originals across.
@@ -163,8 +162,8 @@ export function loadBrandImages(legacyName: () => string) {
       // A failed move leaves the images where they were and the page on what it paints; it is said, and the next load tries again.
       void moveLegacyImages(legacyName).catch((error: unknown) => { console.warn('dsh-claude-style: the images kept outside any preset could not be moved into one: ' + String(error)) })
     }
-    if (prefsFromForm()) move()
-    else offMove = subscribePrefs(() => { if (prefsFromForm()) move() })
+    if (appearanceFromHost()) move()
+    else offMove = subscribePrefs(() => { if (appearanceFromHost()) move() })
   }
   return reload()
 }

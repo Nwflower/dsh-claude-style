@@ -6,7 +6,9 @@
  */
 import { normalizeAppearanceOverlay } from '@dsh-claude-style/contracts/appearance-overlays'
 import type { AppearanceOverlay } from '@dsh-claude-style/contracts/appearance-overlays'
-import { PALETTE_PRESETS } from '@dsh-claude-style/contracts/prefs'
+import { normalizeBrandingPresets } from '@dsh-claude-style/contracts/branding-presets'
+import { normalizePaletteSchemes } from '@dsh-claude-style/contracts/palette-schemes'
+import { clampStoredPref, PALETTE_PRESETS, PREFS } from '@dsh-claude-style/contracts/prefs'
 import type { PrefKey } from '@dsh-claude-style/contracts/prefs'
 
 export const BOOT_APPEARANCE_KEY = 'dsh-claude-style.lastAppearance'
@@ -14,8 +16,8 @@ const BOOT_APPEARANCE_VERSION = 1
 
 /** Host-form prefs that decide the first painted colors and typefaces. */
 const BOOT_FORM_KEYS = [
-  'brand', 'brandName', 'brandInk', 'brandingPreset', 'brandingPresets',
-  'palette', 'paletteColors', 'paletteSchemes',
+  'brand', 'brandName', 'brandInk', 'brandAccent', 'brandingPreset', 'brandingPresets', 'sidebarBrand',
+  'palette', 'paletteColors', 'paletteSchemes', 'markdownPalette', 'backgroundOpacity',
   'customAccent', 'customCanvasLight', 'customCanvasDark', 'customCode', 'inlineCodeColor',
   'typeface', 'fontProse', 'fontUi', 'fontCode',
 ] as const satisfies readonly PrefKey[]
@@ -34,10 +36,15 @@ function emptyAppearance(): BootAppearance {
   return { form: {}, overlay: null }
 }
 
-function cacheableFormValue(value: unknown): string | boolean | string[] | undefined {
-  if (typeof value === 'string' || typeof value === 'boolean') return value
-  if (Array.isArray(value) && value.every((entry): entry is string => typeof entry === 'string')) return [...value]
-  return undefined
+/** Keep the form independent of the overlay: the selected id may only exist there (D97). */
+function cacheableFormValue(key: typeof BOOT_FORM_KEYS[number], raw: unknown) {
+  if (PREFS[key].type === 'list') {
+    if (!Array.isArray(raw)) return undefined
+    if (key === 'paletteSchemes') return normalizePaletteSchemes(clampStoredPref(key, raw), PALETTE_PRESETS).entries
+    if (key === 'brandingPresets') return normalizeBrandingPresets(clampStoredPref(key, raw)).entries
+    if (!raw.every(entry => typeof entry === 'string')) return undefined
+  } else if (typeof raw !== (PREFS[key].type === 'boolean' ? 'boolean' : 'string')) return undefined
+  return clampStoredPref(key, raw)
 }
 
 /** Keep only declared appearance fields whose values have a JSON-safe stored shape. */
@@ -45,10 +52,20 @@ function pickBootForm(source: unknown): Record<string, string | boolean | string
   const out: Record<string, string | boolean | string[]> = {}
   if (source === null || typeof source !== 'object') return out
   for (const key of BOOT_FORM_KEYS) {
-    const value = cacheableFormValue((source as Record<string, unknown>)[key])
+    const value = cacheableFormValue(key, (source as Record<string, unknown>)[key])
     if (value !== undefined) out[key] = value
   }
   return out
+}
+
+function cacheableOverlay(value: unknown): AppearanceOverlay | null {
+  if (value == null) return null
+  try {
+    return { ...normalizeAppearanceOverlay(value, PALETTE_PRESETS), sidebarHidden: [] }
+  } catch {
+    // A malformed overlay leaves the independent form hint usable.
+    return null
+  }
 }
 
 /** Read the last host-confirmed appearance; corrupt or unavailable storage means no hint. */
@@ -60,12 +77,9 @@ export function readBootAppearance(): BootAppearance {
     if (stored === null || typeof stored !== 'object' || Array.isArray(stored)) return emptyAppearance()
     const record = stored as Record<string, unknown>
     if (record.v !== BOOT_APPEARANCE_VERSION) return emptyAppearance()
-    let overlay: AppearanceOverlay | null = null
-    try {
-      overlay = { ...normalizeAppearanceOverlay(record.overlay, PALETTE_PRESETS), sidebarHidden: [] }
-    } catch { /* a malformed hint keeps the form hint and waits for the host overlay */ }
-    return { form: pickBootForm(record.form), overlay }
+    return { form: pickBootForm(record.form), overlay: cacheableOverlay(record.overlay) }
   } catch {
+    // Storage may be blocked, or a partial entry may not be valid JSON.
     return emptyAppearance()
   }
 }
@@ -88,9 +102,6 @@ export function rememberBootForm(value: Record<string, unknown>) {
 
 /** Remember the overlay the page is using as the next startup's overlay hint. */
 export function rememberBootOverlay(value: AppearanceOverlay) {
-  try {
-    const normalized = { ...normalizeAppearanceOverlay(value, PALETTE_PRESETS), sidebarHidden: [] }
-    const current = readBootAppearance()
-    writeBootAppearance({ form: current.form, overlay: normalized })
-  } catch { /* the host answer is used in memory even when the hint cannot be stored */ }
+  const overlay = cacheableOverlay(value)
+  if (overlay !== null) writeBootAppearance({ form: readBootAppearance().form, overlay })
 }

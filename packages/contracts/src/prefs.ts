@@ -513,29 +513,29 @@ function clampPref(spec: PrefSpec, raw: unknown): unknown {
   }
 }
 
-/** Clamp every host field to its declaration; unreadable values use defaults. */
-export function clampPrefs(value: unknown): Prefs {
-  const section: Record<string, unknown> = value !== null && typeof value === 'object' ? { ...value as Record<string, unknown> } : {}
+const RECORD_LISTS = new Set<PrefKey>(STRUCTURED_RECORD_LIST_KEYS)
+
+/** Clamp one stored field before selections and overlays are resolved together (D73, D97). */
+export function clampStoredPref<K extends PrefKey>(key: K, raw: unknown): Prefs[K] {
   // Structured YAML records enter the same canonical store as UI writes. One
   // unserializable entry is isolated here and dropped by the list clamp.
-  for (const key of STRUCTURED_RECORD_LIST_KEYS) {
-    const list = section[key]
-    if (!Array.isArray(list)) continue
-    section[key] = list.map(entry => {
+  if (Array.isArray(raw) && RECORD_LISTS.has(key)) {
+    raw = raw.map(entry => {
       if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return entry
       // An entry no serializer can carry comes back as itself, and clampPref's
       // list case keeps strings only: the stored list drops this entry.
       try { return JSON.stringify(entry) } catch { return entry }
     })
   }
+  const font = key === 'fontProse' || key === 'fontUi' || key === 'fontCode'
+  return (font ? clampFontStack(raw) : clampPref(PREFS[key], raw)) as Prefs[K]
+}
+
+/** Clamp every host field to its declaration; unreadable values use defaults. */
+export function clampPrefs(value: unknown): Prefs {
+  const section: Record<string, unknown> = value !== null && typeof value === 'object' ? { ...value as Record<string, unknown> } : {}
   const out: Record<string, unknown> = {}
-  for (const [key, spec] of Object.entries(PREFS) as [PrefKey, PrefSpec][]) {
-    if (key === 'fontProse' || key === 'fontUi' || key === 'fontCode') continue
-    out[key] = clampPref(spec, section[key])
-  }
-  out.fontProse = clampFontStack(section.fontProse)
-  out.fontUi = clampFontStack(section.fontUi)
-  out.fontCode = clampFontStack(section.fontCode)
+  for (const key of Object.keys(PREFS) as PrefKey[]) out[key] = clampStoredPref(key, section[key])
   out.contextRamp = normalizeContextRamp(out.contextRamp)
   if (section.contextDisplay === CONTEXT_DISPLAY_RING_BAND_LEGACY && section.contextRampMode === undefined) {
     out.contextRampMode = CONTEXT_RAMP_MODE_CLASSIC

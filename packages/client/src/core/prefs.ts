@@ -6,7 +6,7 @@ import { pageZoomOf, pageZoomText, projectPageZoomFactor } from '../shared/page-
 import { clearCustomTypefaces, projectCustomTypefaces } from '../shared/typeface'
 import type { PrefKey, Prefs } from '../constants'
 import type { HostContext } from '@dsh-claude-style/engine/host'
-import { APPEARANCE_OVERLAY_KEYS, APPEARANCE_RECORD_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
+import { APPEARANCE_OVERLAY_DEFAULT, APPEARANCE_OVERLAY_KEYS, APPEARANCE_RECORD_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
 import { clampPrefs, migrationWriteBack, PALETTE_PRESETS } from '@dsh-claude-style/contracts/prefs'
 import { parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
@@ -21,31 +21,34 @@ import { clearDocumentMarks, installDocumentMarks, mirrorDocumentMarks } from '.
 /** Record fields whose UI edits always use the overlay, independent of their storage layer. */
 const RECORD_FIELDS = new Set<PrefKey>(APPEARANCE_RECORD_KEYS)
 
-/**
- * The last confirmed appearance stands in until the host form answers; the
- * shared table clamps its stored values, and defaults hold when no hint exists
- * (D73, D75).
- */
-export let prefs = clampPrefs({ ...readBootAppearance().form, ...readAppearanceOverlay() })
+// Read one hint per generation. Each host answer replaces only its half, so an
+// empty overlay can retire a cached override before the form arrives (D75).
+let startup = readBootAppearance()
+function appearancePrefs(form: Record<string, unknown> = startup.form) {
+  const overlay = readAppearanceOverlay() ?? startup.overlay ?? APPEARANCE_OVERLAY_DEFAULT
+  return clampPrefs({ ...form, ...overlay })
+}
+
+export let prefs = appearancePrefs()
 const prefsListeners: ((prefs: Prefs) => void)[] = []
 /** Whether the preferences on hand came from the form: before then they may be the startup hint or the table's defaults. */
 let readFromForm = false
 
 const binding = createSettingsBinding({
   namespaces: [PACKAGE_NAME, SETTINGS_ENTRY_FALLBACK],
-  adoptForm(value) {
+  adoptForm(value, stored) {
     readFromForm = true
-    rememberBootForm(value)
-    adoptPrefs(clampPrefs({ ...value, ...readAppearanceOverlay() }))
+    rememberBootForm(stored)
+    adoptPrefs(appearancePrefs(value))
     loadAppearanceOverlay()
-    writeBackMigrated(value)
+    writeBackMigrated(stored)
   },
 })
 
 /** Re-adopt preferences after the overlay loads or saves, using the form snapshot when ready (D75). */
 function syncOverlayPrefs() {
   if (readFromForm) loadPrefs()
-  else adoptPrefs(clampPrefs({ ...readBootAppearance().form, ...readAppearanceOverlay() }))
+  else adoptPrefs(appearancePrefs())
 }
 
 /** Unsubscribes the overlay reload listener owned by the active generation. */
@@ -69,7 +72,8 @@ export function disposePrefsBinding() {
     offOverlayLoaded()
     offOverlayLoaded = null
   }
-  prefs = clampPrefs({ ...readBootAppearance().form, ...readAppearanceOverlay() })
+  startup = readBootAppearance()
+  prefs = appearancePrefs()
   readFromForm = false
   footerTakeoverRetired = false
   composerRestyleRetired = false
@@ -109,6 +113,11 @@ export function readPrefs() {
  */
 export function prefsFromForm() {
   return readFromForm
+}
+
+/** A migration that writes whole records needs both authoritative sources (D75). */
+export function appearanceFromHost() {
+  return readFromForm && readAppearanceOverlay() !== null
 }
 
 /** Observe preference changes; returns the unsubscriber. */

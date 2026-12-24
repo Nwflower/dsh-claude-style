@@ -109,9 +109,13 @@ function hostForm(values: Record<string, unknown>) {
 function boundHost(values: Record<string, unknown>) {
   const host = hostForm(values)
   const adopted: Record<string, unknown>[] = []
-  const binding = createSettingsBinding({ namespaces: ['dsh-test-skin'], adoptForm(value) { adopted.push(value) } })
+  const stored: Record<string, unknown>[] = []
+  const binding = createSettingsBinding({
+    namespaces: ['dsh-test-skin'],
+    adoptForm(value, snapshot) { adopted.push(value); stored.push(snapshot) },
+  })
   expect(binding.adopt(host.ctx)).toBe(true)
-  return { host, adopted, binding, seen: () => adopted.slice(-1)[0] }
+  return { host, adopted, binding, seen: () => adopted.slice(-1)[0], confirmed: () => stored.slice(-1)[0] }
 }
 
 /** Let a chained write reach the form: set() is called one microtask after save(). */
@@ -136,11 +140,12 @@ test('a field this page is writing keeps its value while the document is re-read
 })
 
 test('a refused write lands on the stored value once it settles', async () => {
-  const { host, binding, seen } = boundHost({ headerBand: true })
+  const { host, binding, seen, confirmed } = boundHost({ headerBand: true })
   const saving = binding.save({ headerBand: false })
   await sent()
   host.publish()
   expect(seen()).toEqual({ headerBand: false })
+  expect(confirmed()).toEqual({ headerBand: true })
   host.settle(false)
   expect(await saving).toBe(false)
   expect(seen()).toEqual({ headerBand: true })

@@ -16,9 +16,10 @@ export interface SettingsBindingOptions {
   /**
    * The values to adopt, once the form carries them; runs on every host change.
    * A field this page's own write has not settled yet carries the value it asked
-   * for rather than the one the document still holds.
+   * for rather than the one the document still holds. The second argument
+   * is the unmodified document for consumers that persist confirmed values.
    */
-  adoptForm(value: Record<string, unknown>): void
+  adoptForm(value: Record<string, unknown>, stored: Record<string, unknown>): void
 }
 
 function servedNamespace<Served extends { ns?: unknown }>(namespaces: Served[] | undefined, candidates: (string | null)[]) {
@@ -102,7 +103,7 @@ export function createSettingsBinding(options: SettingsBindingOptions) {
   function read() {
     const value = readValue()
     if (value === null) return
-    options.adoptForm(withHeld(value))
+    options.adoptForm(withHeld(value), value)
   }
 
   /** Bind one namespace the host already serves; the controller waits for its own snapshot. */

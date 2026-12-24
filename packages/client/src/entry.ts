@@ -485,11 +485,8 @@ export function apply(ctx: HostContext) {
   if (typeof ctx.inject === 'function') stopConfigForms = ctx.inject(['configForms'], () => { adoptSettingsForm(ctx) })
   loadModelCopy()
   loadUsername()
-  // Preferences are read asynchronously from the host settings namespace;
-  // applying the defaults first keeps every gated rule in a defined state
-  // for the frames before that read settles, and is exactly the shipped
-  // behaviour when it never does. This runs while yielded too, so the page
-  // comes back wearing the reader's own values (D74).
+  // Mirror the startup appearance before the sheets mount. Even while yielded,
+  // keep adopting the host answers for the next takeover (D74, D75).
   adoptPrefs(prefs)
 
   setFeatureRegistry(FEATURES)

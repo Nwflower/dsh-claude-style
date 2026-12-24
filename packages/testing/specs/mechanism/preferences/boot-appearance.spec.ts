@@ -9,6 +9,7 @@
  */
 import { afterEach, expect, test } from 'vitest'
 import type { AppearanceOverlay } from '@dsh-claude-style/contracts/appearance-overlays'
+import { clampPrefs } from '@dsh-claude-style/contracts/prefs'
 import {
   BOOT_APPEARANCE_KEY,
   readBootAppearance,
@@ -62,6 +63,32 @@ test('restores the confirmed form fields and overlay without keeping non-appeara
     fontUi: ['IBM Plex Sans'],
   })
   expect(restored.overlay).toEqual({ ...overlay, sidebarHidden: [] })
+})
+
+test('the first paint keeps the selected Markdown colours and file-defined palette and logo records', () => {
+  const form = {
+    paletteColors: 'dawn',
+    paletteSchemes: [
+      { id: 'dawn', base: 'claude', accent: '#1a7f5a', privateNote: 'not-for-storage' },
+      '{"id":"deepseek","edges":"surface"}',
+    ],
+    brandingPreset: 'team',
+    brandingPresets: [{ id: 'team', name: 'Team', ink: 'text' }],
+    markdownPalette: true,
+    backgroundOpacity: '65',
+  }
+  rememberBootForm(form)
+  const restored = readBootAppearance().form
+  expect(clampPrefs(restored)).toEqual(clampPrefs(form))
+  expect(localStorage.getItem(BOOT_APPEARANCE_KEY)).not.toContain('not-for-storage')
+})
+
+test('the overlay may supply the selected scheme without being folded into the stored form', () => {
+  rememberBootForm({ paletteColors: 'dawn', markdownPalette: false })
+  rememberBootOverlay({ ...overlay, paletteSchemeOverrides: ['{"id":"dawn","base":"claude"}'], paletteColorsOverride: '' })
+  const stored = readBootAppearance()
+  expect(clampPrefs({ ...stored.form, ...stored.overlay }).paletteColors).toBe('dawn')
+  expect(stored.form).toEqual({ paletteColors: 'dawn', markdownPalette: false })
 })
 
 test('sidebar visibility waits for the host overlay because its replay writes back to the host', () => {
