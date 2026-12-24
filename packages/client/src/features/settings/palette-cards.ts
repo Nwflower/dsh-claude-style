@@ -2,7 +2,7 @@ import * as React from 'react'
 import { BRAND_DEFAULT_PRESETS, PALETTE_COLORING_BRAND } from '../../constants'
 import { activateOnCardKey } from '../../shared/preview-cards'
 import { storedSchemes } from '../../shared/palette-scheme'
-import { cardSchemes, isPresetScheme, schemeDiscs, schemeLabel, Swatches } from './palette-parts'
+import { appearanceCardsRow, appearanceManageButton, cardSchemes, isPresetScheme, schemeDiscs, schemeLabel, Swatches } from './palette-parts'
 import { openPaletteManager } from './palette-manager'
 import type { PaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import type { Prefs } from '../../constants'
@@ -83,13 +83,7 @@ function PaletteCards(props: { prefs: Prefs, write: SettingsView['write'] }) {
 
 /** The manager's door, standing beside the colour switch while the cards are shown. */
 export function paletteManageButton() {
-  return React.createElement('button', {
-    key: 'manage',
-    type: 'button',
-    className: 'dsh-claude-palette-manage',
-    'data-action': 'manage',
-    onClick: () => openPaletteManager({}),
-  }, copy('paletteManage'))
+  return appearanceManageButton('manage', () => openPaletteManager({}))
 }
 
 /**
@@ -99,6 +93,6 @@ export function paletteManageButton() {
 export function paletteCardsRow(view: SettingsView): SettingsRow {
   return {
     rank: 51,
-    node: view.controls.row('paletteCards', null, null, React.createElement(PaletteCards, { prefs: view.prefs, write: view.write }), { block: true }),
+    node: appearanceCardsRow(view, 'paletteCards', React.createElement(PaletteCards, { prefs: view.prefs, write: view.write })),
   }
 }

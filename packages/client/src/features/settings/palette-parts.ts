@@ -1,5 +1,7 @@
 import * as React from 'react'
 import { PALETTE_PRESETS } from '../../constants'
+import { appearanceFromHost } from '../../core/prefs'
+import type { SettingsView } from './settings-controls'
 import { hidePointerHint, POINTER_HINT_CLASS, showPointerHint } from '../../shared/pointer-hint'
 import { PALETTE_SCHEME_CUSTOM } from '@dsh-claude-style/contracts/palette-schemes'
 import { linkFromAccent, schemeColours } from '../../shared/palette-colours'
@@ -17,6 +19,25 @@ export { Glyph }
  */
 
 const PRESETS: readonly string[] = PALETTE_PRESETS
+
+/** The displayed cards may still be a startup hint. Wait for both record sources before editing (D75, D97). */
+export function appearanceCardsRow(view: SettingsView, key: 'paletteCards' | 'brandLockup', cards: React.ReactElement) {
+  const disabled = !appearanceFromHost()
+  const content = disabled ? React.createElement('div', { inert: true }, cards) : cards
+  return view.controls.row(key, null, null, content, { block: true, disabled })
+}
+
+export function appearanceManageButton(action: 'manage' | 'manage-brand', open: () => void) {
+  const ready = appearanceFromHost()
+  return React.createElement('button', {
+    key: 'manage',
+    type: 'button',
+    className: 'dsh-claude-palette-manage',
+    'data-action': action,
+    disabled: !ready,
+    onClick: ready ? open : undefined,
+  }, copy(ready ? 'paletteManage' : 'appearancePending'))
+}
 
 /** Every scheme the cards and the manager show: each preset (with the reader's edits, if any), then the reader's schemes in stored order. */
 export function cardSchemes(prefs: Prefs): PaletteScheme[] {

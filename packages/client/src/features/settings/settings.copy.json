@@ -74,6 +74,7 @@
   "paletteCustom": { "zh": "自定义", "en": "Custom" },
   "paletteNew": { "zh": "新建方案", "en": "New scheme" },
   "paletteManage": { "zh": "管理", "en": "Manage" },
+  "appearancePending": { "zh": "等待外观设置…", "en": "Waiting for appearance settings…" },
   "paletteEdit": { "zh": "编辑", "en": "Edit" },
   "paletteManagerTitle": { "zh": "配色方案", "en": "Colour schemes" },
   "paletteManagerClose": { "zh": "关闭", "en": "Close" },

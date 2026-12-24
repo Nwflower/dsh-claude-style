@@ -17,6 +17,10 @@
   // form. The sidebar case starts with one entry taken off, so the stored list
   // has something to replay and a later write has somewhere to land.
   window.__appearanceOverlay = { sidebarHidden: [] }
+  window.__appearanceWrites = 0
+  var appearanceReady = CASE === 'settings'
+    ? new Promise(function (resolve) { window.__serveAppearance = resolve })
+    : Promise.resolve()
 
   var realFetch = window.fetch
   function jsonResponse(payload) {
@@ -24,11 +28,12 @@
   }
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || ''
-    if (url.split('?')[0] === '/dsh-claude-style/appearance-overlays' && CASE === 'search') {
+    if (url.split('?')[0] === '/dsh-claude-style/appearance-overlays' && (CASE === 'search' || CASE === 'settings')) {
       var overlayMethod = (init && init.method) || 'GET'
       if (overlayMethod !== 'PUT') {
-        return Promise.resolve(jsonResponse({ ok: true, value: window.__appearanceOverlay }))
+        return appearanceReady.then(function () { return jsonResponse({ ok: true, value: window.__appearanceOverlay }) })
       }
+      window.__appearanceWrites++
       return Promise.resolve(init.body).then(function (text) {
         var patch = JSON.parse(String(text))
         for (var key in patch) window.__appearanceOverlay[key] = patch[key]

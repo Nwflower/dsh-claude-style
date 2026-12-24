@@ -375,6 +375,8 @@ export function preferenceWritePatch(patch: Partial<Prefs>, locked: ReadonlySet<
 const OVERLAY_FIELDS = new Set<PrefKey>(APPEARANCE_OVERLAY_KEYS)
 
 export function savePrefs(patch: Partial<Prefs>): Promise<Prefs | null> {
+  // A queued edit must not use a cached list to replace newer host records (D75).
+  if (!appearanceFromHost() && APPEARANCE_RECORD_KEYS.some(key => patch[key] !== undefined)) return Promise.resolve(null)
   const write = preferenceWritePatch(patch)
   const overlay: Record<string, unknown> = {}
   const form: Record<string, unknown> = {}

@@ -18,6 +18,10 @@ export default {
     basicChecks(r)
     const settings = r.settings || {}
     check('the settings section registers with the settings dialog', settings.registered === true, JSON.stringify(settings.registered))
+    const pending = settings.pendingAppearance
+    check('the form alone cannot open appearance editors or write records before the overlay arrives',
+      pending?.doors.length === 2 && pending.doors.every(Boolean) && pending.inert === 2 && pending.picked && pending.writes === 0,
+      JSON.stringify(pending))
     const sameMembers = (actual = [], target = []) =>
       actual.length === target.length && new Set(actual).size === target.length && target.every((item) => actual.includes(item))
     const PALETTE_CHILDREN = ['paletteCards', 'markdownPalette', 'backgroundOpacity']

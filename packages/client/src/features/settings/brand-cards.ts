@@ -4,7 +4,7 @@ import { brandingInkOf } from '../../shared/branding-presets'
 import { activateOnCardKey } from '../../shared/preview-cards'
 import { brandingLabel, SeatArt, useBrandImages, usePageAppearance, WordArt } from './brand-art'
 import { openBrandManager } from './brand-manager'
-import { Glyph } from './palette-parts'
+import { appearanceCardsRow, appearanceManageButton, Glyph } from './palette-parts'
 import type { Prefs } from '../../constants'
 import type { SettingsView } from './settings-controls'
 import { copy } from './copy'
@@ -76,16 +76,10 @@ function BrandCard(props: { prefs: Prefs }) {
 
 /** The manager's door, standing beside the brand switch while the card is shown. */
 export function brandManageButton() {
-  return React.createElement('button', {
-    key: 'manage',
-    type: 'button',
-    className: 'dsh-claude-palette-manage',
-    'data-action': 'manage-brand',
-    onClick: () => openBrandManager({}),
-  }, copy('paletteManage'))
+  return appearanceManageButton('manage-brand', () => openBrandManager({}))
 }
 
 /** The card as a block row without a title of its own, under the brand switch. */
 export function brandCardsNode(view: SettingsView) {
-  return view.controls.row('brandLockup', null, null, React.createElement(BrandCard, { prefs: view.prefs }), { block: true })
+  return appearanceCardsRow(view, 'brandLockup', React.createElement(BrandCard, { prefs: view.prefs }))
 }

@@ -147,6 +147,23 @@
       probe.walkSettingsTree = walk
       r.settings = { registered: typeof Section === 'function', pages: {} }
       if (r.settings.registered) {
+        // Deliver a card event that was already queued when the page became
+        // read-only. Neither this nor a pending manager may write old records.
+        var pending = { doors: [], inert: 0, picked: false }
+        walk(renderSettingsTab('appearance'), function (node) {
+          var props = node.props || {}
+          if (props['data-action'] === 'manage' || props['data-action'] === 'manage-brand') pending.doors.push(props.disabled === true)
+          if (props.inert === true) pending.inert++
+          if (props.role === 'button' && props['data-brand'] === 'deepseek' && props['aria-pressed'] === 'false') {
+            props.onClick()
+            pending.picked = true
+          }
+        })
+        await probe.settle()
+        pending.writes = window.__appearanceWrites
+        r.settings.pendingAppearance = pending
+        window.__serveAppearance()
+        await probe.settle()
         var tabIds = ['general', 'appearance', 'conversation', 'composer', 'sidebar', 'motion']
         for (var ti = 0; ti < tabIds.length; ti++) r.settings.pages[tabIds[ti]] = renderTab(tabIds[ti])
         r.settings.link = r.settings.pages.general.link
