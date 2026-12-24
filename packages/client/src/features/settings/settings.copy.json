@@ -134,6 +134,8 @@
   "tabSidebar": { "zh": "侧栏", "en": "Sidebar" },
   "tabMotion": { "zh": "动效", "en": "Motion" },
   "paletteTitle": { "zh": "主题配色", "en": "Theme colours" },
+  "markdownPaletteTitle": { "zh": "Markdown 分层配色", "en": "Markdown colours" },
+  "markdownPaletteDesc": { "zh": "用当前方案的颜色区分 Agent 回复中的标题、加粗文字和引用。", "en": "Use the current colour scheme to distinguish headings, bold text and quotes in agent replies." },
   "typefaceTitle": { "zh": "字体", "en": "Typefaces" },
   "typefaceClaude": { "zh": "Claude", "en": "Claude" },
   "typefaceSystem": { "zh": "系统无衬线", "en": "System sans" },

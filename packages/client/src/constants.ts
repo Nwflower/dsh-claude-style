@@ -103,6 +103,7 @@ export const PALETTE_ATTR = 'data-dsh-claude-palette'
 /** The colour card the page paints, resolved from `paletteColors` (D97): a palette card id. Following the brand and a custom or edited scheme resolve to the base card, so those tokens stand and the custom blocks layer over them.
  * A picked card stands on its own whatever the brand mark is. */
 export const PALETTE_CARD_ATTR = 'data-dsh-claude-palette-card'
+export const MARKDOWN_PALETTE_ATTR = 'data-dsh-claude-markdown-palette'
 export const TYPEFACE_ATTR = 'data-dsh-claude-typeface'
 export const MASCOT_ATTR = 'data-dsh-claude-mascot'
 /** The composer stack a mascot stands in, valued with the character's name (features/mascot/mascot-player.ts); the home layout keeps the hero context row's right end clear while it stands. */
