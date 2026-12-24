@@ -11,6 +11,7 @@ import { clampPrefs, migrationWriteBack, PALETTE_PRESETS } from '@dsh-claude-sty
 import { parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import { loadAppearanceOverlay, onAppearanceOverlayLoaded, readAppearanceOverlay, writeAppearanceOverlay } from '../shared/appearance-overlays'
+import { readBootAppearance, rememberBootForm } from '../shared/boot-appearance'
 import { notifyAll } from '@dsh-claude-style/engine/notify'
 import { createSettingsBinding } from '@dsh-claude-style/engine/settings-binding'
 import { pageOwner } from '../shared/visual-owner'
@@ -20,16 +21,21 @@ import { clearDocumentMarks, installDocumentMarks, mirrorDocumentMarks } from '.
 /** Record fields whose UI edits always use the overlay, independent of their storage layer. */
 const RECORD_FIELDS = new Set<PrefKey>(APPEARANCE_RECORD_KEYS)
 
-/** Defaults hold until the host form answers; the shared table clamps stored values (D73, D75). */
-export let prefs = clampPrefs({})
+/**
+ * The last confirmed appearance stands in until the host form answers; the
+ * shared table clamps its stored values, and defaults hold when no hint exists
+ * (D73, D75).
+ */
+export let prefs = clampPrefs({ ...readBootAppearance().form, ...readAppearanceOverlay() })
 const prefsListeners: ((prefs: Prefs) => void)[] = []
-/** Whether the preferences on hand came from the form: until then they are the table's defaults. */
+/** Whether the preferences on hand came from the form: before then they may be the startup hint or the table's defaults. */
 let readFromForm = false
 
 const binding = createSettingsBinding({
   namespaces: [PACKAGE_NAME, SETTINGS_ENTRY_FALLBACK],
   adoptForm(value) {
     readFromForm = true
+    rememberBootForm(value)
     adoptPrefs(clampPrefs({ ...value, ...readAppearanceOverlay() }))
     loadAppearanceOverlay()
     writeBackMigrated(value)
@@ -39,7 +45,7 @@ const binding = createSettingsBinding({
 /** Re-adopt preferences after the overlay loads or saves, using the form snapshot when ready (D75). */
 function syncOverlayPrefs() {
   if (readFromForm) loadPrefs()
-  else adoptPrefs(clampPrefs({ ...readPrefs(), ...readAppearanceOverlay() }))
+  else adoptPrefs(clampPrefs({ ...readBootAppearance().form, ...readAppearanceOverlay() }))
 }
 
 /** Unsubscribes the overlay reload listener owned by the active generation. */
@@ -63,7 +69,7 @@ export function disposePrefsBinding() {
     offOverlayLoaded()
     offOverlayLoaded = null
   }
-  prefs = clampPrefs({})
+  prefs = clampPrefs({ ...readBootAppearance().form, ...readAppearanceOverlay() })
   readFromForm = false
   footerTakeoverRetired = false
   composerRestyleRetired = false
@@ -97,9 +103,9 @@ export function readPrefs() {
 }
 
 /**
- * Whether the preferences are the reader's own: a decision taken on the
- * reader's behalf (the sodium probe, D114) waits for this, since the defaults
- * that hold until then say nothing about what the reader chose.
+ * Whether the preferences came from the reader's form: a decision taken on the
+ * reader's behalf (the sodium probe, D114) waits for this, since a startup hint
+ * or the defaults that hold until then say nothing about what the reader chose.
  */
 export function prefsFromForm() {
   return readFromForm
