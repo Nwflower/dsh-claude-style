@@ -367,6 +367,7 @@ export const PREFS = {
   homeSessionScope: { type: 'choice', values: HOME_SESSION_SCOPES, default: HOME_SESSION_SCOPE_ACTIVE },
   homeRipple: { type: 'boolean', default: false },
   palette: { type: 'choice', values: PALETTES, default: PALETTE_CLAUDE },
+  markdownPalette: { type: 'boolean', default: false },
   /** The background fill's opacity as a percentage, between BACKGROUND_OPACITY_MIN and BACKGROUND_OPACITY_MAX. */
   backgroundOpacity: { type: 'text', default: BACKGROUND_OPACITY_DEFAULT, max: 3 },
   typeface: { type: 'choice', values: TYPEFACES, default: TYPEFACE_CLAUDE },

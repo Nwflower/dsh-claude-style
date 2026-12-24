@@ -6,6 +6,7 @@ import { parse, converter, formatHex, formatRgb } from 'culori'
 import { loadModule } from '../shared/ts-module.mjs'
 
 const { PALETTE_LINK_SHIFT } = loadModule('packages/contracts/src/palette-schemes.ts')
+const { CHAT_ANSWER_ROW_SELECTOR, THINK_ROW_SELECTOR } = loadModule('packages/contracts/src/dom.ts')
 
 /** The token document's place in the source tree: also the sheet list's marker for the generated sheet. */
 export const TOKEN_SHEET = 'theme/tokens.json'
@@ -181,6 +182,27 @@ function relativeColour(seed, step) {
   return `oklch(from ${seed} ${l} ${c} ${h}${alpha})`
 }
 
+/** A streaming answer is still a process member. Use the same row contract as the
+ * chat anchor (D3), excluding compact reasoning within an unsplit step. */
+function answerPaletteBlocks(palette) {
+  const scope = `${palette}[data-dsh-claude-markdown-palette] ${CHAT_ANSWER_ROW_SELECTOR} [data-dsh-claude-part~="markdown"]:not([data-markdown-variant="compact"])`
+  const rule = (target, ...declarations) => tokenBlock(`${scope} ${target}:not(:is(${THINK_ROW_SELECTOR}, pre, code, .md-code-block) *)`, declarations)
+  const ink = 'var(--dsh-claude-answer-ink)'
+  // Lower levels approach the same midtone from either side. Their own chroma
+  // keeps them distinct even when a reader chose a grey accent for the title.
+  const tone = (share, chroma, hue) => relativeColour(ink, { l: `calc(l + (0.59 - l) * ${share})`, c: chroma, h: hue })
+  return [
+    rule('h1', ['color', ink]),
+    rule('h2', ['color', tone(0.12, 0.13, -49)]),
+    rule('h3', ['color', tone(0.24, 0.12, 44)]),
+    rule('h4', ['color', tone(0.36, 0.11, -88)]),
+    rule('h5', ['color', tone(0.48, 0.095, 92)]),
+    rule('h6', ['color', tone(0.6, 0.08, 155)]),
+    rule('strong:not(:is(h1, h2, h3, h4, h5, h6, a, button) *)', ['color', `color-mix(in oklab, ${ink} 80%, var(--dsw-alias-label-primary))`]),
+    rule('blockquote', ['color', tone(0.4, 0.05, 0)], ['border-left-color', 'var(--dsw-alias-brand-primary)']),
+  ]
+}
+
 /**
  * A scheme's own palette (a reader's scheme, D97), resolved in the page as relative
  * colours over the seeds the brand layer writes on <body>. A link seed the scheme
@@ -302,6 +324,7 @@ export function tokenSheet(doc, gates, images) {
     ...rootCanvases,
     ...blocks,
     ...customPaletteBlocks(doc, gates),
+    ...answerPaletteBlocks(palette),
     tokenBlock(`${SCOPE}${gate(gates.palette, gates.palette.host)}`, doc.palette.tokens.flatMap((spec) => (spec.host === undefined ? [] : spec.token === '--dsh-claude-logo-ink' ? [[spec.token, spec.host], ['--dsh-claude-logo-ink-own', spec.host]] : [[spec.token, spec.host]]))),
   ].filter((block) => block !== '').join('\n')
 }

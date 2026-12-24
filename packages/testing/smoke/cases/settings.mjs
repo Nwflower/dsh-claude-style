@@ -20,9 +20,10 @@ export default {
     check('the settings section registers with the settings dialog', settings.registered === true, JSON.stringify(settings.registered))
     const sameMembers = (actual = [], target = []) =>
       actual.length === target.length && new Set(actual).size === target.length && target.every((item) => actual.includes(item))
+    const PALETTE_CHILDREN = ['paletteCards', 'markdownPalette', 'backgroundOpacity']
     const expected = {
       general: ['brand', 'username', 'pageZoom', 'interfaceFontSize', 'sodium', 'soundCues', 'systemNotifications', 'statsFooterTokenFormat', 'billingCurrency', 'billingTable'],
-      appearance: ['sidebarBrand', 'brandLockup', 'typeface', 'homeLayout', 'homeSessionScope', 'homeRipple', 'mascot', 'mascotScope', 'palette', 'paletteCards', 'backgroundOpacity'],
+      appearance: ['sidebarBrand', 'brandLockup', 'typeface', 'homeLayout', 'homeSessionScope', 'homeRipple', 'mascot', 'mascotScope', 'palette', ...PALETTE_CHILDREN],
       conversation: ['viewTabs', 'hideToolbarOutsideConversation', 'headerBand', 'processRows', 'questionCard', 'answerAnchor', 'turnNavPosition', 'messageActions'],
       composer: ['composerScope', 'composerBottomGap', 'permissionsControl', 'modelPicker', 'effortSlider', 'effortAccent', 'modelDescriptions', 'modelGroupsFolded', 'quickProviders', 'peakrate', 'contextDisplay', 'statsPosition'],
       sidebar: ['collapseFooter', 'banLocale', 'sidebarSearch', 'searchStyle', 'workspaceView', 'sidebarPeek', 'sidebarEntries', 'sidebarLayout', 'sessionPanel'],
@@ -111,16 +112,18 @@ export default {
     const off = settings.parentsOff || {}
     check('a titled sub-row folds out of the tab while an ancestor switch in its parent chain is off',
       !!off.general && sameMembers(off.general.rows, expected.general.filter(key => key !== 'billingTable')) &&
-        !!off.appearance && sameMembers(off.appearance.rows, expected.appearance.filter(key => !['mascotScope', 'paletteCards', 'backgroundOpacity'].includes(key))) &&
+        !!off.appearance && sameMembers(off.appearance.rows, expected.appearance.filter(key => key !== 'mascotScope' && !PALETTE_CHILDREN.includes(key))) &&
         sameMembers(off.appearance.disabled, ['homeSessionScope']) &&
         !!off.conversation && sameMembers(off.conversation.rows, [...expected.conversation, 'rewindCheckpoints']) &&
         !!off.composer && sameMembers(off.composer.rows, expected.composer.filter(key => !MODEL_CHILDREN.includes(key))) &&
         !!off.sidebar && sameMembers(off.sidebar.rows, expected.sidebar.filter(key => key !== 'searchStyle')),
       JSON.stringify(off))
+    const appearance = pages.appearance?.rows || []
     const offAppearance = (off.appearance || {}).rows || []
-    check('the colour cards and the background opacity stand only under the skin\'s own palette: following the host leaves neither on the tab',
-      offAppearance.indexOf('paletteCards') === -1 && offAppearance.indexOf('backgroundOpacity') === -1,
-      JSON.stringify(offAppearance))
+    const paletteStart = appearance.indexOf('palette') + 1
+    check('the Markdown colours switch sits between the colour cards and background opacity, and following the host hides all three rows',
+      PALETTE_CHILDREN.every((key, index) => appearance[paletteStart + index] === key && !offAppearance.includes(key)),
+      JSON.stringify({ appearance, offAppearance }))
     const unmet = settings.requirementsOff || {}
     check('with the composer restyle off, bottom gap folds away, the model picker with its sub-rows, the permission control and the meter/bar rows grey out while global billing in General stays live; with the footer takeover off, its sub-row folds away',
       !!unmet.general && sameMembers(unmet.general.disabled, []) &&

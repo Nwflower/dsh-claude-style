@@ -12,13 +12,6 @@ import type { Prefs } from '../../constants'
 import type { SettingsRow, SettingsTab, SettingsView } from './settings-controls'
 
 /**
- * The settings page's Appearance tab: the custom brand rows that open it
- * (settings-brand.ts), whether it sets the type, and the colours last: whether
- * the skin paints them, the scheme cards and manager (palette-cards.ts) and the
- * background fill's opacity under them. The home layout, the mascot and where
- * it stands are the features' own rows, placed here by their manifests (D76).
- */
-/**
  * The background fill's opacity row: the percentage field and the seekbar the
  * page's own scale row shares its control with (settings-percent-control.ts),
  * writing the preference the canvas fills read as a colour mix toward
@@ -29,7 +22,7 @@ import type { SettingsRow, SettingsTab, SettingsView } from './settings-controls
  */
 function backgroundOpacityRow(view: SettingsView): SettingsRow {
   return {
-    rank: 52,
+    rank: 53,
     node: view.controls.row(
       'backgroundOpacity',
       copy('backgroundOpacityTitle'),
@@ -64,29 +57,39 @@ function typefaceDesc(prefs: Prefs): React.ReactNode {
   return noteDesc(null, copy('typefaceMissing', { names: missing.join(' / ') }))
 }
 
+/** The home layout and mascot rows come from their feature manifests (D76). */
 export function createSettingsAppearanceTab(): SettingsTab {
   function rows(view: SettingsView) {
     const prefs = view.prefs
     const write = view.write
     const controls = view.controls
+    const themeColours = prefs.palette !== PALETTE_HOST
     return [
       ...brandRows(view),
-      // Both are the skin's own or the host's, nothing between: a switch, on for the skin's.
       {
         rank: 50,
         node: controls.row(
           'palette',
           copy('paletteTitle'),
           null,
-          controls.toggle(prefs.palette !== PALETTE_HOST, on => { write({ palette: on ? PALETTE_CLAUDE : PALETTE_HOST }) }),
-          // The manager's door stands with the cards it manages: following the host leaves it nothing.
-          { lead: prefs.palette === PALETTE_HOST ? null : paletteManageButton() },
+          controls.toggle(themeColours, on => { write({ palette: on ? PALETTE_CLAUDE : PALETTE_HOST }) }),
+          { lead: themeColours ? paletteManageButton() : null },
         ),
       },
-      // The cards belong to the skin's own colours: following the host leaves nothing to pick.
-      ...(prefs.palette === PALETTE_HOST ? [] : [paletteCardsRow(view)]),
-      // The opacity paints the skin's own canvas: following the host leaves nothing to see through.
-      ...(prefs.palette === PALETTE_HOST ? [] : [backgroundOpacityRow(view)]),
+      ...(themeColours ? [
+        paletteCardsRow(view),
+        {
+          rank: 52,
+          node: controls.row(
+            'markdownPalette',
+            copy('markdownPaletteTitle'),
+            copy('markdownPaletteDesc'),
+            controls.toggle(prefs.markdownPalette, markdownPalette => { write({ markdownPalette }) }),
+            { sub: true },
+          ),
+        },
+        backgroundOpacityRow(view),
+      ] : []),
       {
         rank: 20,
         node: controls.row(
