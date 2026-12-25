@@ -32,7 +32,7 @@ import { FEATURES } from 'virtual:dsh-claude-style/features'
 import { BUILD_ID } from 'virtual:dsh-claude-style/generated'
 
 // The engine runs on the skin's own vocabulary: the attributes this package
-// writes, and the two answers only the skin can give (D73). Handed over before
+// writes and the skin-specific answers it hands over (D73). Handed over before
 // anything installs, and before the module-scope sweep below reads any of it.
 adoptSkin({
   packageName: PACKAGE_NAME,

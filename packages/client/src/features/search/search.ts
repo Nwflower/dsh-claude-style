@@ -132,8 +132,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     triggerCtl.sync()
   }
 
-  // ---------- the palette ----------
-
   function renderModal() {
     if (!isOpen && !closing) {
       dialog.close()

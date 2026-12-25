@@ -107,7 +107,7 @@ function parseCurve(easing: string, label: string): ParsedCurve {
 }
 
 /** Evaluate a CSS easing string (`linear`, keyword or `cubic-bezier(...)`) at `progress`. */
-export function easeValueAt(easing: string, progress: number): number {
+function easeValueAt(easing: string, progress: number): number {
   if (progress <= 0) return 0
   if (progress >= 1) return 1
   const value = easing.trim()

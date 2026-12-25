@@ -11,9 +11,9 @@ import { Glyph } from './settings-glyphs'
  * exit animation before unmounting (shared/modal-host.css).
  */
 
-export const MODAL_BACKDROP_CLASS = 'dsh-claude-scheme-modal'
-export const MODAL_PANEL_CLASS = 'dsh-claude-scheme-panel'
-export const MODAL_CLOSE_CLASS = 'dsh-claude-scheme-close'
+const MODAL_BACKDROP_CLASS = 'dsh-claude-scheme-modal'
+const MODAL_PANEL_CLASS = 'dsh-claude-scheme-panel'
+const MODAL_CLOSE_CLASS = 'dsh-claude-scheme-close'
 /** On the modal host node while its panel plays out. */
 const LEAVING_ATTR = 'data-leaving'
 

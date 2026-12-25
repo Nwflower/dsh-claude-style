@@ -1,6 +1,6 @@
 /* Programmatic clicks use the reader's capture path; this depth lets intent guards distinguish them. */
 
-export let chatFoldToggleDepth = 0
+let chatFoldToggleDepth = 0
 
 /** Captured in the read phase because presses run after other writes (D40). */
 export interface FoldPressReading {

@@ -99,9 +99,7 @@ export const CHAT_FILE_LINK_CLASS = 'dsh-claude-file-link'
 export const CHAT_FILE_SUFFIX_CLASS = 'dsh-claude-file-suffix'
 /** The type size both statistics share. */
 export const CHAT_FILE_STAT_CLASS = 'dsh-claude-file-stat'
-/** The added count. */
 export const CHAT_FILE_ADD_CLASS = 'dsh-claude-file-add'
-/** The removed count. */
 export const CHAT_FILE_DEL_CLASS = 'dsh-claude-file-del'
 /** One figure of the tail, which rolls character by character. */
 export const CHAT_FILE_ROLL_CLASS = 'dsh-claude-file-roll'
@@ -442,17 +440,24 @@ export function chatFileStateLabel(state: FileRowState, t: HostText) {
   return null
 }
 
-/** Assemble the diff card's own chrome copy. */
-export function chatFileDiffBlockLabels(t: HostText) {
+/** The chrome copy shared by the diff and read cards. */
+function chatFileBlockBaseLabels(t: HostText) {
   return {
     codeLabel: t('codeBlock.title'),
     wrapLabel: t('codeBlock.wrap'),
     unwrapLabel: t('codeBlock.unwrap'),
     copy: t('copy'),
     copied: t('copied'),
+    collapse: t('collapse'),
+  }
+}
+
+/** Assemble the diff card's own chrome copy. */
+export function chatFileDiffBlockLabels(t: HostText) {
+  return {
+    ...chatFileBlockBaseLabels(t),
     collapseAria: t('diff.collapseAria'),
     expandAria: (hidden: number) => t('diff.expandAria', { count: hidden }),
-    collapse: t('collapse'),
     expand: (hidden: number) => t('diff.expandRest', { count: hidden }),
   }
 }
@@ -463,14 +468,9 @@ export function chatFileDiffBlockLabels(t: HostText) {
  */
 export function chatFileReadBlockLabels(t: HostText) {
   return {
-    codeLabel: t('codeBlock.title'),
-    wrapLabel: t('codeBlock.wrap'),
-    unwrapLabel: t('codeBlock.unwrap'),
-    copy: t('copy'),
-    copied: t('copied'),
+    ...chatFileBlockBaseLabels(t),
     collapseAria: t('read.collapseAria'),
     expandAria: (hidden: number) => t('read.expandAria', { count: hidden }),
-    collapse: t('collapse'),
     expand: (hidden: number) => t('read.expandRest', { count: hidden }),
     window: (shown: number, total: number) => t('read.window', { shown, total }),
   }

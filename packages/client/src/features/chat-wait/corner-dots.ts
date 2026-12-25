@@ -15,37 +15,6 @@ export type TransitionPhase = "in" | "loop" | "out";
 
 export type TransitionMode = "hub" | "cut";
 
-export interface CornerDotsOptions {
-  /** Initial semantic state (default: "default") */
-  state?: DotStateInput;
-  /** Rendered pixel size (default: 48) */
-  size?: number;
-  /** Dot fill (default: "currentColor") */
-  color?: string;
-  /** Playback speed multiplier, applied to loops and transitions (default: 1) */
-  speed?: number;
-  /** Respect prefers-reduced-motion media query (default: true) */
-  respectReducedMotion?: boolean;
-  /** Start a private animation-frame loop (default: true); false is driven by step() */
-  autoplay?: boolean;
-  /** Loop durations in seconds, allowing the host's motion tokens to replace the defaults */
-  periods?: Partial<Record<DotState, number>>;
-  /** "hub" collapses and blooms through the center, "cut" switches directly (default: "hub") */
-  transitionMode?: TransitionMode;
-  /** Duration of the "out" phase in seconds at speed 1 (default: 0.18) */
-  outDuration?: number;
-  /** Duration of the "in" phase in seconds at speed 1 (default: 0.22) */
-  inDuration?: number;
-  /** Progress curve for the "out" phase (default: cubic ease-in-out) */
-  outEasing?: (progress: number) => number;
-  /** Progress curve for the "in" phase (default: cubic ease-out) */
-  inEasing?: (progress: number) => number;
-  /** Callback fired when the displayed state changes */
-  onStateChange?: (state: DotState) => void;
-  /** Callback fired when the transition phase changes */
-  onPhaseChange?: (phase: TransitionPhase) => void;
-}
-
 export interface DotSample {
   cx: number;
   cy: number;

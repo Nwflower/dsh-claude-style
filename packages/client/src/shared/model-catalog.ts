@@ -60,11 +60,6 @@ export function createModelCatalog(options: { ctx: HostContext, schedule?: () =>
   /** Settings-page listeners waiting on the provider list. */
   const providerListeners: ((providers: CatalogProvider[]) => void)[] = []
 
-  /** The current session id, read through the shared currentSessionId() in packages/engine/src/host.ts. */
-  function currentModelSessionId() {
-    return currentSessionId(ctx)
-  }
-
   function dropSubscription() {
     if (modelSub) modelSub()
     modelSub = null
@@ -83,7 +78,7 @@ export function createModelCatalog(options: { ctx: HostContext, schedule?: () =>
       }
       return modelDir
     }
-    const id = currentModelSessionId()
+    const id = currentSessionId(ctx)
     if (id === null) {
       dropSubscription()
       modelDir = null

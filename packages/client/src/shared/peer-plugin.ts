@@ -70,7 +70,7 @@ function announce() {
 /** Park untagged sibling sheets in this mutation microtask, before host materialization can claim them (D9).
  * Notify only when a plugin's presence, rather than unrelated head content, changes.
  */
-export function checkPeerPresence() {
+function checkPeerPresence() {
   parkForeignSheets()
   if (!announce()) return
   notifyAll(peerListeners)

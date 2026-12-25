@@ -14,7 +14,6 @@ export interface WakeThrottleDeps {
   now(): number
   setTimeout(run: () => void, ms: number): number
   clearTimeout(id: number): void
-  /** Ask again. */
   wake(): void
 }
 
@@ -25,10 +24,7 @@ export interface WakeThrottle {
   stop(): void
 }
 
-/**
- * Create the gate.
- * @param deps - the window, the clock, the timers and the ask.
- */
+/** @param deps - the window, the clock, the timers and the ask. */
 export function createWakeThrottle(deps: WakeThrottleDeps): WakeThrottle {
   let last = Number.NEGATIVE_INFINITY
   let timer: number | null = null

@@ -14,8 +14,8 @@ function isSkinNode(node: Element) {
 }
 
 /** Viewport units are scaled again inside the page; these properties carry unscaled caps (D81). */
-export const PAGE_HEIGHT = '--dsh-claude-page-height'
-export const PAGE_WIDTH = '--dsh-claude-page-width'
+const PAGE_HEIGHT = '--dsh-claude-page-height'
+const PAGE_WIDTH = '--dsh-claude-page-width'
 
 /** Attribute breakpoints replace media queries, which cannot see scaled page width. */
 const WIDTH_MARKS = [

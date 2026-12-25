@@ -257,9 +257,7 @@ export function createSeatLabels(options: SeatLabelOptions) {
     }
     // Official team icon from `conversation.input.model.teamIcon` when declared and teamwork is on.
     const teamIconShown = options.teamIcon.sync(modelBtn, current !== null)
-    // The level is NOT part of this trigger any more: it has its own button
-    // beside it (packages/client/src/features/effort/effort-picker.ts). A stale "· High" span from
-    // an older generation is swept rather than reused.
+    // The effort picker owns the level button; clear any legacy effort label from this trigger.
     const staleEffortEl = modelBtn.querySelector('.dsh-claude-model-btn-effort')
     if (staleEffortEl !== null) staleEffortEl.remove()
     // The tag is part of the model's name for a screen reader too, the way the

@@ -1,5 +1,5 @@
-/** Stateless spec entries only; specs name these exports so module moves do not change tests (D92).
- * Stateful DOM controllers, installers and raw stylesheets live in `mechanisms.ts`.
+/** Spec-facing re-exports; specs name these exports so module moves do not change tests (D92).
+ * The surface is not limited to stateless entries: currentRate depends on a module-level cache.
  * The production entry never imports this module.
  */
 

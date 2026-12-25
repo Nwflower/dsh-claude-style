@@ -31,10 +31,7 @@ export interface PanelPoller {
   stop(): void
 }
 
-/**
- * Create the loop for one session.
- * @param deps - the page's own fetch, timers, visibility and answer sink.
- */
+/** @param deps - the page's own fetch, timers, visibility and answer sink. */
 export function createPanelPoller(deps: PanelPollerDeps): PanelPoller {
   let stopped = false
   let timer: number | null = null
