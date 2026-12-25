@@ -31,22 +31,6 @@
         "body[data-dsh-claude-style] .dsh-claude-home-chart-seg",
         "body[data-dsh-claude-style] .dsh-claude-home-chart-axis",
         "body[data-dsh-claude-style] .dsh-claude-home-chart-label",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"0\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"0\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"1\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"1\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"2\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"2\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"3\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"3\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"4\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"4\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"5\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"5\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"6\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"6\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-chart-seg[data-rank=\"7\"]",
-        "body[data-dsh-claude-style] .dsh-claude-home-model-swatch[data-rank=\"7\"]",
         "body[data-dsh-claude-style] .dsh-claude-home-models",
         "body[data-dsh-claude-style] .dsh-claude-home-model",
         "body[data-dsh-claude-style] .dsh-claude-home-model-swatch",
@@ -103,7 +87,6 @@
         "body[data-dsh-claude-style] .dsh-claude-ban-action-icon",
         "body[data-dsh-claude-style] .dsh-claude-ban-action-text",
         "body[data-dsh-claude-style] .dsh-claude-ban-action-title-danger",
-        "body[data-dsh-claude-style] .dsh-claude-ban-action .dsh-claude-ban-action-title-danger",
         "body[data-dsh-claude-style] .dsh-claude-ban-action-desc",
         "body[data-dsh-claude-style] .dsh-claude-ban-action-chevron"
       ]
@@ -135,10 +118,7 @@
         "body[data-dsh-claude-style] .dsh-claude-file-roll-moving .dsh-claude-file-roll-in",
         "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] .dsh-claude-file-roll-out",
         "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] .dsh-claude-file-roll .dsh-claude-file-roll-in",
-        "body[data-dsh-claude-style] .dsh-claude-file-row .dsh-claude-file-title",
-        "body[data-dsh-claude-style] .dsh-claude-file-row .dsh-claude-file-summary:not(.dsh-claude-file-error):not(.dsh-claude-file-stopped)",
         "body[data-dsh-claude-style] .dsh-claude-file-link",
-        "body[data-dsh-claude-style] .dsh-claude-file-row .dsh-claude-file-link",
         "body[data-dsh-claude-style] .dsh-claude-file-error",
         "body[data-dsh-claude-style] .dsh-claude-file-stopped",
         "body[data-dsh-claude-style] .dsh-claude-file-body",
@@ -151,7 +131,6 @@
         "body[data-dsh-claude-style] .dsh-claude-file-io-text",
         "body[data-dsh-claude-style] .dsh-claude-file-io-text[data-error]",
         "body[data-dsh-claude-style] .dsh-claude-file-inspect",
-        "body[data-dsh-claude-style] .dsh-claude-file-root .dsh-claude-file-inspect",
         "body[data-dsh-claude-style] .dsh-claude-file-hidden"
       ]
     },
@@ -185,13 +164,8 @@
         "body[data-dsh-claude-style] code:not(pre code)",
         "body[data-dsh-claude-style] [data-dsh-claude-part~=link-icon]",
         "body[data-dsh-claude-style] :is(code:not(pre code)>[data-dsh-claude-part~=file-mention],code:not(pre code)>a)",
-        "body[data-dsh-claude-style] [data-dsh-claude-part~=markdown] :is(a,a)",
         "body[data-dsh-claude-style] hr",
-        "body[data-dsh-claude-style] [data-dsh-claude-part~=text-mono-label]",
-        "body[data-dsh-claude-style] [data-chat-flow] code:not(pre code)",
-        "body[data-dsh-claude-style][data-dsh-window-blur] [data-chat-flow] code:not(pre code)",
-        "body[data-dsh-claude-style]:not([data-ds-dark-theme]) [data-chat-flow] code:not(pre code)",
-        "body[data-dsh-claude-style]:not([data-ds-dark-theme])[data-dsh-window-blur] [data-chat-flow] code:not(pre code)"
+        "body[data-dsh-claude-style] [data-dsh-claude-part~=text-mono-label]"
       ]
     },
     {
@@ -216,7 +190,6 @@
     {
       "reason": "宿主的账户菜单与它的账户行：只在桌面外壳里出现，走查跑在网页外壳",
       "selectors": [
-        "body[data-dsh-claude-style][data-ds-dark-theme] :is([data-dsh-claude-account-menu],[data-dsh-claude-hero-menu])",
         "body[data-dsh-claude-style][data-dsh-claude-account-armed] div[role=menu][data-menu-material][data-dsh-claude-account-menu]:not([data-dsh-claude-account-ready])",
         "body[data-dsh-claude-style] [data-dsh-claude-account-menu] [data-dsh-claude-part~=menu-footer]",
         "body[data-dsh-claude-style] [data-dsh-claude-account-menu] [data-dsh-claude-part~=menu-item-selected]"
@@ -226,13 +199,10 @@
       "reason": "桌面端窗口独有：走查跑在浏览器里，页面没有窗口标题栏",
       "selectors": [
         "html[data-windows-titlebar] body[data-dsh-claude-style]:not([data-we-wallpaper]) [data-dsh-claude-part~=layout-frame][data-dsh-claude-holds~=sidebar-column]",
-        "html[data-windows-titlebar] body[data-dsh-claude-style] [data-dsh-claude-part~=layout-frame][data-dsh-claude-holds~=sidebar-column]",
         "html[data-windows-titlebar] body[data-dsh-claude-style]>span[style*=--dsw-specific-sidebar-fill]",
         "html[data-windows-titlebar] body[data-dsh-claude-style]:not([data-we-wallpaper]) [data-dsh-claude-part~=layout-frame]>[data-dsh-claude-part~=sidebar-column]",
         "html[data-windows-titlebar] body[data-dsh-claude-style]:not([data-we-wallpaper]) [data-dsh-claude-part~=layout-frame]>[data-dsh-claude-part~=center-column]",
-        "html[data-windows-titlebar] body[data-dsh-claude-style] [data-dsh-claude-part~=layout-frame]>[data-side=sidebar]",
         "html[data-windows-titlebar] body[data-dsh-claude-style] [data-slot=sidebar] [data-dsh-claude-part~=logo-row]",
-        "html[data-windows-titlebar] body[data-dsh-claude-style] [data-dsh-claude-search-row]",
         "body[data-dsh-claude-style] .dsh-claude-ban[data-dsh-ban-titlebar] .dsh-claude-ban-bar",
         "body[data-dsh-claude-style] .dsh-claude-ban[data-dsh-ban-titlebar][data-dsh-ban-controls=left] .dsh-claude-ban-bar",
         "body[data-dsh-claude-style] .dsh-claude-ban[data-dsh-ban-titlebar] .dsh-claude-ban-brand",
@@ -248,21 +218,14 @@
         "body[data-dsh-claude-style][data-dsh-claude-page-under-480] [data-dsh-claude-meter-ring]>button>span",
         "body[data-dsh-claude-style][data-dsh-claude-page-under-1000] .dsh-claude-ban-column",
         "body[data-dsh-claude-style][data-dsh-claude-page-under-1000] .dsh-claude-ban-toast",
-        "body[data-dsh-claude-style][data-dsh-claude-page-under-768][data-dsh-claude-home-layout=studio] [data-dsh-claude-part~=composer-hero] :is([data-slot=\"conversation.input.dock\"]>*, .dsh-claude-home-seat>*, .dsh-claude-home-panel)",
         "body[data-dsh-claude-style][data-dsh-claude-page-under-768] .dsh-claude-home-stats",
-        "body[data-dsh-claude-style][data-dsh-claude-page-under-768] [data-dsh-claude-part~=layout-frame][data-rightbar-collapsed]",
-        "body[data-dsh-claude-style][data-dsh-claude-page-under-1000]:not([data-dsh-claude-page-under-768]) [data-dsh-claude-part~=layout-frame]:not([data-sidebar-drawer])[data-sidebar-collapsed][data-rightbar-collapsed]",
         "body[data-dsh-claude-style][data-dsh-claude-page-under-1000]:not([data-dsh-claude-page-under-768]) [data-dsh-claude-part~=layout-frame][data-sidebar-drawer][data-rightbar-collapsed]"
       ]
     },
     {
       "reason": "搜索面板里没有结果：走查的查询词在临时宿主里搜不到东西",
       "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-search-style=standalone] .dsh-claude-search-bar",
-        "body[data-dsh-claude-style][data-dsh-claude-search-style=standalone][data-dsh-claude-sidebar-layout=compact] .dsh-claude-search-bar",
-        "html[data-platform=darwin] body[data-dsh-claude-style] [data-dsh-claude-search-row]",
         "body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-search-dialog",
-        "body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-search-filters[data-dsh-claude-pill]",
         "body[data-dsh-claude-style] .dsh-claude-search-filters:not([data-dsh-claude-pill]) .dsh-claude-search-filter[aria-checked=true]",
         "body[data-dsh-claude-style] .dsh-claude-search-status",
         "body[data-dsh-claude-style][data-ds-dark-theme] .dsh-claude-search-item[data-active]",
@@ -282,7 +245,6 @@
     {
       "reason": "模型选择器的分组与规则：临时宿主的目录里没有分组",
       "selectors": [
-        "body[data-dsh-claude-style] .dsh-claude-model-option[data-brand=claude] .dsh-claude-model-name",
         "body[data-dsh-claude-style] .dsh-claude-model-rule",
         "body[data-dsh-claude-style] .dsh-claude-model-rule-name"
       ]
@@ -290,11 +252,7 @@
     {
       "reason": "自定义品牌：走查一次只写一个标记，读者提供的图形与文字不在页面上",
       "selectors": [
-        "body[data-dsh-claude-style] .dsh-claude-masked-mark",
-        "body[data-dsh-claude-style][data-dsh-claude-custom-mark] [data-dsh-claude-part~=hero-mark]",
-        "body[data-dsh-claude-style][data-dsh-claude-custom-mark][data-dsh-claude-custom-tint] :is([data-dsh-claude-part~=brand-mark],[data-dsh-claude-part~=rail-mark])",
-        "body[data-dsh-claude-style][data-dsh-claude-custom-mark][data-dsh-claude-custom-tint] [data-dsh-claude-part~=hero-mark]",
-        "body[data-dsh-claude-style][data-dsh-claude-custom-word=image][data-dsh-claude-custom-tint] [data-dsh-claude-part~=brand-identity]>[data-dsh-claude-part~=brand-name]"
+        "body[data-dsh-claude-style] .dsh-claude-masked-mark"
       ]
     },
     {
@@ -317,8 +275,7 @@
         "body[data-dsh-claude-style] .dsh-claude-popover-item.dsh-claude-popover-item-stale .dsh-claude-popover-item-badge",
         "body[data-dsh-claude-style] [data-dsh-claude-part~=foot-area]>.dsh-claude-popover-item",
         "body[data-dsh-claude-style] .dsh-claude-popover-embed",
-        "body[data-dsh-claude-style] .dsh-claude-popover-embed[data-clickable]",
-        "body[data-dsh-claude-style]:not([data-ds-dark-theme]) .dsh-claude-popover-embed"
+        "body[data-dsh-claude-style] .dsh-claude-popover-embed[data-clickable]"
       ]
     },
     {
@@ -329,8 +286,7 @@
         "body[data-dsh-claude-style][data-dsh-claude-sidebar-layout=compact] [data-dsh-claude-part~=group-section]+[data-dsh-claude-part~=group-section]",
         "body[data-dsh-claude-style] [data-dsh-claude-part~=session-row][data-dsh-claude-part~=row-menu-open]",
         "body[data-dsh-claude-style] [data-dsh-claude-part~=project-row][data-dsh-claude-part~=row-menu-open]",
-        "body[data-dsh-claude-style] [data-dsh-claude-part~=project-row][data-dsh-claude-part~=row-selected]",
-        "body[data-dsh-claude-style] [data-dsh-claude-part~=project-row][aria-expanded=false] [data-dsh-claude-part~=row-chevron]"
+        "body[data-dsh-claude-style] [data-dsh-claude-part~=project-row][data-dsh-claude-part~=row-selected]"
       ]
     },
     {
@@ -339,7 +295,6 @@
         "body[data-dsh-claude-style] .dsh-claude-turn-rail[data-fade-top]",
         "body[data-dsh-claude-style] .dsh-claude-turn-rail[data-fade-bottom]",
         "body[data-dsh-claude-style] .dsh-claude-turn-rail[data-fade-top][data-fade-bottom]",
-        "body[data-dsh-claude-style] .dsh-claude-turn-rail-mark[data-unloaded]",
         "body[data-dsh-claude-style] .dsh-claude-turn-nav-row[data-unloaded] .dsh-claude-turn-nav-dash"
       ]
     },
@@ -348,7 +303,6 @@
       "selectors": [
         "body[data-dsh-claude-style] .dsh-claude-effort[data-dragging] .dsh-claude-effort-knob",
         "body[data-dsh-claude-style] .dsh-claude-effort[data-dragging] .dsh-claude-effort-fill",
-        "body[data-dsh-claude-style] .dsh-claude-effort[data-empty] .dsh-claude-effort-track",
         "body[data-dsh-claude-style] .dsh-claude-effort[data-empty] .dsh-claude-effort-value"
       ]
     },
@@ -356,11 +310,9 @@
       "reason": "宿主开了壁纸：临时宿主用默认外观",
       "selectors": [
         "body[data-dsh-claude-style][data-dsh-claude-palette=claude][data-we-wallpaper]",
-        "body[data-dsh-claude-style][data-dsh-claude-palette=claude][data-ds-dark-theme][data-we-wallpaper]",
         "body[data-dsh-claude-style][data-dsh-claude-palette=claude][data-we-wallpaper] :is([data-dsh-claude-part~=layout-frame][data-dsh-claude-holds~=sidebar-column],[data-dsh-claude-part~=center-column],[data-dsh-claude-part~=rightbar-column],[data-dsh-claude-holds~=conversation-scroll])",
         "body[data-dsh-claude-style][data-dsh-claude-palette=claude][data-we-wallpaper] :is([data-pane=sidebar],[data-dsh-claude-part~=sidebar-column])",
-        "body[data-dsh-claude-style][data-dsh-claude-palette=claude][data-we-wallpaper] :is([data-phase=active],[data-content-phase=active]) [data-composer-seat]",
-        "body[data-dsh-claude-style][data-dsh-claude-palette=claude][data-we-wallpaper] [data-dsh-claude-part~=conversation-header][data-dsh-claude-holds~=view-tabs]"
+        "body[data-dsh-claude-style][data-dsh-claude-palette=claude][data-we-wallpaper] :is([data-phase=active],[data-content-phase=active]) [data-composer-seat]"
       ]
     },
     {
@@ -373,7 +325,6 @@
     {
       "reason": "换字动画的中间帧：走查把页面停住，帧已经落下",
       "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-status-motion=wash] .dsh-claude-chat-wait .dsh-claude-swap-shimmer",
         "body[data-dsh-claude-style] .dsh-claude-swap-copy.is-enter-start",
         "body[data-dsh-claude-style] .dsh-claude-swap-copy.is-exit",
         "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] .dsh-claude-swap-copy",
@@ -400,15 +351,12 @@
     {
       "reason": "宿主品牌标志在首页上的形态：走查写品牌标记时不在首页",
       "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-brand=deepseek] [data-dsh-claude-part~=hero-mark] svg",
-        "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] [data-dsh-claude-part~=hero-mark]",
-        "body[data-dsh-claude-style][data-dsh-claude-motion=reduced] [data-dsh-claude-part~=hero-mark]+[data-dsh-claude-part~=hero-title-group]"
+        "body[data-dsh-claude-style][data-dsh-claude-brand=deepseek] [data-dsh-claude-part~=hero-mark] svg"
       ]
     },
     {
       "reason": "底部接管：临时宿主的页脚没有那些按钮",
       "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~=foot-area]>[data-dsh-claude-part~=footer-actions] :is([data-dsh-claude-part~=footer-buttons],>button)",
         "body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~=foot-area] [data-dsh-claude-footer-hidden]",
         "body[data-dsh-claude-style][data-dsh-claude-footer-takeover] [data-dsh-claude-part~=foot-area] [data-dsh-claude-footer-entry]:not([data-dsh-claude-footer-hidden])"
       ]
@@ -416,7 +364,6 @@
     {
       "reason": "吉祥物：它只在自己的偏好打开且页面空闲时才挂载",
       "selectors": [
-        "body[data-dsh-claude-style] :is(.dsh-claude-crab,.dsh-claude-deepy):not([data-ready])",
         "body[data-dsh-claude-style] [data-dsh-claude-crab-anchor=panel]>.dsh-claude-crab",
         "body[data-dsh-claude-style] [data-dsh-claude-deepy-anchor=panel]>.dsh-claude-deepy"
       ]
@@ -424,7 +371,6 @@
     {
       "reason": "折叠的侧栏：走查没有折叠它",
       "selectors": [
-        "body[data-dsh-claude-style] [data-sidebar-collapsed] button[data-dsh-claude-part~=new-session]",
         "body[data-dsh-claude-style] [data-sidebar-collapsed] button[data-dsh-claude-part~=new-session] [data-dsh-claude-part~=new-session-mask]"
       ]
     },
@@ -474,12 +420,6 @@
         "body[data-dsh-claude-style] .dsh-claude-settings-notice",
         "body[data-dsh-claude-style] .dsh-claude-settings-tab-notice",
         "body[data-dsh-claude-style] .dsh-claude-settings-tab-notice+.dsh-claude-settings-row"
-      ]
-    },
-    {
-      "reason": "减少动效配上等待行的状态动效：走查把动画偏好与等待行的状态动效分开走",
-      "selectors": [
-        "body[data-dsh-claude-style][data-dsh-claude-motion=reduced][data-dsh-claude-status-motion=wash] .dsh-claude-chat-wait .dsh-claude-swap-shimmer"
       ]
     },
     {
