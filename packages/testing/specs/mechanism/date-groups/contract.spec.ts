@@ -13,6 +13,7 @@ import { frames } from '../../fixtures/frames'
 
 const MODE = surfaceAttribute('date-groups.mode')
 const HEADER = surfaceAttribute('date-groups.header')
+const RERANKING = surfaceAttribute('date-groups.reranking')
 
 test('losing the host grouping contract clears the date view before another arrangement', async () => {
   const selection: { groupBy: HostSessionGroupBy, archivedFilter: string } = { groupBy: 'workspace', archivedFilter: 'default' }
@@ -50,11 +51,27 @@ test('losing the host grouping contract clears the date view before another arra
     document.dispatchEvent(new CustomEvent(DATE_VIEW_TOGGLE_EVENT))
     dateGroups.sync()
     expect(document.body.hasAttribute(MODE)).toBe(true)
+    expect(document.body.hasAttribute(RERANKING)).toBe(true)
     expect(sessionList.querySelector(`[${HEADER}]`)).not.toBeNull()
+
+    document.dispatchEvent(new CustomEvent(DATE_VIEW_TOGGLE_EVENT))
+    dateGroups.measure?.()
+    dateGroups.sync()
+    expect(document.body.hasAttribute(MODE)).toBe(false)
+    dateGroups.sync()
+    const reverseAnimations = document.getAnimations()
+    expect(reverseAnimations.length).toBeGreaterThan(0)
+    await Promise.allSettled(reverseAnimations.map(animation => animation.finished))
+    expect(document.body.hasAttribute(RERANKING)).toBe(false)
+
+    document.dispatchEvent(new CustomEvent(DATE_VIEW_TOGGLE_EVENT))
+    dateGroups.sync()
+    expect(document.body.hasAttribute(MODE)).toBe(true)
 
     view.actions = {}
     dateGroups.sync()
     expect(document.body.hasAttribute(MODE)).toBe(false)
+    expect(document.body.hasAttribute(RERANKING)).toBe(false)
     expect(sessionList.querySelector(`[${HEADER}]`)).toBeNull()
     expect(box.style.display).not.toBe('none')
     expect(sessionList.firstElementChild).toBe(box)

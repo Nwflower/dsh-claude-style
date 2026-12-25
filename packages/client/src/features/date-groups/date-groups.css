@@ -24,6 +24,16 @@ body[data-dsh-claude-style][data-dsh-claude-date-groups] .dsh-claude-date-header
   padding-top: 2px;
 }
 
+/* 中间树和会话位移都可能越出滚动端口；整个双向过渡只保留纵向裁切。 */
+body[data-dsh-claude-style][data-dsh-claude-date-reranking] [data-dsh-claude-part~="list-area"] {
+  overflow-y: hidden;
+}
+
+/* 未配对旧项的临时视觉副本只在淡出期间越过当前列表。 */
+body[data-dsh-claude-style] .dsh-claude-date-rerank-ghost {
+  z-index: var(--dsh-claude-layer-peek);
+}
+
 /* 行里的时间：日期已经在段落标题上，行内再说一遍是重复。 */
 /* 已归档那一档不按日期分，时间照旧显示（见 date-groups.ts 的 calm()）。 */
 body[data-dsh-claude-style][data-dsh-claude-date-groups]:not([data-dsh-claude-date-archived]) [data-dsh-claude-part~="session-row"] [data-dsh-claude-part~="row-time"] {

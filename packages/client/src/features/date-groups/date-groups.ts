@@ -11,6 +11,8 @@ import type { HostSessionGroupBy, HostSessionsService, HostWorkspacesService } f
 import { copy } from './copy'
 import type { CopyKey } from './copy'
 import type manifest from './date-groups.manifest'
+import { createSessionRerank } from './rerank'
+import { motionReduced } from '../../core/prefs'
 
 /**
  * 侧栏的会话列表按日期排列：今天、昨天、星期几，一周以前收进「更早」，
@@ -38,6 +40,8 @@ function quiet(node: HTMLElement) {
 }
 /** 模式标记落在 body 上，样式表靠它决定哪几条规则算数。 */
 const MODE_ATTRIBUTE = 'data-dsh-claude-date-groups'
+/** 切换两趟排版与动画期间：列表滚动端口裁掉中间树和位移产生的溢出。 */
+const RERANK_ATTRIBUTE = 'data-dsh-claude-date-reranking'
 /** 读者正在翻已归档：那一档不按日期分，样式表靠这个标记把日期视图的样式让开。 */
 const ARCHIVED_ATTRIBUTE = 'data-dsh-claude-date-archived'
 /**
@@ -150,6 +154,67 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** 日期视图开着吗：默认开着，读者按下铃铛才换回宿主的分组。 */
   let dateMode = false
   let disposed = false
+  let rerankTarget: 'date' | 'workspace' | null = null
+  let rerankMeasured = false
+  let rerankArranged = false
+  let rerankRevision = 0
+  const rerank = createSessionRerank()
+
+  function cancelRerank() {
+    rerankRevision += 1
+    rerankTarget = null
+    rerankMeasured = false
+    rerankArranged = false
+    rerank.cancel()
+    document.body.removeAttribute(RERANK_ATTRIBUTE)
+  }
+
+  function requestRerank(target: 'date' | 'workspace') {
+    cancelRerank()
+    rerankTarget = target
+    document.body.setAttribute(RERANK_ATTRIBUTE, '')
+    schedule()
+  }
+
+  function playRerank() {
+    const revision = rerankRevision
+    const animations = rerank.play(animationRows(), dateHeaders())
+    if (animations.length === 0) {
+      document.body.removeAttribute(RERANK_ATTRIBUTE)
+      return
+    }
+    // Cancellation rejects finished; allSettled handles both endings without
+    // letting an older transition clear a newer transition's overflow mark.
+    void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+      if (revision === rerankRevision) document.body.removeAttribute(RERANK_ATTRIBUTE)
+    })
+  }
+
+  /** 会话所在列表里的工作区标题也参与配对；列表只收集一次，避免随行重复扫描。 */
+  function animationRows() {
+    const lists: Element[] = []
+    for (const row of rows.all()) {
+      const list = row.parentElement?.parentElement
+      if (list != null && !lists.includes(list)) lists.push(list)
+    }
+    const animated: HTMLElement[] = []
+    for (const list of lists) {
+      for (const box of list.children) {
+        const row = box.firstElementChild
+        if (row instanceof HTMLElement && row.hasAttribute(SESSION_ROW_KEY_ATTRIBUTE)) animated.push(row)
+      }
+    }
+    return animated
+  }
+
+  /** 日期标题没有宿主 id：旧标题作为额外项淡出，新标题作为额外项淡入。 */
+  function dateHeaders() {
+    return [...mine].filter(node => node.isConnected && node.hasAttribute(HEADER_ATTRIBUTE))
+  }
+
+  function syncMotion() {
+    if (motionReduced()) cancelRerank()
+  }
 
   /**
    * 会话 id → 它所在的工作区，以及这份归属是否已经答全。
@@ -303,6 +368,17 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // 还原必须排在压平之前：应用上次在日期视图里被关掉时，宿主记下的是扁平，
     // 读者自己的分组只剩这份备份。反过来做会把刚压平的列表又展开。
     healLeftover()
+    if (rerankTarget === 'workspace') {
+      if (!rerankArranged) {
+        rerankArranged = true
+        disable(undefined, true)
+        schedule()
+      } else {
+        rerankTarget = null
+        playRerank()
+      }
+      return
+    }
     if (!dateMode) return
     // 已归档的会话不按日期分：那是读者回头翻旧账的地方，日期段落只属于进行中。
     if (archivedView()) {
@@ -343,6 +419,25 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       dress(seat, workspace === undefined ? '' : workspace)
     }
     for (const [list, seats] of lists) place(list, seats)
+    if (rerankTarget === 'date') {
+      if (!rerankArranged) {
+        // setGroupBy('flat') replaces the lists after this pass. Play on the
+        // next, settled tree so the host does not detach the animated seats.
+        rerankArranged = true
+        schedule()
+      } else {
+        rerankTarget = null
+        playRerank()
+      }
+    }
+  }
+
+  /** Capture the old seats in the shared read phase; arrange() plays their displacement after writing (D40). */
+  function measure() {
+    if (rerankTarget !== null && !rerankMeasured) {
+      rerank.measure(animationRows(), dateHeaders())
+      rerankMeasured = true
+    }
   }
 
   /** 读者现在翻的是已归档吗：宿主的筛选是「只看已归档」或「混着显示」都算。 */
@@ -358,6 +453,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * 用在读者切到已归档的时候：那一档不分日期，也不该留着日期视图的痕迹。
    */
   function calm() {
+    cancelRerank()
     document.body.setAttribute(ARCHIVED_ATTRIBUTE, '')
     for (const node of mine) node.remove()
     mine.clear()
@@ -387,15 +483,16 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     flattening = false
     document.body.setAttribute(MODE_ATTRIBUTE, '')
     followLists()
-    schedule()
+    requestRerank('date')
   }
 
   /**
    * 关掉日期视图：还回宿主的分组，收走我们写过的每一个像素。
    * 读出 keep 时它已经在 store 里：还的是读者刚选的那一档，不是压平之前记下的（#267）。
    */
-  function disable(keep?: HostSessionGroupBy) {
+  function disable(keep?: HostSessionGroupBy, preserveRerank = false) {
     if (!dateMode) return
+    if (!preserveRerank) cancelRerank()
     document.body.removeAttribute(ARCHIVED_ATTRIBUTE)
     dateMode = false
     document.body.removeAttribute(MODE_ATTRIBUTE)
@@ -414,12 +511,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
 
   /** 页面要走了：还在日期视图里就把分组还回去，宿主的存储里不留我们的痕迹。 */
   function onPageHide() {
+    cancelRerank()
     if (dateMode) disable()
   }
 
   /** 铃铛按下：在两种视图之间切一次。 */
   function onToggle() {
-    if (dateMode) disable()
+    if (dateMode) requestRerank('workspace')
     else enable()
   }
 
@@ -486,6 +584,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function teardown() {
     if (disposed) return
     disable()
+    cancelRerank()
     document.removeEventListener(DATE_VIEW_TOGGLE_EVENT, onToggle)
     globalThis.removeEventListener('pagehide', onPageHide)
     disposed = true
@@ -502,7 +601,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
   }
 
-  ui.dateGroups = { sync: arrange, skipOnContentOnly: true, teardown }
+  ui.dateGroups = { measure, sync: arrange, skipOnContentOnly: true, onCopyChange: syncMotion, teardown }
 
   // 日期视图默认关着：装上只把上一次留下的扁平还回读者原来的分组，按下铃铛才排成日期段落。
   schedule()

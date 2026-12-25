@@ -13,6 +13,15 @@ export function typefaceTokens() {
   return tokens.typeface
 }
 
+/** One shipped motion value, so mechanism expectations follow the token rather than a copied literal. */
+export function motionToken(token: string) {
+  const value = tokens.motion.find(item => item.token === token)?.value
+  if (value === undefined) throw new Error(`theme tokens: no motion token ${token}`)
+  return value
+}
+
+export const MOTION_EASE_SETTLE = '--dsh-claude-ease-settle'
+
 /** Literal palette and motion declarations from the shipped source of truth, for stylesheet mechanisms. */
 export function literalThemeSheet(scope: string, darkAttribute: string) {
   const literals = tokens.palette.tokens.filter(item => item.literal !== undefined)
