@@ -48,7 +48,7 @@ Where the host declares the matching native slots, the home greeting headline, t
   </tr>
 </table>
 
-> Deepy the pixel whale stands on the input box across eight states:
+> Deepy the pixel whale stands on the input box; below are eight representative states:
 
 <table>
   <tr>

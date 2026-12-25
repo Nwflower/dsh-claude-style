@@ -25,9 +25,9 @@ The plugin stores static files under `$DSH_HOME/dsh-claude-style/mascots/<id>/` 
 
 ## 包结构 · Pack layout
 
-ZIP 可以带一层顶层目录；目录导入也可以选择包含 `manifest.json` 的角色目录。清单只能有一个。每个文件不超过 12 MiB，每次导入不超过 448 MiB，每个角色不超过 512 个动作。
+ZIP 可以带一层顶层目录；目录导入也可以选择包含 `manifest.json` 的角色目录。清单只能有一个。每次导入最多 1100 个文件；每个文件不超过 12 MiB，每次导入不超过 448 MiB，每个角色不超过 512 个动作。
 
-A ZIP may wrap the pack in one top-level directory. Exactly one `manifest.json` is required. Each file is limited to 12 MiB, each import to 448 MiB and each character to 512 actions.
+A ZIP may wrap the pack in one top-level directory. Exactly one `manifest.json` is required. Each import holds at most 1100 files; each file is limited to 12 MiB, each import to 448 MiB and each character to 512 actions.
 
 ```text
 manifest.json
@@ -39,9 +39,9 @@ spritesheet/*.webp
 audio/*.{m4a,mp3,aac,ogg,wav}  # 可选 · optional
 ```
 
-`manifest.json` 声明角色 ID、显示名、模型关键词和基础动作。ID 使用不超过 48 个小写 ASCII 字母、数字、连字符或下划线；存储目录名与 ID 必须一致。
+`manifest.json` 声明角色 ID、显示名、模型关键词和基础动作。ID 长度为 1–48 个字符，首字符必须为小写 ASCII 字母或数字，其余字符可为小写 ASCII 字母、数字、连字符或下划线（不能以连字符或下划线开头），并拒绝 `Object.prototype` 的自有属性名（如 `constructor`）。存储目录名与 ID 必须一致。
 
-The manifest declares the character ID, display name, model keywords and neutral action. IDs contain up to 48 lowercase ASCII letters, digits, hyphens or underscores. The storage directory must have the same ID.
+The manifest declares the character ID, display name, model keywords and neutral action. IDs are 1–48 characters long. The first character must be a lowercase ASCII letter or digit, and subsequent characters may be lowercase ASCII letters, digits, hyphens or underscores; a leading hyphen or underscore is rejected. Names that are own properties of `Object.prototype` (such as `constructor`) are also rejected. The storage directory must have the same ID.
 
 ```json
 {"schemaVersion":1,"id":"sample","name":"Sample","models":["my-model"],"idleAnimationId":"rest"}

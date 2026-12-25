@@ -4,7 +4,7 @@ Design tokens and cross-feature visual rules for `dsh-claude-style`.
 
 ## Where values live
 
-Colours, durations, easings and nonlocal stacking levels live in `packages/client/src/theme/tokens.json` (D9, D48). Component-local lengths stay in each feature's stylesheet under `packages/client/src/features/<feature>/`, mascot frame geometry stays in `packages/client/src/features/mascot/sheets.ts`, and page-scale math stays in `packages/client/src/shared/page-zoom.ts` and `packages/client/src/shared/page-scale.ts`. The three tables below are generated from `packages/client/src/theme/tokens.json` by `npm run build`; edit `tokens.json` directly.
+Colours, durations, easings and nonlocal stacking levels live in `packages/client/src/theme/tokens.json` (D9, D48). Component-local lengths stay in each feature's stylesheet under `packages/client/src/features/<feature>/`, mascot frame geometry stays in `packages/client/src/features/mascot/sheets.ts`, and page-scale math stays in `packages/client/src/shared/page-zoom.ts` and `packages/client/src/shared/page-scale.ts`. The tables below are generated from `packages/client/src/theme/tokens.json` by `npm run build`; edit `tokens.json` directly.
 
 ## CSS and host contracts
 
