@@ -134,17 +134,24 @@
         }
       }
       /** Where the stamped card sits against its trigger, in the skin's own terms. */
-      function heroCardPlacement() {
+      function heroCardPlacement(triggerId) {
         var card = document.querySelector(heroStamp)
-        var row = document.getElementById('hero-workspace')
-        if (card === null) return null
+        var row = document.getElementById(triggerId || 'hero-workspace')
+        if (card === null || row === null) return null
         var c = card.getBoundingClientRect()
         var t = row.getBoundingClientRect()
+        var cs = getComputedStyle(card)
         return {
           side: c.bottom <= t.top + 1 ? 'above' : (c.top >= t.bottom - 1 ? 'below' : 'overlapping'),
           airAbove: Math.round(t.top - c.bottom),
           airBelow: Math.round(c.top - t.bottom),
           rightDelta: Math.round(t.right - c.right),
+          width: Math.round(c.width),
+          height: Math.round(c.height),
+          positionAnchor: cs.positionAnchor,
+          positionArea: cs.positionArea,
+          positionTryFallbacks: cs.positionTryFallbacks,
+          marginTop: cs.marginTop,
         }
       }
       // A card's row height follows the face its words are drawn in, so the
@@ -152,6 +159,7 @@
       // pixel under the skin's own.
       await document.fonts.ready
       r.presetCard = heroCardShape()
+      r.presetPlacement = heroCardPlacement('hero-preset')
       heroTrigger.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
       // The dwell opens the workspace picker, and the pass over that change
       // stamps its card: wait on the page's own state and pass count, not on

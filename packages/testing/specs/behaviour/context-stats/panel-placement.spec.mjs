@@ -128,4 +128,77 @@ export default spec({ page: 'context-stats' }, ({ test }) => {
     const panel = await openPanel(t)
     judgeThePlacement(t, await readPlacement(t, panel), 'at 125%')
   })
+
+  test('under host CSS anchor positioning and overlay margin the context popover still opens over the ring in light and dark', async (t) => {
+    await seatComposer(t)
+    const positionAnchorProp = t.host('shell.menu-position-anchor')
+    const anchorNameProp = t.host('shell.menu-anchor-name')
+    const darkAttr = t.host('shell.dark-theme')
+    // Reproduce DSH 0.4 ContextMeter.module.css (.panel, specificity 0,1,0):
+    // position-area, 60px desktop top overlay margin, opposite insets,
+    // end/start self-alignment, fallbacks, a live named anchor element and
+    // inline position-anchor set synchronously before appendChild notifies bus.ts.
+    await t.page.evaluate(([posProp, nameProp]) => {
+      const anchor = document.createElement('div')
+      anchor.id = 'test-dsh-04-context-anchor'
+      anchor.style.cssText = `position:fixed;left:40px;top:40px;width:24px;height:24px;${nameProp}:--test-dsh-context-anchor`
+      document.body.append(anchor)
+
+      const style = document.createElement('style')
+      style.id = 'test-dsh-04-context-panel-anchor'
+      style.textContent = `
+        [id="context-panel"] {
+          position-area: top span-right;
+          margin: 60px 12px 8px 0;
+          right: 240px;
+          bottom: 240px;
+          align-self: end;
+          justify-self: start;
+          position-try-fallbacks: flip-block;
+        }
+      `
+      document.head.append(style)
+
+      const origAppendChild = document.body.appendChild.bind(document.body)
+      document.body.appendChild = function (node) {
+        if (node instanceof HTMLElement && node.id === 'context-panel') {
+          node.style.setProperty(posProp, '--test-dsh-context-anchor')
+        }
+        return origAppendChild(node)
+      }
+      window.__stopAnchorFixture = () => {
+        delete document.body.appendChild
+        style.remove()
+        anchor.remove()
+        delete window.__stopAnchorFixture
+      }
+    }, [positionAnchorProp, anchorNameProp])
+    try {
+      await t.prefs({ pageZoom: '1.25' })
+      t.expectThat.equal(await t.read.computed('body', 'zoom'), '1.25', 'the page is drawn at 125%')
+      for (const dark of [false, true]) {
+        const themeLabel = dark ? 'dark' : 'light'
+        await t.page.evaluate(([attr, on]) => document.body.toggleAttribute(attr, on), [darkAttr, dark])
+        const panel = await openPanel(t)
+        judgeThePlacement(t, await readPlacement(t, panel), `with DSH 0.4 anchor + 60px overlay margin at 125% (${themeLabel})`)
+        t.expectThat.equal(await t.read.computed(panel, 'position-area'), 'none', `host position-area is cleared (${themeLabel})`)
+        t.expectThat.equal(await t.read.computed(panel, 'position-try-fallbacks'), 'none', `host position-try-fallbacks is cleared (${themeLabel})`)
+        t.expectThat.equal(await t.read.computed(panel, 'margin-top'), '0px', `host top overlay margin is cleared (${themeLabel})`)
+        t.expectThat.equal(await t.read.computed(panel, positionAnchorProp), 'auto', `computed position-anchor is isolated to auto (${themeLabel})`)
+        t.expectThat.equal(await t.read.computed(panel, 'right') !== '240px', true, `host right inset is cleared (${themeLabel})`)
+        t.expectThat.equal(await t.read.computed(panel, 'bottom') !== '240px', true, `host bottom inset is cleared (${themeLabel})`)
+        const inlineAnchorKept = await t.page.evaluate(([selector, prop]) =>
+          document.querySelector(selector)?.style.getPropertyValue(prop) ?? '', [panel, positionAnchorProp])
+        t.expectThat.equal(inlineAnchorKept, '--test-dsh-context-anchor', `inline position-anchor stays untouched (${themeLabel})`)
+        // Move pointer off the ring so hover-driven autoPopover closes the panel cleanly before the next colour scheme.
+        await t.page.mouse.move(4, 4)
+        await t.page.locator(panel).waitFor({ state: 'detached' })
+      }
+    } finally {
+      await t.page.evaluate((attr) => {
+        document.body.removeAttribute(attr)
+        window.__stopAnchorFixture?.()
+      }, darkAttr)
+    }
+  })
 })

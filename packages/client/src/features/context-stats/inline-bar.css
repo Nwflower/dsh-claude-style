@@ -26,6 +26,21 @@
    declarations never run on a reading that has gone, and the panel is held
    unpainted until they do: a panel painted in the frame it mounts in would
    stand in that corner for one frame. */
+/* DSH 0.4+ places the panel through CSS Anchor Positioning (`position-anchor`
+   inline plus `position-area`, overlay `margin`, alignment and `@position-try`
+   fallbacks). Clearing those declarations before the alignment pass keeps the
+   initial measurement free of the hidden anchor's containing block and stops
+   the host's top overlay margin from pushing the placed panel past the bottom
+   edge, while leaving inline `position-anchor` untouched. */
+body[data-dsh-claude-style] [data-dsh-claude-context-panel] {
+  position-anchor: auto !important;
+  position-area: none;
+  position-try-fallbacks: none;
+  margin: 0;
+  right: auto;
+  bottom: auto;
+  place-self: auto;
+}
 body[data-dsh-claude-style] [data-dsh-claude-context-panel]:not([data-dsh-claude-context-aligned]) {
   visibility: hidden;
 }

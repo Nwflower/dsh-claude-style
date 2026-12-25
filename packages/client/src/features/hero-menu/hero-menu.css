@@ -25,6 +25,17 @@ body[data-dsh-claude-style] [data-dsh-claude-hero-menu] {
      holds the position the stamping pass gave it. */
   left: var(--dsh-claude-hero-menu-x, 0px) !important;
   top: var(--dsh-claude-hero-menu-y, 0px) !important;
+  /* The host Menu portal also sets inline `position-anchor` and anchors with
+     opposite insets (`right` / `bottom`), alignment and `@position-try`
+     fallbacks. Clear them in CSS so skin placement owns the box without
+     mutating the inline `position-anchor` that `findHostMenuOf()` reads. */
+  position-anchor: auto !important;
+  position-area: none;
+  position-try-fallbacks: none;
+  margin: 0;
+  right: auto;
+  bottom: auto;
+  place-self: auto;
   padding: 6px;
   gap: 6px;
   border: 1px solid var(--dsw-alias-border-l1, #e9e9e9);
