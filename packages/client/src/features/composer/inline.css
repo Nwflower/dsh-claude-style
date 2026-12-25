@@ -177,7 +177,6 @@ body[data-dsh-claude-style] [data-composer-card] [data-dsh-claude-part~="attachm
   box-shadow: none;
   overflow: hidden;
   position: relative;
-  z-index: 5;
   flex: 0 0 140px;
   box-sizing: border-box;
 }
@@ -193,7 +192,9 @@ body[data-dsh-claude-style] [data-composer-card] [data-dsh-claude-part~="attachm
   display: block;
   border-radius: 11px;
 }
-body[data-dsh-claude-style] [data-composer-card] [data-dsh-claude-part~="attachment-rail"] [data-dsh-claude-attachment] :is(button, [role="button"], [data-dsh-claude-part~="attachment-remove"], [data-dsh-claude-part~="badge"], [data-dsh-claude-part~="tag"]) {
+/* Both the wrapper and preview carry the tile mark. Keep the preview in
+   paint order with the upload track the host places after it (D9). */
+body[data-dsh-claude-style] [data-composer-card] [data-dsh-claude-part~="attachment-rail"] [data-dsh-claude-attachment] :is([data-dsh-claude-part~="attachment-remove"], [data-dsh-claude-part~="badge"], [data-dsh-claude-part~="tag"]) {
   position: absolute;
   z-index: 6;
 }
