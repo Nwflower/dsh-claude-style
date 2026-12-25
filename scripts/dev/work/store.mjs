@@ -52,7 +52,7 @@ function existsIn(base, value) {
   return safeRelative(value) && fs.existsSync(path.resolve(base, value))
 }
 
-export function readOrder(dir) {
+function readOrder(dir) {
   const file = path.join(dir, 'work.md')
   const text = fs.readFileSync(file, 'utf8')
   const match = text.match(/^<!-- work\r?\n([\s\S]*?)\r?\n-->/)

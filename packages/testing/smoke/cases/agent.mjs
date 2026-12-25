@@ -1,4 +1,4 @@
-import { MARKUP, same, check, contrast, basicChecks, commonChecks } from './_shared.mjs'
+import { MARKUP, same, check, basicChecks, commonChecks } from './_shared.mjs'
 import { deferredWanted, SHIPPED_PREFS } from '../shared.mjs'
 
 export default {

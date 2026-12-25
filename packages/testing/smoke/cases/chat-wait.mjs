@@ -1,5 +1,4 @@
 import { BAND_ANIMATION, basicChecks, check } from './_shared.mjs'
-import { bound } from '../../bounds.mjs'
 
 /**
  * The waiting line (packages/client/src/features/chat-wait/): the running row's

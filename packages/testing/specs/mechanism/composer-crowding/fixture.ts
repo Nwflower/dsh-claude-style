@@ -21,7 +21,7 @@ export async function frames(count = 7) {
 }
 
 /** RC5 boundary dimensions; the external pressure is not account/quota data. */
-export function crowdingFixture(options: { width: number; zoom?: number; direction?: string; variant?: string; foreign?: boolean }) {
+function crowdingFixture(options: { width: number; zoom?: number; direction?: string; variant?: string; foreign?: boolean }) {
   const zoom = options.zoom ?? 1
   document.body.setAttribute(ROOT, '')
   const hostSheet = document.createElement('style')

@@ -1,5 +1,5 @@
 /**
- * R3 host smoke: deletion barriers live in the stable sessions domain, not in
+ * Host smoke: deletion barriers live in the stable sessions domain, not in
  * one AgentRegistry; requests resolve their watch binding after the body read.
  */
 import fs from 'node:fs'
@@ -13,7 +13,7 @@ const DELETE = '/dsh-claude-style/session-delete'
 export async function hostSessionDisposalDomain({ mod, fakeHost, request, browser, scratchHome, scratchCwd }) {
   console.log('\nhost half — session-domain deletion barriers')
 
-  // Finding 1: two different AgentRegistries over one sessions service share
+  // Two different AgentRegistries over one sessions service share
   // pending and then failed barriers; no B handle exists yet and retries stay refused.
   const reinId = 'session-smoke-disposal-0027'
   const reinDir = place(scratchCwd, reinId)
@@ -63,7 +63,7 @@ export async function hostSessionDisposalDomain({ mod, fakeHost, request, browse
   aHost.dispose()
   bHost.dispose()
 
-  // Finding 2: the route resolves watch.disposal only after readJsonBody.  If
+  // The route resolves watch.disposal only after readJsonBody.  If
   // the watch rebinds during that wait, the request must use the new disposal.
   const rebindId = 'session-smoke-disposal-0028'
   const rebindDir = place(scratchCwd, rebindId)
@@ -94,7 +94,7 @@ export async function hostSessionDisposalDomain({ mod, fakeHost, request, browse
     JSON.stringify({ status: rebindAnswer.status, rebindADisposed, rebindBDisposed, exists: fs.existsSync(rebindDir) }))
   rebindHost.dispose()
 
-  // Finding 2: a disposal whose registry identity no longer matches ctx.agents cannot release.
+  // A disposal whose registry identity no longer matches ctx.agents cannot release.
   const mismatchId = 'session-smoke-disposal-0029'
   const mismatchDir = place(scratchCwd, mismatchId)
   const mismatchLive = []
@@ -117,7 +117,7 @@ export async function hostSessionDisposalDomain({ mod, fakeHost, request, browse
   const mismatchAnswer = await mismatchRequest
   check('a disposal from another registry identity cannot release the current service',
     mismatchAnswer.status === 409 && mismatchBDisposed === 0 && fs.existsSync(mismatchDir), JSON.stringify({ status: mismatchAnswer.status, mismatchBDisposed }))
-  mismatchHost.dispose()  // Finding 3: membership cleanup is scope-bound, idempotent and A→B→A cannot
+  mismatchHost.dispose()  // Membership cleanup is scope-bound, idempotent and A→B→A cannot
   // let an old scope cleanup leave the new membership.
   const membershipId = 'session-smoke-disposal-0030'
   const membershipModule = await import(pathToFileURL(path.join(ROOT, 'lib', 'host', 'session-disposal.js')).href)
@@ -167,7 +167,7 @@ export async function hostSessionDisposalDomain({ mod, fakeHost, request, browse
     JSON.stringify({ firstAHandle, leftA, backA, beforeOldCleanup, afterOldCleanup, afterZero: memberWatch.disposal.handles.size }))
   memberWatch.stop()
 
-  // Lead R4: a same-registry scope cleanup must clear the current binding so
+  // A same-registry scope cleanup must clear the current binding so
   // the next attach captures again and a new handle can delete the archive.
   const reregisterId = 'session-smoke-disposal-0033'
   const reregisterDir = place(scratchCwd, reregisterId)
@@ -205,7 +205,7 @@ export async function hostSessionDisposalDomain({ mod, fakeHost, request, browse
     JSON.stringify({ restored: reregisterRestored, recaptured: reregisterRecaptured, status: reregisterAnswer.status, reregisterDisposed, exists: fs.existsSync(reregisterDir) }))
   reregisterHost.dispose()
 
-  // Finding 4: releaseReady drops a ready entry even while its activity query is
+  // ReleaseReady drops a ready entry even while its activity query is
   // pending; after the query returns the lost entry cannot dispose on remount.
   const queryReadyId = 'session-smoke-disposal-0031'
   const queryReadyDir = place(scratchCwd, queryReadyId)
@@ -269,7 +269,7 @@ export async function hostSessionDisposalDomain({ mod, fakeHost, request, browse
     JSON.stringify({ first: queryThrowAnswer.status, retry: queryThrowRetry.status, queryThrowDisposed, queryThrowCalls }))
   queryThrowAgain.dispose()
 
-  // Finding 5: rollback failure during installation leaves the capture marked
+  // Rollback failure during installation leaves the capture marked
   // broken and stored, so a second install throws rather than inheriting wrappers.
   const oneFn = function () {}
   const twoFn = function () {}
@@ -290,7 +290,7 @@ export async function hostSessionDisposalDomain({ mod, fakeHost, request, browse
       && brokenReinstallError instanceof Error && brokenReinstallError.message.includes('partial uninstall'),
     JSON.stringify({ first: String(brokenInstallError), second: String(brokenReinstallError), sameCreate: brokenBase.create === afterFailedCreate }))
 
-  // Finding 6: an initialization throw after watch creation must still run its
+  // An initialization throw after watch creation must still run its
   // cleanup: the listener, capture wrapper and user membership are released.
   const initOriginalResume = function (options) { return Promise.resolve({ agent: { id: options.resumeSessionId, status: 'idle' }, async dispose() {} }) }
   const initAgents = { resume: initOriginalResume, get: () => ({ id: 'session-smoke-init-0001', status: 'idle' }) }

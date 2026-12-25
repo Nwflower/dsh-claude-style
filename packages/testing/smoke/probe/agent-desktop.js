@@ -243,7 +243,7 @@
         var banRoot = document.querySelector('.dsh-claude-ban')
         if (banRoot) {
           await Promise.all(banRoot.getAnimations().map(function (anim) {
-            return anim.finished.catch(function () {})
+            return anim.finished.catch(function () { /* A cancelled entrance animation still leaves a measurable box. */ })
           }))
           var banBox = banRoot.getBoundingClientRect()
           var banStyle = getComputedStyle(banRoot)

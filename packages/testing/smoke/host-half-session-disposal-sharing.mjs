@@ -1,5 +1,5 @@
 /**
- * R2 follow-up host smoke: shared SessionDisposal state across route instances,
+ * Host smoke: shared SessionDisposal state across route instances,
  * false pending admission, query-time disposal and abnormal cleanup safety.
  */
 import fs from 'node:fs'
@@ -13,7 +13,7 @@ const DELETE = '/dsh-claude-style/session-delete'
 export async function hostSessionDisposalSharing({ mod, fakeHost, request, browser, scratchHome, scratchCwd }) {
   console.log('\nhost half — shared session disposal state')
 
-  // Finding 1: B joins A's pending release; its eventual false must refuse B,
+  // B joins A's pending release; its eventual false must refuse B,
   // never become none and let B release a fresh handle or delete the directory.
   const falseId = 'session-smoke-disposal-0019'
   const falseDir = place(scratchCwd, falseId)
@@ -57,7 +57,7 @@ export async function hostSessionDisposalSharing({ mod, fakeHost, request, brows
     falseAfter.status === 200 && falseDisposed === 1 && !fs.existsSync(falseDir), JSON.stringify({ status: falseAfter.status, falseDisposed }))
   falseHost.dispose()
 
-  // Finding 2: two route instances over one unwrapped AgentRegistry share pending
+  // Two route instances over one unwrapped AgentRegistry share pending
   // and failed state; it survives old-route unload and last-user release.
   const crossId = 'session-smoke-disposal-0020'
   const crossDir = place(scratchCwd, crossId)
@@ -173,7 +173,7 @@ export async function hostSessionDisposalSharing({ mod, fakeHost, request, brows
     JSON.stringify({ status: idleAgain.status, idleDisposed, exists: fs.existsSync(idleDir) }))
   idleHostAgain.dispose()
 
-  // Finding 3: entry remains ready while the activity query waits, so an
+  // Entry remains ready while the activity query waits, so an
   // external agent/disposed can forget it; the returned answer must refuse.
   const forgottenId = 'session-smoke-disposal-0021'
   const forgottenDir = place(scratchCwd, forgottenId)
@@ -232,7 +232,7 @@ export async function hostSessionDisposalSharing({ mod, fakeHost, request, brows
     JSON.stringify({ status: thrown.status, again: thrownAgain.status, thrownDisposed, thrownQueries }))
   thrownHost.dispose()
 
-  // Finding 5: replacing the agents service while the query waits must refuse
+  // Replacing the agents service while the query waits must refuse
   // even when the replacement returns the same object.
   const replacedId = 'session-smoke-disposal-0023'
   const replacedDir = place(scratchCwd, replacedId)
@@ -265,7 +265,7 @@ export async function hostSessionDisposalSharing({ mod, fakeHost, request, brows
     JSON.stringify({ status: replacedAnswer.status, replacedDisposed, replacedQueries }))
   replacedHost.dispose()
 
-  // Finding 4: after a partial uninstall the same registry refuses reinstall.
+  // After a partial uninstall the same registry refuses reinstall.
   const disposalModule = await import(pathToFileURL(path.join(ROOT, 'lib', 'host', 'session-disposal.js')).href)
   let originalResumeCalls = 0
   const originalResume = function () { originalResumeCalls += 1; return 'original-result' }
@@ -281,7 +281,7 @@ export async function hostSessionDisposalSharing({ mod, fakeHost, request, brows
       && partialRegistry.resume() === 'original-result' && originalResumeCalls === 1,
     JSON.stringify({ partial: String(partialError), reinstall: String(reinstallError), result: partialRegistry.resume(), calls: originalResumeCalls }))
 
-  // Finding 6: a throwing capture restore still detaches the instance's other
+  // A throwing capture restore still detaches the instance's other
   // stops and leaves shared state to the users count, without a routes clear.
   const throwingId = 'session-smoke-disposal-0024'
   const throwingDir = place(scratchCwd, throwingId)

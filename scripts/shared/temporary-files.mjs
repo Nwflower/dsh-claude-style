@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
-export const TEMPORARY_RETENTION_MS = 24 * 60 * 60 * 1000
+const TEMPORARY_RETENTION_MS = 24 * 60 * 60 * 1000
 const RECORD = '.session.json'
 const LABEL = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 

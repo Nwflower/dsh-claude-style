@@ -55,7 +55,7 @@ function sharedModules(shared) {
 }
 
 /** The file a deferred feature's chunk is served as, beside `client.js`; the host accepts `client.<name>.js`. */
-export const chunkFileName = (id) => `client.${id}.js`
+const chunkFileName = (id) => `client.${id}.js`
 
 /**
  * Register the chunk with the host's module system. The host materializes it

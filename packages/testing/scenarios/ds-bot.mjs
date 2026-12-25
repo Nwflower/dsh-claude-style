@@ -33,7 +33,7 @@ const DS_BOT = 'ds-bot@0.1.5'
  * so a later boot on the Chat side can be read for a theme frame.
  */
 const INIT = `
-try { if (!sessionStorage.getItem('dsBotSeeded')) { sessionStorage.setItem('dsBotSeeded', '1'); localStorage.setItem('ds-bot:surface', 'agent') } } catch {}
+try { if (!sessionStorage.getItem('dsBotSeeded')) { sessionStorage.setItem('dsBotSeeded', '1'); localStorage.setItem('ds-bot:surface', 'agent') } } catch { /* Unavailable storage leaves ds-bot's own initial mode; the seed is only a test preference. */ }
 window.__surfaceLog = []
 new MutationObserver(() => {
   const body = document.body

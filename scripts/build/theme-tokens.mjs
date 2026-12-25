@@ -86,7 +86,7 @@ function tokenValue(spec, card, scheme, tones) {
 }
 
 /** Every card's resolved palette: card id → scheme → token → value. */
-export function resolvePalette(doc) {
+function resolvePalette(doc) {
   const out = new Map()
   for (const card of doc.palette.cards) {
     const schemes = new Map()

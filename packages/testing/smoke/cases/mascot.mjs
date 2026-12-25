@@ -1,4 +1,4 @@
-import { MARKUP, same, check, contrast, basicChecks, commonChecks } from './_shared.mjs'
+import { check, basicChecks, commonChecks } from './_shared.mjs'
 
 export default {
   'crab-states'(r) {

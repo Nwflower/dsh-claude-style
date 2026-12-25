@@ -192,7 +192,7 @@ export async function hostSessionDisposal({ mod, fakeHost, request, browser, scr
   }
   concurrentHost.dispose()
 
-  // Finding 1: the activity query waits on a gate while a resume replaces the
+  // The activity query waits on a gate while a resume replaces the
   // captured entry. The empty answer taken before the wait cannot dispose it.
   const swapId = 'session-smoke-disposal-0010'
   const swapDir = place(scratchCwd, swapId)
@@ -235,7 +235,7 @@ export async function hostSessionDisposal({ mod, fakeHost, request, browser, scr
     JSON.stringify({ status: afterSwap.status, swapDisposed }))
   swapHost.dispose()
 
-  // Finding 1: archive-admission samples status before awaiting next().  If the
+  // Archive-admission samples status before awaiting next().  If the
   // same Agent turns running during that wait its stale empty answer is refused.
   const startsId = 'session-smoke-disposal-0011'
   const startsDir = place(scratchCwd, startsId)
@@ -264,7 +264,7 @@ export async function hostSessionDisposal({ mod, fakeHost, request, browser, scr
     JSON.stringify({ status: started.status, startsDisposed, startsQueried, statusNow: startsAgent.status }))
   startsHost.dispose()
 
-  // Finding 1: the Agent reached through ctx.agents.get must be the exact Agent
+  // The Agent reached through ctx.agents.get must be the exact Agent
   // the fixed handle belongs to, not another object with the same id.
   const otherId = 'session-smoke-disposal-0012'
   const otherDir = place(scratchCwd, otherId)
@@ -293,7 +293,7 @@ export async function hostSessionDisposal({ mod, fakeHost, request, browser, scr
     other.status === 409 && otherDisposed === 0 && fs.existsSync(otherDir), JSON.stringify({ status: other.status, otherDisposed }))
   otherHost.dispose()
 
-  // Finding 2: one failed disposal removes the live Session, stays pending,
+  // One failed disposal removes the live Session, stays pending,
   // then rejects. Both concurrent callers and every later retry must leave the
   // directory, keep the failed generation blocked, and raise no unhandled error.
   const poisonId = 'session-smoke-disposal-0013'
@@ -363,7 +363,7 @@ export async function hostSessionDisposal({ mod, fakeHost, request, browser, scr
   }
   poisonHost.dispose()
 
-  // Finding 3: after a successful disposal, an unarchive that completed while
+  // After a successful disposal, an unarchive that completed while
   // dispose was pending withdraws the archived-release authorization before rm.
   const withdrawId = 'session-smoke-disposal-0014'
   const withdrawDir = place(scratchCwd, withdrawId)
@@ -471,7 +471,7 @@ export async function hostSessionDisposal({ mod, fakeHost, request, browser, scr
     JSON.stringify({ status: recrossThird.status, recrossDisposed }))
   recrossHost.dispose()
 
-  // Finding 6: an Agent disposed by its external owner is dropped from the
+  // An Agent disposed by its external owner is dropped from the
   // ready-handle table by identity, so it is no longer a release candidate.
   const externalId = 'session-smoke-disposal-0015'
   const externalDir = place(scratchCwd, externalId)
@@ -617,7 +617,7 @@ export async function hostSessionDisposal({ mod, fakeHost, request, browser, scr
   secondHost.dispose()
   check('the final unload restores the original registry method', sharedAgents.resume === originalShared, 'restored')
 
-  // Finding 5: capture installation is all-or-nothing and uninstall restores
+  // Capture installation is all-or-nothing and uninstall restores
   // every property independently. The built module is its own exports boundary.
   const disposalModule = await import(pathToFileURL(path.join(ROOT, 'lib', 'host', 'session-disposal.js')).href)
   const capturedIds = []

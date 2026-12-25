@@ -1,4 +1,4 @@
-import { MARKUP, same, check, contrast, basicChecks, commonChecks } from './_shared.mjs'
+import { same, check, basicChecks, commonChecks } from './_shared.mjs'
 
 export default {
   // The other chat-behaviour plugin on the page: the ported features must hand

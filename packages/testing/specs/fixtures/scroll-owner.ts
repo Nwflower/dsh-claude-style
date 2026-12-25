@@ -5,7 +5,7 @@ import { hostElement } from './host-markup'
 import { MOTION_ATTR } from './vocabulary'
 
 /** Shared DOM, installation and motion fixtures for the scroll-owner mechanism specs. */
-export function createScrollOwnerFixture(cleanups: (() => void)[]) {
+function createScrollOwnerFixture(cleanups: (() => void)[]) {
   function scrollBox(selector = CONVERSATION_SCROLL_SELECTOR) {
     const box = hostElement(selector)
     box.style.cssText = 'height:100px;overflow:auto;scrollbar-gutter:stable'

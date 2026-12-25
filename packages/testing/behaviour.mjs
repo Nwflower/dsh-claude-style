@@ -376,7 +376,7 @@ async function listBehaviour(asked) {
  * This file's command line is the live-page debugger; a spec run goes through
  * stand-in.mjs, which owns the server, the browser and the lock (D92).
  */
-export async function runBehaviour(args = process.argv.slice(2)) {
+async function runBehaviour(args = process.argv.slice(2)) {
   const asked = request(args)
   if (asked.mode === 'help') {
     usage()

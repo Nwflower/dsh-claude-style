@@ -108,9 +108,6 @@ export default {
     checkPanelEdge(r)
     commonChecks(r)
   },
-  // The numbers asked onto a line of their own: the host's statistics row and
-  // its detail dialog stand, the skin's block is never built, and the
-  // composer's dock keeps the host's own placement instead of the overlay.
   // The numbers asked onto a line of their own: the host's words around the
   // host's figures, none of the host's row's glyphs, the cache share and the
   // meter each in their colour band, and the popover taking them back live.
