@@ -8,8 +8,10 @@ import { useMotionReduced } from '../../shared/page-state'
 import { PREVIEW_CARD_CLASS, PREVIEW_PICKER_CLASS, activateOnCardKey } from '../../shared/preview-cards'
 import { ClaudeStyleSwitch } from '../../shared/settings-switch'
 import { copy } from './copy'
+import { createMascotCanvas, decodeImage, watchMascotInk } from './mascot-canvas'
+import type { CanvasSheetSpec, DecodedSheetImages } from './mascot-canvas'
 import { PackSettings } from './pack-settings'
-import { CRAB_FRAME_MS, CRAB_GUTTER, CRAB_SHEETS, DEEPY_FRAME_MS, DEEPY_GUTTER, DEEPY_SHEETS, WHALE_GIRL_FRAME_MS, WHALE_GIRL_SHEETS } from './sheets'
+import { CRAB_FRAME_MS, CRAB_GUTTER, CRAB_SHEETS, DEEPY_FRAME_MS, DEEPY_GUTTER, DEEPY_SCALE, DEEPY_SHEETS, WHALE_GIRL_FRAME_MS, WHALE_GIRL_SHEETS } from './sheets'
 import type { CopyKey } from './copy'
 import type { SettingsControlsOf, SettingsRowView } from '../../core/feature'
 import type manifest from './mascot.manifest'
@@ -32,76 +34,69 @@ type CharacterId = typeof MASCOT_CRAB | typeof MASCOT_DEEPY | typeof MASCOT_WHAL
 interface CharacterSpec {
   readonly id: CharacterId
   readonly labelKey: CopyKey
-  readonly sheet: { readonly frames: number, readonly box: readonly number[], readonly still: number, readonly columns?: number, readonly durs?: readonly number[] }
+  readonly sheet: CanvasSheetSpec
   readonly frameMs: number
   readonly gutter: number
+  readonly sourceScale: number
+  readonly pixelated: boolean
+  readonly hasInk: boolean
   /** CSS pixels per logical cell in the card preview. */
   readonly cellPx: number
 }
 
 const CHARACTERS: readonly CharacterSpec[] = [
-  { id: MASCOT_CRAB, labelKey: 'mascotCrab', sheet: CRAB_SHEETS.idle, frameMs: CRAB_FRAME_MS, gutter: CRAB_GUTTER, cellPx: 2 },
-  { id: MASCOT_DEEPY, labelKey: 'mascotDeepy', sheet: DEEPY_SHEETS.idle, frameMs: DEEPY_FRAME_MS, gutter: DEEPY_GUTTER, cellPx: 2 },
-  { id: MASCOT_WHALEGIRL, labelKey: 'mascotWhaleGirl', sheet: WHALE_GIRL_SHEETS.idle, frameMs: WHALE_GIRL_FRAME_MS, gutter: 0, cellPx: 1 },
+  { id: MASCOT_CRAB, labelKey: 'mascotCrab', sheet: CRAB_SHEETS.idle, frameMs: CRAB_FRAME_MS, gutter: CRAB_GUTTER, sourceScale: 1, pixelated: true, hasInk: true, cellPx: 2 },
+  { id: MASCOT_DEEPY, labelKey: 'mascotDeepy', sheet: DEEPY_SHEETS.idle, frameMs: DEEPY_FRAME_MS, gutter: DEEPY_GUTTER, sourceScale: DEEPY_SCALE, pixelated: false, hasInk: false, cellPx: 2 },
+  { id: MASCOT_WHALEGIRL, labelKey: 'mascotWhaleGirl', sheet: WHALE_GIRL_SHEETS.idle, frameMs: WHALE_GIRL_FRAME_MS, gutter: 0, sourceScale: 1, pixelated: true, hasInk: false, cellPx: 1 },
 ]
 
-function sheetBackground(id: CharacterId): Record<string, string> {
+function loadPreviewImages(id: CharacterId): Promise<DecodedSheetImages> {
   if (id === MASCOT_CRAB) {
-    return {
-      '--dsh-claude-mascot-preview-sheet': `url("${CRAB_IDLE_SHEET_URL.body}")`,
-      '--dsh-claude-mascot-preview-ink': `url("${CRAB_IDLE_SHEET_URL.ink}")`,
-    }
+    return Promise.all([decodeImage(CRAB_IDLE_SHEET_URL.body), decodeImage(CRAB_IDLE_SHEET_URL.ink)])
+      .then(([body, ink]) => ({ body, ink }))
   }
   const address = id === MASCOT_DEEPY ? DEEPY_SHEET_URLS.idle : WHALE_GIRL_SHEET_URLS.idle
-  return { '--dsh-claude-mascot-preview-sheet': `url("${assetUrlUnder(address, DEPLOY_ROOT)}")` }
-}
-
-function frameTranslate(spec: CharacterSpec, frame: number) {
-  const columns = spec.sheet.columns ?? 8
-  const cellW = spec.sheet.box[2] + spec.gutter * 2
-  const cellH = spec.sheet.box[3] + spec.gutter * 2
-  const x = -((frame % columns) * cellW + spec.gutter) * spec.cellPx
-  const y = -(Math.floor(frame / columns) * cellH + spec.gutter) * spec.cellPx
-  return `translate(${x}px, ${y}px)`
+  return decodeImage(assetUrlUnder(address, DEPLOY_ROOT)).then(body => ({ body }))
 }
 
 function MascotSpritePreview(props: { spec: CharacterSpec, reduced: boolean }) {
   const { spec, reduced } = props
   const stageRef = React.useRef<HTMLSpanElement | null>(null)
-  const stripRef = React.useRef<HTMLSpanElement | null>(null)
-  const columns = spec.sheet.columns ?? 8
-  const cellW = spec.sheet.box[2] + spec.gutter * 2
-  const cellH = spec.sheet.box[3] + spec.gutter * 2
-  const rows = Math.ceil(spec.sheet.frames / columns)
+  const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
+  const reducedRef = React.useRef(reduced)
+  reducedRef.current = reduced
+  const playbackRef = React.useRef<(() => void) | null>(null)
 
   React.useEffect(() => {
-    const strip = stripRef.current
-    if (strip === null) return
-    if (reduced) {
-      strip.style.transform = frameTranslate(spec, spec.sheet.still)
-      return
-    }
-    strip.style.transform = ''
-    const { frames, durs } = spec.sheet
-    const duration = durs === undefined ? frames * spec.frameMs : durs.reduce((sum, ms) => sum + ms, 0)
-    const keyframes: Keyframe[] = []
-    let elapsed = 0
-    for (let frame = 0; frame < frames; frame++) {
-      keyframes.push({ offset: durs === undefined ? frame / frames : elapsed / duration, transform: frameTranslate(spec, frame), easing: 'steps(1)' })
-      if (durs !== undefined) elapsed += durs[frame]
-    }
-    keyframes.push({ offset: 1, transform: frameTranslate(spec, 0) })
-    const animation = strip.animate(keyframes, { duration, iterations: Infinity, fill: 'forwards' })
+    const canvas = canvasRef.current
+    if (canvas === null) return
+    const surface = createMascotCanvas(canvas, {
+      frameMs: spec.frameMs,
+      gutter: spec.gutter,
+      sourceScale: spec.sourceScale,
+      pixelated: spec.pixelated,
+    })
+    let alive = true
     let hidden = pageHidden()
     let visible = true
+    let decoded: DecodedSheetImages | null = null
+    let animation: ReturnType<typeof surface.paint> = null
     const syncPlayback = () => {
+      if (animation === null) return
       if (hidden || !visible) animation.pause()
       else animation.play()
     }
+    const applyMode = () => {
+      if (decoded === null) return
+      animation?.cancel()
+      animation = surface.paint(spec.sheet, decoded, 'loop', { still: reducedRef.current, paused: hidden || !visible })
+    }
+    playbackRef.current = applyMode
     const stopVisibility = subscribePageHidden(nextHidden => {
       hidden = nextHidden
       syncPlayback()
     })
+    const stopInk = spec.hasInk ? watchMascotInk(() => surface.refreshInk()) : null
     const stage = stageRef.current
     let observer: IntersectionObserver | null = null
     if (stage !== null && typeof IntersectionObserver === 'function') {
@@ -113,25 +108,29 @@ function MascotSpritePreview(props: { spec: CharacterSpec, reduced: boolean }) {
       })
       observer.observe(stage)
     }
-    syncPlayback()
+    void loadPreviewImages(spec.id).then(images => {
+      if (!alive) return
+      decoded = images
+      applyMode()
+    }, () => {})
     return () => {
+      alive = false
+      playbackRef.current = null
       stopVisibility()
+      stopInk?.()
       observer?.disconnect()
-      animation.cancel()
+      animation?.cancel()
+      surface.clear()
     }
-  }, [spec, reduced])
+  }, [spec])
+
+  React.useEffect(() => {
+    playbackRef.current?.()
+  }, [reduced])
 
   const windowStyle = {
     width: `${spec.sheet.box[2] * spec.cellPx}px`,
     height: `${spec.sheet.box[3] * spec.cellPx}px`,
-  } as React.CSSProperties
-
-  const stripStyle = {
-    ...sheetBackground(spec.id),
-    width: `${cellW * columns * spec.cellPx}px`,
-    height: `${cellH * rows * spec.cellPx}px`,
-    backgroundSize: `${cellW * columns * spec.cellPx}px auto`,
-    transform: frameTranslate(spec, spec.sheet.still),
   } as React.CSSProperties
 
   return React.createElement(
@@ -140,7 +139,7 @@ function MascotSpritePreview(props: { spec: CharacterSpec, reduced: boolean }) {
     React.createElement(
       'span',
       { className: 'dsh-claude-mascot-card-window', style: windowStyle },
-      React.createElement('span', { ref: stripRef, className: 'dsh-claude-mascot-card-strip', 'data-mascot': spec.id, style: stripStyle }),
+      React.createElement('canvas', { ref: canvasRef, className: 'dsh-claude-mascot-card-strip', 'data-mascot': spec.id }),
     ),
   )
 }

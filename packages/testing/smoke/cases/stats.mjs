@@ -213,9 +213,9 @@ export default {
     check('a click on its left half reaches the crab and pokes it; the poke plays back to idle without waking a pass',
       mascot.reachable === true && mascot.poked === 'poke-left' && mascot.afterPoke === 'idle' && mascot.passesDuring === 0,
       JSON.stringify(mascot), 'timing')
-    // The idle still frame is the sheet's first, inside the one-cell margin around it.
+    // Under reduced motion the canvas holds the idle still frame across a full blink cycle.
     check('with the animation choice on "reduced" it holds the idle still frame; a click still pokes it',
-      mascot.reducedAttr === 'reduced' && mascot.stillFrame === 'translate(-2px, -2px)' && mascot.stillAnimations === 0 &&
+      mascot.reducedAttr === 'reduced' && mascot.stillHeld === true &&
         mascot.reducedClick === 'poke-left',
       JSON.stringify(mascot), 'timing')
     check('the crab leaves with the hero page', mascot.afterHero === false, JSON.stringify(mascot))

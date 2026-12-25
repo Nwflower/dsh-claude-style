@@ -1,4 +1,4 @@
-import { DEEPY_FRAME_MS, DEEPY_GUTTER, DEEPY_SHEETS } from './sheets'
+import { DEEPY_FRAME_MS, DEEPY_GUTTER, DEEPY_SCALE, DEEPY_SHEETS } from './sheets'
 import { createMascotPlayer } from './mascot-player'
 import { createRoutedSheetAdapter } from './routed-sheets'
 import { DEEPY_SHEET_URLS } from 'virtual:dsh-claude-style/generated'
@@ -25,6 +25,8 @@ export function createMascotWhale(ctx: HostContext, ui: FeatureUi<typeof manifes
     sheets: DEEPY_SHEETS,
     frameMs: DEEPY_FRAME_MS,
     gutter: DEEPY_GUTTER,
+    sourceScale: DEEPY_SCALE,
+    pixelated: false,
     extras: ['idle-look', 'idle-spout'],
     createSheets: createRoutedSheetAdapter(DEEPY_SHEET_URLS, 'Deepy'),
   })

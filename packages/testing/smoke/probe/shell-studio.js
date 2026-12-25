@@ -86,10 +86,21 @@
       if (crab !== null) {
         var crabStrip = crab.querySelector('.dsh-claude-crab-strip')
         var crabHit = crab.querySelector('.dsh-claude-crab-hit')
+        var crabUrls = crab.style.cssText.match(/url\("data:image\/png;[^"]+"\)/g) || []
+        var crabPainted = false
+        if (crabStrip instanceof HTMLCanvasElement && crabStrip.width > 0 && crabStrip.height > 0) {
+          var crabCtx = crabStrip.getContext('2d')
+          if (crabCtx !== null) {
+            var crabData = crabCtx.getImageData(0, 0, crabStrip.width, crabStrip.height).data
+            for (var cpx = 3; cpx < crabData.length; cpx += 4) {
+              if (crabData[cpx] > 0) { crabPainted = true; break }
+            }
+          }
+        }
         r.mascot.ready = crab.hasAttribute('data-ready')
         r.mascot.animation = crab.getAttribute('data-animation')
-        r.mascot.body = getComputedStyle(crabStrip).backgroundImage.indexOf('data:image/png') !== -1
-        r.mascot.ink = getComputedStyle(crabStrip, '::after').maskImage.indexOf('data:image/png') !== -1
+        r.mascot.body = crabUrls.length >= 1 && crabPainted
+        r.mascot.ink = crabUrls.length >= 2
         // A real press has to reach the crab: nothing on the page may cover it.
         crab.scrollIntoView({ block: 'center' })
         var crabBox = crabHit.getBoundingClientRect()
@@ -123,8 +134,17 @@
         window.__pushForm({ motion: 'reduced' })
         await sleep(150)
         r.mascot.reducedAttr = document.body.getAttribute('data-dsh-claude-motion')
-        r.mascot.stillFrame = crabStrip.style.transform
-        r.mascot.stillAnimations = crabStrip.getAnimations().length
+        var stillBefore = crabStrip instanceof HTMLCanvasElement ? crabStrip.toDataURL() : ''
+        var stillDrifted = false
+        // Span past one full 1.92s idle cycle so reduced motion is proven to suppress the 1.6s blink.
+        for (var holdStep = 0; holdStep < 25; holdStep++) {
+          await sleep(80)
+          if (!(crabStrip instanceof HTMLCanvasElement) || crabStrip.toDataURL() !== stillBefore) {
+            stillDrifted = true
+            break
+          }
+        }
+        r.mascot.stillHeld = stillBefore.indexOf('data:image/png') === 0 && !stillDrifted
         pokeCrab()
         await sleep(150)
         r.mascot.reducedClick = crab.getAttribute('data-animation')

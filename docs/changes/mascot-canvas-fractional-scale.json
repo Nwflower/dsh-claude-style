@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-25",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复高分屏与页面缩放组合下吉祥物精灵图在静止和眨眼时出现子像素抖动的问题",
+  "en": "Fix subpixel jitter of mascot sprites while idle and blinking under fractional display density and page zoom"
+}

@@ -5,11 +5,11 @@
    lean, a note or a sparkle takes on that side. The shared frame mechanics —
    the anchor, the sprite's window and the strip — are in
    packages/client/src/features/mascot/mascot-frame.css; this file gives the crab its
-   size and placement, its ink mask and its pointer window. The strip carries
-   the shell, its shaded side and the eyes; its ::after carries the ink mask
-   (the laptop, the bubble wand and its bubbles, letters, notes, the hat),
-   filled with the tertiary label ink so it stays a quiet grey on either
-   canvas. Only the crab itself takes the pointer. */
+   size and placement, its ink colour and its pointer window. The canvas draws
+   the shell, its shaded side and the eyes, then composites the ink layer
+   (the laptop, the bubble wand and its bubbles, letters, notes, the hat) tinted
+   with the tertiary label ink so it stays a quiet grey on either canvas. Only
+   the crab itself takes the pointer. */
 
 /* Claude Code's spacing on the home page's single-line card: the right claw
    8px inside the card's right edge (the grid's four spare cells), so the feet
@@ -42,20 +42,11 @@ body[data-dsh-claude-style] [data-dsh-claude-crab-anchor="panel"] > .dsh-claude-
   bottom: calc(100% - 7px);
 }
 
-/* The strip is the mask's containing block; the art is one pixel a cell,
-   scaled to 2px — whole multiples, so `pixelated` keeps every cell square. */
+/* The canvas draws each cropped frame at 1px a cell and scales to 2px — whole
+   multiples, so `pixelated` keeps every cell square, and its text colour
+   carries the tertiary label ink that tints the laptop, bubbles, notes and hat. */
 body[data-dsh-claude-style] .dsh-claude-crab-strip {
-  position: relative;
-  image-rendering: pixelated;
-}
-
-body[data-dsh-claude-style] .dsh-claude-crab-strip::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--dsw-alias-label-tertiary, #91888a);
-  -webkit-mask: var(--dsh-claude-crab-ink, none) no-repeat 0 0 / 100% 100%;
-  mask: var(--dsh-claude-crab-ink, none) no-repeat 0 0 / 100% 100%;
+  color: var(--dsw-alias-label-tertiary, #91888a);
   image-rendering: pixelated;
 }
 
