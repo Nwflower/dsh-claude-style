@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-24",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -2693,7 +2693,7 @@
       "title": "Bumo Router DeepSeek pricing clock",
       "subtitle": "Bumo Router API pricing hours in your local time",
       "kicker": "50% off peak token prices outside weekday peak hours",
-      "policyNote": "Applies on router.bumo.cc to deepseek/deepseek-flash (also aliased as mo), deepseek/deepseek-v4-pro, deepseek/deepseek-flash-discount, deepseek/deepseek-v4-pro-discount and deepseek/deepseek-v4.1-flash-1214-discount. CNY per 1M input/cache read/output, peak vs off-peak: Flash 2/0.04/8 vs 1/0.02/4; Pro 9/0.30/27 vs 4.50/0.15/13.50; Flash discount 1.20/0.024/4.80 vs 0.60/0.012/2.40; Pro discount 5.85/0.195/17.55 vs 2.925/0.0975/8.775; Flash 1214 discount 1.40/0.028/5.60 vs 0.70/0.014/2.80. No separate public-holiday exception, billing boundary rule or cutoff published in the catalog.",
+      "policyNote": "Applies on router.bumo.cc to deepseek/deepseek-flash (also aliased as mo), deepseek/deepseek-v4-pro, deepseek/deepseek-flash-discount, deepseek/deepseek-v4-pro-discount and deepseek/deepseek-v4.1-flash-1017-discount. CNY per 1M input/cache read/output, peak vs off-peak: Flash 2/0.04/8 vs 1/0.02/4; Pro 9/0.30/27 vs 4.50/0.15/13.50; Flash discount 1.20/0.024/4.80 vs 0.60/0.012/2.40; Pro discount 5.85/0.195/17.55 vs 2.925/0.0975/8.775; Flash 1017 discount 1.20/0.024/4.80 vs 0.60/0.012/2.40. No separate public-holiday exception, billing boundary rule or cutoff published in the catalog.",
       "schedule": {
         "timeZone": "Asia/Shanghai",
         "peakDays": [
@@ -2734,7 +2734,124 @@
         }
       },
       "source": "https://router.bumo.cc/v1/models",
-      "verifiedAt": "2026-12-16"
+      "verifiedAt": "2026-12-24"
+    },
+    {
+      "id": "huawei-maas-deepseek-1214",
+      "slug": "huawei-maas-1214",
+      "provider": "Huawei Cloud MaaS",
+      "model": "DeepSeek V4.1 Flash 1214",
+      "product": "Built-in online inference · mainland China",
+      "shortName": "HW",
+      "title": "Huawei Cloud MaaS Flash 1214 pricing clock",
+      "subtitle": "Published weekday pricing hours in your local time",
+      "kicker": "Half-price tokens outside weekday peaks",
+      "policyNote": "Huawei Cloud MaaS mainland China built-in DeepSeek-V4.1-Flash-1214 only. CNY per million cache-hit input / uncached input / output tokens: peak 0.04 / 2 / 8; off-peak 0.02 / 1 / 4. Weekends and Chinese public holidays are fully off-peak. The international table checked on this listing lists only Flash 1017, so this clock does not claim an international rate for 1214. No request billing boundary rule or cutoff is published. Source: https://support.huaweicloud.com/price-maas/price-maas-0002.html",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "publicHolidayDates": [
+          "2026-01-01",
+          "2026-01-02",
+          "2026-01-03",
+          "2026-02-15",
+          "2026-02-16",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-02-19",
+          "2026-02-20",
+          "2026-02-21",
+          "2026-02-22",
+          "2026-02-23",
+          "2026-04-04",
+          "2026-04-05",
+          "2026-04-06",
+          "2026-05-01",
+          "2026-05-02",
+          "2026-05-03",
+          "2026-05-04",
+          "2026-05-05",
+          "2026-06-19",
+          "2026-06-20",
+          "2026-06-21",
+          "2026-09-25",
+          "2026-09-26",
+          "2026-09-27",
+          "2026-10-01",
+          "2026-10-02",
+          "2026-10-03",
+          "2026-10-04",
+          "2026-10-05",
+          "2026-10-06",
+          "2026-10-07",
+          "2027-01-01",
+          "2027-01-02",
+          "2027-01-03",
+          "2027-02-05",
+          "2027-02-06",
+          "2027-02-07",
+          "2027-02-08",
+          "2027-02-09",
+          "2027-02-10",
+          "2027-02-11",
+          "2027-02-12",
+          "2027-02-13",
+          "2027-04-03",
+          "2027-04-04",
+          "2027-04-05",
+          "2027-05-01",
+          "2027-05-02",
+          "2027-05-03",
+          "2027-05-04",
+          "2027-05-05",
+          "2027-06-09",
+          "2027-09-15",
+          "2027-10-01",
+          "2027-10-02",
+          "2027-10-03",
+          "2027-10-04",
+          "2027-10-05",
+          "2027-10-06",
+          "2027-10-07"
+        ],
+        "publicHolidayName": "Chinese public holiday",
+        "publicHolidayTimeZone": "Asia/Shanghai",
+        "publicHolidaySource": "https://english.beijing.gov.cn/latest/news/202611/t20261109_4937887.html",
+        "windowName": "peak",
+        "sourceTitle": "Weekday peak hours (UTC+8):",
+        "sourceWindows": "09:00–12:00 · 14:00–18:00",
+        "sourceNote": "Monday–Friday UTC+8, excluding Chinese public holidays; weekends and other hours are off-peak. No published cutoff."
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak rate",
+          "status": "Peak rate is active now",
+          "badge": "2× off-peak"
+        },
+        "offPeak": {
+          "name": "Off-peak rate",
+          "status": "Off-peak rate is active now",
+          "badge": "0.5× peak"
+        }
+      },
+      "source": "https://support.huaweicloud.com/price-maas/price-maas-0002.html",
+      "verifiedAt": "2026-12-24"
     },
     {
       "id": "turing-weekday",
