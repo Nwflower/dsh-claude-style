@@ -231,14 +231,11 @@ export function foldPanelContext(state: PanelContextState, events: readonly Pane
  *
  * @param projections - the host's projection values for the session.
  * @param state - the folded context composition.
- * @param thresholdTokens - where automatic compaction fires, or null while the host
- *   states no policy (D100).
  * @returns the panel's context value, or null while the host reports no occupancy.
  */
 export function panelContextOf(
   projections: PanelContextProjections,
   state: PanelContextState,
-  thresholdTokens: number | null = null,
 ): PanelContext | null {
   const pressure = projections.contextPressure
   const used = pressure?.projectedTokens ?? pressure?.pressureTokens
@@ -261,10 +258,5 @@ export function panelContextOf(
     const tokens = Math.max(0, Math.round(counts[kind]))
     if (tokens > 0) parts.push({ kind, tokens })
   }
-  return {
-    used,
-    window,
-    parts,
-    ...(thresholdTokens !== null && thresholdTokens > 0 ? { compaction: { thresholdTokens } } : {}),
-  }
+  return { used, window, parts }
 }

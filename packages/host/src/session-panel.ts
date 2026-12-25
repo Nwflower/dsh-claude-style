@@ -26,7 +26,7 @@ import { resolve } from 'node:path'
 import type { PanelContextProjections, SessionPanelValue } from '@dsh-claude-style/contracts/session-panel'
 import type { PanelEvent } from './session-panel-event.js'
 import { createPanelContext, foldPanelContext, panelContextOf } from './session-panel-context.js'
-import { compactionThresholdOf } from './session-compact.js'
+import { panelCompactionOf } from './session-compact.js'
 import type { PanelContextState } from './session-panel-context.js'
 import { createPanelRound, foldPanelRound } from './session-panel-round.js'
 import type { PanelRoundState } from './session-panel-round.js'
@@ -54,11 +54,6 @@ interface SessionObservation {
   [Symbol.dispose]?(): void
 }
 
-/** The live-agent registry, in the member the compaction threshold reads. */
-interface AgentsRegistry {
-  get?(id: string): { status?: string } | undefined
-}
-
 /** The projections the fold reads, as the host's merged table types them. */
 interface PanelProjections extends PanelContextProjections {
   workingDirectory?: unknown
@@ -73,7 +68,7 @@ interface Entry {
   context: PanelContextState
   /** The latest human-input round and call ownership across polls. */
   round: PanelRoundState
-  loading: Promise<SessionPanelValue> | null
+  loading: Promise<Entry> | null
   /** Bumped by each session event so a fold started before it cannot make its answer fresh. */
   revision: number
 }
@@ -138,7 +133,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     return typeof seq === 'number' && Number.isFinite(seq) ? seq : null
   }
 
-  async function build(sessionId: string, entry: Entry, revision: number): Promise<SessionPanelValue> {
+  async function build(sessionId: string, entry: Entry, revision: number): Promise<Entry> {
     const observation = await observe(sessionId)
     try {
       const projections = (observation.projections?.values ?? {}) as PanelProjections
@@ -162,26 +157,21 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
         const last = incoming[incoming.length - 1]
         if (last !== undefined) entry.cursor = last.seq ?? entry.cursor
       }
-      const agents = ctx.get('agents') as AgentsRegistry | null | undefined
-      // Where automatic compaction fires is the host's own policy, scaled to this
-      // session's window and output reservation (D100).
-      const thresholdTokens = compactionThresholdOf(ctx, agents, sessionId, entry.context, projections.contextPressure?.contextWindow)
-      const value: SessionPanelValue = {
+      entry.value = {
         directory: resolvedDirectory,
         host: working.host,
-        context: panelContextOf(projections, entry.context, thresholdTokens),
+        context: panelContextOf(projections, entry.context),
         // Newest first: the row a reader just caused stands at the top of the list.
         outputs: [...entry.round.outputs].reverse(),
       }
-      entry.value = value
       if (entry.revision === revision) entry.at = Date.now()
-      return value
+      return entry
     } finally {
       releaseObservation(observation)
     }
   }
 
-  async function get(sessionId: string, fresh = false): Promise<SessionPanelValue> {
+  async function folded(sessionId: string, fresh: boolean): Promise<Entry> {
     const held = entries.get(sessionId)
     if (held !== undefined) {
       remember(sessionId, held)
@@ -191,10 +181,10 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       }
       if (!fresh && held.at > 0) {
         const age = Date.now() - held.at
-        if (age < ANSWER_TTL_MS) return held.value
+        if (age < ANSWER_TTL_MS) return held
         const liveSeq = liveSeqOf(sessionId)
-        if (liveSeq !== null && liveSeq === held.cursor + 1) return held.value
-        if (liveSeq === null && stopEvents !== null && age < CLOSED_ANSWER_TTL_MS) return held.value
+        if (liveSeq !== null && liveSeq === held.cursor + 1) return held
+        if (liveSeq === null && stopEvents !== null && age < CLOSED_ANSWER_TTL_MS) return held
       }
     }
     const entry: Entry = held ?? {
@@ -214,6 +204,14 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     } finally {
       if (entry.loading === work) entry.loading = null
     }
+  }
+
+  async function get(sessionId: string, fresh = false): Promise<SessionPanelValue> {
+    const { value, context } = await folded(sessionId, fresh)
+    if (value.context === null) return value
+    // Command and backend registrations can change without a session event (D100).
+    const compaction = panelCompactionOf(ctx, sessionId, context, value.context.window)
+    return compaction === undefined ? value : { ...value, context: { ...value.context, compaction } }
   }
 
   function ensure() {

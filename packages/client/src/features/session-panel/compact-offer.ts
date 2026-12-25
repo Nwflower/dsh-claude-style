@@ -22,6 +22,7 @@ export interface CompactOffer {
   /** Tokens left before automatic compaction runs; negative once the session passed it. */
   remaining: number
   threshold: number
+  manual: boolean
 }
 
 /**
@@ -33,10 +34,11 @@ export interface CompactOffer {
  *   still stands further from it than {@link COMPACT_OFFER_SHARE} of the window.
  */
 export function compactOffer(context: PanelContext | null, overview: ContextOverview): CompactOffer | null {
-  const threshold = context?.compaction?.thresholdTokens
-  if (threshold === undefined || !(threshold > 0)) return null
+  const compaction = context?.compaction
+  if (compaction === undefined || !(compaction.thresholdTokens > 0)) return null
+  const { thresholdTokens: threshold, manual } = compaction
   const remaining = threshold - overview.used
-  return remaining > overview.window * COMPACT_OFFER_SHARE ? null : { remaining, threshold }
+  return remaining > overview.window * COMPACT_OFFER_SHARE ? null : { remaining, threshold, manual }
 }
 
 /**

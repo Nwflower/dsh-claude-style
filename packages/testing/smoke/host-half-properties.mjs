@@ -255,7 +255,7 @@ export async function hostProperties({ mod, fakeHost, request, browser }) {
       }
     }), { numRuns: 50 })
 
-    assert.equal(panelCtx.panelContextOf({ contextPressure: { totalTokens: Number.NaN, contextWindow: 1000 } }, panelCtx.createPanelContext(), undefined), null)
+    assert.equal(panelCtx.panelContextOf({ contextPressure: { totalTokens: Number.NaN, contextWindow: 1000 } }, panelCtx.createPanelContext()), null)
   })
 
   await runAsyncCheck('search aligns highlights across Turkish dotted-I case expansion and never splits surrogate pairs', async () => {

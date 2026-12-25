@@ -22,6 +22,10 @@ import { hostPanelRound } from './host-half-panel-round.mjs'
  */
 async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHome }) {
   console.log('\nhost half — the session panel sections')
+  let backend
+  let registered = true
+  let executions = 0
+  const liveAgent = { status: 'idle', ctx: { get: (name) => name === 'compaction' ? backend : undefined } }
   const splitWrite = [{ seq: 1, type: 'tool/call', data: { callId: 'split-write', name: 'write', arguments: JSON.stringify({ file_path: 'split-note.md' }) } }]
   const panelHost = fakeHost(mod, {
     fenced: true,
@@ -57,11 +61,14 @@ async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHo
     ],
     // The agent registry and the command registry, as the context section's
     // compact control reads them: the press runs the host's own `/compact` command (D100).
-    agents: { get: (id) => (id === 'session-overview' ? { status: 'idle' } : undefined) },
+    agents: { get: (id) => (id === 'session-overview' ? liveAgent : undefined) },
     commands: {
-      execute: async (agent, line) => (line === '/compact' && agent !== undefined
-        ? { commandId: 'cmd-1', result: { kind: 'success', text: 'Compacted 2 history items (~4096 tokens).' } }
-        : undefined),
+      find: (agent, name) => registered && agent === liveAgent && name === 'compact' ? { name } : undefined,
+      async execute(agent, line) {
+        executions += 1
+        if (!registered || line !== '/compact' || agent !== liveAgent) return undefined
+        return { commandId: 'cmd-1', result: { kind: 'success', text: 'Compacted 2 history items (~4096 tokens).' } }
+      },
     },
   })
   const refusedPanel = await request(panelHost, '/dsh-claude-style/session-panel?id=session-overview', 'GET', '', crossSite)
@@ -99,8 +106,26 @@ async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHo
   // The compaction backend's own defaults: 80% of a 1M window, under the room the
   // request's own output reservation and the 65,536-token headroom leave (D100).
   check('the context reading states where automatic compaction fires',
-    panelBody?.value?.context?.compaction?.thresholdTokens === 800_000,
+    panelBody?.value?.context?.compaction?.thresholdTokens === 800_000 && panelBody.value.context.compaction.manual,
     JSON.stringify(panelBody?.value?.context?.compaction ?? null))
+  const contextNow = async () => {
+    const answer = await request(panelHost, '/dsh-claude-style/session-panel?id=session-overview', 'GET', '', browser)
+    return JSON.parse(answer.body).value.context
+  }
+  registered = false
+  const inactive = await contextNow()
+  check('an unrelated command registry supplies no compaction estimate',
+    inactive.used === 32_000 && !('compaction' in inactive), JSON.stringify(inactive))
+  backend = { config: { thresholdRatio: 0.7 } }
+  const automatic = await contextNow()
+  check('a readable backend without the command supplies only its automatic threshold',
+    automatic.compaction?.thresholdTokens === 700_000 && automatic.compaction.manual === false, JSON.stringify(automatic))
+  registered = true
+  backend.config.auto = false
+  check('a backend with automatic compaction off supplies no countdown', (await contextNow()).compaction === undefined)
+  backend = undefined
+  check('the cached panel notices the isolated command without running it',
+    (await contextNow()).compaction?.manual === true && executions === 0)
   const compacted = await request(panelHost, '/dsh-claude-style/session-compact?id=session-overview', 'POST', '', browser)
   const compactBody = compacted.status === 200 ? JSON.parse(compacted.body) : null
   check('one press runs the host\'s own compact command',

@@ -24,6 +24,8 @@ export interface PanelContext {
 export interface PanelCompaction {
   /** Tokens the session may hold before automatic compaction runs. */
   thresholdTokens: number
+  /** The receiving agent can run the host's /compact command. */
+  manual: boolean
 }
 
 /**

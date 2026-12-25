@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-25",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "会话面板仅在检测到压缩能力时显示自动压缩剩余量，只有当前会话支持 /compact 时才显示「压缩会话」按钮",
+  "en": "The session panel shows the distance to automatic compaction only when compaction is available, and offers the button only when the current session supports /compact"
+}

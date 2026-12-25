@@ -107,8 +107,8 @@ function CompactControl({ sessionId, offer }: { sessionId: string, offer: Compac
   return h('div', { className: 'dsh-claude-panel-compact' },
     h('span', { className: 'dsh-claude-panel-compact-distance' },
       copy('compactDistance', { tokens: formatCompactTokens(Math.max(0, offer.remaining)) })),
-    action,
-    failed
+    offer.manual ? action : null,
+    offer.manual && failed
       ? h('p', { className: 'dsh-claude-panel-note', role: 'alert', title: phase.text }, compactFailure(phase.code))
       : null)
 }

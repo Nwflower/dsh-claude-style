@@ -50,7 +50,7 @@ test('compactOffer threshold boundary and token formatters remain finite', () =>
     fc.integer({ min: 1, max: 2_000_000 }),
     fc.integer({ min: 1, max: 2_000_000 }),
     (used, window, thresholdTokens) => {
-      const context: PanelContext = { used, window, parts: [], compaction: { thresholdTokens } }
+      const context: PanelContext = { used, window, parts: [], compaction: { thresholdTokens, manual: true } }
       const overview = contextOverview(context, null)
       if (overview !== null) {
         const offer = compactOffer(context, overview)

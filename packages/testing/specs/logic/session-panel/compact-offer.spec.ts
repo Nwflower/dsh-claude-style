@@ -30,15 +30,17 @@ test('no usable policy answers no threshold', () => {
   expect(compactionThreshold({ contextWindow: 100_000, reservedOutput: 40_000, policy: { thresholdRatio: 0.8, headroomTokens: 60_000 } })).toBeNull()
 })
 
-const contextWith = (used: number, threshold?: number): PanelContext => ({
+const contextWith = (used: number, threshold?: number, manual = true): PanelContext => ({
   used, window: 1_000_000, parts: [{ kind: 'conversation', tokens: used }],
-  ...(threshold === undefined ? {} : { compaction: { thresholdTokens: threshold } }),
+  ...(threshold === undefined ? {} : { compaction: { thresholdTokens: threshold, manual } }),
 })
 
 test('the control appears near the threshold and withdraws further away', () => {
   const overview = { used: 700_000, window: 1_000_000 }
   // 100k left of a 1M window is a tenth: inside the offer's share.
-  expect(compactOffer(contextWith(700_000, 800_000), overview)).toEqual({ remaining: 100_000, threshold: 800_000 })
+  for (const manual of [true, false]) {
+    expect(compactOffer(contextWith(700_000, 800_000, manual), overview)).toEqual({ remaining: 100_000, threshold: 800_000, manual })
+  }
   // 300k left is further than a fifth of the window.
   expect(compactOffer(contextWith(500_000, 800_000), { used: 500_000, window: 1_000_000 })).toBeNull()
   expect(COMPACT_OFFER_SHARE).toBe(0.2)
@@ -46,7 +48,7 @@ test('the control appears near the threshold and withdraws further away', () => 
 
 test('a session past the threshold keeps the control, and a host without a policy offers nothing', () => {
   const passed = compactOffer(contextWith(850_000, 800_000), { used: 850_000, window: 1_000_000 })
-  expect(passed).toEqual({ remaining: -50_000, threshold: 800_000 })
+  expect(passed).toEqual({ remaining: -50_000, threshold: 800_000, manual: true })
   expect(compactOffer(contextWith(850_000), { used: 850_000, window: 1_000_000 })).toBeNull()
   expect(compactOffer(null, { used: 850_000, window: 1_000_000 })).toBeNull()
   expect(compactOffer(contextWith(850_000, 0), { used: 850_000, window: 1_000_000 })).toBeNull()

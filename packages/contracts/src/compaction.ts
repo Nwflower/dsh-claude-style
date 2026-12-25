@@ -56,7 +56,7 @@ export function compactionThreshold(inputs: CompactionInputs): number | null {
 export type CompactionFailure =
   /** The session has no live agent to compact. */
   | 'no-agent'
-  /** The host offers no compaction command and no readable backend. */
+  /** The host could not dispatch the compaction command for this agent. */
   | 'unavailable'
 
 /** The compact route's answer. */
@@ -73,8 +73,7 @@ export interface PanelCompactAnswer {
  * The policy the host's compaction backend states when it states none: 80% of the
  * window, with 64 Ki tokens kept free beyond the request's own output reservation.
  *
- * These are the backend's documented defaults. A host that loads the backend inside
- * an isolated scope publishes no policy to a plugin, so the rail reads the defaults
- * the backend itself would apply (D100).
+ * For an isolated backend, use these defaults only when the receiving agent
+ * has a registered /compact command (D100).
  */
 export const DEFAULT_COMPACTION_POLICY: CompactionPolicy = { thresholdRatio: 0.8, headroomTokens: 65_536 }
