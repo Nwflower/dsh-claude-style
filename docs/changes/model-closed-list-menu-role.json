@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-21",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "模型选择器的二级卡片关闭后不再保留菜单角色，宿主键盘快捷键不会因隐藏的模型列表而失效。",
-  "en": "A closed model picker's second card no longer keeps a menu role, so a hidden model list cannot disarm the host's keyboard shortcuts."
-}

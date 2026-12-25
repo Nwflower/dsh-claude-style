@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-25",
-  "group": "improvements",
-  "order": 650,
-  "external": true,
-  "zh": "让会话列表在按日期与工作区视图之间减速滑动，未配对项淡出淡入，避免过渡跳动与滚动条",
-  "en": "Ease session rows between date and workspace grouping, crossfade unmatched rows, and prevent transition jumps and scrollbars"
-}

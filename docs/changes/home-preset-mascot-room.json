@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-21",
-  "group": "fixes",
-  "order": 1,
-  "external": true,
-  "zh": "工作室首页按站立吉祥物的实际画框宽度收缩上下文行的右侧留空，放得下的预设名称完整显示。",
-  "en": "The studio home reserves the standing mascot's own frame width in the context row, so a preset name that fits shows in full."
-}

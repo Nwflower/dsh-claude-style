@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-25",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "对话输入框的图片缩略图底部显示上传进度，文件总量未知时显示往复动画",
-  "en": "Image thumbnails in the conversation composer show upload progress along the bottom edge, with an animated bar when the total size is unknown"
-}

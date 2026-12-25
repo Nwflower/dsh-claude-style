@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-20",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复 DSH 0.3.0-rc.3 的会话模块哈希以字母开头时首页版面和对话页吉祥物不加载的问题，并让带下划线的部件类名同时识别本地名在前和哈希在前两种写法",
-  "en": "Fix the home layout and conversation mascot not loading on DSH 0.3.0-rc.3 when a conversation CSS-module hash starts with a letter, and let underscore-prefixed part classes resolve both local-first and hash-first forms"
-}

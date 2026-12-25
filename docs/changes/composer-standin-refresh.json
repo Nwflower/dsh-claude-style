@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-21",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "输入框带着附件时，键入或删空草稿后替身占位提示与发送按钮的灰态标记同帧更新，不再等页面上无关的变化来触发",
-  "en": "With an attachment in the composer, typing or emptying the draft refreshes the stand-in hint and the send button's empty-draft mark in the same frame, instead of waiting for an unrelated page change"
-}

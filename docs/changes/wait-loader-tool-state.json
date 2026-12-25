@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-25",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "状态行在准备工具调用时使用默认圆点动画；加载器调整为 20×20，圆点更大并围绕行内中心运动",
-  "en": "Use the default dots while preparing a tool call and enlarge the loader to a centred 20×20 seat"
-}

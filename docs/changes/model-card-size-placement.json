@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-25",
-  "group": "fixes",
-  "order": 10,
-  "external": true,
-  "zh": "修复开启模型描述后，描述换行或异步内容改变卡片高度时模型菜单沿用旧位置而跳动的问题",
-  "en": "Keep the model picker anchored when wrapping descriptions or asynchronous content change its height"
-}

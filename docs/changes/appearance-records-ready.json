@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-24",
-  "group": "fixes",
-  "order": 1,
-  "external": false,
-  "zh": "配色和品牌方案在读取最新设置后开放编辑，避免启动时用缓存覆盖其他页面的修改。",
-  "en": "Colour and brand schemes become editable once the latest settings arrive, so a starting page cannot overwrite changes made elsewhere with cached records."
-}

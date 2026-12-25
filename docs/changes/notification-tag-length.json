@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-23",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "系统通知改用会话标识的短哈希标签，避免桌面通知的 tag 超出 Windows 长度限制被静默丢弃",
-  "en": "System notifications use short hashed session tags so desktop notices stay under the Windows tag limit and reach the system"
-}

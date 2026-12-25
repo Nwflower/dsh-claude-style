@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-23",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "兼容 DeepSeek Harness 0.4.0-alpha.1 的对话快照节点结构、推理档位说明部件类名与删除残留目录，同时保留 0.2.2-rc.3 起的旧版支持",
-  "en": "Support DeepSeek Harness 0.4.0-alpha.1 chat snapshot nodes, the triggerCaption effort class and deletion residue directories while keeping support for DSH 0.2.2-rc.3 and later"
-}

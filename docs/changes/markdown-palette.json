@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-24",
-  "group": "new",
-  "order": 10,
-  "external": true,
-  "zh": "外观设置新增「Markdown 分层配色」，默认关闭。开启后，Agent 回复中的标题、加粗文字和引用按当前配色方案分色显示。",
-  "en": "The new Markdown colours switch in Appearance is off by default. Turn it on to distinguish headings, bold text and quotes in agent replies using the current colour scheme."
-}
