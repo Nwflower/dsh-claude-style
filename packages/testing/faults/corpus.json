@@ -280,6 +280,13 @@
       "apply": "forward",
       "patch": "patches/intent-caption-ignores-overlay-control.patch",
       "defect": "The caption row places the title and the header's control clusters as if no control another plugin contributed to the shell overlay stood in it, so the clusters are drawn over that control."
+    },
+    {
+      "id": "model-copy-k3-2-flash",
+      "from": "local fix model-copy-k3-2-flash",
+      "apply": "reverse",
+      "patch": "patches/model-copy-k3-2-flash.patch",
+      "defect": "undoes: Kimi K3.2 Flash 使用专属多模态文案且通用 K3 规则只认领 K3 本代"
     }
   ]
 }

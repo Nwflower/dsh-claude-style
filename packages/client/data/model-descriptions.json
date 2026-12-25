@@ -387,16 +387,24 @@
     },
 
     {
+      "match": "(^|[^a-z0-9])kimi.*k3[._p-]?2(?!\\d).*flash|(^|[^a-z0-9])k3[._p-]?2(?!\\d).*flash",
+      "note": "Anchored to the K3.2 Flash tier (including `k3p2` spellings and bare `k3.2-flash` ids): K3.2 Flash is a multimodal model with 1M context and always-on reasoning, not the 2.8T open-weight K3. Only Flash carries this positioning, so another K3.2 tier falls through to the generic Kimi or tier rules.",
+      "text": {
+        "zh": "快速多模态模型，支持 1M 上下文与持续思考，适合编程、研究与智能体任务。",
+        "en": "Fast multimodal model with 1M context and always-on reasoning for coding, research and agent tasks."
+      }
+    },
+    {
       "match": "(^|[^a-z0-9])kimi.*k3[._p-]?1(?!\\d)|(^|[^a-z0-9])k3[._p-]?1(?!\\d)",
-      "note": "Anchored to the K3.1 generation (including `k3p1` spellings) and read before the K3 rule below, which would otherwise hand `kimi-k3.1-pro` the 2.8T line. Highspeed is the same model at faster output, so it reads this sentence too.",
+      "note": "Anchored to the K3.1 generation (including `k3p1` spellings) and read before the K3 rule below. Highspeed is the same model at faster output, so it reads this sentence too.",
       "text": {
         "zh": "开放权重模型，擅长编程、金融研究与长程智能体任务。",
         "en": "Open-weight model built for coding, financial research and long-horizon agents."
       }
     },
     {
-      "match": "(^|[^a-z0-9])kimi.*k-?3|(^|[^a-z0-9])k3($|[^0-9a-z])",
-      "note": "Anchored to the K3 line: the 2.8T size belongs to it. Allowing hyphenated `k-3` only with `kimi` keeps third-party ids such as `midm-k-3.0-pro` unclaimed, while `cn:k3` and `k3-256k` still match.",
+      "match": "(^|[^a-z0-9])kimi.*k-?3(?![._p]?\\d)|(^|[^a-z0-9])k3(?![._p]?\\d)($|[^0-9a-z])",
+      "note": "Anchored to the K3 generation itself: the 2.8T size belongs to K3, and the lookahead keeps point releases such as `k3.1` and `k3.2` off this rule while leaving context-length suffixes like `k3-256k` matched. Allowing hyphenated `k-3` only with `kimi` keeps third-party ids such as `midm-k-3.0-pro` unclaimed, while `cn:k3` still matches.",
       "text": {
         "zh": "面向编程与知识工作的 2.8T 开放权重模型。",
         "en": "Open-weight 2.8T model for coding and knowledge work."

@@ -50,8 +50,26 @@ test('Short aliases stay bounded and do not claim third-party models', () => {
   expect(resolveModelBrand(index, 'kimi-k3p1-pro', '')).toBe('kimi')
   expect(resolveModelCopy(index, '', 'kimi-k3p1-pro', '')).toEqual(familyText('(^|[^a-z0-9])kimi.*k3[._p-]?1(?!\\d)|(^|[^a-z0-9])k3[._p-]?1(?!\\d)'))
   expect(resolveModelBrand(index, 'morph-kimik3', '')).toBe('kimi')
-  expect(resolveModelCopy(index, '', 'morph-kimik3', '')).toEqual(familyText('(^|[^a-z0-9])kimi.*k-?3|(^|[^a-z0-9])k3($|[^0-9a-z])'))
+  expect(resolveModelCopy(index, '', 'morph-kimik3', '')).toEqual(familyText('(^|[^a-z0-9])kimi.*k-?3(?![._p]?\\d)|(^|[^a-z0-9])k3(?![._p]?\\d)($|[^0-9a-z])'))
   expect(resolveModelCopy(index, '', 'glm-5p3-flash', '')).toEqual(familyText('glm[._-]?5[._p-]?3.*flash'))
+})
+
+test('Kimi K3.2 Flash reads its own multimodal copy and K3 stays on its own generation', () => {
+  const k32Text = familyText('(^|[^a-z0-9])kimi.*k3[._p-]?2(?!\\d).*flash|(^|[^a-z0-9])k3[._p-]?2(?!\\d).*flash')
+  const k3Text = familyText('(^|[^a-z0-9])kimi.*k-?3(?![._p]?\\d)|(^|[^a-z0-9])k3(?![._p]?\\d)($|[^0-9a-z])')
+  expect(k32Text).not.toEqual(k3Text)
+  for (const id of ['kimi-k3.2-flash', 'k3.2-flash', 'cn:k3.2-flash', 'kimi-k3p2-flash']) {
+    expect(resolveModelBrand(index, id, '')).toBe('kimi')
+    expect(resolveModelCopy(index, '', id, '')).toEqual(k32Text)
+  }
+  expect(resolveModelCopy(index, '', 'kmodel', 'Kimi K3.2 Flash')).toEqual(k32Text)
+  expect(resolveModelCopy(index, '', 'kimi-k3.2-pro', '')).toEqual(familyText('(^|[^a-z0-9])kimi($|[^a-z]|k\\d)'))
+  expect(resolveModelCopy(index, '', 'k3.2-pro', '')).toEqual(document.tiers[1].text)
+  expect(resolveModelCopy(index, '', 'midm-k-3.2-flash', '')).toEqual(document.tiers[0].text)
+  for (const id of ['kimi-k3', 'k3', 'cn:k3', 'k3-256k', 'kimi-k3-fast']) {
+    expect(resolveModelCopy(index, '', id, '')).toEqual(k3Text)
+  }
+  expect(resolveModelCopy(index, '', 'kimi-k3.1-pro', '')).toEqual(familyText('(^|[^a-z0-9])kimi.*k3[._p-]?1(?!\\d)|(^|[^a-z0-9])k3[._p-]?1(?!\\d)'))
 })
 
 test('Distilled third-party models keep their own base family', () => {
