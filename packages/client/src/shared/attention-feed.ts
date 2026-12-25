@@ -21,8 +21,8 @@ export function createAttentionFeed(ctx: HostContext, onEvent: (event: Attention
   let previous: Map<string, AttentionReading> | null = null
   let statusSource: HostSnapshotSource<HostSessionStatusSnapshot> | undefined
   let listSource: HostSnapshotSource<HostSessionListSnapshot> | undefined
-  let stopStatus: (() => void) | null = null
-  let stopList: (() => void) | null = null
+  /** Ends what the current scope attached; null while nothing is attached. */
+  let detachCurrent: (() => void) | null = null
   let disposed = false
 
   function read() {
@@ -37,31 +37,54 @@ export function createAttentionFeed(ctx: HostContext, onEvent: (event: Attention
     previous = next
   }
 
-  function bind(scope: HostContext) {
+  /** Drop the previous attachment so a replacement scope never stacks a second subscription. */
+  function detach() {
+    if (detachCurrent === null) return
+    const stop = detachCurrent
+    detachCurrent = null
+    stop()
+  }
+
+  /**
+   * Subscribe to the sources this scope hands out. The scope owns the
+   * subscriptions: a dependency leaving unloads the scope and drops them, and
+   * the next scope binds the replacement. A newly attached source starts with
+   * its own baseline, so a change while no scope stood reports no cue.
+   */
+  function bind(scope: HostContext, owned: boolean) {
     if (disposed) return
+    detach()
     const status = hostSessionStatus(scope) ?? undefined
     const list = hostSessions(scope)?.list
-    if (status !== statusSource) {
-      if (stopStatus !== null) stopStatus()
-      statusSource = status
-      stopStatus = typeof status?.subscribe === 'function' ? status.subscribe(read) : null
+    statusSource = status
+    listSource = list
+    const stops: (() => void)[] = []
+    if (typeof status?.subscribe === 'function') stops.push(status.subscribe(read))
+    if (typeof list?.subscribe === 'function') stops.push(list.subscribe(read))
+    let active = true
+    const stop = () => {
+      if (!active) return
+      active = false
+      if (detachCurrent === stop) detachCurrent = null
+      statusSource = undefined
+      listSource = undefined
+      previous = null
+      for (let index = stops.length - 1; index >= 0; index--) stops[index]!()
     }
-    if (list !== listSource) {
-      if (stopList !== null) stopList()
-      listSource = list
-      stopList = typeof list?.subscribe === 'function' ? list.subscribe(read) : null
-    }
+    detachCurrent = stop
+    if (owned && typeof scope.effect === 'function') scope.effect(() => stop, 'dsh-claude-style: attention feed')
     read()
   }
 
-  const statusFiber = typeof ctx.inject === 'function' ? ctx.inject(['uiSession', 'sessions'], bind) : null
-  if (statusFiber === null) bind(ctx)
+  const statusFiber = typeof ctx.inject === 'function'
+    ? ctx.inject(['uiSession', 'sessions'], scope => bind(scope, true))
+    : null
+  if (statusFiber === null) bind(ctx, false)
 
   return {
     dispose() {
       disposed = true
-      if (stopStatus !== null) stopStatus()
-      if (stopList !== null) stopList()
+      detach()
       statusFiber?.dispose()
     },
   }

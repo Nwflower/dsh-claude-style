@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-25",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复宿主服务更换或重新装载后注意力提示的订阅与设置表单仍绑定旧服务的问题，注入作用域结束会释放旧订阅与旧控制器并在新作用域重新绑定，关联服务读取同时接受 Cordis 4.2 的冒号键名与 DSH 0.3.0 的点号键名",
+  "en": "Release the attention feed subscriptions and the settings-form binding when their injecting scope ends and bind the replacement when the service returns, and read associated services under the colon key recommended from Cordis 4.2 and the dotted key DSH 0.3.0 serves"
+}

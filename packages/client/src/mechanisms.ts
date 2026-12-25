@@ -13,6 +13,7 @@ export { install as installRightbarFit } from './features/rightbar-fit/rightbar-
 export { install as installBottomPanelFit } from './features/bottom-panel-fit/bottom-panel-fit'
 export { heldWrites } from './shared/held-writes'
 export { BOOT_APPEARANCE_KEY, readBootAppearance, rememberBootForm, rememberBootOverlay } from './shared/boot-appearance'
+export { adoptSettingsForm, clearPrefsAttributes, disposePrefsBinding, readPrefs } from './core/prefs'
 export { createRevealScanner } from './features/chat-reveal/reveal-diff'
 export { createChatRevealEngine, createRevealRenderer, createRunColorPublisher } from './features/chat-reveal/reveal-engine'
 export { createChatProcessFollow } from './features/chat-follow/process-follow'

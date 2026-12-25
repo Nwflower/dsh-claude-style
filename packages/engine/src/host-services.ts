@@ -45,6 +45,17 @@ export function hostSnapshot<Snapshot>(source: HostSnapshotSource<Snapshot> | un
   return typeof source?.getSnapshot === 'function' ? source.getSnapshot() : null
 }
 
+/**
+ * Read an associated service key under both spellings Cordis accepts: the
+ * colon form is the recommended one since Cordis 4.2.2 (DSH 0.4), while DSH
+ * 0.3.0's Cordis only registers the dotted form. The colon spelling is tried
+ * first so a host that normalizes old keys still reads the current name.
+ */
+function associatedService(lookup: HostServiceLookup | null | undefined, name: string): HostValue {
+  if (lookup === null || lookup === undefined) return undefined
+  return lookup.get(name.replaceAll('.', ':')) ?? lookup.get(name)
+}
+
 export function hostSessions(lookup: HostServiceLookup | null | undefined): HostSessionsService | null {
   const sessions = lookup?.get('sessions') as HostSessionsService | undefined
   return sessions ?? null
@@ -59,10 +70,10 @@ export function hostUiSession(lookup: HostServiceLookup | null | undefined): Hos
  * Live per-session status: the per-session map every status reader follows. The
  * host offers it either as the standalone `uiSession.sessionStatus` service or
  * as a property of the `uiSession` service (the desktop app ships the property,
- * not the dotted service), so the property is read when the dotted lookup misses.
+ * not the service), so the property is read when the service lookup misses.
  */
 export function hostSessionStatus(lookup: HostServiceLookup | null | undefined): HostSessionStatusService | null {
-  const direct = lookup?.get('uiSession.sessionStatus') as HostSessionStatusService | undefined
+  const direct = associatedService(lookup, 'uiSession.sessionStatus') as HostSessionStatusService | undefined
   if (direct !== undefined && direct !== null) return direct
   return hostUiSession(lookup)?.sessionStatus ?? null
 }
@@ -140,7 +151,7 @@ export function hostSidebarPins(slots: HostSlotsService): HostSidebarPins | null
 
 /** The Agent Teams service behind the remote; null where the host mounts no team mode. */
 export function hostRemoteAgentTeams(lookup: HostServiceLookup | null | undefined): HostAgentTeamsRemote | null {
-  return lookup?.get('remote.agentTeams') as HostAgentTeamsRemote | undefined ?? null
+  return associatedService(lookup, 'remote.agentTeams') as HostAgentTeamsRemote | undefined ?? null
 }
 
 /** The client remote: the endpoint every service behind it is reached through. */
@@ -149,12 +160,12 @@ export function hostRemote(lookup: HostServiceLookup | null | undefined): HostVa
 }
 
 export function hostRemoteAccount(lookup: HostServiceLookup | null | undefined): HostAccountService | null {
-  const account = lookup?.get('remote.account') as HostAccountService | undefined
+  const account = associatedService(lookup, 'remote.account') as HostAccountService | undefined
   return account ?? null
 }
 
 export function hostRemoteSession(lookup: HostServiceLookup | null | undefined): HostValue {
-  return lookup?.get('remote.session')
+  return associatedService(lookup, 'remote.session')
 }
 
 /** One session's title, written through the host's own rename (`session.rename`, the call behind the host's rename dialog); null where the host carries no session remote or no rename on it. */
@@ -165,7 +176,7 @@ export function hostRenameSession(lookup: HostServiceLookup | null | undefined, 
 }
 
 export function hostRemotePermissionPresets(lookup: HostServiceLookup | null | undefined): HostValue {
-  return lookup?.get('remote.permissionPresets')
+  return associatedService(lookup, 'remote.permissionPresets')
 }
 
 export function hostWorkspaces(lookup: HostServiceLookup | null | undefined): HostWorkspacesService | null {
@@ -357,12 +368,12 @@ export function hostLayout(lookup: HostServiceLookup | null | undefined): HostVa
 
 /** The installed plugin inventory, behind the remote; read only by profileBundles, so it stays out of the access surface. */
 function hostRemotePluginInventory(lookup: HostServiceLookup | null | undefined): HostValue {
-  return lookup?.get('remote.pluginInventory')
+  return associatedService(lookup, 'remote.pluginInventory')
 }
 
 /** The plugin manager behind the remote; read only by profileBundles, so it stays out of the access surface. */
 function hostRemotePluginManager(lookup: HostServiceLookup | null | undefined): HostValue {
-  return lookup?.get('remote.pluginManager')
+  return associatedService(lookup, 'remote.pluginManager')
 }
 
 /**
@@ -385,7 +396,7 @@ export function profileBundles(lookup: HostServiceLookup | null | undefined): Pr
 }
 
 export function hostRemoteSkills(lookup: HostServiceLookup | null | undefined): HostValue {
-  return lookup?.get('remote.skills')
+  return associatedService(lookup, 'remote.skills')
 }
 
 /** The host's settings-form service (`configForms`, D75); null where the host serves no namespaces to the browser. */

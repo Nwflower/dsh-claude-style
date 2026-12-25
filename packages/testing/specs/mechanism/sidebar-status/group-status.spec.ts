@@ -13,6 +13,7 @@ import { WorkspaceGroupStatus, createAttentionFeed } from '@dsh-claude-style/cli
 import { SESSION_ROW_KEY_ATTRIBUTE, WORKSPACE_ROW_EXPANDED_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import { surfaceAttribute } from '../../fixtures/surface'
+import { createInjectedScope } from '../../fixtures/injected-scope'
 import { PART, removeAfterTest } from './fixture'
 
 const RUNNING = surfaceAttribute('sidebar-status.workspace-running')
@@ -184,6 +185,58 @@ function standaloneStatusSetup(attachImmediately: boolean) {
     },
   }
 }
+
+/** An inject scope whose effects the test can run, as Cordis does when a dependency leaves. */
+function scopedStatusSetup() {
+  const h = harness({ withStatus: false })
+  let liveRunning = true
+  const liveStatus = source(() => new Map([['s1', { running: liveRunning }]]))
+  const get = (name: string) => name === 'uiSession' ? { sessionStatus: liveStatus } : name === 'sessions' ? { list: h.sessions } : undefined
+  const injected = createInjectedScope(get)
+  const fibers: { deps: readonly string[], callback: (scope: HostContext) => void }[] = []
+  const ctx = {
+    get,
+    inject(deps: readonly string[], callback: (scope: HostContext) => void) {
+      fibers.push({ deps, callback })
+      return { dispose() {} }
+    },
+  } as unknown as HostContext
+  return {
+    ctx,
+    scope: injected.scope,
+    fibers,
+    liveStatus,
+    sessions: h.sessions,
+    unload: injected.unload,
+    setRunning(value: boolean) {
+      liveRunning = value
+      liveStatus.publish()
+    },
+  }
+}
+
+test('the subscriptions a service wait opened end when that dependency leaves', () => {
+  const setup = scopedStatusSetup()
+  const events: string[] = []
+  const feed = createAttentionFeed(setup.ctx, (event) => { events.push(event) })
+  setup.fibers[0].callback(setup.scope)
+  expect(setup.liveStatus.listeners.size).toBe(1)
+  expect(setup.sessions.listeners.size).toBe(1)
+
+  setup.unload()
+
+  expect(setup.liveStatus.listeners.size).toBe(0)
+  expect(setup.sessions.listeners.size).toBe(0)
+  setup.setRunning(false)
+  expect(events).toEqual([])
+
+  setup.fibers[0].callback(setup.scope)
+  expect(setup.liveStatus.listeners.size).toBe(1)
+  setup.setRunning(true)
+  setup.setRunning(false)
+  expect(events).toEqual(['finished'])
+  feed.dispose()
+})
 
 test('resolves the standalone uiSession.sessionStatus service', () => {
   const setup = standaloneStatusSetup(true)

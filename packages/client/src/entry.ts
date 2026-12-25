@@ -482,7 +482,7 @@ export function apply(ctx: HostContext) {
   // The service can mount after this plugin: wait for it declaratively and
   // bind then, so the first settings change never meets an unbound store.
   armOverlayEarly()
-  if (typeof ctx.inject === 'function') stopConfigForms = ctx.inject(['configForms'], () => { adoptSettingsForm(ctx) })
+  if (typeof ctx.inject === 'function') stopConfigForms = ctx.inject(['configForms'], scope => { adoptSettingsForm(scope) })
   loadModelCopy()
   loadUsername()
   // Mirror the startup appearance before the sheets mount. Even while yielded,

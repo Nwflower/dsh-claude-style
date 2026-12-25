@@ -57,7 +57,12 @@ let offOverlayLoaded: (() => void) | null = null
 /** Bind the official settings form (engine/src/settings-binding.ts); true once a form is bound. */
 export function adoptSettingsForm(ctx: HostContext) {
   if (offOverlayLoaded === null) offOverlayLoaded = onAppearanceOverlayLoaded(syncOverlayPrefs)
-  return binding.adopt(ctx)
+  const adopted = binding.adopt(ctx)
+  // The injecting scope owns the binding: when the form service leaves, its
+  // scope unloads and gives the old controller and subscriptions back, so the
+  // replacement service is bound on the next adoption (D75).
+  ctx.effect(() => () => { binding.dispose() }, `${PACKAGE_NAME}: settings form`)
+  return adopted
 }
 
 /** Start reading the overlay at plugin start, before the host settings form arrives (D75). */

@@ -1,6 +1,6 @@
 /**
  * The cordis context the bundle is applied to: every service the skin reads
- * behind ctx.get, the disposer apply()'s effect hands back, and — for the cases
+ * behind ctx.get, the disposers the plugin's effects hand back, and — for the cases
  * whose service mounts after this plugin — the inject the skin waits through.
  */
 (function () {
@@ -17,6 +17,19 @@
   var waitChat = host.waitChat
   var localeService = host.localeService
   var slotRegistry = host.slotRegistry
+  /** Every effect the plugin context registered: Cordis keeps them all, not only the teardown. */
+  var mainDisposers = []
+  function mainEffect(fn) {
+    var dispose = fn()
+    if (typeof dispose === 'function') mainDisposers.push(dispose)
+    if (window.__dispose === undefined) {
+      window.__dispose = function () {
+        for (var i = mainDisposers.length - 1; i >= 0; i--) mainDisposers[i]()
+        mainDisposers = []
+      }
+    }
+    return dispose
+  }
 
   window.__permissionCommands = host.permissionCommands
   window.__ctx = {
@@ -46,7 +59,7 @@
     if (name === 'slots') return CASE === 'effort' ? undefined : slotRegistry
       return undefined
     },
-    effect: function (fn) { window.__dispose = fn() },
+    effect: mainEffect,
   }
   // The desktop account service mounts after this plugin does, so the skin waits
   // for it through ctx.inject; the studio case waits for the slot
