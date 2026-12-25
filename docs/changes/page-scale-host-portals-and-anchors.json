@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-25",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复页面缩放开启时右键菜单、悬浮预览卡、气泡提示与定位 Toast 的位置偏移，以及皮肤接管浮层后缩放残留的问题",
+  "en": "Fix misalignment of context menus, hover cards, tooltips and anchored Toast notices under page zoom, and prevent leftover zoom when the skin takes over a card"
+}
