@@ -367,6 +367,31 @@ export function findHostMenuOf(trigger: Element | null): HTMLElement | null {
   return null
 }
 
+/** Inline-style selector for host Menu `anchor-name` elements (ui-primitives Menu.tsx). */
+const MENU_ANCHOR_SELECTOR = `[style*="${MENU_ANCHOR_NAME_PROPERTY}" i]`
+
+/**
+ * The inline anchor node a portaled host menu references through `position-anchor`
+ * (ui-primitives Menu.tsx), or null when the card carries no inline anchor or no
+ * mounted element declares that `anchor-name` (D3, D81).
+ */
+export function findHostMenuAnchorOf(card: Element): HTMLElement | null {
+  if (!(card instanceof HTMLElement)) return null
+  const name = card.style.getPropertyValue(MENU_POSITION_ANCHOR_PROPERTY).trim()
+  if (name === '') return null
+  for (const node of document.querySelectorAll<HTMLElement>(MENU_ANCHOR_SELECTOR)) {
+    if (node.style.getPropertyValue(MENU_ANCHOR_NAME_PROPERTY).trim() === name) return node
+  }
+  return null
+}
+
+/** Whether a newly added DOM subtree contains any element declaring an inline `anchor-name`. */
+export function hasHostMenuAnchorIn(node: Node): boolean {
+  if (!(node instanceof Element)) return false
+  if (node instanceof HTMLElement && node.style.getPropertyValue(MENU_ANCHOR_NAME_PROPERTY).trim() !== '') return true
+  return node.childElementCount > 0 && node.querySelector(MENU_ANCHOR_SELECTOR) !== null
+}
+
 /** The page's first menu or modal dialog, shown or not, kept per batch (D40). */
 const findForegroundNode = cacheFirstMatch<HTMLElement>(FOREGROUND_SELECTOR)
 
