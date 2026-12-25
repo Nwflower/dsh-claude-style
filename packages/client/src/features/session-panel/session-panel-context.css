@@ -1,5 +1,5 @@
 /* The session panel's context section (D113): the occupancy head, the bar of its
-   parts, the legend and the compaction offer under it (D100). The inset and type
+   parts, the legend and the compaction offer under it (D118). The inset and type
    it reads at are session-panel.css's. Context categories share their colour
    between the bar and legend (D9). */
 
@@ -177,7 +177,7 @@ body[data-dsh-claude-style] .dsh-claude-panel-dot {
   border-radius: 2px;
 }
 
-/* The distance to automatic compaction, and the request that closes it (D100):
+/* The distance to automatic compaction, and the request that closes it (D118):
    one row under the legend at the legend's type, the reading in the legend
    labels' ink and the host's own filled button on the right, where a row's
    state stands. */

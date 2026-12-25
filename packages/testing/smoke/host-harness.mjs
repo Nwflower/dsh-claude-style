@@ -48,7 +48,7 @@ function fakeHost(mod, options = {}) {
       if (name === 'sessions') return sessions
       if (name === 'jobs' && jobs !== undefined) return jobs
       // The agent registry and the command registry, as the rail's compact control
-      // reads them: the press runs the host's own `/compact` (D100).
+      // reads them: the press runs the host's own `/compact` (D118).
       if (name === 'agents' && agents !== undefined) return agents
       if (name === 'commands' && commands !== undefined) return commands
       if (name === 'sessionPersistence' && providedPersistence !== undefined) return providedPersistence

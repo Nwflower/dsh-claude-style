@@ -94,7 +94,7 @@ export const SOUND_PATH = `${ROUTE_PREFIX}/sound`
 /** `?id=` selects the session; the answer is the session panel sections' folded data (D113). */
 export const SESSION_PANEL_PATH = `${ROUTE_PREFIX}/session-panel`
 
-/** `POST` with a session id compacts that session's own history through the host's compaction seam (D100). */
+/** `POST` with a session id compacts that session's own history through the host's compaction seam (D118). */
 export const SESSION_COMPACT_PATH = `${ROUTE_PREFIX}/session-compact`
 
 /** Fork-backed logical conversations, their rewind plans and confirmed commits (D111). */

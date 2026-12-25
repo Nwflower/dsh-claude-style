@@ -35,7 +35,7 @@ export function useOverview(sessionId: string, live = true) {
  * answered the legend holds its rows under placeholders. Before either answers,
  * the head holds its two figures the same way. Once the session stands near the
  * host's own compaction threshold, the section offers the manual request beside
- * the distance to it (D100).
+ * the distance to it (D118).
  */
 export const ContextSection = panelEntry(function ContextBody({ sessionId }) {
   const { context, answered, failed, overview } = useOverview(sessionId)
@@ -68,7 +68,7 @@ type CompactPhase =
   | { state: 'failed', code?: CompactionFailure, text?: string }
 
 /**
- * The distance to automatic compaction and the request that closes it (D100).
+ * The distance to automatic compaction and the request that closes it (D118).
  *
  * One press is in flight at a time. The host's own sentence about the attempt is
  * kept as the line's hint; the section's polls carry the new numbers once the host

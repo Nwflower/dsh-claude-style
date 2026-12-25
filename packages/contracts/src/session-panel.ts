@@ -16,11 +16,11 @@ export interface PanelContext {
   window: number
   /** The composition by source, priced from the content the host sends; the parts hold the window's split. */
   parts: readonly PanelContextPart[]
-  /** Where automatic compaction fires, or absent while the host states no policy (D100). */
+  /** Where automatic compaction fires, or absent while the host states no policy (D118). */
   compaction?: PanelCompaction
 }
 
-/** The point automatic compaction runs at, as the host's own policy states it (D100). */
+/** The point automatic compaction runs at, as the host's own policy states it (D118). */
 export interface PanelCompaction {
   /** Tokens the session may hold before automatic compaction runs. */
   thresholdTokens: number

@@ -1,4 +1,4 @@
-/** The host's compaction answer, read for the rail's context section (D100).
+/** The host's compaction answer, read for the rail's context section (D118).
  *
  * Two questions live here. Where does automatic compaction fire: the threshold is the
  * backend's policy scaled to the session's own window and output reservation, and the
@@ -8,7 +8,7 @@
  * summary rather than imitating any of it.
  *
  * When the backend lives in an isolated scope, the effective command for this
- * agent is the only evidence that the default policy applies (D100). A registry
+ * agent is the only evidence that the default policy applies (D118). A registry
  * can remain mounted with neither compaction plugin active.
  */
 import { DEFAULT_COMPACTION_POLICY, compactionThreshold } from '@dsh-claude-style/contracts/compaction'

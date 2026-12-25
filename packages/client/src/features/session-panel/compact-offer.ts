@@ -1,4 +1,4 @@
-/** When the context section offers the compact control, and what one press sends (D100).
+/** When the context section offers the compact control, and what one press sends (D118).
  *
  * The host states where automatic compaction fires; the section offers the manual
  * request while the session stands close to that point, and hides it again once a

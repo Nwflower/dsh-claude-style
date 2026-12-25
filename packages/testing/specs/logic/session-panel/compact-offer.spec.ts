@@ -1,5 +1,5 @@
 /**
- * The distance to automatic compaction and the control it draws in (D100): the host's
+ * The distance to automatic compaction and the control it draws in (D118): the host's
  * policy prices the threshold, and the section offers a manual request only near it.
  * @capability session-panel
  * @features session-panel

@@ -1,5 +1,5 @@
 /**
- * Where automatic compaction fires, and what a manual request answers (D100).
+ * Where automatic compaction fires, and what a manual request answers (D118).
  *
  * The compaction seam's `/compact` command and its step-boundary listener share one
  * policy: the backend fires at a fraction of the model's window, and never past the
@@ -74,6 +74,6 @@ export interface PanelCompactAnswer {
  * window, with 64 Ki tokens kept free beyond the request's own output reservation.
  *
  * For an isolated backend, use these defaults only when the receiving agent
- * has a registered /compact command (D100).
+ * has a registered /compact command (D118).
  */
 export const DEFAULT_COMPACTION_POLICY: CompactionPolicy = { thresholdRatio: 0.8, headroomTokens: 65_536 }

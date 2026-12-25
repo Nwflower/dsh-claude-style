@@ -209,7 +209,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
   async function get(sessionId: string, fresh = false): Promise<SessionPanelValue> {
     const { value, context } = await folded(sessionId, fresh)
     if (value.context === null) return value
-    // Command and backend registrations can change without a session event (D100).
+    // Command and backend registrations can change without a session event (D118).
     const compaction = panelCompactionOf(ctx, sessionId, context, value.context.window)
     return compaction === undefined ? value : { ...value, context: { ...value.context, compaction } }
   }

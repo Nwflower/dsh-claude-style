@@ -60,7 +60,7 @@ async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHo
       { header: { id: 'split-write' }, revision: 's1' },
     ],
     // The agent registry and the command registry, as the context section's
-    // compact control reads them: the press runs the host's own `/compact` command (D100).
+    // compact control reads them: the press runs the host's own `/compact` command (D118).
     agents: { get: (id) => (id === 'session-overview' ? liveAgent : undefined) },
     commands: {
       find: (agent, name) => registered && agent === liveAgent && name === 'compact' ? { name } : undefined,
@@ -104,7 +104,7 @@ async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHo
   const splitOutputs = JSON.parse(splitAnswer.body).value.outputs
   check('a write completed in a later poll remains an output', splitOutputs.length === 1 && splitOutputs[0].path === 'split-note.md', JSON.stringify(splitOutputs))
   // The compaction backend's own defaults: 80% of a 1M window, under the room the
-  // request's own output reservation and the 65,536-token headroom leave (D100).
+  // request's own output reservation and the 65,536-token headroom leave (D118).
   check('the context reading states where automatic compaction fires',
     panelBody?.value?.context?.compaction?.thresholdTokens === 800_000 && panelBody.value.context.compaction.manual,
     JSON.stringify(panelBody?.value?.context?.compaction ?? null))
