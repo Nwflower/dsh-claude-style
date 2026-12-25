@@ -74,25 +74,30 @@ function decode(t, uri) {
   }, uri)
 }
 
-/** The window and the sheet as drawn: their boxes, and the colour sheet and ink mask the strip paints. */
+/** The window, the canvas backing dimensions/paint status, and the ground-truth sheet URIs. */
 async function readSprite(t) {
-  return t.page.evaluate(([windowSelector, stripSelector]) => {
+  return t.page.evaluate(([rootSelector, windowSelector, stripSelector]) => {
+    const root = document.querySelector(rootSelector)
     const view = document.querySelector(windowSelector)
     const strip = document.querySelector(stripSelector)
-    const box = (element) => {
-      const rect = element.getBoundingClientRect()
-      return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+    const rect = view.getBoundingClientRect()
+    const width = strip instanceof HTMLCanvasElement ? strip.width : 0
+    const height = strip instanceof HTMLCanvasElement ? strip.height : 0
+    const ctx = strip instanceof HTMLCanvasElement ? strip.getContext('2d') : null
+    const data = ctx !== null && width > 0 && height > 0 ? ctx.getImageData(0, 0, width, height).data : null
+    let opaque = 0
+    if (data !== null) {
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) opaque++
     }
-    const url = (value) => value.slice(value.indexOf('"') + 1, value.lastIndexOf('"'))
-    const after = getComputedStyle(strip, '::after')
+    const urls = Array.from(root.style.cssText.matchAll(/url\("([^"]+)"\)/g), match => match[1])
     return {
-      view: box(view),
-      strip: box(strip),
-      body: url(getComputedStyle(strip).backgroundImage),
-      ink: url(after.maskImage || after.webkitMaskImage),
+      view: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      canvas: { width, height, opaque },
+      body: urls[0] ?? '',
+      ink: urls[1] ?? '',
       dpr: devicePixelRatio,
     }
-  }, [t.surface('mascot.crab-window'), t.surface('mascot.crab-strip')])
+  }, [t.surface('mascot.crab'), t.surface('mascot.crab-window'), t.surface('mascot.crab-strip')])
 }
 
 /** The window's area at device resolution, with the crab drawn or hidden. */
@@ -111,16 +116,19 @@ async function shoot(t, clip, hidden) {
  */
 async function strayEdges(t, sheets) {
   const sprite = await readSprite(t)
-  for (const uri of [sprite.body, sprite.ink]) if (!sheets.has(uri)) sheets.set(uri, await decode(t, uri))
+  for (const uri of [sprite.body, sprite.ink]) if (uri !== '' && !sheets.has(uri)) sheets.set(uri, await decode(t, uri))
   const body = sheets.get(sprite.body)
   const ink = sheets.get(sprite.ink)
-  // One sheet cell on the page, and the frame's place in the sheet.
-  const cell = sprite.strip.width / body.width
-  const frameX = Math.round((sprite.view.left - sprite.strip.left) / cell)
-  const frameY = Math.round((sprite.view.top - sprite.strip.top) / cell)
-  const columns = Math.round(sprite.view.width / cell)
-  const rows = Math.round(sprite.view.height / cell)
-  const empty = (x, y) => body.data[(y * body.width + x) * 4 + 3] === 0 && ink.data[(y * ink.width + x) * 4 + 3] === 0
+  // Thinking's still frame (index 24 => col 0, row 3) inside its 1-cell guttered 8-column sheet.
+  const columns = sprite.canvas.width
+  const rows = sprite.canvas.height
+  const cellW = columns + 2
+  const cellH = rows + 2
+  const frameX = 1
+  const frameY = 3 * cellH + 1
+  const cell = sprite.view.width / columns
+  const empty = (x, y) => body.data[((frameY + y) * body.width + (frameX + x)) * 4 + 3] === 0
+    && ink.data[((frameY + y) * ink.width + (frameX + x)) * 4 + 3] === 0
   const clip = {
     x: Math.floor(sprite.view.left),
     y: Math.floor(sprite.view.top),
@@ -129,13 +137,11 @@ async function strayEdges(t, sheets) {
   }
   const drawn = await shoot(t, clip, false)
   const behind = await shoot(t, clip, true)
-  // The colour one sheet cell paints over a page colour: the body's ink under
-  // the mask's alpha, the two alphas multiplied.
   const painted = (x, y, base) => {
-    const at = (sheet, x, y) => (y * sheet.width + x) * 4
-    const alpha = (body.data[at(body, x, y) + 3] / 255) * (ink.data[at(ink, x, y) + 3] / 255)
+    const at = ((frameY + y) * body.width + (frameX + x)) * 4
+    const alpha = (body.data[at + 3] / 255) * (ink.data[at + 3] / 255)
     if (alpha === 0) return null
-    return [0, 1, 2].map(channel => body.data[at(body, x, y) + channel] * alpha + base[channel] * (1 - alpha))
+    return [0, 1, 2].map(channel => body.data[at + channel] * alpha + base[channel] * (1 - alpha))
   }
   /**
    * The colours the sampler's half-pixel may legitimately put in this edge pixel:
@@ -145,10 +151,11 @@ async function strayEdges(t, sheets) {
   const allowed = (side, at, base) => {
     const colours = []
     for (let row = at - 1; row <= at + 1; row++) {
-      const place = side === 'left' ? [frameX + 1, frameY + row]
-        : side === 'right' ? [frameX + columns - 2, frameY + row]
-        : side === 'top' ? [frameX + at, frameY + 1]
-        : [frameX + at, frameY + rows - 2]
+      if (row < 0 || row >= (side === 'left' || side === 'right' ? rows : columns)) continue
+      const place = side === 'left' ? [1, row]
+        : side === 'right' ? [columns - 2, row]
+        : side === 'top' ? [row, 1]
+        : [row, rows - 2]
       const colour = painted(place[0], place[1], base)
       if (colour !== null) colours.push(colour)
     }
@@ -165,13 +172,13 @@ async function strayEdges(t, sheets) {
   const points = []
   for (let row = 0; row < rows; row++) {
     const y = Math.floor((sprite.view.top - clip.y) * sprite.dpr + (row + 0.5) * device)
-    if (empty(frameX, frameY + row)) points.push(['left', row, left, y], ['left', row, left + 1, y])
-    if (empty(frameX + columns - 1, frameY + row)) points.push(['right', row, right, y], ['right', row, right - 1, y])
+    if (empty(0, row)) points.push(['left', row, left, y], ['left', row, left + 1, y])
+    if (empty(columns - 1, row)) points.push(['right', row, right, y], ['right', row, right - 1, y])
   }
   for (let column = 0; column < columns; column++) {
     const x = Math.floor((sprite.view.left - clip.x) * sprite.dpr + (column + 0.5) * device)
-    if (empty(frameX + column, frameY)) points.push(['top', column, x, top], ['top', column, x, top + 1])
-    if (empty(frameX + column, frameY + rows - 1)) points.push(['bottom', column, x, bottom], ['bottom', column, x, bottom - 1])
+    if (empty(column, 0)) points.push(['top', column, x, top], ['top', column, x, top + 1])
+    if (empty(column, rows - 1)) points.push(['bottom', column, x, bottom], ['bottom', column, x, bottom - 1])
   }
   // The capture is cut at a whole CSS pixel, so a fractional density can leave
   // its last device pixel unread.
@@ -189,8 +196,8 @@ async function strayEdges(t, sheets) {
     if (near(allowed(side, at, behindRgb))) continue
     strays.push(`${side} cell ${at} off by ${off} (drawn ${drawnRgb.join(',')} behind ${behindRgb.join(',')})`)
   }
-  const geometry = `dpr ${sprite.dpr}, cell ${cell.toFixed(3)}css/${device.toFixed(3)}dev, view ${sprite.view.left.toFixed(2)},${sprite.view.top.toFixed(2)} ${sprite.view.width.toFixed(2)}x${sprite.view.height.toFixed(2)}, strip ${sprite.strip.left.toFixed(2)},${sprite.strip.top.toFixed(2)}, frame ${frameX},${frameY} ${columns}x${rows}, phase ${((sprite.view.left - sprite.strip.left) / cell).toFixed(3)},${((sprite.view.top - sprite.strip.top) / cell).toFixed(3)}`
-  return { sampled: inside.length, strays, corner: `${(sprite.view.left * sprite.dpr).toFixed(2)}, ${(sprite.view.top * sprite.dpr).toFixed(2)}`, geometry }
+  const geometry = `dpr ${sprite.dpr}, cell ${cell.toFixed(3)}css/${device.toFixed(3)}dev, view ${sprite.view.left.toFixed(2)},${sprite.view.top.toFixed(2)} ${sprite.view.width.toFixed(2)}x${sprite.view.height.toFixed(2)}, canvas ${columns}x${rows} (${sprite.canvas.opaque} opaque)`
+  return { opaque: sprite.canvas.opaque, sampled: inside.length, strays, corner: `${(sprite.view.left * sprite.dpr).toFixed(2)}, ${(sprite.view.top * sprite.dpr).toFixed(2)}`, geometry }
 }
 
 export default spec({ page: 'crab-states', densities: [1.25] }, ({ test }) => {
@@ -198,14 +205,14 @@ export default spec({ page: 'crab-states', densities: [1.25] }, ({ test }) => {
     test(`at 125% density and a page zoom of ${zoom}, the empty edges of the crab's frame show the page behind it`, async (t) => {
       await t.prefs({ motion: 'reduced', pageZoom: percent })
       await thinkingCrab(t)
-      /** The sheets read so far, by their address: the frame does not change while the window moves. */
       const sheets = new Map()
       // The room above keeps the scroller's overflow from clipping the crab.
       await t.page.evaluate(([id, room]) => {
         document.getElementById(id).style.paddingTop = `${room}px`
       }, [CONVERSATION_ID, ROOM_ABOVE])
       await t.page.waitForTimeout(60)
-      const { sampled, strays, corner, geometry } = await strayEdges(t, sheets)
+      const { opaque, sampled, strays, corner, geometry } = await strayEdges(t, sheets)
+      t.expectThat.equal(opaque > 0, true, `the canvas painted non-empty thinking frame pixels (${opaque})`)
       t.expectThat.equal(sampled > 0, true, `the still frame leaves some of its edge cells empty (${sampled} pixels sampled)`)
       t.expectThat.equal(strays.length, 0,
         `with the window's corner at device pixel ${corner}, its empty edge cells show the page behind the crab [${geometry}]${strays.length === 0 ? '' : `: ${strays.slice(0, 4).join('; ')}`}`)

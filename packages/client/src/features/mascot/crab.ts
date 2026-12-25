@@ -1,5 +1,7 @@
 import { CRAB_FRAME_MS, CRAB_GUTTER, CRAB_SHEETS } from './sheets'
 import { createMascotPlayer } from './mascot-player'
+import { decodeImage } from './mascot-canvas'
+import type { DecodedSheetImages } from './mascot-canvas'
 import { CRAB_SHEET_URLS } from 'virtual:dsh-claude-style/generated'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
@@ -28,16 +30,51 @@ export function createMascotCrab(ctx: HostContext, ui: FeatureUi<typeof manifest
     sheets: CRAB_SHEETS,
     frameMs: CRAB_FRAME_MS,
     gutter: CRAB_GUTTER,
+    sourceScale: 1,
+    pixelated: true,
+    hasInk: true,
     extras: ['idle-look', 'idle-wave', 'idle-laptop'],
-    createSheets() {
+    createSheets(onReady) {
+      const sheets = new Map<string, 'loading' | DecodedSheetImages | 'failed'>()
+      let alive = true
+
+      function ready(key: string) {
+        const known = sheets.get(key)
+        if (known !== undefined) return typeof known !== 'string'
+        if (!Object.prototype.hasOwnProperty.call(CRAB_SHEET_URLS, key)) return false
+        sheets.set(key, 'loading')
+        const entry = CRAB_SHEET_URLS[key]
+        Promise.all([decodeImage(entry.body), decodeImage(entry.ink)]).then(([body, ink]) => {
+          if (!alive || sheets.get(key) !== 'loading') return
+          sheets.set(key, { body, ink })
+          onReady()
+        }, error => {
+          if (!alive || sheets.get(key) !== 'loading') return
+          sheets.set(key, 'failed')
+          console.warn(`[dsh-claude-style] crab's "${key}" sheet did not decode.`, error)
+          onReady()
+        })
+        return false
+      }
+
+      // Pre-decode idle immediately so the resting crab paints on first mount.
+      ready('idle')
+
       return {
-        ready: key => Object.prototype.hasOwnProperty.call(CRAB_SHEET_URLS, key),
-        failed: () => false,
+        ready,
+        failed: key => sheets.get(key) === 'failed',
+        images(key) {
+          const known = sheets.get(key)
+          return known !== undefined && typeof known !== 'string' ? known : null
+        },
         paint(style, key) {
           style.setProperty('--dsh-claude-mascot-sheet', `url("${CRAB_SHEET_URLS[key].body}")`)
           style.setProperty('--dsh-claude-crab-ink', `url("${CRAB_SHEET_URLS[key].ink}")`)
         },
-        dispose() {},
+        dispose() {
+          alive = false
+          sheets.clear()
+        },
       }
     },
   })

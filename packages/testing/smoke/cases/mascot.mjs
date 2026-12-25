@@ -4,7 +4,7 @@ export default {
   'crab-states'(r) {
     basicChecks(r)
     const crab = r.states || {}
-    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true
+    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true && state.painted === true
     check('picked under the Claude brand, the crab stands on the home card idling, from its inlined sheet',
       is(crab.home, 'idle', 'card') && /^url\("data:image\/png/.test(crab.home.sheet), JSON.stringify(crab.home))
     check('its frames change on its own node without waking a pass',
@@ -18,11 +18,11 @@ export default {
     check('compaction, the celebration when it ends, and the error shake over it',
       is(crab.compacting, 'compacting', 'stack') && is(crab.celebrating, 'happy', 'stack') && is(crab.failed, 'error', 'stack'),
       JSON.stringify({ compacting: crab.compacting, celebrating: crab.celebrating, failed: crab.failed }))
-    // The error sheet's still frame is its fifth: column 4 of 26-cell-wide frames,
-    // each with a one-cell margin around it, at 2px a cell.
+    // Under reduced motion the error sheet pins its still frame (no pixel drift over 400ms).
     check('reduced motion holds the error sheet\'s still frame',
-      crab.stillAttr === 'reduced' && !!crab.still && crab.still.before === '-226px -2px' && crab.still.after === '-226px -2px',
-      JSON.stringify(crab.still))
+      crab.stillAttr === 'reduced' && !!crab.still && typeof crab.still.before === 'string' &&
+        crab.still.before.startsWith('data:image/png') && crab.still.before === crab.still.after,
+      JSON.stringify({ attr: crab.stillAttr, same: crab.still && crab.still.before === crab.still.after, hasFrame: !!(crab.still && crab.still.before) }))
     check('it idles after work, sleeps after a quiet minute, and a pointer move wakes it',
       is(crab.afterWork, 'idle', 'stack') && is(crab.asleep, 'sleeping', 'stack') && is(crab.woken, 'waking', 'stack'),
       JSON.stringify({ afterWork: crab.afterWork, asleep: crab.asleep, woken: crab.woken }))
@@ -48,7 +48,7 @@ export default {
   deepy(r) {
     basicChecks(r)
     const deepy = r.states || {}
-    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true
+    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true && state.painted === true
     check('the brand stored as "off" reads as DeepSeek, and the light canvas takes its pale blue-white',
       deepy.brand === 'deepseek' && deepy.canvas === 'rgb(251, 252, 255)', JSON.stringify({ brand: deepy.brand, canvas: deepy.canvas }))
     check('the DeepSeek brand turns blue: DeepSeek\'s brand blue for the accent, a blue link, a blue-black dark canvas',
@@ -84,7 +84,7 @@ export default {
   whalegirl(r) {
     basicChecks(r)
     const girl = r.states || {}
-    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true
+    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true && state.painted === true
     const served = (value) => /^url\("https?:\/\/[^"]*\/dsh-claude-style\/assets\/[0-9a-f]{12}\.png"\)$/.test(value || '')
     check('picked as Whalegirl, she stands on the home card idling, playing the PNG the host half serves',
       is(girl.home, 'idle', 'card') && girl.crab === false && served(girl.home.sheet),

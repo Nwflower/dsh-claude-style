@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { HOST, check } from '../lane.mjs'
+import { retryPastLateOverlay } from '../dsh-web.mjs'
 import { sanitizePage } from '../../../scripts/shared/privacy.mjs'
 import { loadModule } from '../../../scripts/shared/ts-module.mjs'
 import actionCopy from '../../client/src/features/message-actions/message-actions.copy.json' with { type: 'json' }
@@ -53,7 +54,7 @@ function messageActionsScenario({ check }) {
       }
       notes.homeTitle = await value.getAttribute('title')
       notes.homeText = (await value.textContent() ?? '').trim()
-      notes.homeTip = await hoverTooltip(page, value)
+      notes.homeTip = await retryPastLateOverlay(page, () => hoverTooltip(page, value))
       await page.mouse.move(5, 5)
     },
     async assert({ page, session, notes, out }) {

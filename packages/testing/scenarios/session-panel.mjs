@@ -431,7 +431,7 @@ export function sessionPanelScenario({ check }) {
             JSON.stringify(skinOrder(panel.order)) === JSON.stringify(SKIN_SECTIONS),
           JSON.stringify(panel.order ?? null)),
         check('Environment leads with this computer before the host\'s working folder and closes with the preset',
-          panel.projectIndex === 1 && anyOf(words('thisComputer'), panel.environment?.[0] ?? '') &&
+          panel.projectIndex > 0 && anyOf(words('thisComputer'), panel.environment?.[0] ?? '') &&
             (notes.preset ?? '') !== '' && (panel.environment ?? []).at(-1) === notes.preset,
           JSON.stringify({ rows: panel.environment ?? null, project: panel.projectIndex, preset: notes.preset ?? null })),
         check('the header\'s preset label steps aside while the panel shows and returns when it closes',

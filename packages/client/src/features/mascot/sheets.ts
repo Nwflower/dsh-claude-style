@@ -81,9 +81,9 @@ export const CRAB_FRAME_MS = 80
  * on the page as a one-device-pixel line down the crab's left side.
  */
 export const CRAB_GUTTER = 1
-export const CRAB_SHEETS: Record<string, { frames: number, box: number[], still: number }> = {
-  'idle': { frames: 24, box: [24, 20, 24, 16], still: 0 },
-  'idle-look': { frames: 31, box: [24, 20, 24, 16], still: 0 },
+export const CRAB_SHEETS: Record<string, { frames: number, box: number[], still: number, order?: number[], durs?: number[] }> = {
+  'idle': { frames: 24, box: [24, 20, 24, 16], still: 0, order: [0, 20, 0], durs: [1600, 160, 160] },
+  'idle-look': { frames: 31, box: [24, 20, 24, 16], still: 0, order: [0, 4, 0, 17, 0], durs: [320, 800, 240, 800, 320] },
   'idle-wave': { frames: 12, box: [24, 15, 24, 21], still: 0 },
   'idle-laptop': { frames: 43, box: [14, 13, 34, 23], still: 0 },
   'thinking': { frames: 48, box: [20, 0, 30, 36], still: 24 },

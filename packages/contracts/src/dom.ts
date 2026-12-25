@@ -584,3 +584,8 @@ export const CONVERSATION_INPUT_RIGHT_SLOT_SELECTOR = '[data-slot="conversation.
 export const PLUGIN_BAR_ATTRIBUTE = 'data-plugin-bar'
 export const PLUGIN_MEASURING_ATTRIBUTE = 'data-measuring'
 export const PLUGIN_HEADER_MEASURING_SELECTOR = `[${PLUGIN_BAR_ATTRIBUTE}][${PLUGIN_MEASURING_ATTRIBUTE}]`
+
+/** Host tooltip bubbles, including non-portaled fixed bubbles positioned in viewport pixels (D81). */
+export const TOOLTIP_ROLE_SELECTOR = '[role="tooltip"]'
+/** Hold-duration custom property on the host's Toast banner, identifying anchor-centered toasts that write inline `left` without `top` (D81). */
+export const TOAST_HOLD_PROPERTY = '--dsh-toast-hold'

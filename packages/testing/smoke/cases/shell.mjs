@@ -337,6 +337,17 @@ export default {
       r.workspacePlacement !== null && r.workspacePlacement.side === 'above' &&
         r.workspacePlacement.airAbove === 6 && Math.abs(r.workspacePlacement.rightDelta) <= 1,
       JSON.stringify(r.workspacePlacement === null ? r.workspaceStampDiagnostics : r.workspacePlacement))
+    check('both hero cards isolate host anchor positioning, margin and opposite insets without stretching',
+      r.workspacePlacement !== null && r.presetPlacement !== null &&
+        r.workspacePlacement.positionAnchor === 'auto' && r.workspacePlacement.positionArea === 'none' &&
+        r.workspacePlacement.positionTryFallbacks === 'none' && r.workspacePlacement.marginTop === '0px' &&
+        r.workspacePlacement.width < 270 && r.workspacePlacement.height < 300 &&
+        r.presetPlacement.side === 'above' && r.presetPlacement.airAbove === 6 &&
+        Math.abs(r.presetPlacement.rightDelta) <= 1 &&
+        r.presetPlacement.positionAnchor === 'auto' && r.presetPlacement.positionArea === 'none' &&
+        r.presetPlacement.positionTryFallbacks === 'none' && r.presetPlacement.marginTop === '0px' &&
+        r.presetPlacement.width < 320 && r.presetPlacement.height < 300,
+      JSON.stringify({ workspace: r.workspacePlacement, preset: r.presetPlacement }))
     check('the pointer crossing the air between trigger and card keeps the hover-opened card up',
       r.workspaceUpInGap === true && r.workspaceUpAfterTravel === true,
       JSON.stringify({ inGap: r.workspaceUpInGap, arrived: r.workspaceUpAfterTravel, stamp: r.workspaceCard === null ? r.workspaceStampDiagnostics : 'landed' }))

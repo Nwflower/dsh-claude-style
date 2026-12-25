@@ -1,4 +1,6 @@
 import { DEPLOY_ROOT, assetUrlUnder } from '@dsh-claude-style/contracts/routes'
+import { decodeImage } from './mascot-canvas'
+import type { DecodedSheetImages } from './mascot-canvas'
 
 /**
  * A mascot's sheets, as the addresses the sprite paints from.
@@ -17,7 +19,7 @@ import { DEPLOY_ROOT, assetUrlUnder } from '@dsh-claude-style/contracts/routes'
  * @returns `{ ready, failed, url, dispose }`.
  */
 export function createRoutedSheets(urls: Record<string, string>, name: string, onReady: (key: string) => void) {
-  const sheets = new Map<string, 'loading' | 'ready' | 'failed'>()
+  const sheets = new Map<string, 'loading' | HTMLImageElement | 'failed'>()
   /** False once disposed: a load landing after the character left is dropped. */
   let alive = true
   // The build bakes origin-root addresses; resolve them against the page's deployment
@@ -30,26 +32,31 @@ export function createRoutedSheets(urls: Record<string, string>, name: string, o
    */
   function ready(key: string) {
     const known = sheets.get(key)
-    if (known !== undefined) return known === 'ready'
+    if (known !== undefined) return typeof known !== 'string'
     const address = addresses[key]
     // The table and the sheets are one list; a name outside it is a bug here.
     if (address === undefined) throw new Error(`dsh-claude-style: no ${name} sheet for "${key}"`)
     sheets.set(key, 'loading')
-    const image = new Image()
-    image.src = address
-    const settle = (ok: boolean) => {
+    decodeImage(address).then((image) => {
+      if (!alive || sheets.get(key) !== 'loading') return
+      sheets.set(key, image)
+      onReady(key)
+    }, () => {
       if (sheets.get(key) !== 'loading') return
-      sheets.set(key, ok ? 'ready' : 'failed')
-      if (ok && alive) onReady(key)
-      if (!ok) console.warn(`[dsh-claude-style] ${name}'s "${key}" sheet did not load from ${address}; the host half serves it, so restart the host after an update.`)
-    }
-    image.decode().then(() => settle(true), () => settle(false))
+      sheets.set(key, 'failed')
+      console.warn(`[dsh-claude-style] ${name}'s "${key}" sheet did not load from ${address}; the host half serves it, so restart the host after an update.`)
+    })
     return false
   }
 
   /** Whether a sheet's load already failed: an animation that will never come. */
   function failed(key: string) {
     return sheets.get(key) === 'failed'
+  }
+
+  function images(key: string): DecodedSheetImages | null {
+    const known = sheets.get(key)
+    return known !== undefined && typeof known !== 'string' ? { body: known } : null
   }
 
   function url(key: string) {
@@ -61,7 +68,7 @@ export function createRoutedSheets(urls: Record<string, string>, name: string, o
     sheets.clear()
   }
 
-  return { ready, failed, url, dispose }
+  return { ready, failed, images, url, dispose }
 }
 
 /**
@@ -78,6 +85,7 @@ export function createRoutedSheetAdapter(urls: Record<string, string>, name: str
     return {
       ready: sheets.ready,
       failed: sheets.failed,
+      images: sheets.images,
       paint(style: CSSStyleDeclaration, key: string) {
         style.setProperty('--dsh-claude-mascot-sheet', `url("${sheets.url(key)}")`)
       },

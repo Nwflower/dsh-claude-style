@@ -38,8 +38,8 @@ body[data-dsh-claude-style] .dsh-claude-mascot-card-stage[data-mascot="whalegirl
 
 body[data-dsh-claude-style] .dsh-claude-mascot-card-strip {
   display: block;
-  background-image: var(--dsh-claude-mascot-preview-sheet, none);
-  background-repeat: no-repeat;
+  width: 100%;
+  height: 100%;
 }
 
 body[data-dsh-claude-style] .dsh-claude-mascot-card-strip[data-mascot="crab"],
@@ -48,15 +48,5 @@ body[data-dsh-claude-style] .dsh-claude-mascot-card-strip[data-mascot="whalegirl
 }
 
 body[data-dsh-claude-style] .dsh-claude-mascot-card-strip[data-mascot="crab"] {
-  position: relative;
-}
-
-body[data-dsh-claude-style] .dsh-claude-mascot-card-strip[data-mascot="crab"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--dsw-alias-label-tertiary, #91888a);
-  -webkit-mask: var(--dsh-claude-mascot-preview-ink, none) no-repeat 0 0 / 100% 100%;
-  mask: var(--dsh-claude-mascot-preview-ink, none) no-repeat 0 0 / 100% 100%;
-  image-rendering: pixelated;
+  color: var(--dsw-alias-label-tertiary, #91888a);
 }

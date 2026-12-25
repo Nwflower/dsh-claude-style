@@ -14,6 +14,14 @@ export interface MascotPick {
   priority: number
 }
 
+/** Minimal playback controller shared by canvas animations and pack pose queries. */
+export interface MascotAnimation {
+  currentTime: number | null
+  pause(): void
+  play(): void
+  cancel(): void
+}
+
 export interface MascotStage {
   sessionId: string | null
   level: MascotLevel | null
@@ -26,7 +34,7 @@ export interface MascotStage {
   quietSince: number
   nextExtraAt: number
   current: (MascotPick & { start: number, done?: boolean }) | null
-  animation: Animation | null
+  animation: MascotAnimation | null
   timer: ReturnType<typeof setTimeout> | null
   clicks: number[]
   press: { id: number, x: number, y: number, lifted: boolean } | null
@@ -80,7 +88,7 @@ export function freshStage(now: number): MascotStage {
     nextExtraAt: 0,
     /** The animation on screen: `{ key, mode, priority, start, done? }`. */
     current: null,
-    /** The WAAPI animation playing on the strip; null while a still frame is pinned. */
+    /** The active frame playback controller; null while a still frame is pinned. */
     animation: null,
     timer: null,
     clicks: [],

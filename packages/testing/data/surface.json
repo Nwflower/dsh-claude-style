@@ -79,7 +79,7 @@
     { "id": "mascot.crab", "selector": ".dsh-claude-crab", "feature": "mascot", "sees": "the pixel crab standing on the composer's top edge" },
     { "id": "mascot.animation", "attribute": "data-animation", "feature": "mascot", "sees": "the animation the mascot is playing, named as its sheet is" },
     { "id": "mascot.crab-window", "selector": ".dsh-claude-crab-sprite", "feature": "mascot", "sees": "the window the crab's current frame shows through: the frame's crop box, clipping the rest of its sheet" },
-    { "id": "mascot.crab-strip", "selector": ".dsh-claude-crab-strip", "feature": "mascot", "sees": "the crab's whole sheet, moved inside its window frame by frame; it paints the colour sheet and its ::after the ink mask" },
+    { "id": "mascot.crab-strip", "selector": ".dsh-claude-crab-strip", "feature": "mascot", "sees": "the crab's sprite canvas inside its window, painting each cropped source frame and its tinted ink layer" },
     { "id": "mascot.crab-hit", "selector": ".dsh-claude-crab-hit", "feature": "mascot", "sees": "the resting crab's shell, claws and legs: the only part of it that takes the pointer" },
     { "id": "mascot.bubble", "selector": ".dsh-claude-mascot-bubble", "feature": "mascot", "sees": "the pixel speech bubble over the mascot, holding the account balance and the conversation's cost" },
     { "id": "mascot.bubble-open", "attribute": "data-open", "feature": "mascot", "sees": "the bubble standing open: it has at least one row to show" },
