@@ -43,11 +43,13 @@ export default spec({ page: 'chat-follow' }, ({ test }) => {
       }
       try {
         const counts = []
+        const sampledAt = []
         for (let frameIndex = 1; frameIndex <= 24; frameIndex += 1) {
           body.style.height = `${700 + frameIndex * 12}px`
           viewport.scrollTop = viewport.scrollHeight
           await new Promise((resolve) => requestAnimationFrame(resolve))
           counts.push(created.length)
+          sampledAt.push(performance.now())
         }
         const denseShift = new DOMMatrix(getComputedStyle(frame).transform).m42
         const beforePause = created.length
@@ -56,7 +58,7 @@ export default spec({ page: 'chat-follow' }, ({ test }) => {
         viewport.scrollTop = viewport.scrollHeight
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
         const resumedShift = new DOMMatrix(getComputedStyle(frame).transform).m42
-        return { counts, denseShift, beforePause, afterPause: created.length, resumedShift }
+        return { counts, sampledAt, denseShift, beforePause, afterPause: created.length, resumedShift }
       } finally {
         // cost: D116 — return the browser method once the animation count is read.
         Element.prototype.animate = original
@@ -66,14 +68,14 @@ export default spec({ page: 'chat-follow' }, ({ test }) => {
 
     const firstGlide = result.counts.findIndex((count) => count > 0)
     const created = Math.max(...result.counts)
-    let longestStill = 1
-    let still = 1
+    let longestStillMs = 0
+    let stillSince = result.sampledAt[0] ?? 0
     for (let index = 1; index < result.counts.length; index += 1) {
-      still = result.counts[index] === result.counts[index - 1] ? still + 1 : 1
-      longestStill = Math.max(longestStill, still)
+      if (result.counts[index] !== result.counts[index - 1]) stillSince = result.sampledAt[index]
+      else longestStillMs = Math.max(longestStillMs, result.sampledAt[index] - stillSince)
     }
     t.expectThat.equal(firstGlide >= 0 && firstGlide <= 3, true, `an early growth glides before denseness takes hold (${JSON.stringify(result.counts)})`)
-    t.expectThat.equal(created > 0 && longestStill >= 8, true, `dense growth holds its animation count steady for a sustained stretch (${JSON.stringify(result.counts)})`)
+    t.expectThat.equal(created > 0 && longestStillMs >= 100, true, `dense growth holds its animation count steady for a sustained stretch (${longestStillMs}ms; ${JSON.stringify(result.counts)})`)
     t.expectThat.equal(Math.abs(result.denseShift) <= 0.5, true, `the column rests at its host position while dense (${result.denseShift}px)`)
     t.expectThat.equal(result.afterPause > result.beforePause && result.resumedShift > 4, true, `a pause restores the glide (${result.beforePause} → ${result.afterPause} animations, ${result.resumedShift}px)`)
   }, { frames: true })
