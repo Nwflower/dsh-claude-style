@@ -157,7 +157,6 @@
     "body[data-dsh-claude-style] .dsh-claude-perm-btn|border": {"verdict":"needed","state":"hero","opponents":[]},
     "body[data-dsh-claude-style] .dsh-claude-model-option,body[data-dsh-claude-style] .dsh-claude-model-cell|border": {"verdict":"needed","state":"hero","opponents":[]},
     "body[data-dsh-claude-style] .dsh-claude-model-option:hover,body[data-dsh-claude-style] .dsh-claude-model-cell:hover|background": {"verdict":"unmatched"},
-    "body[data-dsh-claude-style] .dsh-claude-model-option[data-brand=claude] .dsh-claude-model-name|font-family": {"verdict":"unmatched"},
     "body[data-dsh-claude-style] .dsh-claude-effort[data-empty] .dsh-claude-effort-track:before|opacity": {"verdict":"unmatched"},
     "body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-dsh-claude-hero-menu]|left": {"verdict":"transient state"},
     "body[data-dsh-claude-style][data-dsh-claude-composer-active] [data-dsh-claude-hero-menu]|top": {"verdict":"transient state"},
