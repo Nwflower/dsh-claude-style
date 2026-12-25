@@ -17,7 +17,7 @@ interface CacheDocument {
   document?: unknown
 }
 
-export interface RemoteDocumentOptions<T> {
+interface RemoteDocumentOptions<T> {
   shippedFile: string
   cacheFileName: string
   cacheLabel: string
@@ -31,7 +31,7 @@ export interface RemoteDocumentOptions<T> {
   hasChanged?(previous: T | null, next: T): boolean
 }
 
-export interface RemoteDocumentStore<T> {
+interface RemoteDocumentStore<T> {
   ensure(): void
   refresh(): Promise<boolean>
   read(): { document: T | null, fetchedAt?: string, origin: 'remote' | 'bundled' }

@@ -17,10 +17,10 @@ import { createUsage } from './usage.js'
 import type { UsageSummary } from './usage-summary.js'
 
 /** The name the widget manifest declares (`dsh-claude-style:usage`). */
-export const WIDGET_USAGE_CAPABILITY = 'usage'
+const WIDGET_USAGE_CAPABILITY = 'usage'
 
 /** How the board names this capability's provider. */
-export const WIDGET_USAGE_PROVIDER = PACKAGE_NAME
+const WIDGET_USAGE_PROVIDER = PACKAGE_NAME
 
 /** The board service version this capability registers against. */
 const WIDGET_BOARD_API_VERSION = 3
@@ -47,7 +47,7 @@ interface WidgetUsageDay {
 }
 
 /** The capability's answer: the roll-up, or the reasons there is none yet. */
-export interface WidgetUsageAnswer {
+interface WidgetUsageAnswer {
   ready: boolean
   computedAt: number | null
   error: string | null
@@ -170,7 +170,7 @@ function pending(error: string | null): WidgetUsageAnswer {
  * hour histogram and the model totals cross: the session ids and the record's
  * own bookkeeping stay in this half.
  */
-export function widgetUsageAnswer(value: UsageSummary): WidgetUsageAnswer {
+function widgetUsageAnswer(value: UsageSummary): WidgetUsageAnswer {
   const days = Array.isArray(value.days) ? value.days : []
   const totals = value.totals ?? {}
   const hours = Array.isArray(value.hours)

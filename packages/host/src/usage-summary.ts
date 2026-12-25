@@ -48,7 +48,7 @@ function bucketTotal(buckets: Partial<Buckets> | null | undefined): number {
 }
 
 /** Sum the per-session day maps into one, tracking distinct sessions per day. */
-export function mergeSessions(sessions: ReadonlyMap<string, RecordSession>): Map<string, DayBuckets> {
+function mergeSessions(sessions: ReadonlyMap<string, RecordSession>): Map<string, DayBuckets> {
   const days = new Map<string, DayBuckets>()
   for (const [id, entry] of sessions) {
     for (const [day, buckets] of entry.days) {
@@ -154,7 +154,7 @@ export function summarize(
 }
 
 /** What merging the two accounts produced: the days, the sessions behind them, and whether the fold supplied a day's figures. */
-export interface LedgerMerge {
+interface LedgerMerge {
   days: Map<string, DayBuckets>
   sessionIds: Set<string>
   /** Whether the figures of any day came from the fold rather than the ledger. */

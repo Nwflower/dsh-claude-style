@@ -1,4 +1,4 @@
-import { sep } from 'node:path'
+import { resolve, sep } from 'node:path'
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 import { createCacheFiles } from '@dsh-claude-style/engine/node/cache-file'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
@@ -27,4 +27,16 @@ export function insideRoot(target: string, root: string, strict = false): boolea
   const normRoot = process.platform === 'win32' ? root.toLowerCase() : root
   const prefix = normRoot.endsWith(sep) ? normRoot : normRoot + sep
   return strict ? normTarget.startsWith(prefix) : normTarget === normRoot || normTarget.startsWith(prefix)
+}
+
+/** Whether two paths resolve to the same location; Windows comparisons ignore case. */
+export function sameDir(left: string, right: string): boolean {
+  const a = resolve(left)
+  const b = resolve(right)
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
+/** Whether a filesystem error reports an absent path. */
+export function missing(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'ENOENT'
 }

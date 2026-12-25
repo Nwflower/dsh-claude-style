@@ -3,7 +3,7 @@
  * the members they read, and the tool-call arguments as the log records them.
  */
 
-export interface PanelMessage {
+interface PanelMessage {
   role?: string
   content?: unknown
   source?: { callId?: unknown, kind?: string, form?: string }

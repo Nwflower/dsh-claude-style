@@ -22,6 +22,7 @@
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 import { HOME_SESSION_SCOPE_ALL, HOME_SESSION_SCOPE_WORKSPACE } from '@dsh-claude-style/contracts/prefs'
 import type { HomeSessionScope } from '@dsh-claude-style/contracts/prefs'
+import { isNonPrimarySessionOrigin } from '@dsh-claude-style/contracts/services'
 import { join, resolve } from 'node:path'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
 import { harnessPath } from '@dsh-claude-style/engine/node/harness-home'
@@ -316,10 +317,9 @@ export function createUsage(ctx: DshContext) {
     const stored = persistence === null || persistence === undefined ? [] : await persistence.list()
     const originById = new Map(stored.map((entry) => [entry.header.id, entry.header.origin]))
     const excluded = new Set<string>()
-    const isSecondary = (origin: unknown) => origin === 'subagent' || origin === 'side'
-    for (const entry of stored) if (isSecondary(entry.header.origin)) excluded.add(entry.header.id)
+    for (const entry of stored) if (isNonPrimarySessionOrigin(entry.header.origin)) excluded.add(entry.header.id)
     const mainLogs = logs.filter((log) => {
-      if (!isSecondary(originById.get(log.id))) return true
+      if (!isNonPrimarySessionOrigin(originById.get(log.id))) return true
       excluded.add(log.storedName)
       return false
     })

@@ -64,7 +64,7 @@ export interface HostAgentRegistry {
   get?(id: string): HostAgentHandle['agent'] | undefined
 }
 
-export interface HostStoredSession {
+interface HostStoredSession {
   /** The stored header; a record still being written has none. */
   header?: {
     id?: unknown

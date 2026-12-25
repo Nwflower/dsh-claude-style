@@ -6,7 +6,7 @@
  * a stale document on the spot. The document, its parsing and its disk cache
  * stay with the caller; this module owns the timing and the single flight.
  */
-export interface RefreshLoop {
+interface RefreshLoop {
   /** Arm the timer after the caller's first load. */
   ensure(): void
   /** The read path: past the refresh age and no fetch running means fetch now. */

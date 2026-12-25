@@ -24,13 +24,6 @@ import { sessionDirectoryName } from './session-name.js'
 /** The ledger's document version this reader understands; anything else is ignored. */
 const LEDGER_VERSION = 1
 
-/**
- * Whether a `days` key is a day this half can read: `YYYY-MM-DD` and a real
- * calendar day. A key that is not a day is dropped rather than kept: the merge
- * compares day keys as strings, and one sorting past every real day would hide
- * the days the fold itself contributed.
- */
-
 /** Buckets are disjoint; reasoning tokens ride inside output. */
 export const BUCKET_KEYS: (keyof Buckets)[] = ['input', 'output', 'cacheRead', 'cacheWrite']
 

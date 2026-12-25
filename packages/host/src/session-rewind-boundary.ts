@@ -1,6 +1,6 @@
 /** Inclusive fork boundaries for message rewind over the host's stored session log. */
 
-export interface ForkBoundaryEvent {
+interface ForkBoundaryEvent {
   seq?: number
   type?: string
   data?: { turn?: number }

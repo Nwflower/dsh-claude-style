@@ -32,14 +32,14 @@ const KEPT_SESSIONS = 128
  * The reader's own rows, and the currency they are written in: `currency` null
  * while no row is stored, so a settlement is priced off the tables alone.
  */
-export interface BillingRows {
+interface BillingRows {
   rows: readonly BillingRow[]
   currency: 'CNY' | 'USD' | null
 }
 
-export const NO_BILLING: BillingRows = { rows: [], currency: null }
+const NO_BILLING: BillingRows = { rows: [], currency: null }
 
-export function billingKeyOf(billing: BillingRows): string {
+function billingKeyOf(billing: BillingRows): string {
   return billing.currency === null ? '' : JSON.stringify([billing.currency, billing.rows])
 }
 
@@ -97,7 +97,7 @@ function sameUsage(settlement: Settlement, usage: PriceUsage) {
  *
  * @returns a new state, or the same reference when the event moves no figure.
  */
-export function applyCostEvent(state: CostState, event: UsageEvent, document: PriceDocument, billing: BillingRows = NO_BILLING): CostState {
+function applyCostEvent(state: CostState, event: UsageEvent, document: PriceDocument, billing: BillingRows = NO_BILLING): CostState {
   const type = event?.type
   if (type === 'llm/retry-started') {
     const turn = event.data?.turn
@@ -172,7 +172,7 @@ export function foldSessionCost(events: readonly UsageEvent[], document: PriceDo
 }
 
 /** What the store answers for one session, or null while the log cannot be read. */
-export interface SessionCostStore {
+interface SessionCostStore {
   ensure(): void
   get(sessionId: string, billing?: BillingRows): Promise<SessionCostAnswer | null>
   dispose(): void

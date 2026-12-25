@@ -42,7 +42,7 @@ export interface UsageEvent {
 }
 
 /** One usage sample, in the host's own token names. */
-export interface UsageSample {
+interface UsageSample {
   inputTokens?: unknown
   outputTokens?: unknown
   cacheReadTokens?: unknown
@@ -64,17 +64,6 @@ export interface SessionLog {
 interface FoldedSession {
   days: Map<string, DayBuckets>
   hours: number[]
-}
-
-/**
- * A local calendar day, the same key the cost-meter ledger uses. Also how the
- * service places a session log's last write on the calendar.
- */
-export function dayKey(time: number): string | null {
-  const date = new Date(time)
-  if (!Number.isFinite(date.getTime())) return null
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 /**
@@ -340,4 +329,3 @@ export async function listSessionLogs(root: string): Promise<SessionLog[]> {
   }
   return out
 }
-

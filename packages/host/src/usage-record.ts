@@ -47,7 +47,7 @@ export interface RecordSession {
 }
 
 /** What reading the document produced: the entries it holds, and what may be written back. */
-export interface RecordRead {
+interface RecordRead {
   sessions: Map<string, RecordSession>
   /** Whether the pass must write even when nothing changed: the file is absent or unreadable. */
   mustWrite: boolean

@@ -14,9 +14,7 @@ import { workingDirectoryHostOf } from '@dsh-claude-style/contracts/working-dire
 import type { WorkingDirectoryHostValue } from '@dsh-claude-style/contracts/working-directory'
 import type { HostLiveSession } from './host-services.js'
 
-export type { WorkingDirectoryHostValue }
-
-export interface WorkingDirectoryReading {
+interface WorkingDirectoryReading {
   /** Local recorded working directory: `workingDirectory` projection, else `header.cwd`, else null. */
   directory: string | null
   /** Non-local execution host and its directory, or null on the local machine. */
@@ -40,7 +38,7 @@ function directoryText(value: unknown): string | null {
 }
 
 /** Projection-first local working directory, falling back to `header.cwd`. */
-export function localWorkingDirectory(projected: unknown, headerCwd: unknown): string | null {
+function localWorkingDirectory(projected: unknown, headerCwd: unknown): string | null {
   return directoryText(projected) ?? directoryText(headerCwd)
 }
 
@@ -57,7 +55,7 @@ export function directoryReadingOf(values: Record<string, unknown> | undefined, 
  * (`getProjections`, or `snapshot` on an older projection registry), falling back
  * to `session.header.cwd` and local execution when the service or keys are absent.
  */
-export function liveDirectoryReading(ctx: DshContext, session: HostLiveSession | undefined): WorkingDirectoryReading {
+function liveDirectoryReading(ctx: DshContext, session: HostLiveSession | undefined): WorkingDirectoryReading {
   const registry = ctx.get('sessionProjections') as SessionProjectionsReader | null | undefined
   let values: Record<string, unknown> | undefined
   if (session !== undefined && typeof registry?.getProjections === 'function') values = registry.getProjections(session, DIRECTORY_KEYS)?.values

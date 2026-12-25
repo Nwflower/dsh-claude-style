@@ -74,7 +74,7 @@ interface Entry {
 }
 
 /** One session panel service: a folded answer per session. */
-export interface SessionPanelService {
+interface SessionPanelService {
   /** Fold one session's answer, reusing the kept one while it is fresh; `fresh` asks past that kept answer. */
   get(sessionId: string, fresh?: boolean): Promise<SessionPanelValue>
   /** Start the session-event watch that marks folds stale. */

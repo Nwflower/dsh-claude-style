@@ -7,7 +7,7 @@ import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
 import { readRequestBody, sendJson } from '@dsh-claude-style/engine/node/http'
 import type { DshRequest, DshResponse } from '@dsh-claude-style/engine/node/dsh'
 
-export const IMAGE_HEADERS = {
+const IMAGE_HEADERS = {
   'cache-control': 'no-cache',
   'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
   'x-content-type-options': 'nosniff',

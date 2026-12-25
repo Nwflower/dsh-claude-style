@@ -7,10 +7,10 @@ import {
 import type { RewindAction, RewindCommitRequest } from '@dsh-claude-style/contracts/session-rewind'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute } from '@dsh-claude-style/engine/node/dsh'
 import { fenceRefused, readRequestBody, sendJson } from '@dsh-claude-style/engine/node/http'
+import { SESSION_ID_RE } from './session-name.js'
 import type { SessionRewind } from './session-rewind.js'
 
 const BODY_MAX = 8192
-const SESSION_ID_RE = /^[A-Za-z0-9._\-:@]{1,200}$/
 const ACTIONS = new Set<RewindAction>(['retract', 'edit', 'rerun', 'delete'])
 
 function messageOf(error: unknown): string {

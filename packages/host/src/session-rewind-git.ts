@@ -12,6 +12,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { RewindFile } from '@dsh-claude-style/contracts/session-rewind'
+import { missing, sameDir } from './paths.js'
 
 const MAX_OUTPUT = 32 * 1024 * 1024
 const GIT_TIMEOUT_MS = 30_000
@@ -21,7 +22,7 @@ const EMPTY_TREE_HASH = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 const REWIND_IGNORE_FILE = '.dsh-rewind-ignore'
 
 export const DEFAULT_MAX_FILE_BYTES = 16 * 1024 * 1024
-export const DEFAULT_MAX_DIRTY_FILES = 10_000
+const DEFAULT_MAX_DIRTY_FILES = 10_000
 export const DEFAULT_MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024
 
 export interface GitWorkspace {
@@ -39,7 +40,7 @@ export interface SnapshotOptions {
   signal?: AbortSignal
 }
 
-export interface SnapshotResult {
+interface SnapshotResult {
   tree: string
   oversized: string[]
 }
@@ -131,16 +132,6 @@ function baseEnv(): NodeJS.ProcessEnv {
     GIT_OPTIONAL_LOCKS: '0',
     LC_ALL: 'C',
   }
-}
-
-function samePath(left: string, right: string): boolean {
-  const a = resolve(left)
-  const b = resolve(right)
-  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
-}
-
-function missing(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === 'ENOENT'
 }
 
 export function runGit(
@@ -270,7 +261,7 @@ export async function locateGit(cwd: string, storage: string, signal?: AbortSign
   const [root, gitDir, repositoryObjects] = lines as [string, string, string]
   // Guard against an accidental ancestor .git in the user's home or drive root
   // swallowing unrelated subdirectories as a single massive work tree.
-  if (!samePath(root, cwd) && (samePath(root, homedir()) || samePath(dirname(root), root))) {
+  if (!sameDir(root, cwd) && (sameDir(root, homedir()) || sameDir(dirname(root), root))) {
     return null
   }
   const objects = join(storage, 'objects')

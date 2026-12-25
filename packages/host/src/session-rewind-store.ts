@@ -1,7 +1,8 @@
 /** Storage size accounting and oldest-first pruning for workspace rewind checkpoints. */
 import { createHash } from 'node:crypto'
 import { chmod, lstat, mkdir, readdir, readFile as readFileAsync, readlink, rename, rmdir, stat, symlink, unlink, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
+import { missing, sameDir } from './paths.js'
 import { listReachableObjects, type GitWorkspace } from './session-rewind-git.js'
 
 export type Capture =
@@ -10,19 +11,19 @@ export type Capture =
   | { kind: 'symlink'; target: string; directory: boolean }
   | { kind: 'oversized' | 'unsupported' }
 
-export interface StoredGitRef {
+interface StoredGitRef {
   root: string
   gitDir: string
   repositoryObjects: string
   beforeTree: string
 }
 
-export interface StoredCaptureRef {
+interface StoredCaptureRef {
   kind: string
   hash?: string
 }
 
-export interface PrunableCheckpoint {
+interface PrunableCheckpoint {
   sessionId: string
   turn: number
   createdAt: number
@@ -36,7 +37,7 @@ export interface ProtectedTree {
   tree: string
 }
 
-export interface PruneOptions {
+interface PruneOptions {
   storageDir: string
   defaultStorageDir: string
   limitBytes: number
@@ -47,7 +48,7 @@ export interface PruneOptions {
   warn: (message: string) => void
 }
 
-export interface PruneResult {
+interface PruneResult {
   changed: boolean
   bytes: number
 }
@@ -55,16 +56,6 @@ export interface PruneResult {
 const HEX2_RE = /^[0-9a-f]{2}$/i
 const HEX38_RE = /^[0-9a-f]{38}$/i
 const PRUNE_TARGET_RATIO = 0.85
-
-function missing(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === 'ENOENT'
-}
-
-function sameDir(left: string, right: string): boolean {
-  const a = resolve(left)
-  const b = resolve(right)
-  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
-}
 
 async function dirSize(dir: string): Promise<number> {
   let entries
