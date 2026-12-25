@@ -7,6 +7,7 @@ import { checkLanguageRules } from './language-rules.mjs'
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 
 function scan(t, sources, nestedAllowance) {
+  fs.mkdirSync(path.join(ROOT, '.debug', 'tmp'), { recursive: true })
   const directory = fs.mkdtempSync(path.join(ROOT, '.debug', 'tmp', 'language-rules-'))
   t.after(() => fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }))
   const files = []
