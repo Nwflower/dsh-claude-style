@@ -15,7 +15,7 @@
   }
   var username = CASE === 'markup' ? MARKUP : CASE === 'desktop' ? '' : 'Tester'
   var formListeners = []
-  var formValue = { username: username, collapseFooter: true, homeLayout: CASE === 'studio' ? 'studio' : 'classic', brand: CASE === 'deepy' ? 'off' : undefined }
+  var formValue = { username: username, collapseFooter: true, homeLayout: CASE === 'studio' ? 'studio' : 'classic', brand: CASE === 'deepy' ? 'deepseek' : undefined }
   // The crab-states case picks the crab, whose states it walks through; the
   // whalegirl case picks her, whose sheets it reads.
   if (CASE === 'crab-states') formValue.mascot = 'crab'
@@ -35,8 +35,7 @@
     for (var i = 0; i < formListeners.length; i++) formListeners[i]()
   }
   var form = {
-    // The deepy case stores the DeepSeek brand under the value earlier builds
-    // wrote for it ("off"), which has to read as the DeepSeek brand.
+    // The deepy case starts on the DeepSeek brand and its whale mascot.
     getSnapshot: function () { return { status: 'ready', value: formValue } },
     subscribe: function (listener) {
       formListeners.push(listener)

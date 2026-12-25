@@ -10,8 +10,8 @@
   var r = probe.report
 
   probe.step(async function () {
-    // The DeepSeek brand, stored under its old name ("off"): the whale takes
-    // the crab's place and the canvas turns sky white. On the home page it
+    // The DeepSeek brand: the whale takes the crab's place and the canvas
+    // turns sky white. On the home page it
     // stands on the card; on the conversation page it follows the session's
     // work from the top of the input area, and stands on the panel that takes
     // the card's place while the reader is asked for something.
