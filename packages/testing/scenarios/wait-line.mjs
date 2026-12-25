@@ -26,6 +26,7 @@
 import { bound } from '../bounds.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
+import { surfaceAttribute } from '../surface.mjs'
 
 /** The clauses the model writes, which the line says back word for word. */
 const PHRASES = ['Checking the file is true', 'Reading the row model']
@@ -50,7 +51,7 @@ const STATE_DOTS = { default: 3, search: 3, write: 3, read: 3, code: 4, think: 3
  * and the seat the loader takes — the row it stands in, and the wording's own
  * line box, which the dots rest on.
  */
-const readHead = (page) => page.evaluate(() => {
+const readHead = (page) => page.evaluate((partMark) => {
   const row = document.querySelector('[data-chat-running]')
   if (row === null) return null
   const loader = row.querySelector('.dsh-claude-chat-wait-loader')
@@ -59,7 +60,7 @@ const readHead = (page) => page.evaluate(() => {
   const visible = dots.filter((dot) => Number(getComputedStyle(dot).opacity) > 0.5)
   const dot = dots[0] || null
   const label = loader === null ? '' : (loader.getAttribute('aria-label') || '')
-  const icon = row.querySelector('[data-dsh-claude-part~="running-icon"]')
+  const icon = row.querySelector(`[${partMark}~="running-icon"]`)
   const labelNode = row.querySelector('.dsh-claude-chat-wait-label')
   const box = (rect) => ({ top: +rect.top.toFixed(1), bottom: +rect.bottom.toFixed(1), height: +rect.height.toFixed(1) })
   const seat = (element) => box(element.getBoundingClientRect())
@@ -89,7 +90,7 @@ const readHead = (page) => page.evaluate(() => {
     iconShown: icon !== null && getComputedStyle(icon).display !== 'none',
     seats: loader === null || text === null ? null : { row: seat(row), loader: seat(loader), text },
   }
-})
+}, surfaceAttribute('skin.part'))
 
 function waitLineScenario({ check }) {
   return {

@@ -22,6 +22,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { surfaceAttribute } from '../surface.mjs'
 
 const SNAPSHOT = path.join(import.meta.dirname, '..', 'data', 'appearance.json')
 const PARTS = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'data', 'appearance-parts.json'), 'utf8')).parts
@@ -54,10 +55,10 @@ const PROPS = [
 ]
 
 /** One page state's reading; runs inside the page. A part the state does not draw is absent. */
-function readInPage({ parts, props }) {
+function readInPage({ parts, props, partMark }) {
   const reading = {}
   for (const name of parts) {
-    const element = document.querySelector(`[data-dsh-claude-part~="${name}"]`)
+    const element = document.querySelector(`[${partMark}~="${name}"]`)
     if (element === null) continue
     const style = getComputedStyle(element)
     const values = {}
@@ -72,7 +73,7 @@ function readInPage({ parts, props }) {
  * @param page - the Playwright page, settled and with the skin's own sheet in place.
  */
 function readAppearance(page) {
-  return page.evaluate(readInPage, { parts: PARTS, props: PROPS })
+  return page.evaluate(readInPage, { parts: PARTS, props: PROPS, partMark: surfaceAttribute('skin.part') })
 }
 
 const SNAPSHOT_NOTE = 'The appearance layer\'s snapshot: what each page state\'s parts compute to on the real host, read by the importance walk through packages/testing/scenarios/appearance.mjs (D92). Stored as per-part mode baselines (`base`), deduplicated state deltas (`snapshots`), and `states -> snapshotId` links. Regenerate with DSH_APPEARANCE=write node packages/testing/e2e.mjs --scenario importance; a change here without a change under packages/client/src fails scripts/ci/ci-scope.mjs.'

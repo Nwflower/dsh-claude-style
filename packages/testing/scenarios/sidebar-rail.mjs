@@ -35,15 +35,15 @@ const part = (name) => `[${PART}~="${name}"]`
 /** The host's own classes this scenario reads, the seat the skin keeps out of the row, and the skin's own control, which the rail has no heading to lay over. */
 const RAIL = {
   layoutAttribute: surfaceAttribute('skin.sidebar-layout'),
-  frame: '[data-dsh-claude-part~="layout-frame"]',
-  column: '[data-dsh-claude-part~="sidebar-column"]',
-  toggle: 'button[data-dsh-claude-part~="sidebar-toggle"]',
+  frame: part('layout-frame'),
+  column: part('sidebar-column'),
+  toggle: `button${part('sidebar-toggle')}`,
   panelList: `nav${part('panel-list')}`,
-  panelRow: '[data-dsh-claude-part~="panel-row"]',
+  panelRow: part('panel-row'),
   panelEntry: part('panel-entry'),
-  glyph: '[data-dsh-claude-part~="panel-glyph"]',
-  newSession: 'button[data-dsh-claude-part~="new-session"]',
-  seat: '[data-dsh-claude-part~="new-session-mask"]',
+  glyph: part('panel-glyph'),
+  newSession: `button${part('new-session')}`,
+  seat: part('new-session-mask'),
   viewMenu: '.dsh-claude-ws-menu-trigger',
 }
 

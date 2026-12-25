@@ -44,7 +44,8 @@
     r.statsStrayCards = document.querySelectorAll('.dsh-claude-stats-popover').length
     // The host's idle outlet stays mounted without painting a decorative circle;
     // a native running indicator remains visible in its trailing cell.
-    var seats = document.querySelectorAll('[data-dsh-claude-part~="session-row"] [data-dsh-claude-part~="row-slot"]')
+    var part = probe.surface('skin.part')
+    var seats = document.querySelectorAll('[' + part + '~="session-row"] [' + part + '~="row-slot"]')
     function seatState(seat) {
       if (!seat) return null
       var outlet = seat.querySelector(':scope > [data-slot]')

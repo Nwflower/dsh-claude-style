@@ -82,7 +82,7 @@ const readRow = (page) => page.evaluate(([ringSelector, seatSelector, meterMark]
  * in, and no frame of it stands in the window's corner.
  */
 const readPanelFrames = async (page, action) => {
-  await page.evaluate(([panelMark, ringSelector]) => {
+  await page.evaluate(([panelMark, ringSelector, placedMark]) => {
     const frames = []
     const started = performance.now()
     window.__panelFrames = frames
@@ -94,7 +94,7 @@ const readPanelFrames = async (page, action) => {
       frames.push({
         at: Math.round(performance.now() - started),
         painted: panel !== null && getComputedStyle(panel).visibility === 'visible',
-        aligned: panel !== null && panel.hasAttribute('data-dsh-claude-context-aligned'),
+        aligned: panel !== null && panel.hasAttribute(placedMark),
         left: rect === null ? null : Math.round(rect.left),
         top: rect === null ? null : Math.round(rect.top),
         bottom: rect === null ? null : Math.round(rect.bottom),
@@ -108,7 +108,7 @@ const readPanelFrames = async (page, action) => {
       if (performance.now() - started < 1600) requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
-  }, [CONTEXT_PANEL, METER_RING])
+  }, [CONTEXT_PANEL, METER_RING, CONTEXT_PANEL_PLACED])
   await action()
   await page.waitForTimeout(1700)
   return page.evaluate(([panelMark, placedMark]) => {

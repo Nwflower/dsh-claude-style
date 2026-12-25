@@ -33,7 +33,7 @@ const HOST = {
 }
 
 /** The mark the fold glide hangs on the body a door is rolling (packages/client/src/constants.ts). */
-const ROLLING = '[data-dsh-claude-rolling]'
+const ROLLING = `[${attribute('chat.rolling')}]`
 
 /**
  * Watch for the door the skin's own fold of a thinking row rolls.

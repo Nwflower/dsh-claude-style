@@ -6,6 +6,7 @@
  */
 (function () {
   var CASE = window.__dshSmokeHost.CASE
+  var partMark = window.SMOKE_SURFACE.find(function (entry) { return entry.id === 'skin.part' }).attribute
 
   var menu = null
   var menuViewport = null
@@ -76,7 +77,7 @@
     }
   }
   function openHostSettingsDialog() {
-    var area = document.querySelector('[data-dsh-claude-part~="settings-area"]')
+    var area = document.querySelector('[' + partMark + '~="settings-area"]')
     if (!area) return
     var dialog = document.createElement('div')
     dialog.setAttribute('role', 'dialog')
