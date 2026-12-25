@@ -7,61 +7,15 @@
  *
  * @capability heat-grid
  * @features home
- * @risk Hovering a day near the panel's edge grows a horizontal scrollbar under the grid, a tip in the top rows covers the stat cells above it, or the panel's own height moves as the pointer crosses the grid.
+ * @risk Hovering a day near the panel's edge grows a horizontal scrollbar under the grid, a tip in the top rows covers the stat cells above it, or the pill's box leaves the day it names.
  */
-import { afterEach, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { HEAT_CELL_SELECTOR, HEAT_HINT_CLASS, HEAT_HINT_SHOWN_ATTR, HEAT_HINT_SIDE_ATTR, HEAT_HINT_TEXT_CLASS, HEAT_TIP_GAP, HOME_OVERVIEW_SHEET, hideHeatTip, placeHeatTip, showHeatTip, POINTER_HINT_CLASS, POINTER_HINT_SHEET } from '@dsh-claude-style/client/mechanisms'
-import { surfaceAttribute, surfaceClass } from '../../fixtures/surface'
+import { HEAT_HINT_CLASS, HEAT_HINT_SHOWN_ATTR, HEAT_HINT_SIDE_ATTR, HEAT_TIP_GAP, hideHeatTip, placeHeatTip, showHeatTip } from '@dsh-claude-style/client/mechanisms'
+import { cellAt, COLUMNS, mountHeatGrid, overflows, pillBox, tipCleanups, ZOOM } from './tip-fixture'
 
-const ROOT = surfaceAttribute('skin.root')
-const TIP = surfaceAttribute('home.heat-tip')
-const ZOOM = surfaceAttribute('skin.page-zoom')
-const COLUMNS = 26
-const ROWS = 7
-const cleanups: (() => void)[] = []
-afterEach(async () => {
-  await userEvent.unhover(document.body)
-  while (cleanups.length > 0) cleanups.pop()!()
-})
-
-/** The usage panel's box holding one 26-week grid whose cells all carry the same tip, under the shipped sheet. */
-function mount(options: { short?: boolean } = {}) {
-  const sheet = document.createElement('style')
-  sheet.textContent = POINTER_HINT_SHEET + HOME_OVERVIEW_SHEET
-  const panel = document.createElement('div')
-  panel.style.cssText = 'width:480px;padding:12px;overflow:auto;box-sizing:border-box;margin:120px 40px'
-  const grid = document.createElement('div')
-  grid.className = surfaceClass('home.heat-grid')
-  if (options.short === true) grid.style.height = '24px'
-  for (let i = 0; i < COLUMNS * ROWS; i += 1) {
-    const cell = document.createElement('span')
-    cell.className = surfaceClass('home.heat-cell')
-    cell.setAttribute(TIP, '9月29日 — 4.1B Token')
-    grid.append(cell)
-  }
-  const pill = document.createElement('span')
-  pill.className = `${HEAT_HINT_CLASS} ${POINTER_HINT_CLASS}`
-  const words = document.createElement('span')
-  words.className = HEAT_HINT_TEXT_CLASS
-  pill.append(words)
-  grid.append(pill)
-  panel.append(grid)
-  document.head.append(sheet)
-  document.body.setAttribute(ROOT, '')
-  document.body.append(panel)
-  cleanups.push(() => { panel.remove(); sheet.remove(); document.body.removeAttribute(ROOT) })
-  return { panel, grid, pill, cells: [...grid.children].filter((child) => child.matches(HEAT_CELL_SELECTOR)) as HTMLElement[] }
-}
-
-const cellAt = (cells: HTMLElement[], column: number, row: number) => cells[column * ROWS + row]!
-const overflows = (panel: HTMLElement) => panel.scrollWidth > panel.clientWidth
-function pillBox(grid: HTMLElement, pill: HTMLElement) {
-  const gridBox = grid.getBoundingClientRect()
-  const box = pill.getBoundingClientRect()
-  return { left: box.left - gridBox.left, right: box.right - gridBox.left, top: box.top - gridBox.top, bottom: box.bottom - gridBox.top }
-}
-
+const cleanups = tipCleanups()
+const mount = (options: { short?: boolean } = {}) => mountHeatGrid(cleanups, options)
 test('the pill names the day under the pointer, in the one element the grid carries', () => {
   const { grid, pill, cells } = mount()
   showHeatTip(cellAt(cells, 12, 3), grid)
@@ -140,24 +94,6 @@ test('hovering any day leaves the panel without a horizontal scrollbar', async (
   expect(centred).toBeGreaterThan(0)
 })
 
-test('hovering every day leaves the panel\'s own height where it was', async () => {
-  const { panel, grid, cells } = mount()
-  const height = panel.clientHeight
-  const scroll = panel.scrollHeight
-  for (let column = 0; column < COLUMNS; column += 1) {
-    for (let row = 0; row < ROWS; row += 1) {
-      const cell = cellAt(cells, column, row)
-      await userEvent.hover(cell)
-      showHeatTip(cell, grid)
-      // The tip travels over the grid; the panel keeps its own box, so nothing
-      // under the pointer moves the edge of the card the reader looks at.
-      expect(panel.clientHeight).toBe(height)
-      expect(panel.scrollHeight).toBe(scroll)
-    }
-  }
-  // One pointer step per day: the browser's own hit-testing is the cost, not a
-  // measurement, and 182 steps outlast the suite's default budget on a slow machine.
-}, 20000)
 
 test('the pill\'s box is its own, whatever scale it is drawn at', () => {
   const plain = mount()

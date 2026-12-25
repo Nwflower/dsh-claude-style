@@ -462,7 +462,7 @@ for (const file of specs) {
 // browser half writes, under one id, and a spec reads every entry.
 const surfaceTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', 'testing', 'data', 'surface.json'), 'utf8')).surface
 const clientText = filesUnder(path.join(ROOT, 'packages', 'client', 'src'), ['.ts', '.css'], SKIPPED_DIRS).map(readText).join('\n')
-const specText = specs.map((file) => readText(path.join(ROOT, file))).join('\n')
+const specText = filesUnder(path.join(ROOT, 'packages', 'testing', 'specs'), ['.ts', '.mjs'], SKIPPED_DIRS).map(readText).join('\n')
 const surfaceIds = new Set()
 for (const entry of surfaceTable) {
   if (surfaceIds.has(entry.id)) problems.push(`packages/testing/data/surface.json: "${entry.id}" stands twice`)

@@ -9,7 +9,7 @@ import { beforeAll, expect, test } from 'vitest'
 import { page } from 'vitest/browser'
 import { pageCleanups } from '../../fixtures/page'
 import { surfaceAttribute } from '../../fixtures/surface'
-import { crowdingMount, frames, type CrowdedComposer } from './fixture'
+import { crowdingMount, settled, type CrowdedComposer } from './fixture'
 
 const HOLDS = surfaceAttribute('skin.holds')
 
@@ -55,10 +55,10 @@ function gapToSeat(control: HTMLElement, view: CrowdedComposer) {
 }
 
 test('the seat keeps a leading inset from a plain foreign right-hand control', async () => {
-  const view = mount({ width: 1000 }); await frames()
+  const view = mount({ width: 1000 }); await settled(view)
   expect(view.card.getAttribute(HOLDS) ?? '').toContain('composer-right-filled')
   for (const width of [1000, 600, 480]) {
-    view.resize(width); await frames()
+    view.resize(width); await settled(view)
     const gap = gapToSeat(view.vision, view)
     expect(gap).toBeGreaterThanOrEqual(3)
     expect(gap).toBeLessThanOrEqual(5)
@@ -67,15 +67,15 @@ test('the seat keeps a leading inset from a plain foreign right-hand control', a
 })
 
 test('a nudged foreign control keeps its inset: the skin neutralizes the seat nudge', async () => {
-  const view = mount({ width: 1000 }); await frames()
-  const root = mountNudgedControl(view); await frames()
+  const view = mount({ width: 1000 }); await settled(view)
+  const root = mountNudgedControl(view); await settled(view)
   // The override reaches the plugin root and resolves its nudge to zero, so the
   // root paints no translate toward the seat (Chromium spells the identity
   // matrix, Firefox 'none').
   expect(getComputedStyle(root).getPropertyValue('--dsh-pe-seat-nudge').trim()).toBe('0')
   expect(['none', 'matrix(1, 0, 0, 1, 0, 0)']).toContain(getComputedStyle(root).transform)
   for (const width of [1000, 600, 480]) {
-    view.resize(width); await frames()
+    view.resize(width); await settled(view)
     const gap = gapToSeat(root, view)
     expect(gap).toBeGreaterThanOrEqual(3)
     expect(gap).toBeLessThanOrEqual(5)
@@ -85,10 +85,10 @@ test('a nudged foreign control keeps its inset: the skin neutralizes the seat nu
 })
 
 test('an enhancer ending the right slot keeps its seat inset and only tightens beside a following voice control', async () => {
-  const view = mount({ width: 1000 }); await frames()
-  const control = mountVoiceEnhancerControl(view); await frames()
+  const view = mount({ width: 1000 }); await settled(view)
+  const control = mountVoiceEnhancerControl(view); await settled(view)
   for (const width of [1000, 600, 480]) {
-    view.resize(width); await frames()
+    view.resize(width); await settled(view)
     expect(getComputedStyle(control).marginRight).toBe('0px')
     const gap = gapToSeat(control, view)
     expect(gap).toBeGreaterThanOrEqual(3)
@@ -102,6 +102,6 @@ test('an enhancer ending the right slot keeps its seat inset and only tightens b
   voice.textContent = '🎤'
   voice.style.cssText = 'width:36px;height:28px;flex:0 0 auto;padding:0;border:0'
   view.right.append(voice)
-  view.responsive.measure(); await frames()
+  view.responsive.measure(); await settled(view)
   expect(getComputedStyle(control).marginRight).toBe('-12px')
 })

@@ -144,3 +144,35 @@ export function crowdingMount(cleanups: (() => void)[]) {
     const view = crowdingFixture(options); cleanups.push(view.dispose); return view
   }
 }
+
+/** The attributes and boxes a frame-published composer change can move. */
+function crowdingState(view: CrowdedComposer) {
+  const attributes = (element: HTMLElement) => [...element.attributes].map(attribute => `${attribute.name}=${attribute.value}`).join(' ')
+  const box = (element: HTMLElement) => {
+    const rect = element.getBoundingClientRect()
+    return [rect.x, rect.y, rect.width, rect.height].map(value => Math.round(value * 100)).join(',')
+  }
+  const boxes = [view.card, view.row, view.model, view.label, view.effort, view.usage, view.primary, view.activityButton, view.pressure, view.foreign]
+  return JSON.stringify([
+    attributes(view.card), attributes(view.row), attributes(view.label), view.label.childElementCount,
+    view.card.scrollWidth, view.row.scrollWidth, ...boxes.map(box),
+  ])
+}
+
+/**
+ * Wait until the frame-published composer state stops changing — three
+ * consecutive frames with the same attributes and boxes (D92: a condition,
+ * not a fixed frame count). The limit turns a stuck state into a named failure.
+ */
+export async function settled(view: CrowdedComposer) {
+  let previous = crowdingState(view)
+  let same = 0
+  for (let frame = 0; frame < 240; frame += 1) {
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+    const current = crowdingState(view)
+    same = current === previous ? same + 1 : 0
+    previous = current
+    if (same === 3) return
+  }
+  throw new Error('the composer layout did not settle within 240 frames')
+}
