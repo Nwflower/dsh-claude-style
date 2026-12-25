@@ -1,6 +1,7 @@
 import { AUTO_POPOVER_ALL, QUIET_ATTR } from '../../constants'
 import { readPrefs } from '../../core/prefs'
 import { closestFrom } from '@dsh-claude-style/engine/dom'
+import { observeSize } from '@dsh-claude-style/engine/bus'
 import { POPOVER_MARGIN, POPOVER_OPEN_DELAY, canOpenPopover, closeOtherPopovers, createHoverIntent, createPointerWatch, positionAnchoredPopover, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
 import { pageViewport } from '../../shared/page-zoom'
 import { releaseCardHeight } from './card-resize'
@@ -34,6 +35,8 @@ export function createModelCards(options: {
   owner?: string
   /** Called right after both cards leave the document so row-owned tooltips release too. */
   onDrop?: () => void
+  /** Ask for the frame whose write phase places a card after its content changes size. */
+  requestPass(): void
 }) {
   const popoverKey = options.popoverKey ?? 'model'
   const owner = options.owner ?? 'composer'
@@ -44,6 +47,8 @@ export function createModelCards(options: {
   let modelFooter: HTMLElement | null = null
   /** Level 2's content: the search field and the list it filters (features/model/sub-menu.ts). */
   let modelSub: ReturnType<typeof createModelSubMenu> | null = null
+  /** The live cards' shared size registration; rebuilt chrome gets a new one. */
+  let stopCardSizes: (() => void) | null = null
   /** A keyed plugin detail pane drawn in the same second card as More models. */
   let modelPane: PluginPane | null = null
   /**
@@ -361,6 +366,16 @@ export function createModelCards(options: {
       modelSubPop.addEventListener('mouseleave', scheduleCloseModel)
       document.body.appendChild(modelSubPop)
     }
+    if (rebuilt && modelPop !== null && modelSubPop !== null) {
+      stopCardSizes?.()
+      // React portals and late label or copy layout can change a card after the
+      // press that opened it. The next frame reads the new box and places both
+      // levels together; closed cards need no anchor work (D40).
+      stopCardSizes = observeSize([modelPop, modelSubPop], () => {
+        if (modelPop?.getAttribute('data-open') !== 'true' && modelSubPop?.getAttribute('data-open') !== 'true') return
+        options.requestPass()
+      })
+    }
     return rebuilt
   }
 
@@ -406,6 +421,8 @@ export function createModelCards(options: {
     sweep() { removeStrayNodes(document, popoverSelector, [modelPop, modelSubPop]) },
     /** Take both cards out of the document and forget their nodes; the seat is the pass's to sweep. */
     dropNodes() {
+      stopCardSizes?.()
+      stopCardSizes = null
       modelPane?.dispose()
       modelPane = null
       modelSub?.release()
@@ -421,6 +438,8 @@ export function createModelCards(options: {
     },
     /** Leave the shared popover registry, with no dwell left waiting to open a card, and stop a travel whose animation would outlive this generation. */
     dispose() {
+      stopCardSizes?.()
+      stopCardSizes = null
       subIntent.cancel()
       unregisterPopover(popoverKey)
       modelPane?.dispose()

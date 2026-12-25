@@ -63,6 +63,7 @@ function makeCards(sub: SubMenu) {
     createPane() { return fakePane() },
     anchor: () => trigger,
     trigger: () => trigger,
+    requestPass() {},
   })
 }
 
@@ -76,6 +77,7 @@ test('leaves a closed level-2 picker alone until it holds a query', () => {
     createPane() { return fakePane() },
     anchor: () => null,
     trigger: () => null,
+    requestPass() {},
   })
 
   cards.ensureChrome()

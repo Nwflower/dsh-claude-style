@@ -182,6 +182,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     anchor() { return labels.seatBox() ?? labels.trigger() },
     trigger() { return labels.trigger() },
     onDrop() { modelRows.pruneDisconnected() },
+    requestPass() { ui.schedule?.() },
   })
   positionSub = () => cards.position()
 
