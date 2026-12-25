@@ -15,7 +15,7 @@ Run these commands from the repository root. The table is generated from `packag
 | `npm run docs:check` | fail when the committed ADR index differs from the ADR files; the cloud job runs this |
 | `npm run agents` | write this table into `docs/COMMANDS.md` from `package.json` and each script's own header |
 | `npm run agents:check` | fail when `docs/COMMANDS.md` differs from `package.json`; the cloud job runs this |
-| `npm run lint` | check source limits, repository references, dependency direction and spec contracts (D76, D92) |
+| `npm run lint` | check source limits, source-language rules, repository references, dependency direction and spec contracts (D76, D92) |
 | `npm run element-collections` | the element-keyed collections the browser half keeps, by file |
 | `npm run stand-in` | the built plugin's one stand-in-page lane (D92): host-half and installation checks, then the behaviour specs a reader can observe |
 | `npm run behaviour` | live-page debugging and focused spec listing for the stand-in page (D92), driven from outside through Playwright on the BUILT plugin (`lib/`); no running DSH instance is needed |

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** lint.mjs — check source limits, repository references, dependency direction and spec contracts (D76, D92). */
+/** lint.mjs — check source limits, source-language rules, repository references, dependency direction and spec contracts (D76, D92). */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,6 +9,7 @@ import { createTemporaryFiles } from '../shared/temporary-files.mjs'
 import { DEBUG_HOMES, debugPath } from '../shared/debug-paths.mjs'
 import { AREAS, specFiles, specIdExists, readHeader } from '../shared/spec-header.mjs'
 import { checkElementCollections } from '../../packages/testing/element-collections.mjs'
+import { checkLanguageRules, NESTED_TERNARY_LEDGER } from './language-rules.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const DECISIONS = path.join(ROOT, 'docs', 'adr')
@@ -58,7 +59,7 @@ function runAsync(args) {
   })
 }
 
-// Start the two external subprocess checks immediately so they overlap with the in-process scans.
+// Start the external subprocess checks immediately so they overlap with the in-process scans.
 const jscpdTask = runAsync([
   path.join(ROOT, 'node_modules', 'jscpd', 'run-jscpd.js'),
   '--threshold', '0',
@@ -67,6 +68,7 @@ const jscpdTask = runAsync([
   '--no-colors',
 ])
 const overlayTask = runAsync(['--test', 'scripts/build/overlay-contracts.test.mjs'])
+const languageRulesTask = runAsync(['--test', 'scripts/checks/language-rules.test.mjs'])
 
 /** Retired numbers remain citable and are never reused. */
 function decisionNumbers() {
@@ -108,6 +110,9 @@ for (const file of sources) {
     problems.push(`${relative(file)}: ${lines} lines, past its recorded ${exception.ceiling} (${exception.reason})`)
   }
 }
+
+const nestedTernaryAllowance = JSON.parse(fs.readFileSync(path.join(ROOT, NESTED_TERNARY_LEDGER), 'utf8')).files
+problems.push(...checkLanguageRules(ROOT, sources, nestedTernaryAllowance))
 
 /** Every module specifier a source imports, re-exports or requires. */
 const importSpecifiers = (text) => [...text.matchAll(/\bfrom\s*['"]([^'"]+)['"]|\brequire\s*\(\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]|\bimport\s+['"]([^'"]+)['"]/g)]
@@ -574,8 +579,10 @@ if (decisionFiles === 0) problems.push('lint: no decision file was read — the 
 if (prosePaths === 0) problems.push('lint: no repository path in prose was examined — the path pattern matches nothing')
 if (lookups === 0) problems.push('lint: no whole-document lookup was counted — the lookup rule matches nothing')
 
-const overlayChecks = await overlayTask
-if (overlayChecks.status !== 0) problems.push(overlayChecks.error?.message ?? (overlayChecks.stdout + overlayChecks.stderr).trim())
+for (const task of [overlayTask, languageRulesTask]) {
+  const result = await task
+  if (result.status !== 0) problems.push(result.error?.message ?? (result.stdout + result.stderr).trim())
+}
 
 // Work orders live under .debug/work: this reads the local tree only and passes in CI, where it is absent.
 for (const result of [checkWorkOrders(), createTemporaryFiles(ROOT).check()]) {

@@ -19,7 +19,8 @@ A spec runs on a cloud runner whose frame takes far longer than a local one, and
 
 | Ledger / Gate | Enforced by | Policy |
 |---|---|---|
-| `importance-unreachable.json`, `document-lookups.json`, `quarantine.json`, `skin-literals.json`, `unkeyed-selectors.json` (under `packages/testing/data/`) | `scripts/ci/ci-scope.mjs` (`--ledgers`) and `npm run lint` | Ratchet only (counts may shrink or stay equal, never grow) |
+| `importance-unreachable.json`, `document-lookups.json`, `quarantine.json`, `skin-literals.json`, `unkeyed-selectors.json`, `nested-ternaries.json` (under `packages/testing/data/`) | `scripts/ci/ci-scope.mjs` (`--ledgers`) and `npm run lint` | Ratchet only (counts may shrink or stay equal, never grow) |
 | `packages/testing/data/element-collections.json` | `npm run lint` (regenerate via `npm run element-collections`) | Exact match with browser element-keyed collections; document lifetime tier (`docs/ARCHITECTURE.md`) |
 | `packages/testing/data/appearance.json` & `importance-ledger.json` | `scripts/ci/ci-scope.mjs` (`--appearance`), `appearance` & `importance` scenarios | Compact v2 mode-baseline appearance snapshot and `!important` justification ledger |
 | File size stop line (750 lines) & copy-paste (`jscpd`, 0 clones) | `npm run lint` (`scripts/checks/lint.mjs`) | Hard fail across TS/JS/CSS sources |
+| Nested conditional expressions & unexplained empty `catch` blocks | `npm run lint` (`scripts/checks/language-rules.mjs`) | Hard fail across TS/JS sources; existing nested conditional counts are a shrink-only ledger; rule tests run with lint |

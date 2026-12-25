@@ -153,6 +153,11 @@ const LEDGERS = [
     what: 'spelled skin mark',
   },
   {
+    file: 'packages/testing/data/nested-ternaries.json',
+    entries: (record) => new Map(Object.entries(record.files)),
+    what: 'nested ternary expression',
+  },
+  {
     file: 'packages/testing/data/unkeyed-selectors.json',
     entries: (record) => new Map(record.groups.flatMap((group) => group.selectors.map((selector) => [selector, 1]))),
     what: 'unkeyed selector',
@@ -183,7 +188,7 @@ function refuseLedgerGrowth() {
   }
   if (problems.length === 0) return
   for (const problem of problems) console.error(`ci-scope: ${problem}`)
-  console.error('ci-scope: these records only shrink — reach the selector from the walk, read the seat through the engine host.ts and bus.ts, fix the defect a quarantined test fails over, or read a skin mark from packages/testing/data/surface.json, rather than recording it')
+  console.error('ci-scope: these records only shrink — reach the selector from the walk, read the seat through the engine host.ts and bus.ts, fix the defect a quarantined test fails over, or read a skin mark from packages/testing/data/surface.json, rather than recording it; replace nested ternary expressions with if/else or an extracted function and lower their entries')
   process.exit(1)
 }
 

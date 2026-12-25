@@ -7,6 +7,8 @@ This guide covers changes to implementation, code comments and contributor docum
 - Import needed libraries directly; never guard imports with try/catch. The one exception is the host half's guarded schemastery import in `packages/host/src/settings.ts`, its reason beside it; any new exception carries its reason beside the import the same way (D12).
 - Do not reinvent a wheel to avoid a dependency. The package has zero *runtime* dependencies: React and the host packages come from the host at runtime, while browser helper libraries such as Marked, DOMPurify and KaTeX stay in `devDependencies` and bundle into their deferred chunk (D36).
 - Fail fast: throw where the error is, never swallow it, never fall back silently. A catch is allowed only where it isolates one failure from the rest or where the comment beside it states why the error may stop there (D12).
+- Do not nest conditional expressions; use `if`/`else`, early returns or an extracted function for nested branches. Existing occurrences are recorded in `packages/testing/data/nested-ternaries.json`, and each recorded count only shrinks.
+- A `catch` block with no executable statement is allowed only when a comment inside it says why ignoring the error is safe (D12); handle or rethrow the error otherwise.
 - No mocks, no fake implementations, no workarounds that exist only to make tests pass.
 - Never hand-write a parser for a mature file format; use a library, or avoid parsing.
 - Authored changes — new logic, copy, rules — go through the edit tools. Mechanical transformations across files (moving, renaming, rewriting paths, migrating syntax) may be scripted: the script lives in `.debug/`, its whole diff is read afterwards and the gates are passed; the script never writes new logic.
