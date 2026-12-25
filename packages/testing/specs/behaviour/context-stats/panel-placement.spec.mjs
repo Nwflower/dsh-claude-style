@@ -174,7 +174,7 @@ export default spec({ page: 'context-stats' }, ({ test }) => {
       }
     }, [positionAnchorProp, anchorNameProp])
     try {
-      await t.prefs({ pageZoom: '1.25' })
+      await t.prefs({ pageZoom: '125' })
       t.expectThat.equal(await t.read.computed('body', 'zoom'), '1.25', 'the page is drawn at 125%')
       for (const dark of [false, true]) {
         const themeLabel = dark ? 'dark' : 'light'
