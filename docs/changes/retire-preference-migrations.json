@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-25",
+  "group": "removals",
+  "order": 0,
+  "external": true,
+  "zh": "移除已过退役期的偏好与品牌迁移，旧值不再自动换算为现行值",
+  "en": "Remove the retired preference and brand migrations, so earlier stored values no longer map to current ones"
+}

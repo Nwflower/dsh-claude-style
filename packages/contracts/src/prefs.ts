@@ -1,12 +1,12 @@
 /**
- * Shared preference declarations (D73): values, defaults, limits and legacy shapes.
+ * Shared preference declarations (D73): values, defaults and limits.
  * Browser types and host Config derive from this table; settings rows follow it too (D76).
  */
 import { PANEL_ID_MAX, PLUGINS_PANEL_ID, SIDEBAR_HIDDEN_MAX, STRUCTURED_RECORD_LIST_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 import { HEX_COLOR_RE, mergeRecordOverlay } from '@dsh-claude-style/contracts/records'
 import { OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
-import { PALETTE_SCHEME_CUSTOM, PALETTE_SCHEME_ENTRY_MAX, PALETTE_SCHEME_FOLLOW, PALETTE_SCHEME_ID_MAX, PALETTE_SCHEME_LIMIT, carryClassicInlineCode, carryCustomPalette, findPaletteScheme, normalizePaletteSchemes, parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
+import { PALETTE_SCHEME_ENTRY_MAX, PALETTE_SCHEME_FOLLOW, PALETTE_SCHEME_ID_MAX, PALETTE_SCHEME_LIMIT, findPaletteScheme, normalizePaletteSchemes, parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { CURRENCIES, CURRENCY_CNY } from '@dsh-claude-style/contracts/prices'
 import { BRAND_INK_ORIGINAL, BRAND_INKS, BRANDING_PRESET_ENTRY_MAX, BRANDING_PRESET_ID_MAX, BRANDING_PRESET_LIMIT, brandingVendorOf, findBrandingPreset, normalizeBrandingPresets, parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import {
@@ -36,8 +36,6 @@ export const BILLING_CHOICES = [BILLING_OFF, ...CURRENCIES] as const
 export const BRAND_CLAUDE = 'claude'
 /** DeepSeek branding keeps the host brand area and selects the DeepSeek palette and mascot. */
 export const BRAND_DEEPSEEK = 'deepseek'
-/** The stored `off` value that maps to the DeepSeek brand. */
-export const BRAND_DEEPSEEK_LEGACY = 'off'
 export const BRANDS = [BRAND_CLAUDE, BRAND_DEEPSEEK] as const
 
 /**
@@ -55,14 +53,6 @@ export const BRAND_DEFAULT_PRESETS = { [BRAND_CLAUDE]: 'claude', [BRAND_DEEPSEEK
  * or the id of one of the reader's schemes.
  */
 export const PALETTE_COLORING_BRAND = PALETTE_SCHEME_FOLLOW
-/** The id the earlier single custom card carries over under. */
-export const PALETTE_COLORING_CUSTOM = PALETTE_SCHEME_CUSTOM
-
-/** The earlier inline-code choice: `classic` is read once into the Claude preset's code colour (palette-schemes.ts) and then left at `palette`. */
-export const INLINE_CODE_COLOR_PALETTE = 'palette'
-export const INLINE_CODE_COLOR_CLASSIC = 'classic'
-export const INLINE_CODE_COLORS = [INLINE_CODE_COLOR_PALETTE, INLINE_CODE_COLOR_CLASSIC] as const
-
 export { BRAND_INK_ACCENT, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_INKS } from '@dsh-claude-style/contracts/branding-presets'
 /** Longest accepted brand name. */
 export const BRAND_NAME_MAX = 40
@@ -155,9 +145,6 @@ export const TURN_NAV_POSITION_LEFT_CENTER = 'left-center'
 export const TURN_NAV_POSITION_RIGHT_CENTER = 'right-center'
 export const TURN_NAV_POSITIONS = [TURN_NAV_POSITION_LEFT_TOP, TURN_NAV_POSITION_LEFT_CENTER, TURN_NAV_POSITION_RIGHT_CENTER] as const
 
-/** The chat area's animation switch: on plays the ported set (features/chat-*), off leaves the area to the host. */
-export const CHAT_ANIMATIONS_OFF = 'off'
-
 /**
  * Where the composer's live statistics bar stands (D113): off, seated in the
  * toolbar when width permits and wrapping below otherwise (`footer`), or always
@@ -167,9 +154,6 @@ export const CHAT_ANIMATIONS_OFF = 'off'
 export const STATS_POSITION_OFF = 'off'
 export const STATS_POSITION_FOOTER = 'footer'
 export const STATS_POSITION_INLINE = 'inline'
-/** Legacy values from before D113: `context` meant no composer bar, `rail` meant own line. */
-export const STATS_POSITION_CONTEXT_LEGACY = 'context'
-export const STATS_POSITION_RAIL_LEGACY = 'rail'
 export const STATS_POSITIONS = [STATS_POSITION_OFF, STATS_POSITION_FOOTER, STATS_POSITION_INLINE] as const
 export const STATS_FOOTER_ALIGNS = ['left', 'center', 'right'] as const
 
@@ -181,8 +165,6 @@ export const FOOTER_TOKEN_FORMATS = [FOOTER_TOKEN_DIGITS, FOOTER_TOKEN_UNITS] as
 /** Context meter shape: pie or ring; colour stops live in `contextRampMode` and `contextRamp`. */
 export const CONTEXT_DISPLAY_PIE = 'pie'
 export const CONTEXT_DISPLAY_RING = 'ring'
-export const CONTEXT_DISPLAY_RING_RAMP_LEGACY = 'ring-ramp'
-export const CONTEXT_DISPLAY_RING_BAND_LEGACY = 'ring-band'
 export const CONTEXT_DISPLAYS = [CONTEXT_DISPLAY_PIE, CONTEXT_DISPLAY_RING] as const
 
 /** The room under the conversation's composer: the host's own, or one of the skin's two. */
@@ -278,26 +260,21 @@ export function rewindStorageLimitBytes(value: string): number {
   }
 }
 
-interface PrefSpecBase {
-  /** Legacy stored values mapped to current meanings; unknown values fall back to the default. Retires at v0.23.0: migrationWriteBack stores the canonical value on the first form read. */
-  readonly legacy?: Readonly<Record<string, unknown>>
-}
-
-interface BooleanSpec extends PrefSpecBase { readonly type: 'boolean', readonly default: boolean }
-interface ChoiceSpec extends PrefSpecBase { readonly type: 'choice', readonly values: readonly string[], readonly default: string }
-interface TextSpec extends PrefSpecBase { readonly type: 'text', readonly default: string, readonly max: number }
-interface ColorSpec extends PrefSpecBase { readonly type: 'color', readonly default: string }
-interface ListSpec extends PrefSpecBase { readonly type: 'list', readonly default: readonly string[], readonly max: number, readonly entryMax: number, readonly drop: readonly string[] }
+interface BooleanSpec { readonly type: 'boolean', readonly default: boolean }
+interface ChoiceSpec { readonly type: 'choice', readonly values: readonly string[], readonly default: string }
+interface TextSpec { readonly type: 'text', readonly default: string, readonly max: number }
+interface ColorSpec { readonly type: 'color', readonly default: string }
+interface ListSpec { readonly type: 'list', readonly default: readonly string[], readonly max: number, readonly entryMax: number, readonly drop: readonly string[] }
 
 /** One preference's declaration: its type, its default, and what its type adds to that. */
 export type PrefSpec = BooleanSpec | ChoiceSpec | TextSpec | ColorSpec | ListSpec
 
 /**
  * Preference declarations (D73). The host form stays permissive about stored shapes;
- * clamping here keeps legacy or invalid values from preventing startup.
+ * clamping here keeps invalid values from preventing startup.
  */
 export const PREFS = {
-  brand: { type: 'choice', values: BRANDS, default: BRAND_CLAUDE, legacy: { [BRAND_DEEPSEEK_LEGACY]: BRAND_DEEPSEEK } },
+  brand: { type: 'choice', values: BRANDS, default: BRAND_CLAUDE },
   brandName: { type: 'text', default: '', max: BRAND_NAME_MAX },
   /** The ink of the brand's own art while the brand marks follow the theme style; a preset carries its own. */
   brandInk: { type: 'choice', values: BRAND_INKS, default: BRAND_INK_ORIGINAL },
@@ -313,7 +290,6 @@ export const PREFS = {
   brandingPresetOverride: { type: 'text', default: '', max: BRANDING_PRESET_ID_MAX },
   /** Whether the sidebar draws its brand area; off collapses that area and leaves the sidebar toggle in place. */
   sidebarBrand: { type: 'boolean', default: true },
-  brandAccent: { type: 'color', default: '' },
   /** The selected scheme's id, or `brand` to follow the theme style; an id no scheme carries reads as `brand`. */
   paletteColors: { type: 'text', default: PALETTE_COLORING_BRAND, max: PALETTE_SCHEME_ID_MAX },
   /** The schemes' records (palette-schemes.ts): the reader's own and the presets' overrides. */
@@ -324,20 +300,11 @@ export const PREFS = {
   paletteSchemeDeleted: { type: 'list', default: [], max: PALETTE_SCHEME_LIMIT, entryMax: PALETTE_SCHEME_ID_MAX, drop: [] },
   /** Empty keeps the file's selection; a UI selection otherwise wins. */
   paletteColorsOverride: { type: 'text', default: '', max: PALETTE_SCHEME_ID_MAX },
-  /** The earlier single custom card's four colours; read once into the scheme `custom` and then left empty. */
-  customAccent: { type: 'color', default: '' },
-  customCanvasLight: { type: 'color', default: '' },
-  customCanvasDark: { type: 'color', default: '' },
-  customCode: { type: 'color', default: '' },
-  /** Read once and left at the default: the choice now lives in the Claude preset's override record. */
-  inlineCodeColor: { type: 'choice', values: INLINE_CODE_COLORS, default: INLINE_CODE_COLOR_PALETTE },
   motion: { type: 'choice', values: MOTION_MODES, default: MOTION_SYSTEM },
   statusMotion: { type: 'choice', values: STATUS_MOTIONS, default: STATUS_MOTION_SWEEP },
-  /** The legacy word `simple` is off. */
-  statusDetail: { type: 'boolean', default: true, legacy: { simple: false } },
+  statusDetail: { type: 'boolean', default: true },
   collapseFooter: { type: 'boolean', default: true },
-  /** The legacy boolean `false` maps to no popover. */
-  autoPopover: { type: 'choice', values: AUTO_POPOVER_SCOPES, default: AUTO_POPOVER_ALL, legacy: { false: AUTO_POPOVER_OFF } },
+  autoPopover: { type: 'choice', values: AUTO_POPOVER_SCOPES, default: AUTO_POPOVER_ALL },
   composerScope: { type: 'choice', values: COMPOSER_SCOPES, default: COMPOSER_SCOPE_ALL },
   /** Whether the host's question card is redrawn and moved to the end of the conversation; off leaves it in the composer as the host draws it. */
   questionCard: { type: 'boolean', default: true },
@@ -354,12 +321,7 @@ export const PREFS = {
   quickProviders: { type: 'list', default: [], max: QUICK_PROVIDERS_MAX, entryMax: PROVIDER_ID_MAX, drop: [OFFICIAL_MODEL_GROUP] },
   username: { type: 'text', default: '', max: USERNAME_MAX },
   /** The page's scale as a percentage of its own size, between PAGE_ZOOM_MIN and PAGE_ZOOM_MAX; the empty string is "follow the system". */
-  pageZoom: {
-    type: 'text',
-    default: PAGE_ZOOM_DEFAULT,
-    max: 8,
-    legacy: { system: '', '0.8': '80', '1': '100', '1.25': '125', '1.5': '150' },
-  },
+  pageZoom: { type: 'text', default: PAGE_ZOOM_DEFAULT, max: 8 },
   interfaceFontSize: { type: 'text', default: INTERFACE_FONT_SIZE_DEFAULT, max: 8 },
   sodium: { type: 'choice', values: SODIUM_MODES, default: SODIUM_UNDECIDED },
   banLocale: { type: 'choice', values: BAN_LOCALES, default: BAN_LOCALE_EN },
@@ -380,25 +342,9 @@ export const PREFS = {
   mascot: { type: 'choice', values: MASCOTS, default: MASCOT_BRAND },
   mascotScope: { type: 'choice', values: MASCOT_SCOPES, default: MASCOT_SCOPE_ALL },
   permissionsControl: { type: 'boolean', default: true },
-  statsPosition: {
-    type: 'choice',
-    values: STATS_POSITIONS,
-    default: STATS_POSITION_OFF,
-    legacy: {
-      [STATS_POSITION_CONTEXT_LEGACY]: STATS_POSITION_OFF,
-      [STATS_POSITION_RAIL_LEGACY]: STATS_POSITION_INLINE,
-    },
-  },
+  statsPosition: { type: 'choice', values: STATS_POSITIONS, default: STATS_POSITION_OFF },
   /** The face the context meter is drawn with (CONTEXT_DISPLAYS). */
-  contextDisplay: {
-    type: 'choice',
-    values: CONTEXT_DISPLAYS,
-    default: CONTEXT_DISPLAY_PIE,
-    legacy: {
-      [CONTEXT_DISPLAY_RING_RAMP_LEGACY]: CONTEXT_DISPLAY_RING,
-      [CONTEXT_DISPLAY_RING_BAND_LEGACY]: CONTEXT_DISPLAY_RING,
-    },
-  },
+  contextDisplay: { type: 'choice', values: CONTEXT_DISPLAYS, default: CONTEXT_DISPLAY_PIE },
   /** Which colour ramp maps context occupancy: default green-to-red, classic blue-yellow-red, or custom stops. */
   contextRampMode: { type: 'choice', values: CONTEXT_RAMP_MODES, default: CONTEXT_RAMP_MODE_DEFAULT },
   /** Custom `percent:#rrggbb` stops used while `contextRampMode` is `custom`. */
@@ -445,8 +391,7 @@ export const PREFS = {
   headerBand: { type: 'boolean', default: true },
   /** Whether the skin's sections join the host's session panel (D113). */
   sessionPanel: { type: 'boolean', default: true },
-  /** The legacy choice `off` means off. */
-  chatAnimations: { type: 'boolean', default: true, legacy: { [CHAT_ANIMATIONS_OFF]: false } },
+  chatAnimations: { type: 'boolean', default: true },
   chatWait: { type: 'boolean', default: true },
   chatSend: { type: 'boolean', default: true },
   chatReveal: { type: 'choice', values: CHAT_REVEAL_MODES, default: CHAT_REVEAL_ON },
@@ -483,16 +428,8 @@ export const PREF_DEFAULTS = Object.freeze(Object.fromEntries(
   Object.entries(PREFS).map(([key, spec]) => [key, spec.default]),
 )) as unknown as Prefs
 
-/** Only declared string/boolean legacy values map; own-key checks exclude `toString` inheritance traps. */
-function legacyValue(spec: PrefSpec, raw: unknown): unknown {
-  if (spec.legacy === undefined || (typeof raw !== 'string' && typeof raw !== 'boolean')) return undefined
-  return Object.hasOwn(spec.legacy, String(raw)) ? spec.legacy[String(raw)] : undefined
-}
-
 /** One preference's value, clamped to its declaration; anything unreadable reads as the default. */
 function clampPref(spec: PrefSpec, raw: unknown): unknown {
-  const legacy = legacyValue(spec, raw)
-  if (legacy !== undefined) return legacy
   switch (spec.type) {
     case 'boolean': return typeof raw === 'boolean' ? raw : spec.default
     case 'choice': return typeof raw === 'string' && spec.values.includes(raw) ? raw : spec.default
@@ -537,80 +474,26 @@ export function clampPrefs(value: unknown): Prefs {
   const out: Record<string, unknown> = {}
   for (const key of Object.keys(PREFS) as PrefKey[]) out[key] = clampStoredPref(key, section[key])
   out.contextRamp = normalizeContextRamp(out.contextRamp)
-  if (section.contextDisplay === CONTEXT_DISPLAY_RING_BAND_LEGACY && section.contextRampMode === undefined) {
-    out.contextRampMode = CONTEXT_RAMP_MODE_CLASSIC
-  } else if (section.contextRampMode === undefined && out.contextRamp !== '') {
+  if (section.contextRampMode === undefined && out.contextRamp !== '') {
     out.contextRampMode = out.contextRamp === CONTEXT_RAMP_CLASSIC ? CONTEXT_RAMP_MODE_CLASSIC : CONTEXT_RAMP_MODE_CUSTOM
   }
-  // A stored accent becomes the first of the reader's four colours, and the custom card is the one in force.
-  if (typeof out.brandAccent === 'string' && out.brandAccent !== '') {
-    if (out.customAccent === '') out.customAccent = out.brandAccent
-    out.paletteColors = PALETTE_COLORING_CUSTOM
-    out.brandAccent = ''
-  }
-  carryPaletteSchemes(out)
+  resolvePaletteSchemes(out)
   carryBrandingPresets(out)
   return out as unknown as Prefs
 }
 
-/** The palette fields the scheme carry consumes: a stored value in one of them becomes a scheme record. */
-const PALETTE_CARRY_KEYS: PrefKey[] = ['brandAccent', 'customAccent', 'customCanvasLight', 'customCanvasDark', 'customCode', 'inlineCodeColor']
-
-/**
- * The canonical write-back for stored shapes an earlier build wrote: the
- * declared legacy values and the palette carry fields, as one patch for the
- * form store, or null when nothing stored needs carrying. The browser half
- * writes it once per generation, so the mappings and the carry retire with the
- * version docs/changes names. Values no declaration maps are left as stored.
- */
-export function migrationWriteBack(value: unknown): Partial<Prefs> | null {
-  const section: Record<string, unknown> = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {}
-  const clamped = clampPrefs(section)
-  const patch: Record<string, unknown> = {}
-  for (const [key, spec] of Object.entries(PREFS) as [PrefKey, PrefSpec][]) {
-    if (legacyValue(spec, section[key]) !== undefined) patch[key] = clamped[key]
-  }
-  if (section.contextDisplay === CONTEXT_DISPLAY_RING_BAND_LEGACY && section.contextRampMode === undefined) {
-    patch.contextRampMode = clamped.contextRampMode
-  }
-  if (PALETTE_CARRY_KEYS.some(key => section[key] !== undefined && section[key] !== '' && section[key] !== clamped[key])) {
-    for (const key of PALETTE_CARRY_KEYS) patch[key] = clamped[key]
-    patch.paletteSchemes = clamped.paletteSchemes
-    patch.paletteColors = clamped.paletteColors
-  }
-  return Object.keys(patch).length === 0 ? null : patch as Partial<Prefs>
-}
-
 /**
  * The scheme records and the selection, read as one (D97): records that cannot
- * be read are left out, the earlier custom card is carried in as the scheme
- * `custom` and its four fields are left empty, and a selection that names no
- * scheme reads as following the brand. Each thing left out is reported, since
- * the reader's stored choice no longer reads as it was written (D12). The
- * carry retires at v0.23.0: migrationWriteBack stores its result on the first
- * form read.
+ * be read are left out, and a selection that names no scheme reads as following
+ * the brand. Each thing left out is reported, since the reader's stored choice
+ * no longer reads as it was written (D12).
  */
-function carryPaletteSchemes(out: Record<string, unknown>) {
+function resolvePaletteSchemes(out: Record<string, unknown>) {
   const presets: readonly string[] = PALETTE_PRESETS
   const { entries, problems } = normalizePaletteSchemes(out.paletteSchemes as string[], presets)
-  const carried = carryCustomPalette(entries, {
-    accent: out.customAccent as string,
-    canvasLight: out.customCanvasLight as string,
-    canvasDark: out.customCanvasDark as string,
-    code: out.customCode as string,
-  }, BRAND_DEFAULT_PRESETS[out.brand as typeof BRANDS[number]], out.paletteColors === PALETTE_COLORING_CUSTOM, presets)
-  out.customAccent = ''
-  out.customCanvasLight = ''
-  out.customCanvasDark = ''
-  out.customCode = ''
-  let records = carried
-  if (out.inlineCodeColor === INLINE_CODE_COLOR_CLASSIC) {
-    records = carryClassicInlineCode(records, 'claude', presets)
-    out.inlineCodeColor = INLINE_CODE_COLOR_PALETTE
-  }
   const overridden = normalizePaletteSchemes(out.paletteSchemeOverrides as string[], presets)
   problems.push(...overridden.problems)
-  records = mergeRecordOverlay(records, overridden.entries, out.paletteSchemeDeleted as string[], text => parsePaletteScheme(text, presets).id)
+  const records = mergeRecordOverlay(entries, overridden.entries, out.paletteSchemeDeleted as string[], text => parsePaletteScheme(text, presets).id)
   out.paletteSchemes = records.slice(0, PALETTE_SCHEME_LIMIT)
   const selected = (out.paletteColorsOverride || out.paletteColors) as string
   out.paletteColors = selected

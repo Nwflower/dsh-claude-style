@@ -75,7 +75,7 @@ export default spec({ page: 'context-stats', bands: ['phone', 'wide'] }, ({ test
       `the plate is painted in the reading's own colour (${reading.tone})`)
   })
 
-  test('the reader can switch to the drawn ring, legacy ring-ramp maps to it, and custom ramps paint the arc and ink', async (t) => {
+  test('the reader can switch to the drawn ring and custom ramps paint the arc and ink', async (t) => {
     await t.prefs({ contextDisplay: 'ring', contextRampMode: 'custom', contextRamp: '30:#257de0,95:#dc3c3d', contextNumbers: false })
     const reading = await readRing(t)
     t.expectThat.equal(reading.pie, false, 'the ring carries no pie mark')
@@ -102,11 +102,11 @@ export default spec({ page: 'context-stats', bands: ['phone', 'wide'] }, ({ test
     t.expectThat.equal(paint.ink !== null && paint.ink !== paint.track, true, `the number takes the readable ramp ink (${paint.ink})`)
     t.expectThat.equal(paint.shown, false, 'the number is hidden while contextNumbers is off')
 
-    await t.prefs({ contextDisplay: 'ring-band', contextNumbers: true })
+    await t.prefs({ contextNumbers: true })
     const narrow = await t.page.evaluate(() => innerWidth <= 480)
-    const migrated = await readRing(t)
-    t.expectThat.equal(migrated.pie, false, 'legacy ring-band maps cleanly onto the ring shape')
-    t.expectThat.equal(migrated.valueShown, !narrow,
+    const numbered = await readRing(t)
+    t.expectThat.equal(numbered.pie, false, 'the ring shape stays selected')
+    t.expectThat.equal(numbered.valueShown, !narrow,
       narrow ? 'the phone-width card keeps the number away' : 'the number comes back with the switch')
   })
 

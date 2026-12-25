@@ -1,4 +1,4 @@
-import { BRAND_DEFAULT_PRESETS, INLINE_CODE_COLOR_PALETTE, PALETTE_COLORING_BRAND, PALETTE_PRESETS } from '../constants'
+import { BRAND_DEFAULT_PRESETS, PALETTE_COLORING_BRAND, PALETTE_PRESETS } from '../constants'
 import { PALETTE_SCHEME_LIMIT, findPaletteScheme, parsePaletteScheme, serializePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import type { PaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { nextRecordId, removeRecord, upsertRecord } from '@dsh-claude-style/contracts/records'
@@ -12,7 +12,6 @@ import type { Prefs } from '../constants'
 
 const PRESETS: readonly string[] = PALETTE_PRESETS
 const schemeId = (entry: string) => parsePaletteScheme(entry, PRESETS).id
-const CLEAR_LEGACY_CUSTOM: Partial<Prefs> = { customAccent: '', customCanvasLight: '', customCanvasDark: '', customCode: '', inlineCodeColor: INLINE_CODE_COLOR_PALETTE }
 
 /** The reader's own scheme the selection names, or undefined while it names a preset or follows the brand. */
 export function selectedReaderScheme(prefs: Prefs): PaletteScheme | undefined {
@@ -49,9 +48,7 @@ export function storedSchemes(prefs: Prefs): PaletteScheme[] {
 /**
  * The patch that stores `scheme` among the records without selecting it. A
  * preset's override record that ends up carrying no seed is dropped, which is
- * how a preset returns to its own values. The earlier custom card's four fields
- * and the earlier inline-code choice are written empty with it, so a record the
- * reader deletes later is not carried in again from them.
+ * how a preset returns to its own values.
  */
 export function storeSchemePatch(prefs: Prefs, scheme: PaletteScheme): Partial<Prefs> {
   const drop = PRESETS.includes(scheme.id) && bare(scheme)
@@ -63,7 +60,7 @@ export function storeSchemePatch(prefs: Prefs, scheme: PaletteScheme): Partial<P
     PALETTE_SCHEME_LIMIT,
     `palette schemes exceed the ${PALETTE_SCHEME_LIMIT} record limit`,
   )
-  return { paletteSchemes: records, ...CLEAR_LEGACY_CUSTOM }
+  return { paletteSchemes: records }
 }
 
 /** The patch that stores `scheme` and selects it. */
@@ -77,7 +74,7 @@ export function selectSchemePatch(prefs: Prefs, scheme: PaletteScheme): Partial<
  * named a deleted scheme; a preset stays selected after its override is dropped.
  */
 export function removeSchemePatch(prefs: Prefs, id: string): Partial<Prefs> {
-  const patch: Partial<Prefs> = { paletteSchemes: removeRecord(prefs.paletteSchemes, id, schemeId), ...CLEAR_LEGACY_CUSTOM }
+  const patch: Partial<Prefs> = { paletteSchemes: removeRecord(prefs.paletteSchemes, id, schemeId) }
   if (prefs.paletteColors === id && !PRESETS.includes(id)) patch.paletteColors = PALETTE_COLORING_BRAND
   return patch
 }

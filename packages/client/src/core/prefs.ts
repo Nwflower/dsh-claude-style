@@ -7,7 +7,7 @@ import { clearCustomTypefaces, projectCustomTypefaces } from '../shared/typeface
 import type { PrefKey, Prefs } from '../constants'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import { APPEARANCE_OVERLAY_DEFAULT, APPEARANCE_OVERLAY_KEYS, APPEARANCE_RECORD_KEYS } from '@dsh-claude-style/contracts/appearance-overlays'
-import { clampPrefs, migrationWriteBack, PALETTE_PRESETS } from '@dsh-claude-style/contracts/prefs'
+import { clampPrefs, PALETTE_PRESETS } from '@dsh-claude-style/contracts/prefs'
 import { parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import { loadAppearanceOverlay, onAppearanceOverlayLoaded, readAppearanceOverlay, writeAppearanceOverlay } from '../shared/appearance-overlays'
@@ -41,7 +41,6 @@ const binding = createSettingsBinding({
     rememberBootForm(stored)
     adoptPrefs(appearancePrefs(value))
     loadAppearanceOverlay()
-    writeBackMigrated(stored)
   },
 })
 
@@ -82,7 +81,6 @@ export function disposePrefsBinding() {
   readFromForm = false
   footerTakeoverRetired = false
   composerRestyleRetired = false
-  migrationWritten = false
 }
 
 /** Read the preferences from the form, once it carries values. */
@@ -120,7 +118,7 @@ export function prefsFromForm() {
   return readFromForm
 }
 
-/** A migration that writes whole records needs both authoritative sources (D75). */
+/** Whether both authoritative preference sources are ready for whole-record writes (D75). */
 export function appearanceFromHost() {
   return readFromForm && readAppearanceOverlay() !== null
 }
@@ -312,31 +310,6 @@ export function resolveMascot(current: Prefs) {
   return current.brand === BRAND_DEEPSEEK ? MASCOT_DEEPY : MASCOT_CRAB
 }
 
-/**
- * Stored shapes an earlier build wrote: the first form read of a generation
- * writes the canonical patch back through the form, so the legacy mappings and
- * the palette carry can retire with the version docs/changes names. The write
- * goes straight to the form store rather than the UI overlay; a refused
- * revision retries on the next load.
- */
-let migrationWritten = false
-
-function writeBackMigrated(value: Record<string, unknown>) {
-  if (migrationWritten) return
-  migrationWritten = true
-  const patch = migrationWriteBack(value)
-  if (patch === null) return
-  void binding.save(patch).then(accepted => {
-    if (accepted === false) migrationWritten = false
-  })
-}
-
-/**
- * Write a partial preference change through the official form.
- *
- * @returns a promise for the resolved preferences, or null when the form does
- *          not carry values yet or refused the change.
- */
 function nextDeletedIds(
   previousDeleted: readonly string[],
   before: readonly string[],

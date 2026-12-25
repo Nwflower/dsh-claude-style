@@ -16,9 +16,8 @@ const BOOT_APPEARANCE_VERSION = 1
 
 /** Host-form prefs that decide the first painted colors and typefaces. */
 const BOOT_FORM_KEYS = [
-  'brand', 'brandName', 'brandInk', 'brandAccent', 'brandingPreset', 'brandingPresets', 'sidebarBrand',
+  'brand', 'brandName', 'brandInk', 'brandingPreset', 'brandingPresets', 'sidebarBrand',
   'palette', 'paletteColors', 'paletteSchemes', 'markdownPalette', 'backgroundOpacity',
-  'customAccent', 'customCanvasLight', 'customCanvasDark', 'customCode', 'inlineCodeColor',
   'typeface', 'fontProse', 'fontUi', 'fontCode',
 ] as const satisfies readonly PrefKey[]
 

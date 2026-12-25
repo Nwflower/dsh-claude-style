@@ -10,8 +10,7 @@
  * @features settings, contracts
  * @risk A reader types 112 and the page jumps back to 100, a page with no zoom
  *   stored gets a factor of 0, a hand-edited percentage draws a page size its
- *   own field cannot show, or an earlier preset lands at another size after the
- *   upgrade.
+ *   own field cannot show.
  */
 import { expect, test } from 'vitest'
 import { PAGE_ZOOM_MAX, PAGE_ZOOM_MIN, clampPrefs } from '@dsh-claude-style/contracts/prefs'
@@ -60,11 +59,8 @@ test('every percentage the slider offers reads back as itself', () => {
   }
 })
 
-test('an earlier preset lands on the percentage it drew', () => {
-  const migrated = { system: '', '0.8': '80', '1': '100', '1.25': '125', '1.5': '150' }
-  for (const [was, now] of Object.entries(migrated)) {
-    expect(clampPrefs({ pageZoom: was }).pageZoom).toBe(now)
-    expect(pageZoomPercent(now)).toBe(now === '' ? 100 : Number(now))
-  }
+test('a stored value the slider does not offer keeps its text and scales nothing', () => {
+  expect(clampPrefs({ pageZoom: 'system' }).pageZoom).toBe('system')
+  expect(pageZoomOf(clampPrefs({ pageZoom: 'system' }).pageZoom)).toBe(1)
   expect(clampPrefs({ pageZoom: 112 }).pageZoom).toBe('100')
 })

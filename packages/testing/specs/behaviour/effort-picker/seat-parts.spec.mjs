@@ -20,7 +20,7 @@ function paintedPlate(t, selector) {
 
 export default spec({ page: 'effort' }, ({ test }) => {
   test('the name and the level answer the pointer separately', async (t) => {
-    await t.prefs({ autoPopover: false })
+    await t.prefs({ autoPopover: 'off' })
     const seat = t.surface('model.seat')
     const model = t.surface('model.seat-model')
     const effort = t.surface('model.seat-effort')

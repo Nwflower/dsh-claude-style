@@ -23,7 +23,7 @@ export const PALETTE_SCHEME_NAME_MAX = 24
 export const PALETTE_SCHEME_ID_MAX = 24
 /** The id the selection stores to follow the brand's default scheme; no record may take it. */
 export const PALETTE_SCHEME_FOLLOW = 'brand'
-/** The id the earlier single custom card migrates to. */
+/** The record id the palette editor labels as the custom scheme. */
 export const PALETTE_SCHEME_CUSTOM = 'custom'
 
 /** The lightness step a link the scheme does not name takes from its accent, per appearance: the token sheet's relative colour, the build's static resolution and the editor's read-out resolve this one step (D97). */
@@ -46,7 +46,7 @@ export interface ColourPair {
 
 export interface PaletteScheme {
   id: string
-  /** Empty for a preset's override record and for the migrated scheme, whose name the page supplies. */
+  /** Empty when the stored record leaves the name out. */
   name: string
   /** The preset that supplies every seed this record leaves out. */
   base: string
@@ -128,50 +128,4 @@ export function normalizePaletteSchemes(list: readonly string[], presets: readon
 /** The record with this id, or undefined. */
 export function findPaletteScheme(entries: readonly string[], id: string, presets: readonly string[]) {
   return findRecordById(entries, id, text => parsePaletteScheme(text, presets))
-}
-
-/** The warm inline-code ink the earlier `classic` choice drew, per appearance. */
-export const CLASSIC_INLINE_CODE: Required<ColourPair> = { light: '#943333', dark: '#e8a08a' }
-
-/**
- * The records with the earlier `classic` inline-code choice carried in as the
- * Claude preset's override of its code colour. A code colour that override
- * already carries stays, because the reader chose it after the choice.
- */
-export function carryClassicInlineCode(entries: readonly string[], preset: string, presets: readonly string[]) {
-  const out = entries.map((text) => parsePaletteScheme(text, presets))
-  const at = out.findIndex((scheme) => scheme.id === preset)
-  if (at === -1) out.push({ id: preset, name: '', base: preset, code: { ...CLASSIC_INLINE_CODE } })
-  else if (out[at].code === undefined) out[at] = { ...out[at], code: { ...CLASSIC_INLINE_CODE } }
-  return out.map(serializePaletteScheme)
-}
-
-/** What the earlier single custom card stored: its four colours, empty where none was picked. */
-export interface LegacyCustomPalette {
-  accent: string
-  canvasLight: string
-  canvasDark: string
-  code: string
-}
-
-/**
- * The records with the earlier custom card carried in as the scheme `custom`,
- * starting from `base`, the preset of the brand it was drawn over. Nothing is added when a `custom`
- * record exists, or when the reader never picked a colour and never selected
- * the card.
- */
-export function carryCustomPalette(entries: readonly string[], legacy: LegacyCustomPalette, base: string, selected: boolean, presets: readonly string[]) {
-  if (findPaletteScheme(entries, PALETTE_SCHEME_CUSTOM, presets) !== undefined) return [...entries]
-  const picked = legacy.accent !== '' || legacy.canvasLight !== '' || legacy.canvasDark !== '' || legacy.code !== ''
-  if (!picked && !selected) return [...entries]
-  const scheme: PaletteScheme = { id: PALETTE_SCHEME_CUSTOM, name: '', base }
-  if (legacy.accent !== '') scheme.accent = legacy.accent
-  if (legacy.canvasLight !== '' || legacy.canvasDark !== '') {
-    scheme.background = {}
-    if (legacy.canvasLight !== '') scheme.background.light = legacy.canvasLight
-    if (legacy.canvasDark !== '') scheme.background.dark = legacy.canvasDark
-  }
-  // The earlier card kept one code colour for both appearances.
-  if (legacy.code !== '') scheme.code = { light: legacy.code, dark: legacy.code }
-  return [...entries, serializePaletteScheme(scheme)]
 }

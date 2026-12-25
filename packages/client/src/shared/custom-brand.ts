@@ -3,13 +3,13 @@ import type { BrandAnswer, BrandImageKind, BrandImageState } from '@dsh-claude-s
 import { BRAND_INK_ORIGINAL, brandingSlot, withBrandingAsset } from '@dsh-claude-style/contracts/branding-presets'
 import type { BrandingAppearance, BrandingPreset, BrandingSlot } from '@dsh-claude-style/contracts/branding-presets'
 import { DARK_THEME_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
-import { BRAND_MARK_PATH, BRAND_PATH, BRAND_WORDMARK_PATH, BRANDING_ASSET_PATH, BRANDING_STATUS_PATH } from '@dsh-claude-style/contracts/routes'
+import { BRAND_MARK_PATH, BRAND_WORDMARK_PATH, BRANDING_ASSET_PATH, BRANDING_STATUS_PATH } from '@dsh-claude-style/contracts/routes'
 import type { Prefs } from '../constants'
-import { appearanceFromHost, readPrefs, savePrefs, subscribePrefs } from '../core/prefs'
+import { readPrefs, subscribePrefs } from '../core/prefs'
 import { notifyAll } from '@dsh-claude-style/engine/notify'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { createHostRequest, readHostJson } from '@dsh-claude-style/engine/resource'
-import { brandingInkOf, brandingRecord, newBrandingPresetId, storeBrandingPresetPatch } from './branding-presets'
+import { brandingInkOf, brandingRecord } from './branding-presets'
 import { vendorImages } from './vendor-brands'
 
 /** Painting and settings share this host-backed image state; URLs change with image bytes. */
@@ -36,7 +36,6 @@ let images = empty()
 let armed = false
 let offPrefs: (() => void) | null = null
 let offTheme: (() => void) | null = null
-let offMove: (() => void) | null = null
 const listeners: ((images: BrandImages) => void)[] = []
 
 interface Measured {
@@ -125,45 +124,12 @@ export function subscribeBrandImages(listener: (images: BrandImages) => void) {
   }
 }
 
-/**
- * Images uploaded before presets existed sit outside any preset (BRAND_ROUTE).
- * They move once into a preset of their own, inked as they were, which the
- * page selects while it paints the theme style's art; the originals leave the
- * host after the copy is stored. Wait for both the form and the overlay:
- * taking a new id from a startup hint could overwrite a preset (D75). The name
- * is read as the record is stored, once the host's locale is up. The move and
- * the legacy brand routes retire at v0.23.0, after every reader's first load
- * of a carrying build has taken the originals across.
- */
-async function moveLegacyImages(name: () => string) {
-  const held = await adopt(await readHostJson(BRAND_PATH, {}))
-  if (held.mark === null && held.wordmark === null) return
-  const prefs = readPrefs()
-  const preset = await cloneImages(newBrandingPresetId(prefs), held, null)
-  preset.name = name()
-  const ink = brandingInkOf(prefs, '')
-  if (ink !== BRAND_INK_ORIGINAL) preset.ink = ink
-  const now = readPrefs()
-  await savePrefs(storeBrandingPresetPatch(now, preset, now.brandingPreset === ''))
-  for (const kind of BRAND_IMAGE_KINDS) {
-    if (held[kind] !== null) await readHostJson(ROUTES[kind], { method: 'DELETE' })
-  }
-}
-
-/** Arm preference and appearance subscriptions once, move any images kept outside a preset into one named by `legacyName`, then read the active images. */
-export function loadBrandImages(legacyName: () => string) {
+/** Arm preference and appearance subscriptions once, then read the active images. */
+export function loadBrandImages() {
   if (!armed) {
     armed = true
     offPrefs = subscribePrefs(() => { void reload() })
     offTheme = subscribeMutations(document.body, { attributes: true, attributeFilter: [DARK_THEME_ATTRIBUTE] }, () => { void reload() })
-    const move = () => {
-      offMove?.()
-      offMove = null
-      // A failed move leaves the images where they were and the page on what it paints; it is said, and the next load tries again.
-      void moveLegacyImages(legacyName).catch((error: unknown) => { console.warn('dsh-claude-style: the images kept outside any preset could not be moved into one: ' + String(error)) })
-    }
-    if (appearanceFromHost()) move()
-    else offMove = subscribePrefs(() => { if (appearanceFromHost()) move() })
   }
   return reload()
 }
@@ -171,10 +137,8 @@ export function loadBrandImages(legacyName: () => string) {
 export function resetBrandImages() {
   offPrefs?.()
   offTheme?.()
-  offMove?.()
   offPrefs = null
   offTheme = null
-  offMove = null
   armed = false
   request.reset()
   images = empty()

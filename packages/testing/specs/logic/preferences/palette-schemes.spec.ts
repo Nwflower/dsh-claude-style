@@ -1,17 +1,15 @@
 /**
  * What the stored colour schemes read back as: each record is one JSON string
- * in a plain string list, and the earlier single custom card carries in as the
- * scheme `custom`, so a reader's colours and selection survive the change of
- * shape and one unreadable record costs only itself.
+ * in a plain string list, and one unreadable record costs only itself.
  *
  * @capability preferences
  * @features core, contracts, brand, settings
- * @risk A reader who upgrades loses the colours they picked, or one hand-edited record empties the whole scheme list.
+ * @risk One hand-edited record empties the whole scheme list, or a stored selection names a scheme that cannot be resolved.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { PALETTE_COLORING_BRAND, PALETTE_PRESETS, clampPrefs } from '@dsh-claude-style/contracts/prefs'
 import {
-  CLASSIC_INLINE_CODE, PALETTE_SCHEME_LIMIT, PALETTE_SCHEME_NAME_MAX, carryCustomPalette, normalizePaletteSchemes, parsePaletteScheme, serializePaletteScheme,
+  PALETTE_SCHEME_LIMIT, PALETTE_SCHEME_NAME_MAX, normalizePaletteSchemes, parsePaletteScheme, serializePaletteScheme,
 } from '@dsh-claude-style/contracts/palette-schemes'
 
 const PRESETS: readonly string[] = PALETTE_PRESETS
@@ -84,39 +82,6 @@ test('the stored list is cut to its limit', () => {
   expect(clampPrefs({ paletteSchemes: many }).paletteSchemes).toHaveLength(PALETTE_SCHEME_LIMIT)
 })
 
-test('the earlier custom card carries in as the scheme custom: one code colour for both appearances, the brand it was drawn over as its base', () => {
-  const read = clampPrefs({ brand: 'deepseek', paletteColors: 'custom', customAccent: '#1A7F5A', customCanvasLight: '#fafafa', customCode: '#123456' })
-  expect(read.paletteSchemes.map(entry => parsePaletteScheme(entry, PRESETS))).toEqual([{
-    id: 'custom', name: '', base: 'deepseek', accent: '#1a7f5a', background: { light: '#fafafa' }, code: { light: '#123456', dark: '#123456' },
-  }])
-  expect([read.customAccent, read.customCanvasLight, read.customCanvasDark, read.customCode]).toEqual(['', '', '', ''])
-  expect(read.paletteColors).toBe('custom')
-})
-
-test('the custom card selected with no colour picked carries in as a scheme with nothing of its own; unselected and unpicked, nothing is carried in', () => {
-  expect(clampPrefs({ paletteColors: 'custom' }).paletteSchemes).toEqual(['{"id":"custom","base":"claude"}'])
-  expect(clampPrefs({}).paletteSchemes).toEqual([])
-  expect(clampPrefs({ paletteColors: 'claude' }).paletteSchemes).toEqual([])
-})
-
-test('a colour picked while another card was selected is still carried in, and the selection stays', () => {
-  const read = clampPrefs({ paletteColors: 'deepseek', customCode: '#123456' })
-  expect(read.paletteColors).toBe('deepseek')
-  expect(read.paletteSchemes).toHaveLength(1)
-})
-
-test('a custom scheme already stored wins over the earlier card\'s fields', () => {
-  const stored = '{"id":"custom","base":"claude","accent":"#111111"}'
-  const read = clampPrefs({ paletteSchemes: [stored], paletteColors: 'custom', customAccent: '#222222' })
-  expect(read.paletteSchemes).toEqual([stored])
-  expect(read.customAccent).toBe('')
-})
-
-test('carrying the card in leaves the records alone when there is nothing to carry', () => {
-  const records = ['{"id":"night","base":"claude"}']
-  expect(carryCustomPalette(records, { accent: '', canvasLight: '', canvasDark: '', code: '' }, 'claude', false, PRESETS)).toEqual(records)
-})
-
 test('a selection that names no scheme reads as following the brand and is reported', () => {
   const read = clampPrefs({ paletteColors: 'pink', paletteSchemes: ['{"id":"night","base":"claude"}'] })
   expect(read.paletteColors).toBe(PALETTE_COLORING_BRAND)
@@ -129,23 +94,4 @@ test('an unreadable record is reported once and costs only itself', () => {
   const read = clampPrefs({ paletteSchemes: ['{"id":"night","base":"claude"}', '{oops'] })
   expect(read.paletteSchemes).toEqual(['{"id":"night","base":"claude"}'])
   expect(reported).toHaveLength(1)
-})
-
-test('the earlier warm inline-code choice carries into the Claude preset\'s override and the choice is left at its default', () => {
-  const read = clampPrefs({ inlineCodeColor: 'classic' })
-  expect(read.inlineCodeColor).toBe('palette')
-  expect(read.paletteSchemes.map(entry => parsePaletteScheme(entry, PRESETS))).toEqual([{ id: 'claude', name: '', base: 'claude', code: CLASSIC_INLINE_CODE }])
-  expect(clampPrefs({ inlineCodeColor: 'palette' }).paletteSchemes).toEqual([])
-})
-
-test('a code colour the Claude override already carries wins over the earlier warm choice, and the rest of the override stays', () => {
-  const stored = '{"id":"claude","accent":"#112233","code":{"light":"#000000"}}'
-  expect(clampPrefs({ inlineCodeColor: 'classic', paletteSchemes: [stored] }).paletteSchemes).toEqual([stored])
-  const withoutCode = clampPrefs({ inlineCodeColor: 'classic', paletteSchemes: ['{"id":"claude","accent":"#112233"}'] })
-  expect(withoutCode.paletteSchemes.map(entry => parsePaletteScheme(entry, PRESETS))).toEqual([{ id: 'claude', name: '', base: 'claude', accent: '#112233', code: CLASSIC_INLINE_CODE }])
-})
-
-test('what was read back reads back the same, the carried card included', () => {
-  const once = clampPrefs({ brand: 'deepseek', paletteColors: 'custom', customAccent: '#1a7f5a', customCode: '#123456', paletteSchemes: ['{"id":"night","base":"claude"}'] })
-  expect(clampPrefs(once)).toEqual(once)
 })

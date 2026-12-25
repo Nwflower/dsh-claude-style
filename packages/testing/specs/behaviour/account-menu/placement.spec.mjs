@@ -71,7 +71,7 @@ export default spec({ page: 'desktop' }, ({ test }) => {
   })
 
   test('under page zoom the menu still opens upward from its row, inside the window', async (t) => {
-    await t.prefs({ pageZoom: '1.25' })
+    await t.prefs({ pageZoom: '125' })
     // The zoom is judged too: a preference that never reached the page would
     // leave the placement at 100% and the comparison would pass over nothing.
     t.expectThat.equal(await t.read.attribute('body', t.surface.attribute('skin.page-zoom')), '1.25', 'the page is drawn at 125%')

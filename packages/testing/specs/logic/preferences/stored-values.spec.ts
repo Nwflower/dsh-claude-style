@@ -1,25 +1,24 @@
 /**
- * What a stored preference reads back as: the settings namespace holds values
- * an earlier build, a hand-edited file or another client wrote, and the clamp
- * turns each into one the skin draws (packages/contracts/src/prefs.ts).
+ * What a stored preference reads back as: the settings namespace can hold
+ * values from a hand-edited file or another client, and the clamp turns each
+ * into one the skin draws (packages/contracts/src/prefs.ts).
  *
  * @capability preferences
  * @features core, contracts, mascot
- * @risk A reader who upgrades keeps a choice they made under an earlier build, or a hand-edited settings file breaks the whole page instead of falling back to the defaults.
+ * @risk A hand-edited settings file breaks the whole page instead of falling back to the defaults.
  */
 import { expect, test } from 'vitest'
 import fc from 'fast-check'
 import { resolveMascot } from '@dsh-claude-style/client/pure'
 import {
-  BRAND_CLAUDE, BRAND_DEEPSEEK, BRAND_DEEPSEEK_LEGACY, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_NAME_MAX,
-  CHAT_ANIMATIONS_OFF, CONTEXT_DISPLAY_PIE, CONTEXT_DISPLAY_RING, CONTEXT_RAMP_MODE_CLASSIC, CONTEXT_RAMP_MODE_CUSTOM, CONTEXT_RAMP_MODE_DEFAULT,
+  BRAND_CLAUDE, BRAND_DEEPSEEK, BRAND_INK_ORIGINAL, BRAND_INK_TEXT, BRAND_NAME_MAX,
+  CONTEXT_DISPLAY_PIE, CONTEXT_DISPLAY_RING, CONTEXT_RAMP_MODE_CUSTOM, CONTEXT_RAMP_MODE_DEFAULT,
   MASCOT_CRAB, MASCOT_DEEPY, MASCOT_OFF, ONGOING_INDICATOR_BREATHE, ONGOING_INDICATOR_RING, ONGOING_INDICATOR_SHIMMER, ONGOING_SIDE_LEFT, ONGOING_SIDE_RIGHT, PREFS, PREF_DEFAULTS,
   PALETTE_PRESETS, PANEL_ID_MAX, PLUGINS_PANEL_ID, PROVIDER_ID_MAX, QUICK_PROVIDERS_MAX, SIDEBAR_HIDDEN_MAX, STATS_POSITION_FOOTER, STATS_POSITION_INLINE, STATS_POSITION_OFF, STATUS_MOTION_WASH,
   TURN_NAV_POSITION_LEFT_CENTER, TURN_NAV_POSITION_LEFT_TOP, TURN_NAV_POSITION_RIGHT_CENTER, USERNAME_MAX, clampPrefs,
 } from '@dsh-claude-style/contracts/prefs'
 import { normalizeAppearanceOverlay } from '@dsh-claude-style/contracts/appearance-overlays'
 import { CONTEXT_RAMP_CLASSIC } from '@dsh-claude-style/contracts/context-ramp'
-import { parsePaletteScheme } from '@dsh-claude-style/contracts/palette-schemes'
 import { OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
 
 test('an empty or unreadable value reads as the defaults', () => {
@@ -29,9 +28,8 @@ test('an empty or unreadable value reads as the defaults', () => {
 })
 
 /**
- * Stored values no build ever wrote that once broke the read: an object holding a
- * field with a built-in's name, and that name itself, which an earlier-shape
- * lookup took for one of its own entries.
+ * Stored values no build writes: an object holding a field with a built-in's
+ * name, and that name itself.
  */
 const ODD_VALUES = [{ brand: { toString: [] } }, { brand: 'toString' }, { statusDetail: 'constructor' }, { autoPopover: { valueOf: 1 } }]
 
@@ -72,8 +70,8 @@ test('a choice outside its set reads as its default', () => {
   expect(clampPrefs({ motion: 1 }).motion).toBe(PREF_DEFAULTS.motion)
   expect(clampPrefs({ statusMotion: STATUS_MOTION_WASH }).statusMotion).toBe(STATUS_MOTION_WASH)
   expect(clampPrefs({ statusMotion: 'glow' }).statusMotion).toBe(PREF_DEFAULTS.statusMotion)
-  expect(clampPrefs({ statusDetail: 'simple' }).statusDetail).toBe(false)
-  expect(clampPrefs({ statusDetail: 'precise' }).statusDetail).toBe(true)
+  expect(clampPrefs({ statusDetail: false }).statusDetail).toBe(false)
+  expect(clampPrefs({ statusDetail: 'simple' }).statusDetail).toBe(PREF_DEFAULTS.statusDetail)
   expect(clampPrefs({ statusDetail: 'verbose' }).statusDetail).toBe(PREF_DEFAULTS.statusDetail)
   expect(clampPrefs({ ongoingIndicator: ONGOING_INDICATOR_RING }).ongoingIndicator).toBe(ONGOING_INDICATOR_RING)
   expect(clampPrefs({ ongoingIndicator: 'pulse' }).ongoingIndicator).toBe(PREF_DEFAULTS.ongoingIndicator)
@@ -106,23 +104,24 @@ test('the caret switch reads the retired explicit-moves tier as on', () => {
   expect(clampPrefs({ caretMotion: 'move' }).caretMotion).toBe(PREF_DEFAULTS.caretMotion)
 })
 
-test('the brand stored under its earlier name lands on its choice, anything else on Claude', () => {
+test('a brand outside the choices falls back to Claude', () => {
+  expect(PREF_DEFAULTS.brand).toBe(BRAND_CLAUDE)
   expect(clampPrefs({ brand: BRAND_DEEPSEEK }).brand).toBe(BRAND_DEEPSEEK)
-  expect(clampPrefs({ brand: BRAND_DEEPSEEK_LEGACY }).brand).toBe(BRAND_DEEPSEEK)
-  expect(clampPrefs({ brand: 'anthropic' }).brand).toBe(BRAND_CLAUDE)
+  expect(clampPrefs({ brand: 'off' }).brand).toBe(PREF_DEFAULTS.brand)
+  expect(clampPrefs({ brand: 'anthropic' }).brand).toBe(PREF_DEFAULTS.brand)
 })
 
-test('the hover-open preference takes its earlier boolean shape', () => {
-  expect(clampPrefs({ autoPopover: true }).autoPopover).toBe('all')
-  expect(clampPrefs({ autoPopover: false }).autoPopover).toBe('off')
+test('the hover-open preference accepts its declared choices and falls back for other values', () => {
+  expect(clampPrefs({ autoPopover: true }).autoPopover).toBe(PREF_DEFAULTS.autoPopover)
+  expect(clampPrefs({ autoPopover: false }).autoPopover).toBe(PREF_DEFAULTS.autoPopover)
   expect(clampPrefs({ autoPopover: 'account' }).autoPopover).toBe('account')
   expect(clampPrefs({ autoPopover: 'often' }).autoPopover).toBe(PREF_DEFAULTS.autoPopover)
 })
 
-test('the chat-area animation switch keeps its boolean shape, and a value stored under the retired choice reads as on', () => {
+test('the chat-area animation switch keeps its boolean shape and other values read as on', () => {
   expect(clampPrefs({ chatAnimations: true }).chatAnimations).toBe(true)
   expect(clampPrefs({ chatAnimations: false }).chatAnimations).toBe(false)
-  expect(clampPrefs({ chatAnimations: CHAT_ANIMATIONS_OFF }).chatAnimations).toBe(false)
+  expect(clampPrefs({ chatAnimations: 'off' }).chatAnimations).toBe(PREF_DEFAULTS.chatAnimations)
   expect(clampPrefs({ chatAnimations: 'enhanced' }).chatAnimations).toBe(true)
   expect(clampPrefs({ chatAnimations: 'redraw' }).chatAnimations).toBe(true)
   expect(clampPrefs({ chatAnimations: 7 }).chatAnimations).toBe(PREF_DEFAULTS.chatAnimations)
@@ -170,19 +169,6 @@ test('the brand name is trimmed and cut to its limit', () => {
   expect(clampPrefs({ brandName: false }).brandName).toBe('')
 })
 
-test('a stored accent moves into the custom scheme, keeping its colour, and the scheme takes over', () => {
-  const migrated = clampPrefs({ brandAccent: '#1A7F5A' })
-  expect(migrated.customAccent).toBe('')
-  expect(migrated.paletteColors).toBe('custom')
-  expect(migrated.brandAccent).toBe('')
-  expect(migrated.paletteSchemes.map(entry => parsePaletteScheme(entry, PALETTE_PRESETS))).toEqual([{ id: 'custom', name: '', base: 'claude', accent: '#1a7f5a' }])
-  expect(clampPrefs({ brandAccent: '#abc' }).paletteSchemes).toEqual([])
-  expect(clampPrefs({ brandAccent: 'red' }).paletteSchemes).toEqual([])
-  expect(clampPrefs({}).paletteColors).toBe('brand')
-  expect(clampPrefs({ paletteColors: 'claude' }).paletteColors).toBe('claude')
-  expect(clampPrefs({ paletteColors: 'deepseek' }).paletteColors).toBe('deepseek')
-})
-
 test('the custom images keep their own colours unless the text colour is chosen', () => {
   expect(clampPrefs({}).brandInk).toBe(BRAND_INK_ORIGINAL)
   expect(clampPrefs({ brandInk: BRAND_INK_TEXT }).brandInk).toBe(BRAND_INK_TEXT)
@@ -196,27 +182,25 @@ test('"follow the brand" puts the crab under Claude and Deepy under DeepSeek; a 
   expect(resolveMascot(clampPrefs({ mascot: MASCOT_OFF }))).toBe(MASCOT_OFF)
 })
 
-test('the retired conversation statistics positions map to off and inline, and turns-and-steps defaults to off', () => {
+test('the conversation statistics positions accept declared placements and default to off', () => {
   expect(PREF_DEFAULTS.statsPosition).toBe(STATS_POSITION_OFF)
   expect(PREF_DEFAULTS.statsFooterCounts).toBe(false)
-  expect(clampPrefs({ statsPosition: 'context' }).statsPosition).toBe(STATS_POSITION_OFF)
-  expect(clampPrefs({ statsPosition: 'rail' }).statsPosition).toBe(STATS_POSITION_INLINE)
+  expect(clampPrefs({ statsPosition: 'context' }).statsPosition).toBe(PREF_DEFAULTS.statsPosition)
+  expect(clampPrefs({ statsPosition: 'rail' }).statsPosition).toBe(PREF_DEFAULTS.statsPosition)
   expect(clampPrefs({ statsPosition: STATS_POSITION_FOOTER }).statsPosition).toBe(STATS_POSITION_FOOTER)
   expect(clampPrefs({ statsPosition: STATS_POSITION_INLINE }).statsPosition).toBe(STATS_POSITION_INLINE)
   expect(clampPrefs({ statsPosition: 'sidebar' }).statsPosition).toBe(STATS_POSITION_OFF)
 })
 
-test('context meter faces map legacy ring choices to ring, carry ring-band to classic mode, and normalize custom ramps', () => {
+test('context meter faces accept declared shapes, ignore unknown ring choices and normalize custom ramps', () => {
   expect(PREF_DEFAULTS.contextDisplay).toBe(CONTEXT_DISPLAY_PIE)
   expect(PREF_DEFAULTS.contextRampMode).toBe(CONTEXT_RAMP_MODE_DEFAULT)
   expect(PREF_DEFAULTS.contextRamp).toBe('')
-  expect(clampPrefs({ contextDisplay: 'ring-ramp' })).toMatchObject({
-    contextDisplay: CONTEXT_DISPLAY_RING,
-    contextRampMode: CONTEXT_RAMP_MODE_DEFAULT,
-  })
+  expect(clampPrefs({ contextDisplay: CONTEXT_DISPLAY_RING }).contextDisplay).toBe(CONTEXT_DISPLAY_RING)
+  expect(clampPrefs({ contextDisplay: 'ring-ramp' }).contextDisplay).toBe(PREF_DEFAULTS.contextDisplay)
   expect(clampPrefs({ contextDisplay: 'ring-band' })).toMatchObject({
-    contextDisplay: CONTEXT_DISPLAY_RING,
-    contextRampMode: CONTEXT_RAMP_MODE_CLASSIC,
+    contextDisplay: PREF_DEFAULTS.contextDisplay,
+    contextRampMode: CONTEXT_RAMP_MODE_DEFAULT,
   })
   expect(clampPrefs({ contextRamp: '85:#FF2244, 25:#11AA55' })).toMatchObject({
     contextRampMode: CONTEXT_RAMP_MODE_CUSTOM,

@@ -22,9 +22,9 @@ const readRow = (t) => t.page.evaluate(([ringSelector, zoomAttr]) => {
 }, [t.surface('stats.meter-ring'), t.surface.attribute('skin.page-zoom')])
 
 export default spec({ page: 'context-stats', bands: ['phone', 'compact'] }, ({ test }) => {
-  for (const zoom of ['0.8', '1.5']) {
+  for (const [zoom, percent] of [['0.8', '80'], ['1.5', '150']]) {
     test(`at a page zoom of ${zoom} the number beside the ring follows the page's own width`, async (t) => {
-      await t.prefs({ pageZoom: zoom })
+      await t.prefs({ pageZoom: percent })
       t.expectThat.equal(await t.read.attribute('body', t.surface.attribute('skin.page-zoom')), zoom, `the page is drawn at ${zoom}`)
       const row = await readRow(t)
       const narrow = row.pageWidth <= PHONE_WIDTH

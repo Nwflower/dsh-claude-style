@@ -46,14 +46,14 @@ export default spec({ page: 'automode-hero' }, ({ test }) => {
   })
 
   test('under page zoom the highlight still sits under the checked choice', async (t) => {
-    await t.prefs({ pageZoom: '1.5' })
+    await t.prefs({ pageZoom: '150' })
     // The zoom is what the two readings below are about, so it is judged too:
     // a preference that never reached the page would leave both readings at
     // 100% and the comparison would pass over a capability nothing exercised.
     t.expectThat.equal(await t.read.attribute('body', t.surface.attribute('skin.page-zoom')), '1.5', 'the page is drawn at 150%')
     const group = t.page.getByRole('radiogroup')
     sameBox(t, await highlightBox(group), await checkedBox(t.page), 'the highlight covers the checked segment at 150%')
-    await t.prefs({ pageZoom: '0.8' })
+    await t.prefs({ pageZoom: '80' })
     t.expectThat.equal(await t.read.attribute('body', t.surface.attribute('skin.page-zoom')), '0.8', 'the page is drawn at 80%')
     sameBox(t, await highlightBox(group), await checkedBox(t.page), 'the highlight covers the checked segment at 80%')
   })

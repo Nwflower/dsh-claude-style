@@ -191,13 +191,6 @@
       "defect": "A window that loses focus keeps painting its selection in the active colour until something else redraws it."
     },
     {
-      "id": "intent-prefs-reads-any-legacy-key",
-      "from": "intent",
-      "apply": "forward",
-      "patch": "patches/intent-prefs-reads-any-legacy-key.patch",
-      "defect": "A stored preference holding an object with a toString field, or the word toString, breaks the read of every preference or turns one into a function."
-    },
-    {
       "id": "intent-estimate-counts-wide-as-narrow",
       "from": "intent",
       "apply": "forward",

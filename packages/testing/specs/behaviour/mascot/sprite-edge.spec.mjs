@@ -194,9 +194,9 @@ async function strayEdges(t, sheets) {
 }
 
 export default spec({ page: 'crab-states', densities: [1.25] }, ({ test }) => {
-  for (const zoom of ['1', '1.25', '1.5']) {
+  for (const [zoom, percent] of [['1', '100'], ['1.25', '125'], ['1.5', '150']]) {
     test(`at 125% density and a page zoom of ${zoom}, the empty edges of the crab's frame show the page behind it`, async (t) => {
-      await t.prefs({ motion: 'reduced', pageZoom: zoom })
+      await t.prefs({ motion: 'reduced', pageZoom: percent })
       await thinkingCrab(t)
       /** The sheets read so far, by their address: the frame does not change while the window moves. */
       const sheets = new Map()

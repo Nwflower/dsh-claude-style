@@ -22,7 +22,7 @@ export default spec({ page: 'chat-fold' }, ({ test }) => {
           { brandInk: 'original' },
           { brandInk: 'accent' },
           { brandInk: 'text' },
-          { brandInk: 'accent', paletteColors: 'custom', customAccent: '#e53935' },
+          { brandInk: 'accent', paletteColors: 'custom', paletteSchemes: ['{"id":"custom","base":"claude","accent":"#e53935"}'] },
         ]) {
           await t.prefs(patch)
           const { expected, art } = await readSidebarBrandInk(t)

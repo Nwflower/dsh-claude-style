@@ -106,15 +106,15 @@
       // The accent the page paints, resolved the way the browser resolves the
       // token the images are filled with.
       r.customBrand.accentRgb = resolved('--dsw-alias-brand-primary')
-      window.__pushForm(Object.assign(preset('text'), { paletteColors: 'custom', customAccent: '#1a7f5a', brandName: 'Acme' }))
+      window.__pushForm(Object.assign(preset('text'), { paletteColors: 'custom', paletteSchemes: ['{"id":"custom","base":"claude","accent":"#1a7f5a"}'], brandName: 'Acme' }))
       await sleep(150)
       r.customBrand.tinted = read()
       // The accent choice with the page following a brand's own colour card:
-      // the tint has to resolve there too, where no custom accent is stored.
-      window.__pushForm(Object.assign(preset('accent'), { paletteColors: 'brand', customAccent: '' }))
+      // the tint has to resolve there too, where no custom scheme is selected.
+      window.__pushForm(Object.assign(preset('accent'), { paletteColors: 'brand' }))
       await sleep(150)
       r.customBrand.accented = read()
-      window.__pushForm(Object.assign(preset('original'), { paletteColors: 'brand', customAccent: '' }))
+      window.__pushForm(Object.assign(preset('original'), { paletteColors: 'brand' }))
       await sleep(150)
       r.customBrand.cleared = read()
       sidebar.remove()

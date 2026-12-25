@@ -9,7 +9,6 @@ import { brandingInkOf, brandInkColour } from '../../shared/branding-presets'
 import { installBrandSlots } from './brand-slots'
 import { BRAND_PROPERTIES, cssString, MARK_PROPERTY, MARK_RATIO_PROPERTY, WORD_PROPERTY, WORD_RATIO_PROPERTY, NAME_PROPERTY, ACCENT_PROPERTY, ACCENT_INK_PROPERTY, CANVAS_LIGHT_PROPERTY, CANVAS_DARK_PROPERTY, TEXT_LIGHT_PROPERTY, TEXT_DARK_PROPERTY, CODE_LIGHT_PROPERTY, CODE_DARK_PROPERTY, LINK_LIGHT_PROPERTY, LINK_DARK_PROPERTY, SIDEBAR_LIGHT_PROPERTY, SIDEBAR_DARK_PROPERTY, BUBBLE_LIGHT_PROPERTY, BUBBLE_DARK_PROPERTY, LOGO_INK_PROPERTY } from './brand-properties'
 import { PALETTE_CARDS } from 'virtual:dsh-claude-style/generated'
-import { copy } from './copy'
 
 /**
  * The custom brand layer (D97): the reader's own name, images and the colours
@@ -95,7 +94,7 @@ export function install() {
 
   const offPrefs = subscribePrefs(apply)
   const offImages = subscribeBrandImages(apply)
-  loadBrandImages(() => copy('brandingPresetMoved'))
+  loadBrandImages()
   apply()
   // After the attributes are written: the seats' first pass reads the state this
   // installation starts in.

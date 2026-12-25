@@ -31,9 +31,9 @@ const read = (t) => t.page.evaluate(() => {
 })
 
 export default spec({ page: 'desktop', bands: ['wide', 'phone'] }, ({ test }) => {
-  for (const zoom of ['0.8', '1.25', '1.5']) {
+  for (const [zoom, percent] of [['0.8', '80'], ['1.25', '125'], ['1.5', '150']]) {
     test(`at a page zoom of ${zoom} the body is the window and the document does not scroll`, async (t) => {
-      await t.prefs({ pageZoom: zoom })
+      await t.prefs({ pageZoom: percent })
       t.expectThat.equal(await t.read.attribute('body', ZOOM), zoom, `the page is drawn at ${zoom}`)
       // A box the size of the window, laid over the page the way a layer that
       // measures the window writes itself: `zoom` draws it a factor larger.

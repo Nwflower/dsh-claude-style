@@ -35,7 +35,6 @@ test('restores the confirmed form fields and overlay without keeping non-appeara
   rememberBootForm({
     brand: 'deepseek',
     brandInk: 'text',
-    customAccent: '#1a7f5a',
     palette: 'claude',
     paletteColors: 'brand',
     paletteSchemes: ['{"id":"dawn","base":"claude"}'],
@@ -55,7 +54,6 @@ test('restores the confirmed form fields and overlay without keeping non-appeara
   expect(restored.form).toEqual({
     brand: 'deepseek',
     brandInk: 'text',
-    customAccent: '#1a7f5a',
     palette: 'claude',
     paletteColors: 'brand',
     paletteSchemes: ['{"id":"dawn","base":"claude"}'],

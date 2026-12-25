@@ -610,13 +610,13 @@
             zoom: getComputedStyle(document.body).zoom,
           }
         }
-        window.__pushForm({ pageZoom: '1.5' })
+        window.__pushForm({ pageZoom: '150' })
         await sleep(120)
         var zoomed = readZoom()
-        window.__pushForm({ pageZoom: '0.8' })
+        window.__pushForm({ pageZoom: '80' })
         await sleep(120)
         var shrunk = readZoom()
-        window.__pushForm({ pageZoom: 'system' })
+        window.__pushForm({ pageZoom: '' })
         await sleep(120)
         r.settings.pageZoom = { zoomed: zoomed, shrunk: shrunk, following: readZoom() }
         // The row's own control: one field that takes any percentage, the reset
@@ -653,7 +653,7 @@
         window.__pushForm({ pageZoom: '100' })
         await sleep(120)
         r.settings.pageZoomAtDefault = readZoomRow()
-        window.__pushForm({ pageZoom: 'system' })
+        window.__pushForm({ pageZoom: '' })
         await sleep(120)
         // On the Windows window the title-bar row takes input; everywhere else
         // it stays greyed with its note.
