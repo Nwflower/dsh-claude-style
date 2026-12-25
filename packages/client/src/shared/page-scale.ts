@@ -1,16 +1,30 @@
 import { writeBodyProperty } from '@dsh-claude-style/engine/body-properties'
 import { hasSkinClass } from '@dsh-claude-style/engine/dom'
+import { PAGE_PARTS } from '@dsh-claude-style/engine/parts-table'
 import { installScaledLayer } from '@dsh-claude-style/engine/scaled-layer'
 import { installFrameColumns } from './page-scale-columns'
 import { subscribeMutations } from '@dsh-claude-style/engine/bus'
-import { PAGE_UNDER_1000_ATTR, PAGE_UNDER_480_ATTR, PAGE_UNDER_600_ATTR, PAGE_UNDER_768_ATTR, PAGE_ZOOM_ATTR } from '../constants'
+import { PAGE_UNDER_1000_ATTR, PAGE_UNDER_480_ATTR, PAGE_UNDER_600_ATTR, PAGE_UNDER_768_ATTR, PAGE_ZOOM_ATTR, PART_ATTR } from '../constants'
 import { subscribePrefs } from '../core/prefs'
 import { pageViewport, pageZoomFactor, projectPageZoomFactor } from './page-zoom'
 
-/** Skin-positioned host nodes carry the skin's attributes too and must stay out of the host floating-layer conversion. */
+const HOST_ROOT_PART = PAGE_PARTS.root
+
+/**
+ * Skin-owned or skin-styled host nodes stay out of the host floating-layer
+ * conversion (`overlay`, `backdrop`, `conversation-header`, `holds` marks, etc.).
+ * The generic page-wide `host-root` part (from CSS Modules `.root`) is the one
+ * exception: ui-primitives `Menu.tsx` renders its 0x0 fixed anchorPoint `<span>`
+ * with `.root`, so a bare `part="host-root"` without other skin attributes does
+ * not claim skin ownership.
+ */
 function isSkinNode(node: Element) {
   if (hasSkinClass(node)) return true
-  return Array.from(node.attributes).some(attribute => attribute.name.startsWith('data-dsh-claude-'))
+  for (const name of node.getAttributeNames()) {
+    if (name === PART_ATTR && node.getAttribute(PART_ATTR) === HOST_ROOT_PART) continue
+    if (name.startsWith('data-dsh-claude-')) return true
+  }
+  return false
 }
 
 /** Viewport units are scaled again inside the page; these properties carry unscaled caps (D81). */
@@ -62,10 +76,21 @@ export function installPageScale() {
   }
   let layer: ReturnType<typeof installScaledLayer> | null = null
   let columns: ReturnType<typeof installFrameColumns> | null = null
-  /** The page's readings, every carried card and the frame's columns, in one pass. */
+  /**
+   * The page's readings, every carried card and the frame's columns, in one pass.
+   * Project zoom and settle the scaled layer BEFORE writing inherited body
+   * viewport properties in `measure()` so any initial style probe in `layer`
+   * never forces a synchronous full-document recalc over freshly dirtied vars.
+   */
   const settle = () => {
-    measure()
+    projectPageZoomFactor()
     layer?.settle()
+    measure()
+    columns?.settle()
+  }
+  /** Window resize updates viewport measurements and column widths without rescanning floating overlays. */
+  const settleResize = () => {
+    measure()
     columns?.settle()
   }
   // The observer that hears a card appear leaves the body's children alone, so
@@ -82,15 +107,16 @@ export function installPageScale() {
   // The scale itself is the reading that moves every one of these numbers, and
   // the mirror that writes it is not the only writer: it is an attribute on the
   // body, so a page that sets it from a stylesheet, a script or another session
-  // must wake the rule the same way a preference change does — `measure` then
-  // projects it into the property the sheet's `zoom` reads.
+  // must wake the rule the same way a preference change does — `settle` projects
+  // it before settling carried cards and measurements.
   const stopScaleWatch = subscribeMutations(body, { attributes: true, attributeFilter: [PAGE_ZOOM_ATTR] }, settle)
-  // The window's own size moves the readings too. A resize is dispatched ahead
-  // of the frame's style and layout, so the marks hold in the frame it lands in.
-  window.addEventListener('resize', settle)
+  // The window's own size moves viewport readings and column widths. A resize is
+  // dispatched ahead of the frame's style and layout, so the marks hold in the
+  // frame it lands in without triggering floating-layer probes.
+  window.addEventListener('resize', settleResize)
   settle()
   return () => {
-    window.removeEventListener('resize', settle)
+    window.removeEventListener('resize', settleResize)
     stopScaleWatch()
     offPrefs()
     if (columns !== null) columns.stop()

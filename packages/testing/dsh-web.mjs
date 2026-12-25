@@ -437,7 +437,21 @@ async function firstRunOverlayText(page) {
   return text.replace(/\s+/g, ' ').trim().slice(0, 200)
 }
 
-export { start, openPage, waitForSkin, dismissOverlays, firstRunOverlayText, consoleProblem, DEFAULT_HOME }
+/**
+ * Retry a step once when a slow boot mounts a host first-run notice after the
+ * initial overlay pass. Any other failure is rethrown unchanged.
+ */
+async function retryPastLateOverlay(page, run) {
+  try {
+    return await run()
+  } catch (error) {
+    if (await firstRunOverlayText(page) === '') throw error
+    if (!(await dismissOverlays(page))) throw error
+    return run()
+  }
+}
+
+export { start, openPage, waitForSkin, dismissOverlays, firstRunOverlayText, retryPastLateOverlay, consoleProblem, DEFAULT_HOME }
 
 if (import.meta.main) {
   const home = argOf('home')

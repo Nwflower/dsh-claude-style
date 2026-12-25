@@ -21,17 +21,30 @@
       var whaleNow = function () {
         var node = document.querySelector('.dsh-claude-' + mascotName)
         if (node === null) return null
-        // The frame is the strip's translation: read the computed matrix (a
-        // running WAAPI animation has no inline style) as "Xpx Ypx".
+        // The current frame is painted onto the sprite canvas in exact source
+        // pixels; read its PNG snapshot and sheet URL without mutating the DOM.
         var strip = node.querySelector('.dsh-claude-' + mascotName + '-strip')
-        var matrix = getComputedStyle(strip).transform
-        var offsets = matrix === 'none' ? null : matrix.match(/matrix\([^,]+,[^,]+,[^,]+,[^,]+,\s*(-?[\d.]+),\s*(-?[\d.]+)\)/)
+        var isCanvas = strip instanceof HTMLCanvasElement && strip.width > 0 && strip.height > 0
+        var painted = false
+        var frame = null
+        if (isCanvas) {
+          var ctx2d = strip.getContext('2d')
+          if (ctx2d !== null) {
+            var data = ctx2d.getImageData(0, 0, strip.width, strip.height).data
+            for (var px = 3; px < data.length; px += 4) {
+              if (data[px] > 0) { painted = true; break }
+            }
+          }
+          frame = strip.toDataURL()
+        }
+        var sheetMatch = node.style.cssText.match(/url\("[^"]+"\)/)
         return {
           animation: node.getAttribute('data-animation'),
           ready: node.hasAttribute('data-ready'),
           place: node.parentElement === null ? null : node.parentElement.getAttribute('data-dsh-claude-' + mascotName + '-anchor'),
-          frame: offsets === null ? '0px 0px' : offsets[1] + 'px ' + offsets[2] + 'px',
-          sheet: getComputedStyle(strip).backgroundImage,
+          frame: frame,
+          painted: painted,
+          sheet: sheetMatch === null ? '' : sheetMatch[0],
         }
       }
       var wakeDeepyPass = function () {
@@ -66,14 +79,21 @@
       await sleep(400)
       r.states.home = whaleNow()
       r.states.crab = document.querySelector('.dsh-claude-crab') !== null
-      // Frames change on the whale's own node, and no frame wakes a pass. The
-      // caret motion's own frames are settled first (see the crab case).
+      // Frames change on the mascot's own canvas without waking a pass. The
+      // crab holds its resting frame cleanly for 1.6s before blinking, so poll
+      // up to two full idle cycles until a distinct frame is drawn.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       await sleep(250)
       var deepyPasses = window.__passes
-      await sleep(600)
       var nowFrame = function () { var state = whaleNow(); return state === null ? null : state.frame }
-      r.states.idle = { before: r.states.home && r.states.home.frame, after: nowFrame(), passes: window.__passes - deepyPasses }
+      var beforeIdle = nowFrame()
+      var afterIdle = beforeIdle
+      for (var idleWait = 0; idleWait < 105; idleWait++) {
+        await sleep(40)
+        afterIdle = nowFrame()
+        if (afterIdle !== null && afterIdle !== beforeIdle) break
+      }
+      r.states.idle = { before: beforeIdle, after: afterIdle, passes: window.__passes - deepyPasses }
       if (mascotName !== 'crab') {
         // The motion choice holds the playing sheet's still frame: a looping
         // animation stops advancing, while a one-shot (the poke below) plays out.

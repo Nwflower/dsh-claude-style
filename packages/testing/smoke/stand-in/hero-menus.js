@@ -12,6 +12,14 @@
   var CASE = window.__dshSmokeHost.CASE
 
   if (CASE === 'popovers') {
+    // Reproduce DSH 0.4 Menu.module.css `.portal`: opposite insets, alignment,
+    // overlay margin, position-area and fallback declarations that compete with
+    // the skin's left/top placement if not cleared in hero-menu.css.
+    var portalStyle = document.createElement('style')
+    portalStyle.textContent =
+      '._portal_x_1 { position: fixed; right: 12px; bottom: 12px; margin: 60px 12px 8px 0; ' +
+      'align-self: end; justify-self: start; position-area: top span-right; position-try-fallbacks: flip-block; }'
+    document.head.appendChild(portalStyle)
     var heroMenus = {}
     function heroMenuOf(id) { return heroMenus[id] || null }
     function closeHeroMenu(id) {
@@ -55,6 +63,7 @@
           menu.setAttribute('data-menu-popup', '')
           menu.innerHTML = heroSearchField() + '<div class="_searchRows_x_1" role="menu">' + list + '</div>'
         } else {
+          menu.className = '_surface_x_1 _list_x_1 _portal_x_1'
           menu.setAttribute('role', 'menu')
           menu.innerHTML = list
         }
