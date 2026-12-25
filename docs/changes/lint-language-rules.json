@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-25",
-  "group": "improvements",
-  "order": 11,
-  "external": false,
-  "zh": "为源码检查加入嵌套三元表达式和空白 catch 块规则，并将现有嵌套三元表达式登记为只缩不增的账本",
-  "en": "Add lint rules for nested conditional expressions and empty catch blocks, with existing nested ternaries recorded in a shrink-only ledger"
-}

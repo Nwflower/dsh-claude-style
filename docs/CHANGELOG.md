@@ -16,6 +16,7 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - 在宿主声明对应原生插槽时改用首页标题问候层、工作区执行机标记和模型座位官方团队图标，并让搜索中的扩展分组与自定义条目直接打开对应插件分组详情，旧宿主未声明插槽时保留原有问候覆盖与模型座位及搜索行为
 - 让折叠行的开合时长随可见位移缩放，短内容更快收放，长内容保持原有节奏，并在高度动画期间暂停浏览器滚动锚定
 - 让会话列表在按日期与工作区视图之间减速滑动，未配对项淡出淡入，避免过渡跳动与滚动条
+- 为源码检查加入嵌套三元表达式和空白 catch 块规则，并将现有嵌套三元表达式登记为只缩不增的账本
 
 ### 问题修复
 
@@ -39,6 +40,11 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - 修复高分屏与页面缩放组合下吉祥物精灵图在静止和眨眼时出现子像素抖动的问题
 - 修复页面缩放开启时右键菜单、悬浮预览卡、气泡提示与定位 Toast 的位置偏移，以及皮肤接管浮层后缩放残留的问题
 
+### 移除
+
+- 移除已过退役期的偏好与品牌迁移，旧值不再自动换算为现行值
+- 宿主半边只经注入作用域注册，不再为没有注入接口的旧宿主保留回退
+
 <h3 id="en-0.23.6">New Features</h3>
 
 - The new Markdown colours switch in Appearance is off by default. Turn it on to distinguish headings, bold text and quotes in agent replies using the current colour scheme.
@@ -49,6 +55,7 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - Adopt native hero headline and workspace mark slots plus the official team icon slot entry on the self-drawn model seat when declared, open contributed plugin groups and custom entries directly from search results, and keep the existing DOM and search fallbacks on older hosts
 - Scale each fold's duration with its visible travel so short disclosures open and close sooner while long ones keep their pace, and suspend browser scroll anchoring during the height animation
 - Ease session rows between date and workspace grouping, crossfade unmatched rows, and prevent transition jumps and scrollbars
+- Add lint rules for nested conditional expressions and empty catch blocks, with existing nested ternaries recorded in a shrink-only ledger
 
 ### Bug Fixes
 
@@ -71,6 +78,11 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - Fix context panel overflowing below the viewport and hero menus shifting out of place on DSH 0.4
 - Fix subpixel jitter of mascot sprites while idle and blinking under fractional display density and page zoom
 - Fix misalignment of context menus, hover cards, tooltips and anchored Toast notices under page zoom, and prevent leftover zoom when the skin takes over a card
+
+### Removals
+
+- Remove the retired preference and brand migrations, so earlier stored values no longer map to current ones
+- Register the host half only through injected scopes, dropping the fallback for hosts without inject
 
 ## [0.23.5] - 2026-12-20
 
