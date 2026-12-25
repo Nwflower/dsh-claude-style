@@ -431,11 +431,9 @@ export function installScaledLayer(vocabulary: PageScaleVocabulary) {
   }
 
   const recordWatched = (node: HTMLElement, role: WatchedRole) => {
-    const anchorName = role === 'body'
-      ? readPositionAnchor(node)
-      : role === 'anchor'
-        ? readAnchorName(node)
-        : ''
+    let anchorName = ''
+    if (role === 'body') anchorName = readPositionAnchor(node)
+    else if (role === 'anchor') anchorName = readAnchorName(node)
     const inlineDisplay = role === 'body' ? node.style.display : ''
     const existing = heard.get(node)
     if (existing === undefined) {
