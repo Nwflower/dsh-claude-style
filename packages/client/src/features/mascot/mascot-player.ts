@@ -7,6 +7,8 @@ import { createMascotSignals } from './mascot-signals'
 import type { MascotMoment } from './mascot-signals'
 import { decideStage, finishStage, freshStage, nextDecisionAt, switchSettles, takeMoment } from './mascot-stage'
 import type { MascotPick, PlayMode } from './mascot-stage'
+import { createMascotCanvas, watchMascotInk } from './mascot-canvas'
+import type { DecodedSheetImages, MascotCanvasSurface } from './mascot-canvas'
 import { buildElement, createStamp, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
@@ -31,6 +33,7 @@ export interface MascotSheet {
 export interface MascotSheets {
   ready(key: string): boolean
   failed(key: string): boolean
+  images(key: string): DecodedSheetImages | null
   paint(style: CSSStyleDeclaration, key: string): void
   dispose(): void
 }
@@ -47,6 +50,7 @@ export interface MascotCharacter {
     motion: ReturnType<typeof makeMotion>
     ready(index: number): boolean
     failed(index: number): boolean
+    image(index: number): HTMLImageElement | null
     display(index: number, root: HTMLElement, sound: boolean, audioClip: string): void
     size: number
     id: string
@@ -56,6 +60,9 @@ export interface MascotCharacter {
   sheets: Record<string, MascotSheet>
   frameMs: number
   gutter?: number
+  sourceScale?: number
+  pixelated?: boolean
+  hasInk?: boolean
   extras: string[]
   createSheets(onReady: () => void): MascotSheets
 }
@@ -71,8 +78,9 @@ export interface MascotCharacter {
  * answers nothing in the trajectory view; one-off moments come from the
  * session's event stream. Priority and the clock rules are mascot-stage.ts's.
  *
- * Frames are a WAAPI `steps()` translation of the sheet strip, so playing
- * needs no timer and no DOM mutation and never wakes a pass; the old sheet
+ * Frames are cropped in exact integer source pixels onto a sprite canvas, so
+ * playing never mutates the DOM or wakes a pass and stays free of subpixel
+ * jitter across fractional page zoom and display density (D81); the old sheet
  * keeps playing until the new one is ready, so a switch never blinks. A host
  * placement slot or activity service retires the host reads here.
  *
@@ -116,7 +124,10 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
 
   let root: HTMLElement | null = null
   let sprite: HTMLElement | null = null
-  let strip: HTMLElement | null = null
+  let strip: HTMLCanvasElement | null = null
+  let surface: MascotCanvasSurface | null = null
+  let activeImages: DecodedSheetImages | null = null
+  let stopInkWatch: (() => void) | null = null
   /** The signal reader, created when the mascot first stands somewhere. */
   let signals: ReturnType<typeof createMascotSignals> | null = null
 
@@ -140,7 +151,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
 
   const sheets = character.createSheets(onSheetReady)
   const bubble = createMascotBubble(ctx, ui)
-  // Pause the sprite's WAAPI loop and decision timer while the tab is hidden;
+  // Pause the sprite canvas playback and decision timer while the tab is hidden;
   // resume and catch up immediately when visibility returns.
   const stopVisibility = subscribePageHidden((hidden) => {
     if (root === null) return
@@ -170,7 +181,14 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     }
     built.setAttribute('aria-hidden', 'true')
     sprite = buildElement('span', `${PREFIX}-sprite`)
-    strip = buildElement('span', `${PREFIX}-strip`)
+    strip = document.createElement('canvas')
+    strip.className = `${PREFIX}-strip`
+    surface = createMascotCanvas(strip, {
+      frameMs: FRAME_MS,
+      gutter: GUTTER,
+      sourceScale: character.sourceScale ?? 1,
+      pixelated: character.pixelated ?? false,
+    })
     sprite.appendChild(strip)
     if (custom) {
       const crop = buildElement('span', 'dsh-claude-pack-crop')
@@ -239,7 +257,13 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
       stage.quietSince = Date.now()
       signals = createMascotSignals(ctx, onMoment, refresh)
     }
-    if (root.parentNode !== stand.element) stand.element.appendChild(root)
+    if (root.parentNode !== stand.element) {
+      stand.element.appendChild(root)
+      if (character.hasInk) surface?.refreshInk()
+    }
+    if (character.hasInk && stopInkWatch === null) {
+      stopInkWatch = watchMascotInk(() => surface?.refreshInk())
+    }
     anchorStamp.mark(stand.element, stand.place)
     // The hero's context row stands above the card the mascot stands on; the
     // stack's mark lets the home layout keep the row's right end clear of the
@@ -282,79 +306,40 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     return motionReduced() && stage.reaction === null
   }
 
-  /** One frame cell of a sheet: the crop box plus the transparent margin around it. */
-  function cellSize(sheet: MascotSheet) {
-    return [sheet.box[2] + GUTTER * 2, sheet.box[3] + GUTTER * 2]
-  }
-
-  /** The strip translation that puts one frame of a sheet in the window. */
-  function frameOffset(sheet: MascotSheet, frame: number) {
-    const [cellWidth, cellHeight] = cellSize(sheet)
-    const columns = sheet.columns ?? 8
-    return `translate(${-((frame % columns) * cellWidth + GUTTER) * 2}px, ${-(Math.floor(frame / columns) * cellHeight + GUTTER) * 2}px)`
-  }
-
   /**
-   * Put an animation on the strip: a WAAPI animation whose keyframes hold
-   * each frame for its own duration — the character's frame time when the
-   * sheet carries none (steps(1) jumps at the slot's end), so a loop runs
-   * entirely on the browser's animation engine with no tick of the mascot's
-   * own; or the state's still frame, pinned while the motion choice says so. A
-   * once animation's end is reported by its `finished`; the deadline
-   * schedule() arms is the backstop for a throttled tab.
+   * Draw and pace an animation on the sprite canvas: frames are cropped in
+   * integer source pixels before page zoom or display density scales the
+   * canvas, so fractional zoom cannot jitter static cells (D81) and ticks
+   * never mutate the DOM or wake a pass.
    */
-  function play(strip: HTMLElement, key: string, mode: PlayMode) {
+  function play(key: string, mode: PlayMode, images: DecodedSheetImages, startTimeMs = 0) {
     if (stage.animation !== null) {
       stage.animation.cancel()
       stage.animation = null
     }
+    if (surface === null) return
     const sheet = SHEETS[key]
-    if (sheet.frozen || still()) {
-      strip.style.transform = frameOffset(sheet, sheet.still)
-      return
-    }
-    strip.style.transform = ''
-    const keyframes: Keyframe[] = []
-    let duration: number
-    if (sheet.durs === undefined) {
-      duration = sheet.frames * FRAME_MS
-      for (let frame = 0; frame < sheet.frames; frame++) {
-        keyframes.push({ offset: frame / sheet.frames, transform: frameOffset(sheet, frame), easing: 'steps(1)' })
-      }
-    } else {
-      duration = sheet.durs.reduce((sum, ms) => sum + ms, 0)
-      let at = 0
-      for (let frame = 0; frame < sheet.durs.length; frame++) {
-        keyframes.push({ offset: at / duration, transform: frameOffset(sheet, sheet.order?.[frame] ?? frame), easing: 'steps(1)' })
-        at += sheet.durs[frame]
-      }
-    }
-    const loop = mode === 'loop' && !sheet.advance
-    const edge = loop ? sheet.order?.[0] ?? 0 : sheet.order?.at(-1) ?? sheet.frames - 1
-    keyframes.push({ offset: 1, transform: frameOffset(sheet, edge) })
-    const playing = strip.animate(keyframes, {
-      duration,
-      iterations: loop ? Infinity : 1,
-      fill: 'forwards',
+    activeImages = images
+    let playing: ReturnType<MascotCanvasSurface['paint']> = null
+    playing = surface.paint(sheet, images, mode, {
+      still: still(),
+      paused: pageHidden(),
+      startTimeMs,
+      onFinished: mode !== 'once' ? undefined : () => {
+        if (stage.animation !== playing || stage.current === null || stage.current.key !== key || stage.current.done === true) return
+        stage.current.done = true
+        finish(key, Date.now())
+        step()
+      },
     })
-    if (pageHidden()) playing.pause()
     stage.animation = playing
-    if (mode !== 'once') return
-    playing.finished.then(() => {
-      if (stage.animation !== playing || stage.current === null || stage.current.key !== key || stage.current.done === true) return
-      stage.current.done = true
-      finish(key, Date.now())
-      step()
-    }, () => {
-      // finished rejects on cancel(): a newer animation took the strip.
-    })
   }
 
   /**
    * Advance the mascot: settle what is on screen, then arm the one timer
    * at the next moment a time-based decision can flip. Runs on state
    * reads, sheet arrivals, reactions, the reader's hand and that timer —
-   * playing itself needs no tick (play()).
+   * playing itself needs no DOM mutations (play()).
    */
   function step() {
     if (root === null || strip === null || stage.level === null) return
@@ -370,9 +355,14 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
       return
     }
     if (custom && selection) {
+      const body = custom.image(selection.index)
+      if (body === null) {
+        schedule(now, false)
+        return
+      }
       SHEETS[next.key] = selection.sheet
       custom.display(selection.index, root, !selection.sheet.frozen && !still(), selection.audioClip)
-      show(root, strip, next, now)
+      show(root, next, now, { body })
       if (selection.preload !== undefined) custom.ready(selection.preload)
       schedule(now, false)
       return
@@ -380,34 +370,34 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     const switching = !custom && (stage.current === null || next.key !== stage.current.key || (stage.reaction !== null && stage.reaction.fresh))
     const settled = !!custom || switchSettles(stage, next, now)
     if (switching && settled) {
-      if (sheets.ready(next.key)) show(root, strip, next, now)
+      if (sheets.ready(next.key)) {
+        const images = sheets.images(next.key)
+        if (images !== null) show(root, next, now, images)
+      }
       // A once animation whose sheet never came counts as played, so the
       // mascot does not wait on it for good.
       else if (next.mode === 'once' && sheets.failed(next.key)) {
         if (stage.reaction !== null) stage.reaction.fresh = false
         finish(next.key, now)
       }
-    } else if (!switching && stage.current !== null) {
+    } else if (!switching && stage.current !== null && activeImages !== null) {
       // The motion choice flipped under the animation on stage: pin its
       // still frame, or set it playing again from where it stands.
+      const currentSheet = SHEETS[stage.current.key]
       if (still() && stage.animation !== null) {
         stage.animation.cancel()
         stage.animation = null
-        strip.style.transform = frameOffset(SHEETS[stage.current.key], SHEETS[stage.current.key].still)
-      } else if (!still() && stage.animation === null && !SHEETS[stage.current.key].frozen) {
-        play(strip, stage.current.key, stage.current.mode)
-        const playing = stage.animation as Animation | null
-        if (playing !== null && stage.current.mode === 'loop') {
-          playing.currentTime = (now - stage.current.start) % playMs(stage.current.key)
-        }
+        surface?.pin(currentSheet, activeImages, currentSheet.still)
+      } else if (!still() && stage.animation === null && !currentSheet.frozen) {
+        const elapsed = stage.current.mode === 'loop' ? (now - stage.current.start) % playMs(stage.current.key) : 0
+        play(stage.current.key, stage.current.mode, activeImages, elapsed)
       }
     }
     schedule(now, switching && !settled)
   }
 
-  function show(root: HTMLElement, strip: HTMLElement, next: MascotPick, now: number) {
+  function show(root: HTMLElement, next: MascotPick, now: number, images: DecodedSheetImages) {
     const sheet = SHEETS[next.key]
-    const [cellWidth, cellHeight] = cellSize(sheet)
     stage.current = { key: next.key, mode: next.mode, priority: next.priority, start: now }
     if (stage.reaction !== null && stage.reaction.key === next.key) stage.reaction.fresh = false
     const style = root.style
@@ -418,11 +408,8 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     // The sprite's height is one custom property every character shares, and
     // its stylesheet reads it beside the window it clips.
     style.setProperty('--dsh-claude-mascot-h', String(sheet.box[3]))
-    style.setProperty('--dsh-claude-mascot-cell-w', String(cellWidth))
-    style.setProperty('--dsh-claude-mascot-columns', String(sheet.columns ?? 8))
-    style.setProperty('--dsh-claude-mascot-strip-h', String(cellHeight * Math.ceil(sheet.frames / (sheet.columns ?? 8))))
     if (!custom) setAttributeIfChanged(root, 'data-animation', next.key)
-    play(strip, next.key, next.mode)
+    play(next.key, next.mode, images)
     if (!root.hasAttribute('data-ready')) root.setAttribute('data-ready', '')
   }
 
@@ -524,8 +511,18 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     custom?.silence()
     if (stage.timer !== null) clearTimeout(stage.timer)
     if (stage.animation !== null) stage.animation.cancel()
+    if (stopInkWatch !== null) {
+      stopInkWatch()
+      stopInkWatch = null
+    }
+    surface?.clear()
+    activeImages = null
     bubble.leave()
-    if (root !== null && root.parentNode !== null) root.parentNode.removeChild(root)
+    if (root !== null) {
+      root.removeAttribute('data-ready')
+      root.removeAttribute('data-animation')
+      if (root.parentNode !== null) root.parentNode.removeChild(root)
+    }
     anchorStamp.release()
     clearStandingStack()
     if (signals !== null) signals.dispose()
@@ -538,6 +535,7 @@ export function createMascotPlayer(ctx: HostContext, ui: FeatureUi<typeof manife
     release()
     sheets.dispose()
     bubble.dispose()
+    surface = null
     root = null
     sprite = null
     strip = null

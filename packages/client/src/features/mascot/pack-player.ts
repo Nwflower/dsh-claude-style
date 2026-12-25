@@ -66,10 +66,10 @@ export function packCharacter(pack: Pack, options: PackOptions, unavailable: () 
     }
   }
   return {
-    name: 'pack', frameMs: 1000 / 12, sheets: {},
+    name: 'pack', frameMs: 1000 / 12, sourceScale: 2, pixelated: false, sheets: {},
     extras: motion.get('extra').actions.length ? ['extra'] : [],
     custom: {
-      motion, ready, failed: index => failed.has(index), size: options.size, id: pack.id, silence,
+      motion, ready, failed: index => failed.has(index), image: index => images.get(index)?.image ?? null, size: options.size, id: pack.id, silence,
       display(index, root, sound, audioClip) {
         playing = index
         root.style.setProperty('--dsh-claude-pack-fit', images.get(index)!.transform)
@@ -91,7 +91,7 @@ export function packCharacter(pack: Pack, options: PackOptions, unavailable: () 
       step = onReady
       for (const index of pinned) ready(index)
       return {
-        ready: () => true, failed: () => false, paint: () => {},
+        ready: () => true, failed: () => false, images: () => null, paint: () => {},
         dispose() { disposed = true; silence(); images.clear() },
       }
     },

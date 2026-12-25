@@ -26,6 +26,8 @@ export function createMascotWhaleGirl(ctx: HostContext, ui: FeatureUi<typeof man
     name: 'whalegirl',
     sheets: WHALE_GIRL_SHEETS,
     frameMs: WHALE_GIRL_FRAME_MS,
+    sourceScale: 1,
+    pixelated: true,
     extras: ['idle-look', 'idle-spout'],
     createSheets: createRoutedSheetAdapter(WHALE_GIRL_SHEET_URLS, 'Whalegirl'),
   })

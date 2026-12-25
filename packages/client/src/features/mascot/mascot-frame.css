@@ -1,11 +1,10 @@
 /* ── The mascots' shared frame mechanics ─────────────────────────────────────
    The three characters (the crab, Deepy and Whalegirl) stand in the same
-   window-over-a-strip machine. When an animation starts the player
-   (packages/client/src/features/mascot/mascot-player.ts) writes the crop box, the
-   cell size, the frames per row and the sheet address as shared
-   `--dsh-claude-mascot-*` custom properties; each character's own stylesheet
-   sets only its size, placement, pointer window and the inks it paints. A host
-   placement slot or activity service retires the reads there. */
+   window-and-canvas machine. When an animation starts the player
+   (packages/client/src/features/mascot/mascot-player.ts) writes the crop box
+   as shared `--dsh-claude-mascot-*` custom properties; each character's own
+   stylesheet sets only its size, placement, pointer window and the inks it
+   paints. A host placement slot or activity service retires the reads there. */
 
 /* Hidden until the first sheet has drawn a frame: a host half that predates the
    sheets leaves no empty box to click on. */
@@ -52,15 +51,11 @@ body[data-dsh-claude-style] :is(.dsh-claude-crab-sprite, .dsh-claude-deepy-sprit
   overflow: hidden;
 }
 
-/* The whole sheet lies on the strip and a frame is shown by translating it —
-   a transform composites, where a background-position would repaint. One cell
-   is `--dsh-claude-mascot-cell-w` wide; the strip and the background are
-   `--dsh-claude-mascot-columns` of them across. */
+/* The canvas fills the sprite window and paints one cropped frame per step in
+   exact integer source pixels, preventing fractional page zoom and device
+   density from shifting cells across a translated strip (D81). */
 body[data-dsh-claude-style] :is(.dsh-claude-crab-strip, .dsh-claude-deepy-strip, .dsh-claude-whalegirl-strip, .dsh-claude-pack-strip) {
   display: block;
-  width: calc(var(--dsh-claude-mascot-cell-w, 0) * var(--dsh-claude-mascot-columns, 8) * 2px);
-  height: calc(var(--dsh-claude-mascot-strip-h, 0) * 2px);
-  background-image: var(--dsh-claude-mascot-sheet, none);
-  background-repeat: no-repeat;
-  background-size: calc(var(--dsh-claude-mascot-cell-w, 0) * var(--dsh-claude-mascot-columns, 8) * 2px) auto;
+  width: 100%;
+  height: 100%;
 }
