@@ -9,12 +9,11 @@
  * way the settings page does — through the host's fence, with the page's own
  * cookie — and holds each refusal to its status: a type the route does not
  * take, bytes that do not open the way their type requires, a body over the
- * size limit. Images kept outside any preset move into a preset of their own
- * on the next load, which the page selects: the scenario reloads, waits for
- * the move, and reads where the real shell paints the moved images — the
- * sidebar's mark and wordmark, the hero's mark. The moved preset's images are
- * removed before the scenario ends, so the home the next scenario boots on
- * carries none.
+ * size limit. Images kept outside any preset stay there on the next load
+ * without being adopted into one: the scenario reloads, gives any former
+ * migration the chance to run, and reads where the real shell paints its art.
+ * The images are removed before the scenario ends, so the home the next
+ * scenario boots on carries none.
  */
 
 /** The routes under test (packages/contracts/src/routes.ts). */
@@ -24,9 +23,6 @@ const ROUTES = {
   wordmark: '/dsh-claude-style/brand/wordmark',
   asset: '/dsh-claude-style/branding/asset',
 }
-
-/** The preset the moved images land in: the first free id of an empty home. */
-const MOVED = 'preset-1'
 
 /** One step past the host half's size limit (packages/contracts/src/brand.ts). */
 const OVERSIZED_BYTES = 2 * 1024 * 1024 + 1
@@ -60,7 +56,8 @@ const driveRoutes = (page) => page.evaluate(async ({ routes, oversized }) => {
 
 /** Where the shell paints the images, once the brand feature has adopted them. */
 async function readPainted(page) {
-  await page.waitForFunction(() => document.body.getAttribute('data-dsh-claude-custom-word') === 'image', null, { timeout: 15000 })
+  await page.waitForFunction(() => document.body.hasAttribute('data-dsh-claude-style'), null, { timeout: 15000 })
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   return page.evaluate(() => {
     const art = (selector) => {
       const element = document.querySelector(selector)
@@ -69,6 +66,7 @@ async function readPainted(page) {
       return { image: before.backgroundImage, width: before.width, height: before.height }
     }
     return {
+      customWord: document.body.getAttribute('data-dsh-claude-custom-word'),
       mark: art('[data-dsh-claude-part~="brand-mark"]'),
       word: art('[data-dsh-claude-part~="brand-identity"] > [data-dsh-claude-part~="brand-name"]'),
       hero: art('[data-dsh-claude-part~="hero-mark"]'),
@@ -76,16 +74,13 @@ async function readPainted(page) {
   })
 }
 
-/** Remove the moved preset's images and both images outside any preset, and answer the status left behind outside any preset. */
-const removeImages = (page) => page.evaluate(async ({ routes, moved }) => {
-  for (const slot of ['mark-light', 'mark-dark', 'wordmark-light', 'wordmark-dark']) {
-    await fetch(routes.asset + '?' + new URLSearchParams({ id: moved, slot }).toString(), { method: 'DELETE' })
-  }
+/** Remove both images outside any preset, and answer the status left behind. */
+const removeImages = (page) => page.evaluate(async ({ routes }) => {
   for (const url of [routes.mark, routes.wordmark]) await fetch(url, { method: 'DELETE' })
   return (await fetch(routes.status)).json()
-}, { routes: ROUTES, moved: MOVED })
+}, { routes: ROUTES })
 
-/** What the move left outside any preset, once it has removed the originals (the removal follows the painting). */
+/** Give any former migration a bounded window to finish, then read what remains outside any preset. */
 const readLegacy = (page) => page.evaluate(async (route) => {
   let status = null
   for (let look = 0; look < 50; look++) {
@@ -109,8 +104,8 @@ function customBrandScenario({ check }) {
       try {
         routes = await driveRoutes(page)
         await page.reload()
-        painted = await readPainted(page)
         left = await readLegacy(page)
+        painted = await readPainted(page)
       } finally {
         after = await removeImages(page)
       }
@@ -132,14 +127,14 @@ function customBrandScenario({ check }) {
         check('图按自己的类型送出，带禁止脚本的安全策略',
           routes.served.status === 200 && routes.served.type === 'image/png' && /sandbox/.test(routes.served.policy ?? ''),
           JSON.stringify(routes.served)),
-        check('重载后两张图移进一个新预设，预设外不再留图',
-          left.mark === null && left.wordmark === null, JSON.stringify(left)),
-        check('侧栏的标志与新会话页的标志画的是移进预设的这张图',
-          painted.mark !== null && painted.mark.image.includes(ROUTES.asset) && painted.mark.image.includes(MOVED) && painted.mark.width === '18px' &&
-            painted.hero !== null && painted.hero.image.includes(ROUTES.asset),
+        check('旧位置的图片保留原处且不进入现行品牌预设',
+          left.mark !== null && left.wordmark !== null, JSON.stringify(left)),
+        check('侧栏与新会话页绘制当前品牌，不使用旧位置的自定义图片',
+          painted.customWord !== 'image' && painted.mark !== null && !painted.mark.image.includes(ROUTES.asset) &&
+            painted.hero !== null && !painted.hero.image.includes(ROUTES.asset),
           JSON.stringify({ mark: painted.mark, hero: painted.hero })),
-        check('文字标志按 4:1 的比例随 18 像素高度换算宽度',
-          painted.word !== null && painted.word.image.includes(ROUTES.asset) && painted.word.width === '72px' && painted.word.height === '18px',
+        check('文字标志同样不使用旧位置的自定义图片',
+          painted.word !== null && !painted.word.image.includes(ROUTES.asset),
           JSON.stringify(painted.word)),
         check('移除之后预设外两张都不在', after.mark === null && after.wordmark === null, JSON.stringify(after)),
         check('控制台没有异常', problems.length === 0, problems.slice(0, 3).join(' | ')),
