@@ -28,7 +28,7 @@ export interface CornerDotsPlayerOptions {
 export type TransitionPhase = 'in' | 'loop' | 'out'
 
 const VIEWBOX_SIZE = 48
-const LOADER_SIZE = 18
+const LOADER_SIZE = 20
 const UNIT = LOADER_SIZE / VIEWBOX_SIZE
 const DOT_RADIUS_PX = UNIT
 const DOT_SIZE_PX = DOT_RADIUS_PX * 2

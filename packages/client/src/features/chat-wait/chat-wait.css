@@ -91,8 +91,8 @@ body[data-dsh-claude-style][data-dsh-claude-brand="claude"] .dsh-claude-chat-wai
   display: inline-flex;
   position: relative;
   flex: none;
-  width: 18px;
-  height: 14px;
+  width: 20px;
+  height: 20px;
   margin-right: 6px;
 }
 

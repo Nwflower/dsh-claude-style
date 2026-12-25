@@ -82,7 +82,7 @@ test('the loader follows the real activity: think, write, read, search, code or 
   const thinking = turn(1, 'open', [step('running', ['reasoning'])])
   expect(activityChoice(snapshot([thinking]), thinking, true).state).toBe('think')
   const drawing = turn(1, 'open', [step('running', ['reasoning', 'tool-call'])])
-  expect(activityChoice(snapshot([drawing]), drawing, true).state).toBe('think')
+  expect(activityChoice(snapshot([drawing]), drawing, true).state).toBe('default')
   const writing = turn(1, 'open', [step('running', ['reasoning', { kind: 'text', text: 'Answering' }])])
   expect(activityChoice(snapshot([writing]), writing, true).state).toBe('write')
   const waiting = turn(1, 'open', [])

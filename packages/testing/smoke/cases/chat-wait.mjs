@@ -31,7 +31,7 @@ export default {
         poses.length === 4 && visiblePoses.length === loader.dots && poses.every(finitePose) &&
         visiblePoses.every((pose) => numeric(pose.scale).every((one) => one > 0.2)) && loader.fill === 'rgb(217, 119, 87)' &&
         loader.shadow === 'none' && loader.animations === loader.dots &&
-        loader.width === 18 && loader.height === 14 && working.whaleShown === false,
+        loader.width === 20 && loader.height === 20 && working.whaleShown === false,
       JSON.stringify({ loader, whaleShown: working.whaleShown }))
     // 语义选择：宿主快照依次进入思考、读取、搜索、写回答、编辑代码和未知工具，
     // 探针记录每次从旧状态到目标状态循环的每帧状态与阶段，核对实际活动驱动了整个切换。

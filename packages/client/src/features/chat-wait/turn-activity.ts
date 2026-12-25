@@ -89,7 +89,7 @@ export function activityChoice(snapshot: HostChatSnapshot | null, turn: HostTurn
     const phrase = reasoningPhrase(activity.assistant)
     return { words: phrase === null ? ACTIVITY_THINKING : { key: null, text: phrase }, state: 'think' }
   }
-  if (newest === 'tool-call') return { words: ACTIVITY_TOOL_CALL, state: 'think' }
+  if (newest === 'tool-call') return { words: ACTIVITY_TOOL_CALL, state: 'default' }
   if (newest === null) return { words: null, state: 'think' }
   return { words: ACTIVITY_WRITING, state: 'write' }
 }

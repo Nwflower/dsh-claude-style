@@ -186,7 +186,7 @@ function waitLineScenario({ check }) {
         check('Claude 品牌下这一行开头换成 corner-dots 的合成圆点：当前为六态之一、圆点数正确、取品牌主色且 Web Animations 数量等于可见圆点，宿主的鲸鱼尾让位',
           head !== null && head.shown === true && head.shadow === 'none' && head.iconShown === false &&
             Object.hasOwn(STATE_DOTS, head.state) && head.dots === STATE_DOTS[head.state] &&
-            head.fill === 'rgb(217, 119, 87)' && head.animations === head.dots && head.width === 18 && head.height === 14,
+            head.fill === 'rgb(217, 119, 87)' && head.animations === head.dots && head.width === 20 && head.height === 20,
           JSON.stringify(head)),
         check('加载点站在那一行里、落在说法的行上，不探出行外',
           seats !== null && seats.loader.top >= seats.row.top && seats.loader.bottom <= seats.row.bottom &&
