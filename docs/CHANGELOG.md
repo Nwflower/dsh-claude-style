@@ -35,6 +35,9 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - 会话删除在宿主支持时先持有跨进程写锁预留再删除存储并清理归档，写锁冲突返回可重试提示，SQLite 等不支持删除的后端明确拒绝且不再删除本地同名目录或移除归档，旧宿主保持原目录删除方式
 - 修复开启模型描述后，描述换行或异步内容改变卡片高度时模型菜单沿用旧位置而跳动的问题
 - 会话面板优先读取工作目录投影并回退到原始目录，新增远程执行机字段与行内执行机及远程目录标识，回退检查点在轮次开始时使用当前工作目录并支持目录切换，远程执行机上的轮次只记录消息回退而不在本机运行 Git 或读取文件
+- 修复在 DSH 0.4 下上下文统计弹层被下推越出视口底部以及首页菜单定位偏移的问题
+- 修复高分屏与页面缩放组合下吉祥物精灵图在静止和眨眼时出现子像素抖动的问题
+- 修复页面缩放开启时右键菜单、悬浮预览卡、气泡提示与定位 Toast 的位置偏移，以及皮肤接管浮层后缩放残留的问题
 
 <h3 id="en-0.23.6">New Features</h3>
 
@@ -65,6 +68,9 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 - Delete sessions through a cross-process write-lock reservation before storage and archive removal where supported, return retryable conflicts on lock contention, refuse SQLite and other non-deleting backends explicitly without removing local directories or archive entries, and keep directory deletion on older hosts
 - Keep the model picker anchored when wrapping descriptions or asynchronous content change its height
 - Prefer the working-directory projection with header cwd fallback in the session panel, expose the execution host and show remote host and directory, checkpoint turns in the current working directory across directory moves, and keep turns on a remote execution host message-only without local Git or file reads
+- Fix context panel overflowing below the viewport and hero menus shifting out of place on DSH 0.4
+- Fix subpixel jitter of mascot sprites while idle and blinking under fractional display density and page zoom
+- Fix misalignment of context menus, hover cards, tooltips and anchored Toast notices under page zoom, and prevent leftover zoom when the skin takes over a card
 
 ## [0.23.5] - 2026-12-20
 

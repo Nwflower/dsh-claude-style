@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-25",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复在 DSH 0.4 下上下文统计弹层被下推越出视口底部以及首页菜单定位偏移的问题",
-  "en": "Fix context panel overflowing below the viewport and hero menus shifting out of place on DSH 0.4"
-}
