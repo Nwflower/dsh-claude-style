@@ -6,7 +6,7 @@ export const BRANDING_PRESET_LIMIT = 16
 export const BRANDING_PRESET_ENTRY_MAX = 1600
 export const BRANDING_PRESET_NAME_MAX = 40
 export const BRANDING_PRESET_ID_MAX = 40
-export const BRANDING_ASSET_REF_MAX = 240
+const BRANDING_ASSET_REF_MAX = 240
 
 export type BrandingAppearance = 'light' | 'dark'
 export type BrandingSlot = 'mark-light' | 'mark-dark' | 'wordmark-light' | 'wordmark-dark'

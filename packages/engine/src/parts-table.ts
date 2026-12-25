@@ -32,7 +32,7 @@ export const FRAME_PARTS: PartTable = {
 }
 
 /** The sidebar, from its slot anchor down. */
-export const SIDEBAR_PARTS: PartTable = {
+const SIDEBAR_PARTS: PartTable = {
   logoRow: 'logo-row',
   topStrip: 'top-strip',
   brand: 'brand-button',
@@ -180,7 +180,7 @@ export const CONVERSATION_PARTS: PartTable = {
 }
 
 /** The right sidebar's docked panels. */
-export const RIGHTBAR_PARTS: PartTable = {
+const RIGHTBAR_PARTS: PartTable = {
   guide: 'panel-guide',
   panel: 'panel',
   divider: 'dock-divider',
@@ -189,7 +189,7 @@ export const RIGHTBAR_PARTS: PartTable = {
 /**
  * The rows of a host menu card. The host portals its menus to `<body>` with no marker of its own, so the region is the skin's own stamp on the card: only the feature that recognises it (features/account, features/hero-menu, features/sidebar-entries) writes one, and the rows are read the moment it lands.
  */
-export const MENU_PARTS: PartTable = {
+const MENU_PARTS: PartTable = {
   itemWrap: 'menu-item',
   itemIcon: 'menu-item-icon',
   itemLabel: 'menu-item-label',

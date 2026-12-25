@@ -57,7 +57,7 @@ export function clampRampPercent(value: number): number {
 }
 
 /** Order stops by ascending percentage while preserving relative order at equal thresholds. */
-export function sortContextRampStops(stops: readonly ContextRampStop[]): ContextRampStop[] {
+function sortContextRampStops(stops: readonly ContextRampStop[]): ContextRampStop[] {
   return stops
     .slice(0, CONTEXT_RAMP_MAX_STOPS)
     .map((stop, index) => ({

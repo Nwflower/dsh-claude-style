@@ -172,11 +172,6 @@ function closeSessionWatch() {
   sessionListeners.clear()
 }
 
-/**
- * Drop the shared seat and session watches: the entry's teardown calls it, so a
- * page that gives the skin back keeps no body subscription behind. A later
- * generation invalidates kept seats and opens its own watch on its first read.
- */
 /** A cache that holds DOM nodes and can release them when the skin hands the page back. */
 interface SeatReset {
   reset(): void
@@ -202,6 +197,11 @@ function resetSeats() {
   seatResets.length = live
 }
 
+/**
+ * Drop the shared seat and session watches: the entry's teardown calls it, so a
+ * page that gives the skin back keeps no body subscription behind. A later
+ * generation invalidates kept seats and opens its own watch on its first read.
+ */
 export function closeHostSeats() {
   seatWatch?.stop()
   seatWatch = null

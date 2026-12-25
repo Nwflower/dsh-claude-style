@@ -22,7 +22,7 @@ export const FONT_PREF_KEYS = {
 } as const satisfies Record<FontRole, string>
 
 /** CSS generic font families that must stay unquoted in `font-family` declarations. */
-export const GENERIC_FONT_FAMILIES: ReadonlySet<string> = new Set([
+const GENERIC_FONT_FAMILIES: ReadonlySet<string> = new Set([
   'serif',
   'sans-serif',
   'monospace',
