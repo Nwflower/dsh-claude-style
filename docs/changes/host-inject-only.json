@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-25",
+  "group": "removals",
+  "order": 1,
+  "external": false,
+  "zh": "宿主半边只经注入作用域注册，不再为没有注入接口的旧宿主保留回退",
+  "en": "Register the host half only through injected scopes, dropping the fallback for hosts without inject"
+}

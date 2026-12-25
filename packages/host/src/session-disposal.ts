@@ -274,8 +274,7 @@ export function watchSessionHandles(ctx: DshContext): SessionWatch {
     } catch (error: unknown) { fail(error) }
   }
   try {
-    if (typeof ctx.inject === 'function') ctx.inject(['agents'], attach)
-    else attach(ctx)
+    ctx.inject(['agents'], attach)
     if (typeof ctx.on === 'function') {
       const off = ctx.on('agent/disposed', (payload: unknown) => {
         if (payload === null || typeof payload !== 'object') return
@@ -494,4 +493,3 @@ export class SessionDisposal {
     }
   }
 }
-

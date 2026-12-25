@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 export interface DshContext {
   get(name: string): any
   /** Wait for services and hand back a scope that declares them. */
-  inject?(deps: string[], run: (scope: DshScope) => void): void
+  inject(deps: string[], run: (scope: DshScope) => void): void
   logger?: { warn?(message: string): void, info?(message: string): void, error?(message: string): void }
   /** Run a function and drop its disposals with this generation. */
   effect?(run: () => void): void

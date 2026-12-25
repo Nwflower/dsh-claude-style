@@ -37,9 +37,8 @@ export function apply(ctx: DshContext, config?: Record<string, unknown>) {
   // The property read inside registerRoutes (`scope.webServer`) is gated by the
   // fiber's inject declaration, and the host half re-applies while the web
   // server is already running (a hot relink after a client-bundle rebuild), so
-  // the scope comes from inject; a host without it still activates the skin.
-  if (typeof ctx.inject === 'function') ctx.inject(['webServer'], (scope: DshScope) => { registerRoutes(ctx, scope, config, usage) })
-  else registerRoutes(ctx, ctx as DshScope, config, usage)
+  // the scope comes from inject.
+  ctx.inject(['webServer'], (scope: DshScope) => { registerRoutes(ctx, scope, config, usage) })
 
   registerSettings(ctx)
   registerWidgetUsage(ctx, usage)

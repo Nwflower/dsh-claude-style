@@ -114,13 +114,6 @@ export function registerSettings(ctx: DshContext) {
   /** The report shape routes.ts uses: the message and the reason the host left the member out. */
   const report = (message: string, error: unknown) =>
     ctx.logger?.warn?.(`${PACKAGE_NAME}: ${message}: ${(error as { message?: string } | null)?.message ?? String(error)}`)
-  // A skipped registration is reported like a route the web server refused
-  // (routes.ts): the skin still loads, and the reason it has no settings form
-  // is in the host log.
-  if (typeof ctx.inject !== 'function') {
-    report('settings registration skipped', new Error('the host context offers no inject'))
-    return
-  }
   ctx.inject(['settings'], (scope: DshScope) => {
     const settings = scope.settings
     if (typeof settings?.configure !== 'function') {

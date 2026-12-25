@@ -281,6 +281,5 @@ export function registerWidgetUsage(ctx: DshContext, sharedUsage?: ReturnType<ty
     // never leaves a stale closure behind (D12).
     if (typeof unregister === 'function') (scope.effect ?? ctx.effect)?.(() => unregister)
   }
-  if (typeof ctx.inject === 'function') ctx.inject([WIDGET_BOARD_SERVICE], register)
-  else register(ctx)
+  ctx.inject([WIDGET_BOARD_SERVICE], register)
 }
