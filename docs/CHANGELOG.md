@@ -2,6 +2,40 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.24.0] - 2026-12-26
+
+[中文](#cn-0.24.0) | [English](#en-0.24.0)
+
+<h3 id="cn-0.24.0">体验优化</h3>
+
+- 适配 DeepSeek Harness 0.4.0-alpha.2 的自动压缩阈值，预览远程文件时使用对应执行机的地址。继续支持 0.2.2-rc.3 及以上版本。
+- 第三方插件可按需附加模型和供应商标签、装饰首页热力图、接管等待动画并跟随输入样式，减少无关页面更新引起的侧栏测量
+- 宿主提供全文搜索与会话删除服务时优先使用，删除会话后清理相关缓存。卸载插件时会中止后台文档刷新、用量汇总与搜索预热。
+- Deepy 动画改为按需加载无损 WebP 图集。上传伙伴包时按写入进度检查大小，超过限制即停止接收。
+- 工具执行前只需等待本轮快照和文件备份，后台清理会为新快照让出时间。快照超时后工具继续执行，该轮仍可回退消息。
+
+### 问题修复
+
+- 修复选模菜单中 Meta 品牌模型行缺失厂商图标的问题，同时保留纯字标品牌的过滤保护
+- 修复侧边栏「新会话」与「更多」的悬停底色比其它选项每侧宽 3px 的问题
+- 调整字号或页面缩放后重新计算长会话的消息高度。切换会话时取消上一会话的轮次跳转和高亮。
+- 拖动推理强度滑块时忽略其他指针的操作，取消拖动或等待宿主确认超时后恢复原档位。
+
+<h3 id="en-0.24.0">Improvements</h3>
+
+- Support automatic compaction thresholds in DeepSeek Harness 0.4.0-alpha.2 and use the execution host’s address to preview remote files. Support for 0.2.2-rc.3 and later continues.
+- Plugins can add model and provider badges, decorate the home heatmap, replace the waiting indicator and follow composer styles on demand. Unrelated page updates skip sidebar title measurements.
+- Use the host’s full-text search and session deletion services when available. Deleting a session clears its cached data. Unloading the plugin stops background document refreshes, usage updates and search preloading.
+- Load lossless WebP sprite sheets for Deepy on demand. Mascot pack uploads stop as soon as they exceed the size limit.
+- Tools wait only for the current turn’s snapshot and file backups. Background cleanup yields to new snapshots. If a snapshot times out, tools continue and the turn still supports message-only rewind.
+
+### Bug Fixes
+
+- Restore the vendor mark on Meta model rows in the model picker while keeping wordmark-only brands filtered out
+- Fix the New session and More hover plates being 3px wider on each side than the other sidebar rows
+- Recalculate message heights in long conversations after font size or page zoom changes. Switching sessions cancels pending jumps and highlights from the previous conversation.
+- The reasoning effort slider ignores other pointers during a drag and restores the previous level if the drag is cancelled or the host does not confirm the change in time.
+
 ## [0.23.6] - 2026-12-25
 
 [中文](#cn-0.23.6) | [English](#en-0.23.6)

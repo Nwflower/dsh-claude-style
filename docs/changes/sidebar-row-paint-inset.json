@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-26",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复侧边栏「新会话」与「更多」的悬停底色比其它选项每侧宽 3px 的问题",
-  "en": "Fix the New session and More hover plates being 3px wider on each side than the other sidebar rows"
-}
