@@ -15,7 +15,7 @@
  */
 import path from 'node:path'
 import { HOST, SKIN, readFlow, check, observe } from './lane.mjs'
-import { recordProbes } from './scenarios/contract-probe.mjs'
+import { recordProbes, recordMissingProbes, reconcileContractResults } from './scenarios/contract-probe.mjs'
 import { sendPrompt, waitForTurn } from './prompt.mjs'
 import { importanceScenario, mobileImportanceScenario } from './scenarios/importance.mjs'
 import { readerScrollScenario } from './scenarios/reader-scroll.mjs'
@@ -588,12 +588,14 @@ const SCENARIOS = {
         await trigger.click()
         await recordProbes(context, 'menu', 3000)
         await context.page.keyboard.press('Escape')
+      } else {
+        recordMissingProbes(context, 'menu', 'no visible host menu trigger found')
       }
       await context.page.evaluate(() => document.body.setAttribute('data-ds-dark-theme', ''))
       await recordProbes(context, 'dark')
     },
     async assert({ session, notes }) {
-      const results = notes.contract
+      const { results, missing, states } = reconcileContractResults(notes.contract)
       const byState = (state) => results.filter((result) => result.state === state)
       // A computed reading is the host's own exact output; a difference from the
       // snapshot is printed as an observation and blocks nothing (D92).
@@ -606,7 +608,8 @@ const SCENARIOS = {
         return check(`${state} 状态的条目都在`, broken.length === 0, `${state_.length} 条${broken.length === 0 ? '' : `，失效：${broken.join('、')}`}`)
       }
       return [
-        ...[...new Set(results.map((result) => result.state))].map((state) => line(state)),
+        ...states.map((state) => line(state)),
+        check('契约表全部条目均已执行核对', missing.length === 0, missing.length === 0 ? `${results.length} 条全部执行` : `缺失 ${missing.length} 条：${missing.map((result) => `${result.id} (${result.state})`).join('、')}`),
         check('没有页面形态的条目已逐条列出', unchecked.length > 0, `${unchecked.length} 条由行为场景与单元测试持有：${unchecked.map((result) => result.id).join('、')}`),
         check('控制台没有异常', session.problems.length === 0, session.problems.slice(0, 3).join(' | ')),
         ...failed.slice(0, 8).map((result) => check(`契约条目 ${result.id} 仍然成立`, false, `${result.observed}（${result.state}）`)),

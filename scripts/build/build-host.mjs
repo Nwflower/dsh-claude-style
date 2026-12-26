@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import esbuild from 'esbuild'
 import { filesUnder } from '../shared/file-walk.mjs'
 
@@ -155,4 +156,8 @@ export async function buildHostHalf({ outDir = path.join(ROOT, 'lib') } = {}) {
   }
   if (files === 0) throw new Error('build: packages/host/src holds no modules')
   return { files, bytes }
+}
+
+if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await buildHostHalf()
 }

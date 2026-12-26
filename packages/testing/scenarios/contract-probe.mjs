@@ -13,6 +13,11 @@ function recorded(key) {
   return value
 }
 
+/** Every entry declared in packages/contracts/src/table.ts. */
+function contractTable() {
+  return loadModule('packages/contracts/src/table.ts').HOST_DOM
+}
+
 /**
  * Run the probes of the given states and keep the results under
  * `context.notes.contract`, where the report and the scenario's checks read them.
@@ -21,6 +26,50 @@ async function recordProbes(context, states, windowMs = 0) {
   const list = Array.isArray(states) ? states : [states]
   const results = await probeContract(context.page, list, windowMs)
   for (const result of results) context.notes.contract.push(result)
+}
+
+/** Record every entry of `states` as unexecuted failures when their page state could not be reached. */
+function recordMissingProbes(context, states, reason) {
+  const list = Array.isArray(states) ? states : [states]
+  for (const entry of contractTable()) {
+    if (!list.includes(entry.probe.state)) continue
+    context.notes.contract.push({
+      id: entry.id,
+      state: entry.probe.state,
+      ok: false,
+      unexecuted: true,
+      observed: `not executed: ${reason}`,
+    })
+  }
+}
+
+/**
+ * Reconcile recorded probe results against the full contract table so missing
+ * states or entries fail explicitly instead of passing by omission.
+ */
+function reconcileContractResults(recorded, table = contractTable()) {
+  const byId = new Map(recorded.map((result) => [result.id, result]))
+  const results = []
+  const missing = []
+  for (const entry of table) {
+    const found = byId.get(entry.id)
+    if (found === undefined) {
+      const gap = {
+        id: entry.id,
+        state: entry.probe.state,
+        ok: false,
+        unexecuted: true,
+        observed: 'not executed: probe state was never recorded',
+      }
+      results.push(gap)
+      missing.push(gap)
+    } else {
+      results.push(found)
+      if (found.unexecuted === true) missing.push(found)
+    }
+  }
+  const states = [...new Set(table.map((entry) => entry.probe.state))]
+  return { results, missing, states }
 }
 
 /**
@@ -151,4 +200,4 @@ function runProbes({ table, entries, frames = 0 }) {
   return watch.results
 }
 
-export { recordProbes }
+export { contractTable, recordProbes, recordMissingProbes, reconcileContractResults }
