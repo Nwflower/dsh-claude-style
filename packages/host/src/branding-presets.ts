@@ -1,23 +1,16 @@
 /** Named brand-preset assets: managed uploads and portable YAML references. */
 
 import { BRAND_IMAGE_MAX_BYTES, BRAND_IMAGE_TYPES } from '@dsh-claude-style/contracts/brand'
-import type { BrandImageState } from '@dsh-claude-style/contracts/brand'
 import { BRANDING_PRESET_ID_MAX, BRANDING_SLOTS, brandingAsset, brandingSlot, parseBrandingPreset } from '@dsh-claude-style/contracts/branding-presets'
 import type { BrandingAppearance, BrandingPreset, BrandingSlot } from '@dsh-claude-style/contracts/branding-presets'
 import { BRANDING_ASSET_PATH, BRANDING_STATUS_PATH } from '@dsh-claude-style/contracts/routes'
-import { readFileSync, realpathSync, statSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { RECORD_ID_RE } from '@dsh-claude-style/contracts/records'
-import { imageBytesValid, imageVersionOf, readImageUpload, removeBrandImage, sendImageResponse, writeBrandImage } from './brand-image-shared.js'
+import { brandImageFile, brandImageRoute, findBrandImage, imageBytesValid } from './brand-image-shared.js'
 import { fenceRefused, methodRefused, readJsonBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
 import { insideRoot, pluginPath } from './paths.js'
 import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute } from '@dsh-claude-style/engine/node/dsh'
-
-interface StoredImage {
-  bytes: Buffer
-  type: string
-  state: BrandImageState
-}
 
 const STATUS_BODY_MAX = 4096
 
@@ -27,9 +20,9 @@ function validId(id: string) {
 
 function createBrandingStore(ctx: DshContext) {
   const home = () => pluginPath(ctx)
-  const managed = (id: string, slot: BrandingSlot, extension: string) => join(home(), 'branding', 'presets', id, slot + '.' + extension)
+  const managed = (id: string, slot: BrandingSlot) => (extension: string) => join(home(), 'branding', 'presets', id, slot + '.' + extension)
 
-  const inspect = (candidate: string, type: string): StoredImage => {
+  const inspect = (candidate: string, type: string) => {
     // Enforce plugin-directory containment before stat/read so external paths cannot be probed or read.
     const resolvedHome = resolve(home())
     if (!insideRoot(candidate, resolvedHome)) throw new Error('image reference leaves the plugin directory')
@@ -43,27 +36,20 @@ function createBrandingStore(ctx: DshContext) {
       throw error
     }
     if (!insideRoot(target, root)) throw new Error('image reference leaves the plugin directory')
-    const stat = statSync(target, { throwIfNoEntry: false })
-    if (stat?.isFile() !== true) throw new Error('image file is missing')
-    if (stat.size > BRAND_IMAGE_MAX_BYTES) throw new Error('image exceeds the 2 MB limit')
+    const file = brandImageFile(target, type)
+    if (!file) throw new Error('image file is missing')
+    if (file.size > BRAND_IMAGE_MAX_BYTES) throw new Error('image exceeds the 2 MB limit')
     const bytes = readFileSync(target)
     if (!imageBytesValid(type, bytes)) throw new Error('image bytes do not match their declared type')
-    return { bytes, type, state: { type, version: imageVersionOf(stat) } }
-  }
-
-  const findManaged = (id: string, slot: BrandingSlot) => {
-    for (const [type, extension] of Object.entries(BRAND_IMAGE_TYPES)) {
-      const path = managed(id, slot, extension)
-      if (statSync(path, { throwIfNoEntry: false })?.isFile() !== true) continue
-      return inspect(path, type)
-    }
-    throw new Error('managed image is missing')
+    return { bytes, state: file.state }
   }
 
   const read = (id: string, slot: BrandingSlot, ref: string) => {
     if (ref.startsWith('@managed/')) {
       if (ref !== '@managed/' + slot) throw new Error('managed reference does not match its slot')
-      return findManaged(id, slot)
+      const file = findBrandImage(managed(id, slot))
+      if (!file) throw new Error('managed image is missing')
+      return inspect(file.path, file.state.type)
     }
     const relative = ref.startsWith('./') ? ref.slice(2) : ref
     if (isAbsolute(relative)) throw new Error('image reference leaves the plugin directory')
@@ -91,14 +77,20 @@ function createBrandingStore(ctx: DshContext) {
     return { ok: true as const, mark: one('mark'), wordmark: one('wordmark'), problems }
   }
 
-  const write = (id: string, slot: BrandingSlot, type: string, bytes: Buffer) =>
-    inspect(writeBrandImage(extension => managed(id, slot, extension), type, bytes), type).state
-
-  const remove = (id: string, slot: BrandingSlot) => {
-    removeBrandImage(extension => managed(id, slot, extension))
+  const asset = (req: DshRequest) => {
+    const params = new URL(req.url ?? '/', 'http://local').searchParams
+    const id = params.get('id') ?? ''
+    const slot = params.get('slot') as BrandingSlot
+    if (!validId(id) || !BRANDING_SLOTS.includes(slot)) return null
+    return {
+      pathFor: managed(id, slot),
+      read: () => read(id, slot, params.get('ref') ?? ''),
+      written: (path: string, type: string) => ({ ok: true, ref: '@managed/' + slot, state: inspect(path, type).state }),
+      removed: () => ({ ok: true }),
+    }
   }
 
-  return { read, status, write, remove }
+  return { status, asset }
 }
 
 async function readStatus(store: ReturnType<typeof createBrandingStore>, req: DshRequest, res: DshResponse) {
@@ -134,41 +126,7 @@ export function brandingPresetRoutes(ctx: DshContext): { label: string, route: D
     },
     {
       label: 'branding asset',
-      route: {
-        kind: 'exact', path: BRANDING_ASSET_PATH,
-        handler: (req: DshRequest, res: DshResponse, peer?: DshPeerScope) => {
-          if (methodRefused(req, res, ['GET', 'HEAD', 'PUT', 'DELETE'])) return
-          if (fenceRefused(ctx, req, res, peer)) return
-          const params = new URL(req.url ?? '/', 'http://local').searchParams
-          const id = params.get('id') ?? ''
-          const slot = params.get('slot') as BrandingSlot
-          if (!validId(id) || !BRANDING_SLOTS.includes(slot)) {
-            sendJson(res, 400, { ok: false, error: 'invalid preset id or slot' })
-            return
-          }
-          if (req.method === 'PUT') {
-            void (async () => {
-              const upload = await readImageUpload(req, res)
-              if (upload === null) return
-              const state = store.write(id, slot, upload.type, upload.bytes)
-              sendJson(res, 200, { ok: true, ref: '@managed/' + slot, state })
-            })().catch((error: unknown) => { routeFailure(res, error) })
-            return
-          }
-          if (req.method === 'DELETE') {
-            store.remove(id, slot)
-            sendJson(res, 200, { ok: true })
-            return
-          }
-          try {
-            const found = store.read(id, slot, params.get('ref') ?? '')
-            sendImageResponse(req, res, found.type, found.bytes)
-          } catch {
-            res.writeHead(404, { 'cache-control': 'no-store' })
-            res.end()
-          }
-        },
-      },
+      route: brandImageRoute(ctx, BRANDING_ASSET_PATH, store.asset),
     },
   ]
 }

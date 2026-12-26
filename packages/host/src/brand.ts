@@ -8,108 +8,32 @@
  * directory is read per request, so a file dropped in by hand shows up on the
  * next status read.
  */
-import { BRAND_IMAGE_KINDS, BRAND_IMAGE_TYPES } from '@dsh-claude-style/contracts/brand'
-import type { BrandAnswer, BrandImageKind, BrandImageState } from '@dsh-claude-style/contracts/brand'
+import { BRAND_IMAGE_KINDS, type BrandAnswer, type BrandImageKind } from '@dsh-claude-style/contracts/brand'
 import { BRAND_MARK_PATH, BRAND_PATH, BRAND_WORDMARK_PATH } from '@dsh-claude-style/contracts/routes'
-import { readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-import type { DshContext, DshPeerScope, DshRequest, DshResponse, DshRoute } from '@dsh-claude-style/engine/node/dsh'
+import type { DshContext, DshPeerScope, DshRoute } from '@dsh-claude-style/engine/node/dsh'
+import { fenceRefused, methodRefused, sendJson } from '@dsh-claude-style/engine/node/http'
 import { pluginPath } from './paths.js'
-import { imageVersionOf, readImageUpload, removeBrandImage, sendImageResponse, writeBrandImage } from './brand-image-shared.js'
+import { brandImageRoute, findBrandImage } from './brand-image-shared.js'
 import { brandingPresetRoutes } from './branding-presets.js'
-import { fenceRefused, methodRefused, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
 
 const IMAGE_PATHS: Record<BrandImageKind, string> = { mark: BRAND_MARK_PATH, wordmark: BRAND_WORDMARK_PATH }
 
-interface StoredImage {
-  path: string
-  type: string
-  state: BrandImageState
-}
-
-/**
- * The brand image directory and the reads and writes on it.
- *
- * @param ctx - host plugin context, for the harness home.
- */
-function createBrandStore(ctx: DshContext) {
-  const dir = () => pluginPath(ctx, 'brand')
-  const pathFor = (kind: BrandImageKind) => (extension: string) => join(dir(), `${kind}.${extension}`)
-
-  /** The file holding one image, in the type table's order, or null when there is none. */
-  const find = (kind: BrandImageKind): StoredImage | null => {
-    for (const [type, extension] of Object.entries(BRAND_IMAGE_TYPES)) {
-      const path = pathFor(kind)(extension)
-      const stat = statSync(path, { throwIfNoEntry: false })
-      if (stat?.isFile() !== true) continue
-      return { path, type, state: { type, version: imageVersionOf(stat) } }
-    }
-    return null
-  }
-
-  const answer = (): BrandAnswer => ({ ok: true, mark: find('mark')?.state ?? null, wordmark: find('wordmark')?.state ?? null })
-  const write = (kind: BrandImageKind, type: string, bytes: Buffer) => { writeBrandImage(pathFor(kind), type, bytes) }
-  const remove = (kind: BrandImageKind) => { removeBrandImage(pathFor(kind)) }
-
-  return { find, answer, write, remove }
-}
-
-/**
- * Store one uploaded image: the content type names the format, and the body is
- * held to the size limit and, for a raster format, to its signature.
- */
-async function storeImage(store: ReturnType<typeof createBrandStore>, kind: BrandImageKind, req: DshRequest, res: DshResponse) {
-  const upload = await readImageUpload(req, res)
-  if (upload === null) return
-  store.write(kind, upload.type, upload.bytes)
-  sendJson(res, 200, store.answer())
-}
-
-/**
- * The brand routes, for the caller to register one by one.
- *
- * @param ctx - host plugin context.
- * @returns each route with the label its registration failure is reported under.
- */
 export function brandRoutes(ctx: DshContext): { label: string, route: DshRoute }[] {
-  const store = createBrandStore(ctx)
+  const pathFor = (kind: BrandImageKind) => (extension: string) => pluginPath(ctx, 'brand', `${kind}.${extension}`)
+  const state = (kind: BrandImageKind) => findBrandImage(pathFor(kind))?.state ?? null
+  const answer = (): BrandAnswer => ({ ok: true, mark: state('mark'), wordmark: state('wordmark') })
   const status: DshRoute = {
     kind: 'exact',
     path: BRAND_PATH,
     handler: (req, res, peer?: DshPeerScope) => {
       if (methodRefused(req, res, ['GET'])) return
       if (fenceRefused(ctx, req, res, peer)) return
-      sendJson(res, 200, store.answer())
+      sendJson(res, 200, answer())
     },
   }
-  const images = BRAND_IMAGE_KINDS.map((kind): { label: string, route: DshRoute } => ({
+  const images = BRAND_IMAGE_KINDS.map(kind => ({
     label: `brand ${kind}`,
-    route: {
-      kind: 'exact',
-      path: IMAGE_PATHS[kind],
-      handler: (req, res, peer?: DshPeerScope) => {
-        if (methodRefused(req, res, ['GET', 'HEAD', 'PUT', 'DELETE'])) return
-        if (fenceRefused(ctx, req, res, peer)) return
-        if (req.method === 'PUT' || req.method === 'DELETE') {
-          // A storage fault answers 500 with the OS error (D12).
-          const done = req.method === 'PUT'
-            ? storeImage(store, kind, req, res)
-            : Promise.resolve().then(() => {
-              store.remove(kind)
-              sendJson(res, 200, store.answer())
-            })
-          void done.catch((error: unknown) => { routeFailure(res, error) })
-          return
-        }
-        const found = store.find(kind)
-        if (found === null) {
-          res.writeHead(404, { 'cache-control': 'no-store' })
-          res.end()
-          return
-        }
-        sendImageResponse(req, res, found.type, readFileSync(found.path))
-      },
-    },
+    route: brandImageRoute(ctx, IMAGE_PATHS[kind], () => ({ pathFor: pathFor(kind), written: answer, removed: answer })),
   }))
   return [{ label: 'brand status', route: status }, ...images, ...brandingPresetRoutes(ctx)]
 }
