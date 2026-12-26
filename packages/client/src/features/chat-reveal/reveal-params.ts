@@ -11,8 +11,6 @@ export const CHAT_REVEAL_MIN_STAGGER_MS = 1
 export const CHAT_REVEAL_MAX_STAGGER_MS = 8
 /** Folding rewrites a still-streaming container; skip it until React's mutations settle. */
 export const CHAT_REVEAL_FOLD_QUIET_MS = 400
-/** Oversized batches are shown without reveal. */
-export const CHAT_REVEAL_BURST_LIMIT = 10000
 /** Bound all overlapping batches together, before allocating character segments. */
 export const CHAT_REVEAL_ACTIVE_LIMIT = 2048
 /** How many characters a container that just appeared may hold and still count as "the start of an answer". */
