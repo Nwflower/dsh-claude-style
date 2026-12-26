@@ -97,7 +97,7 @@ export type ChangeSource = (listener: () => void) => () => void
 export interface SchedulerSources {
   /** Changes that rebuild a feature's copy and ask for a pass: the preferences, the model copy. */
   copyChange: ChangeSource[]
-  /** Changes that only ask for a pass: the account's name, the launcher's contract. */
+  /** Changes that request a pass without rebuilding feature copy. */
   refresh: ChangeSource[]
   /**
    * Read the stored preferences. A form that is already served answers
@@ -311,8 +311,6 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   }
   motionQuery.addEventListener('change', onSystemMotionChange)
 
-  // The account's name and the launcher's contract land after the first pass
-  // too: they ask for a pass and nothing more.
   const refreshUnsubscribes = sources.refresh.map((source) => source(() => { schedule() }))
 
   let observedCard: HTMLElement | null = null

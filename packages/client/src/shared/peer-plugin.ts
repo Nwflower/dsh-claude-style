@@ -31,7 +31,8 @@ const entrySeen = new Map<PeerPlugin, boolean>()
 const announced = new Map<PeerPlugin, boolean>()
 /** Who hears about any answer changing. */
 const peerListeners: (() => void)[] = []
-/** Stops the head watch; set while at least one listener is subscribed. */
+/** The page also holds the watch while no feature needs direct notifications (D74). */
+let subscribers = 0
 let stopHeadWatch: (() => void) | null = null
 
 function matchesBootEntry(id: string, name: string): boolean {
@@ -80,17 +81,21 @@ function checkPeerPresence() {
   notifyEnvironmentChange()
 }
 
-/** The first subscriber starts the head watch and the last stops it. A listener reads `peerPresent` for the plugin it cares about. */
-export function subscribePeerPresence(listener: () => void) {
-  peerListeners.push(listener)
+/** Without a listener, keep the preference stream and sibling sheet protection live. */
+export function subscribePeerPresence(listener?: () => void) {
   if (stopHeadWatch === null) {
     stopHeadWatch = subscribeMutations(document.head, { childList: true, attributes: true, attributeFilter: ['id', 'data-plugin'], subtree: true }, checkPeerPresence)
     announce()
   }
+  subscribers += 1
+  if (listener) peerListeners.push(listener)
+  let active = true
   return () => {
-    const at = peerListeners.indexOf(listener)
-    if (at >= 0) peerListeners.splice(at, 1)
-    if (peerListeners.length > 0 || stopHeadWatch === null) return
+    if (!active) return
+    active = false
+    if (listener) peerListeners.splice(peerListeners.indexOf(listener), 1)
+    subscribers -= 1
+    if (subscribers > 0 || stopHeadWatch === null) return
     stopHeadWatch()
     stopHeadWatch = null
   }
