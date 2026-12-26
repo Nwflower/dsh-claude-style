@@ -87,6 +87,14 @@ export async function hostMascotUpload({ host, browser, home }) {
       tooLarge.status === 413 && JSON.parse(tooLarge.body).error === 'Pack exceeds 448 MiB' && cut && stages().length === 0,
       JSON.stringify({ ...tooLarge, cut, stages: stages() }))
 
+    const single = open()
+    single.req.write(whole.subarray(0, 1024))
+    const block = Buffer.alloc(1024 * 1024)
+    for (let index = 0; index < 12; index++) single.req.write(block)
+    const limited = await single.answer
+    check('a chunked entry over 12 MiB is refused before the closing boundary',
+      limited.status === 413 && stages().length === 0, limited.body)
+
     const broken = open()
     broken.answer.catch(() => {})
     broken.req.write(whole.subarray(0, 2 * 1024 * 1024))

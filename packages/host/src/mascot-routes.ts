@@ -9,7 +9,7 @@ import { createMultipartParser, multipartBoundary } from '@dsh-claude-style/engi
 import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
 import { pluginPath } from './paths.js'
 import { mediaFormat, readPack, safeFile, safePath } from './mascot-catalog.js'
-import { MAX_ENTRY, MAX_IMPORT, createPackStage } from './mascot-stage.js'
+import { MAX_ENTRY, MAX_IMPORT, PackTooLarge, createPackStage } from './mascot-stage.js'
 
 /** What the boundaries and part headers of a full import may add to its files. */
 const FRAMING_BYTES = 1024 * 1024
@@ -32,11 +32,8 @@ function archiveGemini(root: string, revision: string) {
   return () => { renameSync(archived, current); rmdirSync(backup) }
 }
 
-/**
- * Install one uploaded pack; null when the body exceeds the import limit. The
- * browser unpacks ZIPs, so directory and archive uploads share this boundary.
- */
-async function importPack(root: string, req: DshRequest, replace: string | null): Promise<string | null> {
+/** The browser unpacks ZIPs, so directory and archive uploads share this boundary. */
+async function importPack(root: string, req: DshRequest, replace: string | null) {
   const boundary = multipartBoundary(req.headers['content-type'])
   if (boundary === null) throw new Error('Expected a mascot folder')
   const stage = createPackStage(root)
@@ -44,7 +41,7 @@ async function importPack(root: string, req: DshRequest, replace: string | null)
   try {
     const parser = createMultipartParser(boundary, stage.open)
     const end = await streamRequestBody(req, MAX_IMPORT + FRAMING_BYTES, parser.write)
-    if (end === 'overflow') return null
+    if (end === 'overflow') throw new PackTooLarge('Pack exceeds 448 MiB')
     if (end === 'error') throw new Error('The upload was interrupted')
     parser.end()
     const manifest = JSON.parse(readFileSync(safePath(stage.path, 'manifest.json'), 'utf8'))
@@ -64,7 +61,7 @@ async function importPack(root: string, req: DshRequest, replace: string | null)
     installed = true
     return id
   } finally {
-    if (!installed) stage.clear()
+    if (!installed) await stage.clear()
   }
 }
 
@@ -134,9 +131,9 @@ export function mascotRoutes(ctx: DshContext) {
       if (!lstatSync(root).isDirectory()) throw new Error('Invalid mascot root')
       try {
         const added = await importPack(root, req, query.get('replace'))
-        if (added === null) refuseOversized(req, res, 'Pack exceeds 448 MiB')
-        else catalogue(res, added)
+        catalogue(res, added)
       } catch (error) {
+        if (error instanceof PackTooLarge) return refuseOversized(req, res, error.message)
         sendJson(res, 400, {
           ok: false,
           error: error instanceof Error && !('code' in error) ? error.message : 'Invalid mascot folder',

@@ -55,7 +55,7 @@ export async function hostProperties({ mod, fakeHost, request, browser }) {
   ])
 
   /** One body through the parser, cut at the given offsets; answers its parts in order. */
-  const parseParts = (type, body, cuts) => {
+  const parseParts = async (type, body, cuts) => {
     const parts = []
     const parser = multipartMod.createMultipartParser(multipartMod.multipartBoundary(type), (name, file) => {
       const one = { name, file, chunks: [], ended: false }
@@ -64,10 +64,10 @@ export async function hostProperties({ mod, fakeHost, request, browser }) {
     })
     let from = 0
     for (const cut of [...new Set(cuts.map(cut => cut % (body.length + 1)))].sort((a, b) => a - b)) {
-      parser.write(body.subarray(from, cut))
+      await parser.write(body.subarray(from, cut))
       from = cut
     }
-    parser.write(body.subarray(from))
+    await parser.write(body.subarray(from))
     parser.end()
     return parts.map(one => ({ name: one.name, file: one.file, ended: one.ended, bytes: Buffer.concat(one.chunks).toString('latin1') }))
   }
@@ -83,18 +83,20 @@ export async function hostProperties({ mod, fakeHost, request, browser }) {
       }
       const response = new Response(form)
       const body = Buffer.from(await response.arrayBuffer())
-      assert.deepEqual(parseParts(response.headers.get('content-type'), body, cuts),
+      assert.deepEqual(await parseParts(response.headers.get('content-type'), body, cuts),
         entries.map(({ name, file, bytes }) => ({ name, file, ended: true, bytes: file ? bytes : 'plain' })))
     }), { numRuns: 200 })
   })
-  runCheck('the multipart parser refuses truncated bodies, foreign framing and unbounded headers', () => {
+  await runAsyncCheck('the multipart parser refuses truncated bodies, foreign framing and unbounded headers', async () => {
     const type = 'multipart/form-data; boundary=edge'
     const body = Buffer.from('--edge\r\nContent-Disposition: form-data; name="a"; filename="b"\r\n\r\nbytes\r\n--edge--\r\n')
-    assert.equal(parseParts(type, body, []).length, 1)
-    for (let end = 0; end < body.length - 2; end += 1) assert.throws(() => parseParts(type, body.subarray(0, end), []), /Malformed/)
-    assert.throws(() => parseParts(type, Buffer.concat([Buffer.from('preamble'), body]), []), /Malformed/)
-    assert.throws(() => parseParts(type, Buffer.from('--edge\r\n' + 'x'.repeat(64 * 1024)), []), /Malformed/)
-    assert.throws(() => parseParts(type, Buffer.from('--edge\r\nContent-Type: text/plain\r\n\r\n'), []), /Malformed/)
+    const payload = 'bytes\r\n--edgeX\r\n--edge-9'
+    const near = Buffer.from(body.toString().replace('bytes', payload))
+    assert.equal((await parseParts(type, near, [...near.keys()]))[0].bytes, payload)
+    for (let end = 0; end < body.length - 2; end += 1) await assert.rejects(parseParts(type, body.subarray(0, end), []), /Malformed/)
+    await assert.rejects(parseParts(type, Buffer.concat([Buffer.from('preamble'), body]), []), /Malformed/)
+    await assert.rejects(parseParts(type, Buffer.from('--edge\r\n' + 'x'.repeat(64 * 1024)), []), /Malformed/)
+    await assert.rejects(parseParts(type, Buffer.from('--edge\r\nContent-Type: text/plain\r\n\r\n'), []), /Malformed/)
     assert.equal(multipartMod.multipartBoundary('multipart/form-data; boundary="quoted edge"'), 'quoted edge')
     assert.equal(multipartMod.multipartBoundary('multipart/form-data'), null)
     assert.equal(multipartMod.multipartBoundary('application/json'), null)
