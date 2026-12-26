@@ -51,6 +51,21 @@ export default spec({ page: 'composer' }, ({ test }) => {
     t.expectThat.equal((await readHint(t)).hint, 'Type / for commands', 'the hint once the interface is back in English')
   })
 
+  test('repeated nested slots keep their anchors and show the hint only once', async (t) => {
+    const hint = t.page.locator(HINT).first()
+    await hint.evaluate(element => {
+      const first = document.createElement('span')
+      const second = document.createElement('span')
+      first.append(document.createComment('slot'), document.createTextNode('Message or run a task'))
+      second.append(first.cloneNode(true))
+      element.replaceChildren(first, second)
+    })
+    await t.settle()
+    t.expectThat.equal(await hint.evaluate(element => [...element.children].map(child => child.textContent)),
+      ['Type / for commands', ''], 'only the first text node carries the new hint')
+    t.expectThat.equal(await hint.locator('span span').count(), 1, 'the repeated slot keeps its nested anchor')
+  })
+
   test('a composition hides the host\'s hint until it lands', async (t) => {
     t.expectThat.equal((await readHint(t)).hostVisibility, 'visible', 'the host hint of the idle composer')
     t.expectThat.equal((await readHint(t)).composing, false, 'the card of the idle composer carries no composition mark')
