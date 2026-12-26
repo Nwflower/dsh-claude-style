@@ -27,7 +27,6 @@
         "body[data-dsh-claude-style] .dsh-claude-ban *::before",
         "body[data-dsh-claude-style] .dsh-claude-ban *::after",
         "body[data-dsh-claude-style] [data-dsh-claude-rolling] > *",
-        "body[data-dsh-claude-style] .dsh-claude-settings-rows > :first-child",
         "body[data-dsh-claude-style] [data-dsh-claude-pill] > *"
       ]
     },

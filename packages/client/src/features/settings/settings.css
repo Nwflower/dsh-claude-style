@@ -239,7 +239,7 @@ body[data-dsh-claude-style] .dsh-claude-settings-notice {
   color: var(--dsw-alias-label-secondary);
 }
 
-body[data-dsh-claude-style] .dsh-claude-settings-rows > :first-child {
+body[data-dsh-claude-style] .dsh-claude-settings-rows > .dsh-claude-settings-row:first-child {
   border-top: none;
 }
 
