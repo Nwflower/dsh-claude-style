@@ -95,13 +95,50 @@ export interface HostSessionPersistence<Snapshot = HostStoredSession> {
   stat?(id: string): Promise<unknown>
 }
 
-/** The `workspaceRegistry` service: the archive and pin sets of the host's workspace domain. */
+/** A highlight interval `[start, end)` in UTF-16 code units within a search snippet. */
+export interface HostSessionSearchHighlight {
+  readonly start: number
+  readonly end: number
+}
+
+/** One session hit returned by the host's `ctx.sessionSearch` service. */
+export interface HostSessionSearchHit {
+  readonly sessionId: string
+  readonly match: {
+    readonly field: string
+    readonly seq: number | null
+    readonly time: number
+    readonly snippet: string
+    readonly highlights: readonly HostSessionSearchHighlight[]
+  }
+}
+
+/** The standalone `sessionSearch` service introduced by DSH 0.4.0-alpha.2. */
+export interface HostSessionSearch {
+  capabilities(): {
+    readonly enabled: boolean
+    readonly indexedFields?: readonly string[]
+    readonly maxLimit?: number
+  }
+  search(
+    query: {
+      readonly query: string
+      readonly fields?: readonly string[]
+      readonly origins?: readonly (string | null)[]
+      readonly limit?: number
+    },
+    options?: { readonly signal?: AbortSignal },
+  ): Promise<{ readonly items: readonly HostSessionSearchHit[] }>
+}
+
+/** The `workspaceRegistry` service: the archive, pin and session-deletion surface of the host's workspace domain. */
 export interface HostWorkspaceRegistry {
   archivedSessionIds?: readonly string[]
   pinnedSessionIds?: readonly string[]
   archiveSession?(sessionId: string, options?: { stopActivity?: boolean }): Promise<void>
   unarchiveSession?(sessionId: string): Promise<void>
   pinSession?(sessionId: string): Promise<void>
+  deleteSession?(sessionId: string): Promise<readonly string[]>
 }
 
 export function liveSessionOf<Event = unknown>(ctx: DshContext, sessionId: string): HostLiveSession<Event> | null {

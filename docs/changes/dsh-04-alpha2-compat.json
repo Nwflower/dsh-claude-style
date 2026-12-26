@@ -3,6 +3,6 @@
   "group": "improvements",
   "order": 0,
   "external": true,
-  "zh": "兼容 DeepSeek Harness 0.4.0-alpha.2 的自动压缩阈值策略与远程执行机产出文件显式主机地址预览，同时保留 0.2.2-rc.3 起的旧版支持",
-  "en": "Support DeepSeek Harness 0.4.0-alpha.2 automatic compaction thresholds and explicit execution-host file preview addresses while keeping support for DSH 0.2.2-rc.3 and later"
+  "zh": "兼容 DeepSeek Harness 0.4.0-alpha.2 的自动压缩阈值策略与远程执行机产出文件显式主机地址预览；优先接入宿主全文搜索服务、工作区会话删除接口与删除后缓存清理，并将后台文档刷新、用量汇总与搜索预热接入插件卸载中止信号与异步任务跟踪，同时保留 0.2.2-rc.3 起的旧版支持",
+  "en": "Support DeepSeek Harness 0.4.0-alpha.2 automatic compaction thresholds and explicit execution-host file preview addresses; prefer the host full-text session search service, delegate session deletion through the workspace registry with cache eviction on deletion events, and attach background document refreshes, usage roll-ups and search prewarms to fiber abort signals and task tracking while keeping support for DSH 0.2.2-rc.3 and later"
 }

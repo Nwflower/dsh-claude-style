@@ -122,6 +122,88 @@ async function deleteWithReservation(ctx: DshContext, res: DshResponse, persiste
   sendJson(res, 200, { ok: true, ghost })
 }
 
+interface HostActivitySource {
+  waterfall?(
+    name: 'workspace/session-activity',
+    request: { readonly sessionId: string },
+    next: () => Promise<readonly unknown[]>,
+  ): Promise<readonly unknown[]>
+}
+
+function unknownSessionError(error: unknown): boolean {
+  return errorField(error, 'name') === 'WorkspaceUnknownSessionError' || errorField(error, 'code') === 'WORKSPACE_UNKNOWN_SESSION'
+}
+
+function releaseTimeoutError(error: unknown): boolean {
+  return errorField(error, 'name') === 'WorkspaceSessionReleaseTimeoutError' || errorField(error, 'code') === 'WORKSPACE_SESSION_RELEASE_TIMEOUT'
+}
+
+function deleteOriginError(error: unknown): boolean {
+  return errorField(error, 'name') === 'WorkspaceSessionDeleteOriginError' || errorField(error, 'code') === 'WORKSPACE_SESSION_DELETE_ORIGIN'
+}
+
+function registryDeleteError(res: DshResponse, error: unknown): boolean {
+  if (unsupportedError(error)) {
+    sendJson(res, 501, { ok: false, code: 'SESSION_DELETE_UNSUPPORTED', error: errorMessage(error) || UNSUPPORTED_DELETE_MESSAGE })
+    return true
+  }
+  if (writeLockConflict(error) || releaseTimeoutError(error)) {
+    sendJson(res, 409, { ok: false, code: 'SESSION_DELETE_CONFLICT', retryable: true, error: errorMessage(error) || 'session is locked or busy' })
+    return true
+  }
+  if (deleteOriginError(error)) {
+    sendJson(res, 409, { ok: false, code: 'SESSION_DELETE_CONFLICT', retryable: false, error: errorMessage(error) || 'session cannot be deleted' })
+    return true
+  }
+  return false
+}
+
+/** Removal delegated to `workspaceRegistry.deleteSession` on DSH 0.4.0-alpha.2+. */
+async function deleteViaRegistry(
+  ctx: DshContext,
+  res: DshResponse,
+  registry: HostWorkspaceRegistry,
+  sessionId: string,
+  disposal: SessionWatch['disposal'],
+) {
+  const priorRelease = await disposal.admitDeletion(ctx, sessionId)
+  if (priorRelease === 'failed') {
+    sendJson(res, 409, { ok: false, error: 'session is open' })
+    return
+  }
+  if (sessionIsLive(ctx, sessionId)) {
+    if (!sessionIsArchived(ctx, sessionId)) {
+      sendJson(res, 409, { ok: false, error: 'session is open' })
+      return
+    }
+    const events = ctx as DshContext & HostActivitySource
+    if (typeof events.waterfall === 'function') {
+      const activity = await events.waterfall('workspace/session-activity', { sessionId }, () => Promise.resolve([]))
+      if (!Array.isArray(activity) || activity.length !== 0) {
+        sendJson(res, 409, { ok: false, error: 'session is open' })
+        return
+      }
+    }
+    if (!sessionIsArchived(ctx, sessionId) || disposal.isDeletionBlocked(ctx, sessionId)) {
+      sendJson(res, 409, { ok: false, error: 'session is open' })
+      return
+    }
+  }
+  try {
+    await registry.deleteSession!(sessionId)
+    sendJson(res, 200, { ok: true, ghost: false })
+  } catch (error) {
+    // Expected registry refusals map to explicit HTTP statuses; storage faults rethrow (D12).
+    if (unknownSessionError(error)) {
+      await unarchiveSession(ctx, sessionId)
+      sendJson(res, 200, { ok: true, ghost: true })
+      return
+    }
+    if (registryDeleteError(res, error)) return
+    throw error
+  }
+}
+
 /**
  * Delete one stored session: its stored history and its entry in the workspace
  * registry's archive set.
@@ -144,6 +226,11 @@ export async function deleteSession(ctx: DshContext, req: DshRequest, res: DshRe
   // Refuse a non-deleting backend before releasing any Agent handle or touching archive/filesystem state.
   if (persistence !== null && persistence.capabilities!().delete !== true) {
     sendJson(res, 501, { ok: false, code: 'SESSION_DELETE_UNSUPPORTED', error: UNSUPPORTED_DELETE_MESSAGE })
+    return
+  }
+  const registry = ctx.get('workspaceRegistry') as HostWorkspaceRegistry | null | undefined
+  if (typeof registry?.deleteSession === 'function') {
+    await deleteViaRegistry(ctx, res, registry, sessionId, watch.disposal)
     return
   }
   // The watch may be rebound to another AgentRegistry while the body was read.

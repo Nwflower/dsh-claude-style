@@ -175,6 +175,7 @@ export function foldSessionCost(events: readonly UsageEvent[], document: PriceDo
 interface SessionCostStore {
   ensure(): void
   get(sessionId: string, billing?: BillingRows): Promise<SessionCostAnswer | null>
+  evict(sessionId: string): void
   dispose(): void
 }
 
@@ -264,6 +265,10 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
   return {
     ensure: watch.ensure,
     get,
+    evict(sessionId: string) {
+      states.delete(sessionId)
+      pending.delete(sessionId)
+    },
     dispose() {
       offPriceChange()
       watch.dispose()

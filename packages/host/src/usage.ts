@@ -25,6 +25,7 @@ import type { HomeSessionScope } from '@dsh-claude-style/contracts/prefs'
 import { isNonPrimarySessionOrigin } from '@dsh-claude-style/contracts/services'
 import { join, resolve } from 'node:path'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
+import { fiberSignalOf, tryRunFiberTask } from '@dsh-claude-style/engine/node/fiber-lifecycle'
 import { harnessPath } from '@dsh-claude-style/engine/node/harness-home'
 import { liveSessionOf } from './host-services.js'
 import { readRecord, writeRecord } from './usage-record.js'
@@ -178,9 +179,11 @@ export function createUsage(ctx: DshContext) {
     const sessions = new Map<string, RecordSession>()
     let read = 0
     let failed = 0
+    const fiberSignal = fiberSignalOf(ctx)
+    const fiberAborted = () => fiberSignal?.aborted === true
     let firstFailure: string | null = null
     for (const log of logs) {
-      if (disposed) break
+      if (disposed || fiberAborted()) break
       // The record is keyed by the stored name: it outlives the log, and the
       // name is what the disk still holds once the session is deleted.
       const stored = record.sessions.get(log.storedName)
@@ -219,7 +222,7 @@ export function createUsage(ctx: DshContext) {
         if (stored !== undefined) sessions.set(log.storedName, stored)
         continue
       }
-      if (disposed) break
+      if (disposed || fiberAborted()) break
       const cursor = tail && cached ? cached.cursor : createSessionFoldCursor()
       advanceSessionFold(cursor, events)
       if (tail) cursor.nextSeq = tail.next
@@ -249,7 +252,7 @@ export function createUsage(ctx: DshContext) {
     }
     // A pass that outlives its routes writes nothing: the file would belong to
     // a plugin no longer installed.
-    const recorded = !disposed && record.writable && (record.mustWrite || recordChanged(record.sessions, sessions, read))
+    const recorded = !disposed && !fiberAborted() && record.writable && (record.mustWrite || recordChanged(record.sessions, sessions, read))
       ? writeRecord(ctx, sessions, new Set(logs.map((log) => log.storedName)))
       : sessions
     // Filtering happens after the full record has been updated, so switching
@@ -344,11 +347,12 @@ export function createUsage(ctx: DshContext) {
       const finishedAt = Date.now()
       slot.nextAt = finishedAt + recheckDelay(finishedAt - startedAt)
     }
-    slot.pending = compute((partial: UsageSummary) => {
+    slot.pending = tryRunFiberTask(ctx, () => compute((partial: UsageSummary) => {
       if (!disposed) slot.state = { value: partial, computing: true }
-    }, scope, workspaceId).then(
+    }, scope, workspaceId)).then(
       (value): UsageSummary | null => {
         finish()
+        if (value === undefined) return null
         if (disposed) return value
         slot.state = { value, computing: false }
         return value

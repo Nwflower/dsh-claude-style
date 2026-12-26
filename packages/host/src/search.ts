@@ -20,9 +20,10 @@ import { createHash } from 'node:crypto'
 import { readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
+import { combineSignals, fiberSignalOf, tryRunFiberTask } from '@dsh-claude-style/engine/node/fiber-lifecycle'
 import { liveTail, nextSequence, sequenceOf } from '@dsh-claude-style/engine/node/session-events'
 import { readSessionLog, remember } from './session-log.js'
-import type { HostLiveSession, HostSessionPersistence, HostSessionsService } from './host-services.js'
+import type { HostLiveSession, HostSessionPersistence, HostSessionSearch, HostSessionSearchHighlight, HostSessionsService } from './host-services.js'
 import { cachePath, readJsonDocument, writeJsonDocument } from './paths.js'
 
 /** UTF-16 code units held as original message text; oversized sessions are read for one pass only. */
@@ -486,11 +487,64 @@ export function createSessionSearch(ctx: DshContext) {
     return result
   }
 
+function hostSessionSearchOf(ctx: DshContext): { service: HostSessionSearch, maxLimit: number } | null {
+  const candidate = ctx.get('sessionSearch') as HostSessionSearch | null | undefined
+  if (candidate === null || candidate === undefined) return null
+  if (typeof candidate.capabilities !== 'function' || typeof candidate.search !== 'function') return null
+  const caps = candidate.capabilities()
+  if (caps?.enabled !== true) return null
+  if (Array.isArray(caps.indexedFields) && !caps.indexedFields.includes('prompt') && !caps.indexedFields.includes('response')) return null
+  const maxLimit = typeof caps.maxLimit === 'number' && Number.isFinite(caps.maxLimit) && caps.maxLimit > 0
+    ? Math.floor(caps.maxLimit)
+    : SESSION_LIMIT
+  return { service: candidate, maxLimit }
+}
+
+function firstHighlightSpan(highlights: readonly HostSessionSearchHighlight[], snippetLength: number): [number, number] {
+  for (const span of highlights) {
+    if (!Number.isInteger(span.start) || !Number.isInteger(span.end)) continue
+    if (span.start < 0 || span.end < span.start || span.end > snippetLength) continue
+    return [span.start, span.end]
+  }
+  return [0, 0]
+}
+
+async function searchWithHostService(
+  service: HostSessionSearch,
+  maxLimit: number,
+  text: string,
+  signal: AbortSignal | undefined,
+  isStopped: () => boolean,
+) {
+  const query = text.trim()
+  const answer = await service.search(
+    { query, fields: ['prompt', 'response'], origins: [null], limit: Math.min(SESSION_LIMIT, maxLimit) },
+    signal === undefined ? undefined : { signal },
+  )
+  if (isStopped()) return { sessions: [], scanned: 0 }
+  const items = Array.isArray(answer?.items) ? answer.items : []
+  const hits = items.map(item => ({
+    sessionId: item.sessionId,
+    seq: typeof item.match.seq === 'number' ? item.match.seq : 0,
+    time: item.match.time,
+    role: item.match.field === 'prompt' ? 'user' : 'assistant',
+    snippet: item.match.snippet,
+    match: firstHighlightSpan(item.match.highlights, item.match.snippet.length),
+  }))
+  hits.sort((a, b) => (Number.isFinite(b.time) ? b.time : -Infinity) - (Number.isFinite(a.time) ? a.time : -Infinity))
+  return { sessions: hits.slice(0, SESSION_LIMIT), scanned: items.length }
+}
+
   /**
    * Sessions whose messages hold the query, newest hit first, each with its
    * newest hit: `{ sessions: [{ sessionId, seq, time, role, snippet, match }], scanned }`.
    */
-  async function search(text: string) {
+  async function search(text: string, signal?: AbortSignal) {
+    const combined = combineSignals(signal, fiberSignalOf(ctx))
+    const hostSearch = hostSessionSearchOf(ctx)
+    if (hostSearch !== null) {
+      return await searchWithHostService(hostSearch.service, hostSearch.maxLimit, text, combined, () => disposed || combined?.aborted === true)
+    }
     // Nothing listed yet means no corpus at all: the first search reads the
     // store itself; later ones read the running sessions' new tails only.
     await refresh(stored === null)
@@ -502,7 +556,7 @@ export function createSessionSearch(ctx: DshContext) {
     const hits: { sessionId: string, seq: number, time: number, role: string, snippet: string, match: [number, number] }[] = []
     let scanned = 0
     for (const [sessionId, want] of catalog) {
-      if (disposed) break
+      if (disposed || combined?.aborted === true) break
       const entry = await corpusFor(sessionId, want)
       if (entry === null || disposed) continue
       scanned += 1
@@ -537,7 +591,8 @@ export function createSessionSearch(ctx: DshContext) {
       }
     }
     hits.sort((a, b) => (Number.isFinite(b.time) ? b.time : -Infinity) - (Number.isFinite(a.time) ? a.time : -Infinity))
-    return { sessions: disposed ? [] : hits.slice(0, SESSION_LIMIT), scanned: disposed ? 0 : scanned }
+    const stopped = disposed || combined?.aborted === true
+    return { sessions: stopped ? [] : hits.slice(0, SESSION_LIMIT), scanned: stopped ? 0 : scanned }
   }
 
   /**
@@ -559,20 +614,25 @@ export function createSessionSearch(ctx: DshContext) {
   }
 
   function warm() {
+    if (hostSessionSearchOf(ctx) !== null) return Promise.resolve()
     if (warming !== null) return warming
     const done = enqueue(async () => {
-      await refresh(true)
-      for (const [id, want] of catalog) {
-        if (disposed) break
-        await corpusFor(id, want)
-      }
+      await tryRunFiberTask(ctx, async () => {
+        await refresh(true)
+        const signal = fiberSignalOf(ctx)
+        for (const [id, want] of catalog) {
+          if (disposed || signal?.aborted === true) break
+          await corpusFor(id, want)
+        }
+      })
     }).finally(() => { if (warming === done) warming = null })
     warming = done
     return done
   }
 
   return {
-    search: (text: string) => enqueue(() => search(text)), warm, dispose,
+    search: (text: string, signal?: AbortSignal) => enqueue(() => search(text, signal)), warm, dispose,
+    evict: (sessionId: string) => { forget(sessionId) },
     /** Resident UTF-16 units only; directory metadata and transient log reads are separate. */
     memory: () => ({ corpusChars, lowerChars, sessions: cache.size, catalog: catalog.size }),
   }

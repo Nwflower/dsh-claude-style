@@ -64,6 +64,8 @@ interface SessionPanelService {
   get(sessionId: string, fresh?: boolean): Promise<SessionPanelValue>
   /** Start the session-event watch that marks folds stale. */
   ensure(): void
+  /** Forget one session's cached fold after deletion. */
+  evict(sessionId: string): void
   dispose(): void
 }
 
@@ -172,6 +174,9 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
   return {
     get,
     ensure: watch.ensure,
+    evict(sessionId: string) {
+      entries.delete(sessionId)
+    },
     dispose() {
       watch.dispose()
       entries.clear()

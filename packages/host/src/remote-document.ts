@@ -5,6 +5,7 @@
 import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 import { join } from 'node:path'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
+import { combineSignals, fiberSignalOf, tryRunFiberTask } from '@dsh-claude-style/engine/node/fiber-lifecycle'
 import { cachePath, packageRoot, readJsonDocument, writeJsonDocument } from './paths.js'
 import { createRefreshLoop } from './refresh-loop.js'
 
@@ -78,9 +79,10 @@ export function createRemoteDocumentStore<T>(ctx: DshContext, options: RemoteDoc
   async function fetchOne(url: string): Promise<T | null> {
     const controller = new AbortController()
     inFlight = controller
+    const signal = combineSignals(controller.signal, fiberSignalOf(ctx)) ?? controller.signal
     const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
     try {
-      const response = await fetch(url, options.headers === undefined ? { signal: controller.signal } : { signal: controller.signal, headers: options.headers })
+      const response = await fetch(url, options.headers === undefined ? { signal } : { signal, headers: options.headers })
       if (!response.ok) {
         warn(`${PACKAGE_NAME}: ${options.sourceLabel} ${url} answered ${response.status}`)
         return null
@@ -95,29 +97,32 @@ export function createRemoteDocumentStore<T>(ctx: DshContext, options: RemoteDoc
   }
 
   async function fetchDocument(): Promise<boolean> {
-    let next: T | null = null
-    for (const url of options.urls) {
-      if (disposed) return false
-      try {
-        next = await fetchOne(url)
-      } catch (error) {
-        // An unreachable mirror falls through to the next URL while keeping the held document (D12).
-        warn(`${PACKAGE_NAME}: ${options.sourceLabel} ${url} unreachable: ${(error as { message?: string }).message}`)
+    const outcome = await tryRunFiberTask(ctx, async () => {
+      let next: T | null = null
+      for (const url of options.urls) {
+        if (disposed || fiberSignalOf(ctx)?.aborted === true) return false
+        try {
+          next = await fetchOne(url)
+        } catch (error) {
+          // An unreachable mirror falls through to the next URL while keeping the held document (D12).
+          warn(`${PACKAGE_NAME}: ${options.sourceLabel} ${url} unreachable: ${(error as { message?: string }).message}`)
+        }
+        if (next !== null) break
       }
-      if (next !== null) break
-    }
-    if (next === null) {
-      warn(`${PACKAGE_NAME}: ${options.missingSourceMessage}`)
-      return false
-    }
-    if (disposed) return false
-    const changed = options.hasChanged === undefined ? true : options.hasChanged(document, next)
-    document = next
-    origin = 'remote'
-    fetchedAt = Date.now()
-    writeJsonDocument(ctx, cacheFile, options.cacheLabel, { fetchedAt, document: next })
-    if (changed) for (const listener of listeners) listener()
-    return true
+      if (next === null) {
+        warn(`${PACKAGE_NAME}: ${options.missingSourceMessage}`)
+        return false
+      }
+      if (disposed || fiberSignalOf(ctx)?.aborted === true) return false
+      const changed = options.hasChanged === undefined ? true : options.hasChanged(document, next)
+      document = next
+      origin = 'remote'
+      fetchedAt = Date.now()
+      writeJsonDocument(ctx, cacheFile, options.cacheLabel, { fetchedAt, document: next })
+      if (changed) for (const listener of listeners) listener()
+      return true
+    })
+    return outcome === true
   }
 
   const loop = createRefreshLoop({

@@ -30,6 +30,7 @@ import { hostSessionDisposalSharing } from './host-half-session-disposal-sharing
 import { hostSessionDisposalDomain } from './host-half-session-disposal-domain.mjs'
 import { hostSessionDeleteReservations } from './host-half-session-delete.mjs'
 import { hostWorkingDirectory } from './host-half-working-directory.mjs'
+import { hostFiberLifecycle } from './host-half-fiber.mjs'
 
 /**
  * lib/host/index.js applied to a fake cordis context.
@@ -196,6 +197,7 @@ async function hostHalf() {
   await hostSessionDisposalSharing({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSessionDisposalDomain({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSessionDeleteReservations({ mod, fakeHost, request, browser, crossSite })
+  await hostFiberLifecycle()
   await hostWorkingDirectory({ mod, fakeHost, request, browser })
   await hostUsage({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSearch({ mod, fakeHost, request, browser, crossSite, scratchHome })
