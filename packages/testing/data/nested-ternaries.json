@@ -105,7 +105,6 @@
     "packages/testing/stand-in.mjs": 2,
     "scripts/build/css.mjs": 1,
     "scripts/build/part-template.mjs": 1,
-    "scripts/build/selector-buckets.mjs": 1,
     "scripts/build/theme-tokens.mjs": 5,
     "scripts/checks/decisions-index.mjs": 1,
     "scripts/checks/verify.mjs": 6,

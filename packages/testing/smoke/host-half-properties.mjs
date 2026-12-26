@@ -425,6 +425,17 @@ export async function hostProperties({ mod, fakeHost, request, browser }) {
     dfs(3, Object.create(null), [])
   })
 
+  runCheck('CSS templates key mixed part lists and expand ordinary lists without changing rule positions (D101)', () => {
+    const mixed = '.host :is([data-test-part~=title], .fallback):hover'
+    const plain = '.host :is(a, b)'
+    const template = sheetTemplate(`${plain}{color:blue}${mixed}{color:red}`, 'data-test-part')
+    assert.deepEqual(template.ordinals, [1])
+    assert.equal(template.styleRuleCount, 2)
+    assert.deepEqual(template.rules[0], [['.host ', ['title', 1], ':hover'], ['.host .fallback:hover']])
+    assert.ok(template.text[0].startsWith('.host a,.host b{'))
+    assert.deepEqual(bucketSelectors('.host :where(:is(button, *))').map(item => item.keyed), [true, false])
+  })
+
   runCheck('CSS compilers keep pseudo-elements last, preserve compounds on unminified space, and ignore non-part substrings', () => {
     const bucketed = bucketSelectors('.wrap:hover:is(a::before, b::before)')
     for (const entry of bucketed) {
