@@ -20,7 +20,8 @@ import { createHash } from 'node:crypto'
 import { readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
-import { readEvents } from '@dsh-claude-style/engine/node/session-events'
+import { liveTail, nextSequence, sequenceOf } from '@dsh-claude-style/engine/node/session-events'
+import { readSessionLog, remember } from './session-log.js'
 import type { HostLiveSession, HostSessionPersistence, HostSessionsService } from './host-services.js'
 import { cachePath, readJsonDocument, writeJsonDocument } from './paths.js'
 
@@ -315,9 +316,6 @@ export function createSessionSearch(ctx: DshContext) {
     // write the cache file of a plugin that is no longer installed.
     if (disposed) return
     hold(sessionId, entry)
-    // The lowercased copy is built by the search that needs it: a session no
-    // query reaches never holds a second copy of its text.
-    forgetLower(sessionId)
     const now = Date.now()
     if (!force && now - (writtenAt.get(sessionId) ?? 0) < CACHE_WRITE_INTERVAL_MS) return
     // The disk document is what lets the next instance reconstruct an evicted
@@ -373,11 +371,7 @@ export function createSessionSearch(ctx: DshContext) {
    */
   function loweredFor(sessionId: string, entry: CachedSession) {
     const held = lower.get(sessionId)
-    if (held !== undefined) {
-      lower.delete(sessionId)
-      lower.set(sessionId, held)
-      return held
-    }
+    if (held !== undefined) return remember(lower, sessionId, held)
     // An oversized corpus is matched one message at a time without another full copy.
     if (!cache.has(sessionId) || (sizes.get(sessionId) ?? 0) > LOWER_CACHE_CHARS) return null
     const texts = entry.messages.map(message => message.text.toLowerCase())
@@ -410,8 +404,8 @@ export function createSessionSearch(ctx: DshContext) {
   }
 
   /** Fold one session's complete log into a corpus. */
-  async function rebuild(sessionId: string, revision: string) {
-    const events = await readEvents<LogEvent>(ctx, PACKAGE_NAME, sessionId, 'content search')
+  async function rebuild(sessionId: string, { revision, live }: SessionTarget) {
+    const events = await readSessionLog<LogEvent>(ctx, sessionId, sequenceOf(live), 'content search')
     if (disposed) return null
     // A null is a log the host would not hand back this pass: adopt nothing, so
     // the entry already held stands and the next pass retries, rather than an
@@ -419,8 +413,7 @@ export function createSessionSearch(ctx: DshContext) {
     if (events === null) return null
     // The next seq to read, off the log itself: a fold that stopped at the last
     // message would re-read the events after it on every live tail read.
-    const last = events[events.length - 1]
-    const lastSeq = typeof last?.seq === 'number' ? last.seq + 1 : 0
+    const lastSeq = nextSequence(events) ?? 0
     const entry = { revision, lastSeq, messages: messagesOf(events) }
     adopt(sessionId, entry, false)
     return entry
@@ -430,18 +423,17 @@ export function createSessionSearch(ctx: DshContext) {
   async function corpusFor(id: string, want: SessionTarget): Promise<CachedSession | null> {
     if (disposed) return null
     const entry = cache.get(id) ?? readCached(id)
-    if (entry === null || (want.live === null ? entry.revision !== want.revision : entry.lastSeq > want.live.seq)) {
-      return await rebuild(id, want.revision) ?? entry
+    if (entry === null || (want.live === null && entry.revision !== want.revision)) {
+      return await rebuild(id, want) ?? entry
     }
-    if (want.live !== null && entry.lastSeq < want.live.seq) {
-      entry.messages = entry.messages.concat(messagesOf(want.live.snapshotEvents(entry.lastSeq)))
-      entry.lastSeq = want.live.seq
+    const tail = liveTail(want.live, entry.lastSeq)
+    if (want.live && !tail) return await rebuild(id, want) ?? entry
+    if (tail && tail.next > entry.lastSeq) {
+      entry.messages = entry.messages.concat(messagesOf(tail.events))
+      entry.lastSeq = tail.next
       adopt(id, entry, false)
     } else if (!cache.has(id)) hold(id, entry)
-    else {
-      cache.delete(id)
-      cache.set(id, entry)
-    }
+    else remember(cache, id, entry)
     return entry
   }
 

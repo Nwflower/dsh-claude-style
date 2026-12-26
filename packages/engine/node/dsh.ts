@@ -31,7 +31,10 @@ export interface DshScope extends DshContext {
  */
 export interface DshSessionObservation {
   readonly events: readonly unknown[]
-  dispose(): void
+  readonly header?: { cwd?: string }
+  readonly projections?: { values?: Record<string, unknown> }
+  dispose?(): void
+  [Symbol.dispose]?(): void
 }
 
 /** The host's settings domain, as the half configures it. */

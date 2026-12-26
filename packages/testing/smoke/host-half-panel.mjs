@@ -164,6 +164,7 @@ async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHo
     ]
     const reads = []
     const tails = []
+    const releases = []
     const liveHost = fakeHost(mod, {
       fenced: true,
       home: liveHome,
@@ -173,6 +174,7 @@ async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHo
       projections: { 'session-live': { workingDirectory: '/panel/live', sessionStats: { turns: 1, steps: 1 }, tokenUsage: { uncachedInputTokens: 1000, outputTokens: 100 } } },
       reads,
       tails,
+      releases,
     })
     const firstPanel = await request(liveHost, '/dsh-claude-style/session-panel?id=session-live', 'GET', '', browser)
     const readsAfterCold = reads.length
@@ -197,7 +199,27 @@ async function hostPanel({ mod, fakeHost, request, browser, crossSite, scratchHo
         && tails.some(([id, from]) => id === 'session-live' && from === 2)
         && c1 !== null && c2 !== null && c2.usd === c1.usd && c3 !== null && c3.usd === c1.usd * 2,
       JSON.stringify({ readsAfterCostCold, reads, tails, c1, c2, c3 }))
+    const id = 'session-live'
+    const session = liveHost.ctx.get('sessions').get(id)
+    const settlement = { ...liveEvents[2], seq: 3, data: { ...liveEvents[2].data, turn: 3 } }
+    liveEvents.push(settlement)
+    const beforeEvents = tails.length
+    await liveHost.emit('session/event', session, settlement)
+    await liveHost.emit('session/event', session, settlement)
+    const advanced = await request(liveHost, '/dsh-claude-style/session-cost?id=session-live', 'GET', '', browser)
+    const refreshed = await request(liveHost, '/dsh-claude-style/session-panel?id=session-live', 'GET', '', browser)
+    check('a repeated event updates cost only once and invalidates the panel without an extra tail read',
+      JSON.parse(advanced.body).value.usd === c1.usd * 3 && refreshed.status === 200 && tails.length === beforeEvents
+        && reads.length === readsAfterCostCold + 1 && releases.length === reads.length, JSON.stringify({ reads, releases, tails }))
+    const { readSessionLog } = await import('../../../lib/host/session-log.js')
+    const before = reads.length
+    const observe = (seq, label) => readSessionLog(liveHost.ctx, id, seq, label)
+    await Promise.all([observe(4, 'cost'), observe(4, 'usage'), observe(5, 'search')])
+    await observe(5, 'cost')
+    check('concurrent live reads share only the same cursor and keep no completed logs',
+      reads.length === before + 3 && releases.length === reads.length, JSON.stringify({ before, reads, releases }))
     liveHost.dispose()
+    check('disposing live folds releases their session event subscriptions', liveHost.listeners['session/event'].length === 0)
   }
 }
 

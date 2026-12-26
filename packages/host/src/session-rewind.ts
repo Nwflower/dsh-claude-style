@@ -18,8 +18,8 @@ import type {
   RewindFile,
   RewindPlan,
 } from '@dsh-claude-style/contracts/session-rewind'
-import type { DshContext, DshSessionObservation } from '@dsh-claude-style/engine/node/dsh'
-import { readEvents, releaseObservation } from '@dsh-claude-style/engine/node/session-events'
+import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
+import { readEvents, withSessionObservation } from '@dsh-claude-style/engine/node/session-events'
 import type { HostLiveSession, HostSessionPersistence, HostSessionsService, HostWorkspaceRegistry } from './host-services.js'
 import { pluginPath } from './paths.js'
 import { SESSION_ID_RE } from './session-name.js'
@@ -370,14 +370,9 @@ export class SessionRewind {
   private async sessionKnown(sessionId: string, storedIds: ReadonlySet<string> | null): Promise<boolean> {
     if (this.liveSessions()?.get?.(sessionId) !== undefined) return true
     if (storedIds !== null) return storedIds.has(sessionId)
-    const query = this.ctx.get('sessionQuery') as {
-      observeSession?(id: string, options?: { projectionMode?: string }): Promise<DshSessionObservation>
-    } | null | undefined
-    if (typeof query?.observeSession !== 'function') return true
     try {
-      const observation = await query.observeSession(sessionId, { projectionMode: 'none' })
-      releaseObservation(observation)
-      return true
+      // Older hosts with no query reader cannot distinguish an unknown id from a closed session.
+      return await withSessionObservation(this.ctx, sessionId, 'none', () => true) ?? true
     } catch (error) {
       if ((error as { code?: unknown }).code === 'SESSION_QUERY_SESSION_NOT_FOUND') return false
       throw error
