@@ -11,7 +11,7 @@ import type manifest from './sidebar-status.manifest'
 /** Repaint the native indicator at the end the reader picked; the host remains its state owner (D43). */
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const schedule = () => ui.schedule?.()
-  const observedAttributes = new Set([SESSION_PHASE_ATTRIBUTE, WORKSPACE_ROW_EXPANDED_ATTRIBUTE, PART_ATTR, 'hidden', 'aria-hidden', 'contenteditable', 'style', 'class'])
+  const observedAttributes = new Set([SESSION_PHASE_ATTRIBUTE, WORKSPACE_ROW_EXPANDED_ATTRIBUTE, PART_ATTR, 'hidden', 'aria-hidden', 'aria-selected', 'aria-label', 'contenteditable', 'style', 'class'])
   // The host's marquee toggles these on a hovered title without changing
   // title eligibility; the stylesheet suspends shimmer while data-marquee stands.
   const marqueeAttributes = new Set([SESSION_TITLE_MARQUEE_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE])
@@ -24,6 +24,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   // departed rows leave, and emptied with them on teardown.
   const heldTitles = new Set<HTMLElement>()
   let watchedRoot: HTMLElement | null = null
+  let syncedRoot: HTMLElement | null = null
   let stopWatch: (() => void) | null = null
   function measure() {
     // One root subscription covers every row; title mutations still invalidate
@@ -69,11 +70,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       const title = view.heldTitle
       if (title !== null) heldTitles.add(title)
     }
+    syncedRoot = watchedRoot
   }
   function teardown() {
     stopWatch?.()
     stopWatch = null
     watchedRoot = null
+    syncedRoot = null
     rows.release()
     groups.dispose()
     groupRows.release()
@@ -82,6 +85,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     present.clear()
     heldTitles.clear()
   }
-  ui.sidebarStatus = { measure, sync, skipOnContentOnly: true, teardown }
+  ui.sidebarStatus = {
+    measure, sync, skipOnContentOnly: true, teardown,
+    // The root watch, row registries, title sizes and status sources already
+    // request a pass on every local change (D40). Wait for the first write
+    // before skipping DOM wakes so a newly attached root gets both phases.
+    get skipOnMutationOnly() { return syncedRoot?.isConnected === true },
+  }
   return teardown
 }

@@ -11,8 +11,8 @@
  */
 import { afterEach, expect, test } from 'vitest'
 import { page } from 'vitest/browser'
-import { installScheduler } from '@dsh-claude-style/engine/scheduler'
 import type { RepositionReason, SchedulerUi, ViewportReason } from '@dsh-claude-style/engine/scheduler'
+import { startScheduler } from '../../fixtures/scheduler'
 
 const nextFrame = () => new Promise<number>(resolve => requestAnimationFrame(resolve))
 const cleanups: (() => void)[] = []
@@ -37,12 +37,7 @@ function installed(): Heard {
       reposition(reason, scrolled) { heard.placed.push({ reason, scrolled }) },
     },
   }
-  cleanups.push(installScheduler(undefined as never, ui, ['probe'], {
-    copyChange: [],
-    refresh: [],
-    start() {},
-    systemMotionChanged() {},
-  }))
+  cleanups.push(startScheduler(ui, ['probe']))
   return heard
 }
 

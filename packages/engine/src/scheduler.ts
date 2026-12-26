@@ -41,6 +41,12 @@ export interface FeatureHandle {
    * uncertain, `skipOnContentOnly` is left out, so the pass runs as before.
    */
   skipOnContentOnly?: boolean
+  /**
+   * The feature's own subscriptions ask for a pass on each relevant change
+   * (D40). Skip generic DOM wakes, including streaming, until a subscriber,
+   * preference change or other explicit request joins the same frame.
+   */
+  skipOnMutationOnly?: boolean
   /** Whether the press landed inside the feature's own DOM; a press it does not own closes it through `close('outside')`. */
   owns?(target: Node): boolean
   /** Every press. */
@@ -107,11 +113,11 @@ export function reportFeatureFailure(name: string, error: unknown) {
   console.error(`[${skin().packageName}] "${name}" failed and was switched off:`, error)
 }
 
-/**
- * The handle's hooks `dispatch` may call. The flag beside them
- * (`skipOnContentOnly`) is read by the pass itself.
- */
+/** The handle's hooks `dispatch` may call. The pass reads its own scope flags. */
 type FeatureHook = 'sync' | 'measure' | 'owns' | 'onPointerDown' | 'close' | 'onInput' | 'onFocusIn' | 'reposition' | 'measureReposition' | 'onCopyChange' | 'onKey' | 'onActivity' | 'teardown'
+
+/** Increasing scope: a streaming batch, other DOM changes, an explicit request. */
+type PassScope = 'content' | 'mutation' | 'full'
 
 /**
  * @param features - every feature's `ui` handle name, in install order: a
@@ -122,13 +128,11 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   // The pass state comes first: subscribing to the preferences below can call
   // schedule() before this function returns (a settings form that is already
   // served answers synchronously — a hot reload does exactly that).
-  let scheduled = false
+  let pending: PassScope | null = null
   /** Cancels the frame the pending pass waits on, so the teardown can cancel it. */
   let cancelPass: (() => void) | null = null
   /** Set by the teardown: no pass may be scheduled, or run, after it. */
   let stopped = false
-  /** Whether everything that asked for the pending pass was a batch inside the conversation column. */
-  let passContentOnly = false
 
   /** The handle a feature registered under `name`, while that feature is installed. */
   function handleOf(name: Name): FeatureHandle | undefined {
@@ -349,12 +353,10 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     }
   }
 
-  function runSync(name: Name) {
-    runPhase(name, 'sync', syncFailures)
-  }
-
-  function runMeasure(name: Name) {
-    runPhase(name, 'measure', measureFailures)
+  function skips(name: Name, scope: PassScope) {
+    if (scope === 'full') return false
+    const handle = handleOf(name)
+    return handle?.skipOnMutationOnly === true || scope === 'content' && handle?.skipOnContentOnly === true
   }
 
   /**
@@ -382,37 +384,27 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
   }
 
   /** Chat streaming mutates the tree constantly; coalesce to one pass a frame. */
-  function schedule(options?: { contentOnly?: boolean }) {
+  function schedule(scope: PassScope = 'full') {
     if (stopped) return
-    if (scheduled) {
-      // A reason that reads the whole page joins the pass already queued.
-      if (options?.contentOnly !== true) passContentOnly = false
+    if (pending !== null) {
+      if (scope === 'full' || pending === 'content') pending = scope
       return
     }
-    scheduled = true
-    passContentOnly = options?.contentOnly === true
-    // The pass measures in the read phase and writes in the write phase, so a
-    // feature that reads a box reads the layout the frame started with, and
-    // every measurement happens before any feature's write can invalidate it
-    // (D40). The flag says whether this frame's read phase ran, so a task
-    // cancelled between the phases writes from the previous measurements.
-    let measured = false
-    let measuredContentOnly = false
+    pending = scope
+    let measured: PassScope | null = null
     cancelPass = requestFrame({
       read() {
-        measured = true
-        if (stopped) return
-        const content = passContentOnly
-        measuredContentOnly = content
+        if (stopped || pending === null) return
+        measured = pending
         for (const name of features) {
-          if (content && handleOf(name)?.skipOnContentOnly === true) continue
-          runMeasure(name)
+          if (!skips(name, measured)) runPhase(name, 'measure', measureFailures)
         }
       },
       write() {
-        scheduled = false
+        const current = pending
+        pending = null
         cancelPass = null
-        if (stopped) return
+        if (stopped || current === null) return
         // A stand-in page counts scheduler passes, not frames: a feature that
         // paints its own frames (the effort field's canvas) asks the page for a
         // frame every tick, and the probe's settle rule must still see the skin
@@ -421,22 +413,16 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
           const counts = window as unknown as { __dshClaudePasses?: number }
           counts.__dshClaudePasses = (counts.__dshClaudePasses ?? 0) + 1
         }
-        const content = passContentOnly
-        passContentOnly = false
-        if (!measured) {
+        if (current !== measured) {
+          // A request widened this pass during the frame. Bring just the
+          // missing reads forward before any feature writes (D40).
           for (const name of features) {
-            if (content && handleOf(name)?.skipOnContentOnly === true) continue
-            runMeasure(name)
-          }
-        } else if (measuredContentOnly && !content) {
-          // A full schedule arrived after the content-only read phase; measure skipped features before sync.
-          for (const name of features) {
-            if (handleOf(name)?.skipOnContentOnly === true) runMeasure(name)
+            if (measured !== null && !skips(name, measured)) continue
+            if (!skips(name, current)) runPhase(name, 'measure', measureFailures)
           }
         }
         for (const name of features) {
-          if (content && handleOf(name)?.skipOnContentOnly === true) continue
-          runSync(name)
+          if (!skips(name, current)) runPhase(name, 'sync', syncFailures)
         }
         const currentCard = findComposerCard()
         if (currentCard !== observedCard) {
@@ -448,7 +434,7 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
       },
     })
   }
-  ui.schedule = schedule
+  ui.schedule = () => schedule()
 
   // Every change under <body> asks for a pass, the skin's own quiet writes
   // (QUIET_ATTR) aside: the caret motion measures through probes and redraws
@@ -464,7 +450,11 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     // aria-selected.
     attributeFilter: ['aria-label', 'aria-selected'],
     skipQuiet: true,
-  }, records => schedule({ contentOnly: contentOnly(records) }))
+  }, records => {
+    // Another DOM batch can only widen a content pass. Once that happened,
+    // skip the column lookup and containment walk for the rest of this frame.
+    if (pending === null || pending === 'content') schedule(contentOnly(records) ? 'content' : 'mutation')
+  })
   schedule()
 
   // Copy that follows the clock (the hero greeting rolls over on the hour) has
@@ -485,7 +475,7 @@ export function installScheduler<Name extends string>(ctx: HostContext, ui: Sche
     cancelViewportFrame = null
     viewportResized = false
     scrolledTargets = []
-    scheduled = false
+    pending = null
     clearInterval(clockTimer)
     window.removeEventListener('resize', onViewportResize)
     window.removeEventListener('scroll', onViewportScroll, true)

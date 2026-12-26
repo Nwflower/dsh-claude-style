@@ -1,11 +1,14 @@
 /**
  * @capability sidebar-status
- * @features sidebar-status
+ * @features sidebar-status, engine
  * @risk Per-row observation makes every mutation batch and observer re-attachment grow with the session count, while a shared watch can miss row changes or a replaced sidebar.
  */
 import { afterEach, expect, test, vi } from 'vitest'
 import { installSidebarStatus } from '@dsh-claude-style/client/mechanisms'
-import { SESSION_PHASE_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE, SESSION_TITLE_MARQUEE_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_SCROLL_SELECTOR, SESSION_PHASE_ATTRIBUTE, SESSION_TITLE_CLIPPED_ATTRIBUTE, SESSION_TITLE_MARQUEE_ATTRIBUTE, SESSION_TITLE_SCROLLED_ATTRIBUTE, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import type { SchedulerUi } from '@dsh-claude-style/engine/scheduler'
+import { startScheduler } from '../../fixtures/scheduler'
+import { QUIET_ATTR } from '../../fixtures/vocabulary'
 import { hostElement } from '../../fixtures/host-markup'
 import { surfaceAttribute } from '../../fixtures/surface'
 import { frames } from '../../fixtures/frames'
@@ -70,6 +73,115 @@ function installed() {
   sync()
   return { sync, measure, write, calls: () => calls }
 }
+
+test('unrelated plugin and transcript writes never measure a running title, even with a visible overlay', async () => {
+  const { row, title, dot } = sidebar(['ongoing']).rows[0]
+  const column = hostElement(CONVERSATION_SCROLL_SELECTOR)
+  const overlay = document.createElement('aside')
+  const hidden = document.createElement('section')
+  hidden.hidden = true
+  document.body.append(column, overlay, hidden)
+  let pagePasses = 0
+  let allPasses = 0
+  let widenDuringRead = false
+  const ui: SchedulerUi<'sidebarStatus' | 'overlay' | 'content'> = {
+    retire(name) { throw new Error(`retired ${name}`) },
+    overlay: { skipOnContentOnly: true, sync() { pagePasses += 1 } },
+    content: {
+      measure() { if (widenDuringRead) ui.schedule?.() },
+      sync() { allPasses += 1 },
+    },
+  }
+  cleanups.push(installSidebarStatus(undefined as never, ui))
+  cleanups.push(startScheduler(ui, ['sidebarStatus', 'overlay', 'content']))
+  // Let the running title report its initial size and the resulting pass finish.
+  await frames(3)
+  expect(row.hasAttribute(RUNNING_TITLE)).toBe(true)
+  // cost: D40 — an unrelated batch must not force style or layout on the sidebar.
+  const bounds = vi.spyOn(title, 'getBoundingClientRect')
+  // cost: D40 — the pseudo-element checks can force style before the box read.
+  const styles = vi.spyOn(window, 'getComputedStyle')
+  const quiet = document.createElement('span')
+  quiet.setAttribute(QUIET_ATTR, '')
+  const baseline = allPasses
+  overlay.append(quiet)
+  await frames(1)
+  quiet.textContent = 'updated badge'
+  await frames(1)
+  quiet.remove()
+  await frames(2)
+  expect(allPasses).toBe(baseline)
+
+  const initialPage = pagePasses
+  column.append('streaming')
+  await frames(2)
+  expect(allPasses).toBeGreaterThan(baseline)
+  expect(pagePasses).toBe(initialPage)
+
+  for (let update = 0; update < 40; update += 1) {
+    column.append(' token')
+    overlay.textContent = String(update)
+    hidden.replaceChildren(document.createElement('div'))
+    await frames(1)
+  }
+  await frames(1)
+  expect(pagePasses).toBeGreaterThan(initialPage)
+  expect(bounds).not.toHaveBeenCalled()
+  expect(styles.mock.calls.some(([node]) => node === title)).toBe(false)
+
+  // An explicit request during a narrower read must still measure the title.
+  widenDuringRead = true
+  overlay.setAttribute('aria-label', 'changed')
+  await frames(2)
+  widenDuringRead = false
+  expect(bounds).toHaveBeenCalledOnce()
+  expect(styles.mock.calls.some(([node]) => node === title)).toBe(true)
+
+  // The sidebar's own signal wins even in a batch with ordinary plugin writes.
+  overlay.append(' updated')
+  dot.setAttribute(SESSION_PHASE_ATTRIBUTE, 'idle')
+  await frames(2)
+  expect(row.getAttribute(STATUS)).toBe('idle')
+  expect(row.hasAttribute(RUNNING_TITLE)).toBe(false)
+})
+
+test('local visibility, external sizing and preference changes still refresh the sidebar', async () => {
+  const { rows, slot, root } = sidebar(['ongoing'])
+  const { title, row } = rows[0]
+  title.style.display = 'inline-block'
+  const prefs = new EventTarget()
+  const ui: SchedulerUi<'sidebarStatus'> = { retire(name) { throw new Error(`retired ${name}`) } }
+  cleanups.push(installSidebarStatus(undefined as never, ui))
+  cleanups.push(startScheduler(ui, ['sidebarStatus'], [changed => {
+    prefs.addEventListener('change', changed)
+    return () => prefs.removeEventListener('change', changed)
+  }]))
+  const running = () => row.hasAttribute(RUNNING_TITLE)
+  await expect.poll(running).toBe(true)
+  root.style.visibility = 'hidden'
+  await expect.poll(running).toBe(false)
+  root.style.removeProperty('visibility')
+  await expect.poll(running).toBe(true)
+
+  // The slot is outside the root watch. Its collapse and font changes reach
+  // the feature through the running title's own size subscription (D40).
+  slot.hidden = true
+  await expect.poll(running).toBe(false)
+  slot.hidden = false
+  await expect.poll(running).toBe(true)
+  slot.style.fontSize = '0'
+  await expect.poll(running).toBe(false)
+  slot.style.removeProperty('font-size')
+  await expect.poll(running).toBe(true)
+
+  // A preference wake must also re-read style changes without a size signal.
+  slot.style.visibility = 'hidden'
+  prefs.dispatchEvent(new Event('change'))
+  await expect.poll(running).toBe(false)
+  slot.style.removeProperty('visibility')
+  row.setAttribute('aria-selected', 'true')
+  await expect.poll(running).toBe(true)
+})
 
 test('one root watch covers every row without observing each session row', async () => {
   const current = sidebar(Array.from({ length: 12 }, () => 'ongoing'))
