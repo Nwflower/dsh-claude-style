@@ -36,6 +36,8 @@ export { ClaudeHeroHeadline, createHeroHeadline, HERO_HEADLINE_SLOT } from './fe
 export { createWorkspaceExecutionMark, HERO_WORKSPACE_MARK_SLOT, installWorkspaceExecutionMark } from './features/home/workspace-mark'
 export { createModelTeamIcon, TEAM_ICON_SLOT_KEY } from './features/model/team-icon'
 export { createSearchSources } from './features/search/sources'
+export { createTurnNavHost } from './shared/turn-nav-host'
+export { createTurnNavJump, TURN_NAV_LANDED_ATTR } from './features/turn-nav/turn-nav-jump'
 export type { SearchRow } from './features/search/sources'
 export { installSectionFold, isSectionFoldActive, probeSectionContract, SECTION_FOLD_STORAGE_KEY } from './features/session-panel/section-fold'
 export { moveElementsIntoOrder, sessionSeatSegments } from './shared/element-order'

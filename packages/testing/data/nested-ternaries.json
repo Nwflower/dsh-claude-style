@@ -50,7 +50,6 @@
     "packages/client/src/features/settings/settings-controls.ts": 9,
     "packages/client/src/features/settings/typeface-popover.ts": 3,
     "packages/client/src/features/sound-cues/sound-cues.ts": 1,
-    "packages/client/src/features/turn-nav/turn-nav-jump.ts": 1,
     "packages/client/src/features/workspace/archived-list.ts": 1,
     "packages/client/src/shared/branding-presets.ts": 1,
     "packages/client/src/shared/typeface.ts": 2,
