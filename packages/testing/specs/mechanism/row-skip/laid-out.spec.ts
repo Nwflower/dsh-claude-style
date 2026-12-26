@@ -9,13 +9,15 @@
  * @risk A row the reader scrolls toward stands at an estimated height and takes its real one under him, and the conversation jumps by the difference while he scrolls.
  */
 import { expect, test, vi } from 'vitest'
-import { CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, ASSISTANT_STEP_KIND, TURN_PROCESS_MEMBER_ATTRIBUTE, TURN_PROCESS_ROW_KIND } from '@dsh-claude-style/contracts/dom'
+import { CHAT_NODE_KEY_ATTRIBUTE, CONVERSATION_SCROLL_SELECTOR, FLOW_KIND_ATTRIBUTE, ASSISTANT_STEP_KIND, TURN_PROCESS_MEMBER_ATTRIBUTE, TURN_PROCESS_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { installRowSkip, WIDTH_SETTLE_MS } from '@dsh-claude-style/client/mechanisms'
 import { cleanupWith, frames } from '../../fixtures/teardown'
 import { attach } from '../../fixtures/host-markup'
 import { surfaceAttribute } from '../../fixtures/surface'
 
 const LAID_OUT = surfaceAttribute('row-skip.laid-out')
+const ZOOM = surfaceAttribute('skin.page-zoom')
+const FONT = surfaceAttribute('skin.interface-font-size')
 
 /** Hold the settle window so the marks can be read before and after the relay. */
 function heldSettleWindow() {
@@ -103,6 +105,45 @@ test('a width that animates relays once, when it stands still', async () => {
     await frames(1)
   }
   await expectRelayWhenSettled(rows)
+})
+
+async function remountRow() {
+  const { rows: [row] } = conversation(1)
+  row.setAttribute(CHAT_NODE_KEY_ATTRIBUTE, 'answer')
+  const next = row.cloneNode() as HTMLElement
+  installed()
+  await frames(3)
+  row.replaceWith(next)
+  await Promise.resolve()
+  expect(next.hasAttribute(LAID_OUT)).toBe(true)
+  return next
+}
+
+test('a remounted row keeps its CSS height under body zoom', async () => {
+  document.body.setAttribute(ZOOM, '1.25')
+  document.body.style.zoom = '1.25'
+  cleanupWith(() => {
+    document.body.removeAttribute(ZOOM)
+    document.body.style.removeProperty('zoom')
+  })
+  const row = await remountRow()
+  expect(row.style.containIntrinsicSize).toBe(`auto ${row.style.height}`)
+})
+
+test.each([FONT, ZOOM])('changing %s invalidates mounted and cached heights without new rows', async attribute => {
+  const row = await remountRow()
+  expect(row.style.containIntrinsicSize).not.toBe('')
+  cleanupWith(() => document.body.removeAttribute(attribute))
+  document.body.setAttribute(attribute, '1.2')
+  await Promise.resolve()
+  expect(row.hasAttribute(LAID_OUT)).toBe(false)
+  expect(row.style.containIntrinsicSize).toBe('')
+  const next = row.cloneNode() as HTMLElement
+  row.after(next)
+  await Promise.resolve()
+  expect(next.hasAttribute(LAID_OUT)).toBe(false)
+  await frames(3)
+  expect(marked([row, next])).toBe(2)
 })
 
 test('the teardown takes every mark off', async () => {
