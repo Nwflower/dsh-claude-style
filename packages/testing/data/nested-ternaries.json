@@ -11,7 +11,6 @@
     "packages/client/src/features/chat-files/file-row-model.ts": 3,
     "packages/client/src/features/chat-wait/activity-phrase.ts": 1,
     "packages/client/src/features/chat-wait/chat-wait.settings.ts": 1,
-    "packages/client/src/features/chat-wait/chat-wait.ts": 1,
     "packages/client/src/features/chat-wait/turn-activity.ts": 1,
     "packages/client/src/features/chat-wait/wait-state.ts": 2,
     "packages/client/src/features/composer/composer.ts": 1,

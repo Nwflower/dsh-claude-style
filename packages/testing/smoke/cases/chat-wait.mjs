@@ -224,6 +224,8 @@ export default {
         pin.off?.follow === false && pin.off?.pinned === false &&
         pin.back?.follow === true && pin.back?.pinned === true,
       JSON.stringify(pin))
+    check('消息调序与可见性切换时，状态行跟随当前可见的最后一条内容',
+      pin.reordered?.pinned === false && pin.hidden?.pinned === true, JSON.stringify(pin))
     check('后排入的用户消息或提问卡让状态行回到文档流，行下遮罩同时退场',
       pin.afterMessage?.pinned === false && pin.afterMessage?.mask === null &&
         pin.afterQuestion?.pinned === false && pin.afterQuestion?.mask === null,
@@ -246,14 +248,14 @@ export default {
         wait.removed?.inlineStyleCount === 1,
       JSON.stringify({ holdingPin: wait.holdingPin, removed: wait.removed }))
     check('a running row leaving removes its host words marker', wait.removed?.wordsMarked === false, JSON.stringify(wait.removed))
-    for (const name of ['takeover', 'visibleReplacement', 'existingOwner']) {
+    for (const name of ['takeover', 'editedReplacement', 'visibleReplacement', 'existingOwner']) {
       const owner = wait[name] || {}
       check(`a visible replacement owns the waiting words (${name}) without disabling the other chat animations`,
         owner.line === false && owner.marked === false && owner.wordsMarked === false &&
           owner.externalHiding === 'none' && owner.foreignShown === true && owner.follow === true,
         JSON.stringify(owner))
     }
-    for (const name of ['hiddenReplacement', 'hostRestored', 'ownerRemoved']) {
+    for (const name of ['emptyReplacement', 'hiddenReplacement', 'hostRestored', 'ownerRemoved']) {
       const owner = wait[name] || {}
       check(`the waiting line returns when the replacement stops owning the words (${name})`,
         owner.line === true && owner.marked === true && owner.wordsMarked === true, JSON.stringify(owner))
