@@ -1,6 +1,7 @@
 /** Mount owned sheets and protect siblings from host stylesheet bookkeeping (D9). */
 import { finishRule, indexTemplateParts, joinSheet, onPartClasses, partClassEpoch } from './part-classes'
 import type { SheetTemplate } from './part-classes'
+import { styleRules } from './style-rules'
 
 /** The generation whose copy of each sheet is mounted, by the sheet's element id. */
 const mountedGenerations = new Map<string, number>()
@@ -72,19 +73,6 @@ export function mountStylesheet(request: SheetRequest) {
   }
 }
 
-/** Collect every non-keyframe CSSStyleRule in depth-first pre-order, matching PostCSS walkRules. */
-function collectStyleRules(list: CSSRuleList, out: CSSStyleRule[]) {
-  for (let i = 0; i < list.length; i++) {
-    const rule = list[i]
-    if (rule instanceof CSSStyleRule) {
-      out.push(rule)
-      if ('cssRules' in rule && rule.cssRules.length > 0) collectStyleRules(rule.cssRules, out)
-    } else if ('cssRules' in rule && !(rule instanceof CSSKeyframesRule)) {
-      collectStyleRules((rule as CSSGroupingRule).cssRules, out)
-    }
-  }
-}
-
 /**
  * Bind dynamic rule ordinals to their live CSSStyleRule handles on a mounted sheet.
  * Returns null if the sheet is absent, externally modified, or has a rule count mismatch.
@@ -97,8 +85,7 @@ export function bindStylesheetRules(
 ): BoundStylesheet | null {
   const element = document.getElementById(id)
   if (!(element instanceof HTMLStyleElement) || element.textContent !== expectedText || element.sheet === null) return null
-  const allRules: CSSStyleRule[] = []
-  collectStyleRules(element.sheet.cssRules, allRules)
+  const allRules = [...styleRules(element.sheet.cssRules)]
   if (allRules.length !== totalStyleRules) return null
   const rules: CSSStyleRule[] = new Array(ordinals.length)
   for (let i = 0; i < ordinals.length; i++) {
@@ -177,6 +164,7 @@ export interface TemplateSheetRequest {
 interface StandingTemplate {
   readonly template: SheetTemplate
   readonly byPart: Map<string, number[]>
+  bind(text: string): BoundStylesheet | null
   bound: BoundStylesheet | null
   selectors: string[]
   initialSelectors: string[]
@@ -197,7 +185,32 @@ function affectedRuleIndices(standing: StandingTemplate, changed: ReadonlySet<st
   return indices
 }
 
-/** Patch only the dynamic rules whose parts gained a new class name; re-bind if the `<style>` node was re-inserted (D101). */
+/** Re-inserting a style element rebuilds its CSSOM from text, losing every earlier patch (D101). */
+function refreshBinding(id: string, standing: StandingTemplate, selectors: string[]) {
+  const { template, initialSelectors } = standing
+  const expected = joinSheet(template.text, initialSelectors)
+  const rebound = standing.bound && standing.bind(expected)
+  if (rebound !== null) {
+    const replay: [number, string][] = []
+    for (const [index, selector] of selectors.entries()) {
+      if (selector !== initialSelectors[index]) replay.push([index, selector])
+    }
+    if (patchStylesheetRules(rebound, replay)) {
+      standing.bound = rebound
+      return true
+    }
+  }
+  standing.bound = null
+  // A browser can discard unsupported rules, invalidating the build's ordinals.
+  // Only replace text that still belongs to this mount.
+  const text = joinSheet(template.text, selectors)
+  if (!rewriteStylesheet(id, expected, text)) return false
+  standing.initialSelectors = selectors.slice()
+  standing.bound = standing.bind(text)
+  return true
+}
+
+/** Patch only the dynamic rules whose parts gained a new class name (D101). */
 function refinishTemplates(changed: ReadonlySet<string>) {
   const epoch = partClassEpoch()
   for (const [id, standing] of standingTemplates) {
@@ -206,48 +219,24 @@ function refinishTemplates(changed: ReadonlySet<string>) {
       const next = finishRule(standing.template.rules[index])
       if (next !== standing.selectors[index]) patches.push([index, next])
     }
-    const sheetReplaced = standing.bound !== null
-      && standing.bound.element.sheet !== null
-      && standing.bound.element.sheet !== standing.bound.cssSheet
-    if (patches.length === 0 && !sheetReplaced) {
-      standing.epoch = epoch
-      continue
+    const { bound } = standing
+    const replaced = bound !== null && bound.element.sheet !== null && bound.element.sheet !== bound.cssSheet
+    if (patches.length > 0 || replaced) {
+      const patched = bound !== null && patchStylesheetRules(bound, patches)
+      const selectors = patched ? standing.selectors : standing.selectors.slice()
+      for (const [index, selector] of patches) selectors[index] = selector
+      if (!patched && !refreshBinding(id, standing, selectors)) continue
+      standing.selectors = selectors
     }
-    if (standing.bound !== null && patchStylesheetRules(standing.bound, patches)) {
-      for (let i = 0; i < patches.length; i++) standing.selectors[patches[i][0]] = patches[i][1]
-      standing.epoch = epoch
-      continue
-    }
-    const nextSelectors = standing.selectors.slice()
-    for (let i = 0; i < patches.length; i++) nextSelectors[patches[i][0]] = patches[i][1]
-    const expectedText = joinSheet(standing.template.text, standing.initialSelectors)
-    const { ordinals, styleRuleCount } = standing.template
-    if (standing.bound !== null && ordinals !== undefined && styleRuleCount !== undefined) {
-      const rebound = bindStylesheetRules(id, expectedText, ordinals, styleRuleCount)
-      if (rebound !== null) {
-        const allPatches: [number, string][] = []
-        for (let i = 0; i < nextSelectors.length; i++) {
-          if (nextSelectors[i] !== standing.initialSelectors[i]) allPatches.push([i, nextSelectors[i]])
-        }
-        if (patchStylesheetRules(rebound, allPatches)) {
-          standing.bound = rebound
-          standing.selectors = nextSelectors
-          standing.epoch = epoch
-          continue
-        }
-      }
-      standing.bound = null
-    }
-    const nextText = joinSheet(standing.template.text, nextSelectors)
-    if (rewriteStylesheet(id, expectedText, nextText)) {
-      standing.selectors = nextSelectors
-      standing.initialSelectors = nextSelectors.slice()
-      standing.epoch = epoch
-      if (ordinals !== undefined && styleRuleCount !== undefined) {
-        standing.bound = bindStylesheetRules(id, nextText, ordinals, styleRuleCount)
-      }
-    }
+    standing.epoch = epoch
   }
+}
+
+function forgetTemplate(id: string) {
+  standingTemplates.delete(id)
+  if (standingTemplates.size > 0) return
+  stopPartClasses?.()
+  stopPartClasses = null
 }
 
 /**
@@ -258,22 +247,22 @@ export function mountTemplateStylesheet(request: TemplateSheetRequest) {
   const { id, sheet, packageName, pluginCss } = request
   const selectors = sheet.rules.map(finishRule)
   const text = joinSheet(sheet.text, selectors)
-  const stop = mountStylesheet({ id, text, packageName, pluginCss })
+  const mount = () => mountStylesheet({ id, text, packageName, pluginCss })
   if (sheet.rules.length === 0) {
-    standingTemplates.delete(id)
-    if (standingTemplates.size === 0 && stopPartClasses !== null) {
-      stopPartClasses()
-      stopPartClasses = null
-    }
-    return stop
+    forgetTemplate(id)
+    return mount()
   }
-  const bound = sheet.ordinals !== undefined && sheet.styleRuleCount !== undefined
-    ? bindStylesheetRules(id, text, sheet.ordinals, sheet.styleRuleCount)
-    : null
+  const { ordinals, styleRuleCount } = sheet
+  if (ordinals?.length !== selectors.length || styleRuleCount === undefined) {
+    throw new Error(`stylesheet: missing dynamic rule metadata for ${id}`)
+  }
+  const bind = (expected: string) => bindStylesheetRules(id, expected, ordinals, styleRuleCount)
+  const stop = mount()
   const standing: StandingTemplate = {
     template: sheet,
     byPart: indexTemplateParts(sheet),
-    bound,
+    bind,
+    bound: bind(text),
     selectors,
     initialSelectors: selectors.slice(),
     epoch: partClassEpoch(),
@@ -282,10 +271,7 @@ export function mountTemplateStylesheet(request: TemplateSheetRequest) {
   if (stopPartClasses === null) stopPartClasses = onPartClasses(refinishTemplates)
   return () => {
     stop()
-    if (standingTemplates.get(id) === standing) standingTemplates.delete(id)
-    if (standingTemplates.size > 0 || stopPartClasses === null) return
-    stopPartClasses()
-    stopPartClasses = null
+    if (standingTemplates.get(id) === standing) forgetTemplate(id)
   }
 }
 
