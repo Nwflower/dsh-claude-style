@@ -15,10 +15,8 @@ export type { SizeGroup } from './size-bus'
  * Recreated `afterHost` ResizeObservers preserve host-before-skin callback order (D74).
  */
 
-/** Every mutation subscription, in the order they were made. */
-const mutationSubscriptions: MutationSubscription[] = []
-/** Set form keeps liveness checks out of per-record array scans. */
-const mutationSubscriptionSet = new Set<MutationSubscription>()
+/** Insertion order is also delivery order (D40). */
+const mutationSubscriptions = new Set<MutationSubscription>()
 let mutationObserver: MutationObserver | null = null
 
 /** Weight records plus bounded direct-child counts; large mounts defer without a deep subtree scan. */
@@ -59,11 +57,10 @@ function flushQueuedBatches() {
   }
 }
 
-function queuePending(pending: MutationRecord[], joining?: MutationSubscription) {
+function queuePending(pending: MutationRecord[]) {
   if (pending.length === 0) return
   snapshotRegistryAudiences(pending)
-  const audience = joining === undefined ? mutationSubscriptions.slice() : mutationSubscriptions.filter(s => s !== joining)
-  queuedBatches.push({ records: pending, audience })
+  queuedBatches.push({ records: pending, audience: [...mutationSubscriptions] })
   if (!queuedFlushScheduled) {
     queuedFlushScheduled = true
     queueMicrotask(flushQueuedBatches)
@@ -110,7 +107,7 @@ function dispatchSlices() {
     while (batch.cursor < batch.audience.length) {
       const subscription = batch.audience[batch.cursor++]
       // A subscription removed before its turn hears nothing more.
-      if (!mutationSubscriptionSet.has(subscription)) continue
+      if (!mutationSubscriptions.has(subscription)) continue
       const selected = selectedRecords(subscription, batch.records)
       // One subscriber's error must neither stop the others nor vanish (D12).
       if (selected.length > 0) {
@@ -135,7 +132,7 @@ function deliver(subscription: MutationSubscription, records: MutationRecord[]) 
   try { subscription.callback(selected) } catch (error) { reportError(error) }
 }
 
-function routeRecords(records: MutationRecord[], audience: MutationSubscription[] = mutationSubscriptions.slice()) {
+function routeRecords(records: MutationRecord[], audience: MutationSubscription[] = [...mutationSubscriptions]) {
   const previous = routingRecords
   routingRecords = records
   try {
@@ -145,7 +142,7 @@ function routeRecords(records: MutationRecord[], audience: MutationSubscription[
       const deferred: MutationSubscription[] = []
       for (const subscription of audience) {
         // A subscription an earlier callback in this batch removed hears nothing more.
-        if (!mutationSubscriptionSet.has(subscription)) continue
+        if (!mutationSubscriptions.has(subscription)) continue
         if (subscription.options.beforePaint === true) deliver(subscription, records)
         else deferred.push(subscription)
       }
@@ -157,7 +154,7 @@ function routeRecords(records: MutationRecord[], audience: MutationSubscription[
     }
     for (const subscription of audience) {
       // A subscription an earlier callback in this batch removed hears nothing more.
-      if (!mutationSubscriptionSet.has(subscription)) continue
+      if (!mutationSubscriptions.has(subscription)) continue
       deliver(subscription, records)
     }
   } finally {
@@ -165,13 +162,15 @@ function routeRecords(records: MutationRecord[], audience: MutationSubscription[
   }
 }
 
-/** Last attached options, used to avoid disconnecting an unchanged shared observer. */
-let observedInits = new Map<Node, string>()
+/** The browser can replace a target's options, but can only detach all targets together. */
+const observedInits = new Map<Node, MutationObserverInit>()
 
-function mergedObserverOptions() {
-  const merged = new Map<Node, MutationObserverInit>()
-  for (const { target, options } of mutationSubscriptions) {
-    const into = merged.get(target) ?? {}
+function mergedObserverOptions(target: Node) {
+  let into: MutationObserverInit | undefined
+  for (const subscription of mutationSubscriptions) {
+    if (subscription.target !== target) continue
+    const { options } = subscription
+    into ??= {}
     if (options.childList === true) into.childList = true
     if (options.characterData === true) into.characterData = true
     if (options.characterDataOldValue === true) into.characterDataOldValue = true
@@ -180,7 +179,6 @@ function mergedObserverOptions() {
     if (options.attributes === true && options.attributeFilter === undefined) {
       into.attributes = true
       delete into.attributeFilter
-      merged.set(target, into)
       continue
     }
     if (options.attributeFilter !== undefined && !(into.attributes === true && into.attributeFilter === undefined)) {
@@ -190,61 +188,52 @@ function mergedObserverOptions() {
       })
       into.attributeFilter = [...new Set([...(into.attributeFilter ?? []), ...normalized])]
     }
-    merged.set(target, into)
   }
-  for (const init of merged.values()) if (init.attributeFilter === undefined) delete init.attributeFilter
-  return merged
+  return into
 }
 
-/** Attach the observer to every subscribed target with the union of their options. */
-function refreshMutationObserver(joining?: MutationSubscription) {
-  const pending = mutationObserver?.takeRecords() ?? []
-  const merged = mergedObserverOptions()
-  const unchanged = mutationObserver !== null && merged.size === observedInits.size &&
-    [...merged].every(([target, init]) => observedInits.get(target) === JSON.stringify(init))
-  if (!unchanged) mutationObserver?.disconnect()
-  if (mutationSubscriptions.length === 0) {
-    mutationObserver = null
-    observedInits.clear()
-    queuedBatches.length = 0
-    // Nothing is left to hear the queued batches: drop them rather than scan a
-    // page no feature is watching any more.
-    deferredBatches.length = 0
-    if (dispatchTimer !== null) {
-      clearTimeout(dispatchTimer)
-      dispatchTimer = null
-    }
-  } else {
-    if (mutationObserver === null) mutationObserver = new MutationObserver(records => { flushQueuedBatches(); routeRecords(records) })
-    if (!unchanged) {
-      for (const [target, init] of merged) mutationObserver.observe(target, init)
-      observedInits = new Map([...merged].map(([target, init]) => [target, JSON.stringify(init)]))
-    }
-    // Records the old attachment had gathered still belong to their subscribers,
-    // and only to those: a subscription made after the change hears none of it.
-    if (pending.length > 0) queuePending(pending, joining)
+function refreshMutationObserver(target: Node) {
+  const init = mergedObserverOptions(target)
+  if (init !== undefined) {
+    if (JSON.stringify(observedInits.get(target)) === JSON.stringify(init)) return
+    mutationObserver ??= new MutationObserver(records => { flushQueuedBatches(); routeRecords(records) })
+    mutationObserver.observe(target, init)
+    observedInits.set(target, init)
+    return
   }
+
+  if (mutationObserver === null) return
+  observedInits.delete(target)
+  // Disconnect discards undelivered records. Preserve them for surviving readers (D40).
+  if (observedInits.size > 0) takePendingMutations()
+  mutationObserver.disconnect()
+  if (observedInits.size > 0) {
+    for (const [node, options] of observedInits) mutationObserver.observe(node, options)
+    return
+  }
+  mutationObserver = null
+  queuedBatches.length = 0
+  deferredBatches.length = 0
+  if (dispatchTimer !== null) clearTimeout(dispatchTimer)
+  dispatchTimer = null
 }
 
-function addSubscription(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void, excludeFromPending = true) {
+function addSubscription(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void) {
+  // A new reader must never receive records collected before it joined (D40).
+  takePendingMutations()
   const subscription: MutationSubscription = {
     target,
     options,
     callback,
     normalizedFilter: normalizeAttributeFilter(options.attributeFilter),
   }
-  mutationSubscriptions.push(subscription)
-  mutationSubscriptionSet.add(subscription)
-  refreshMutationObserver(excludeFromPending ? subscription : undefined)
+  mutationSubscriptions.add(subscription)
+  refreshMutationObserver(target)
   return subscription
 }
 
 function removeSubscription(subscription: MutationSubscription) {
-  const at = mutationSubscriptions.indexOf(subscription)
-  if (at === -1) return
-  mutationSubscriptions.splice(at, 1)
-  mutationSubscriptionSet.delete(subscription)
-  refreshMutationObserver()
+  if (mutationSubscriptions.delete(subscription)) refreshMutationObserver(subscription.target)
 }
 
 export function subscribeMutations(target: Node, options: MutationOptions, callback: (records: MutationRecord[]) => void) {
@@ -256,10 +245,10 @@ export function subscribeDynamicMutations(target: Node, options: MutationOptions
   const subscription = addSubscription(target, options, callback)
   return {
     updateFilter(filter: string[]) {
-      if (!mutationSubscriptionSet.has(subscription)) return
+      if (!mutationSubscriptions.has(subscription)) return
       subscription.options.attributeFilter = filter
       subscription.normalizedFilter = normalizeAttributeFilter(filter)
-      refreshMutationObserver()
+      refreshMutationObserver(target)
     },
     stop: () => removeSubscription(subscription),
   }
@@ -605,7 +594,7 @@ function activeMarkerFilter(): string[] {
   return [...names].sort()
 }
 
-function syncMarkerWatcher(joining = false) {
+function syncMarkerWatcher() {
   if (markerRegistries.size === 0) {
     if (markerSubscription === null) return
     const subscription = markerSubscription
@@ -615,12 +604,12 @@ function syncMarkerWatcher(joining = false) {
   }
   const attributeFilter = activeMarkerFilter()
   if (markerSubscription === null) {
-    markerSubscription = addSubscription(document.body, { childList: true, subtree: true, attributes: true, attributeFilter }, onMarkerBatch, joining)
+    markerSubscription = addSubscription(document.body, { childList: true, subtree: true, attributes: true, attributeFilter }, onMarkerBatch)
     return
   }
   markerSubscription.options.attributeFilter = attributeFilter
   markerSubscription.normalizedFilter = normalizeAttributeFilter(attributeFilter)
-  refreshMutationObserver()
+  refreshMutationObserver(markerSubscription.target)
 }
 
 /** One shared body watcher serves every marker registry with O(1) attribute routing and combined childList scans (D40). */
@@ -697,7 +686,7 @@ function markerRegistryFor(selector: string): MarkerRegistry {
   markerVersion += 1
   markerByAttr = indexMarkerAttrs(markerRegistries.values())
   markerPlan = null
-  syncMarkerWatcher(true)
+  syncMarkerWatcher()
   return registry
 }
 
