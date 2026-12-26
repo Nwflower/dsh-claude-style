@@ -2,14 +2,15 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
+import { createTemporaryFiles } from '../shared/temporary-files.mjs'
 import { checkLanguageRules } from './language-rules.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
+const temporaryFiles = createTemporaryFiles(ROOT)
 
 function scan(t, sources, nestedAllowance) {
-  fs.mkdirSync(path.join(ROOT, '.debug', 'tmp'), { recursive: true })
-  const directory = fs.mkdtempSync(path.join(ROOT, '.debug', 'tmp', 'language-rules-'))
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }))
+  const directory = temporaryFiles.create('language-rules', process.pid)
+  t.after(() => temporaryFiles.close(directory))
   const files = []
   for (const [name, text] of Object.entries(sources)) {
     const file = path.join(directory, name)

@@ -43,7 +43,7 @@ export function removeDebugDirectory(root, base, target) {
     }
   }
   walk(target)
-  fs.rmSync(target, { recursive: true })
+  fs.rmSync(target, { recursive: true, maxRetries: 5, retryDelay: 100 })
 }
 
 export function processAlive(pid) {
@@ -148,6 +148,8 @@ export function createTemporaryFiles(repository) {
       const lastActivity = Math.max(latestActivity(directory), record === null ? 0 : Date.parse(record.updatedAt))
       return { id, directory, record, active, lastActivity, expired: Date.now() - lastActivity >= TEMPORARY_RETENTION_MS }
     } catch (error) {
+      // A concurrent session closing its own directory disappears mid-scan; skip it.
+      if (error?.code === 'ENOENT') return null
       // A damaged or linked directory is reported and protected; other sessions still collect.
       return { id, directory, problem: error.message }
     }
@@ -156,7 +158,9 @@ export function createTemporaryFiles(repository) {
   function inspect() {
     noLinks(root, base)
     if (!fs.existsSync(base)) return []
-    return fs.readdirSync(base).map((name) => inspectDirectory(path.join(base, name)))
+    return fs.readdirSync(base)
+      .map((name) => inspectDirectory(path.join(base, name)))
+      .filter((entry) => entry !== null)
   }
 
   const eligible = (entry) => entry.problem === undefined && !entry.active && entry.expired
@@ -165,8 +169,9 @@ export function createTemporaryFiles(repository) {
     const results = []
     for (const entry of inspect()) {
       if (!eligible(entry)) continue
-      // Re-read after the scan: a caller may have taken ownership meanwhile.
-      if (!eligible(inspectDirectory(entry.directory))) continue
+      // Re-read after the scan: a caller may have taken ownership or removed it meanwhile.
+      const refreshed = inspectDirectory(entry.directory)
+      if (refreshed === null || !eligible(refreshed)) continue
       if (remove) close(entry.id)
       results.push(entry.directory)
     }

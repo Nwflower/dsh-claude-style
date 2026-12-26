@@ -69,6 +69,11 @@ const jscpdTask = runAsync([
 ])
 const overlayTask = runAsync(['--test', 'scripts/build/overlay-contracts.test.mjs'])
 const languageRulesTask = runAsync(['--test', 'scripts/checks/language-rules.test.mjs'])
+const privacyTask = runAsync(['--test', 'scripts/shared/privacy.test.mjs'])
+const contractProbeTask = runAsync(['--test', 'packages/testing/scenarios/contract-probe.test.mjs'])
+
+const reportFlag = process.argv.indexOf('--report')
+const reportFile = reportFlag === -1 ? null : process.argv[reportFlag + 1] ?? null
 
 /** Retired numbers remain citable and are never reused. */
 function decisionNumbers() {
@@ -579,14 +584,16 @@ if (decisionFiles === 0) problems.push('lint: no decision file was read — the 
 if (prosePaths === 0) problems.push('lint: no repository path in prose was examined — the path pattern matches nothing')
 if (lookups === 0) problems.push('lint: no whole-document lookup was counted — the lookup rule matches nothing')
 
-for (const task of [overlayTask, languageRulesTask]) {
+for (const task of [overlayTask, languageRulesTask, privacyTask, contractProbeTask]) {
   const result = await task
   if (result.status !== 0) problems.push(result.error?.message ?? (result.stdout + result.stderr).trim())
 }
 
-// Work orders live under .debug/work: this reads the local tree only and passes in CI, where it is absent.
+// Local workspace checks under .debug/ are tracked apart from source problems so
+// verify.mjs never caches a transient .debug/ failure under the source-tree hash.
+const localProblems = []
 for (const result of [checkWorkOrders(), createTemporaryFiles(ROOT).check()]) {
-  problems.push(...result.problems)
+  localProblems.push(...result.problems)
   for (const warning of result.warnings) console.warn(`lint: ${warning}`)
 }
 
@@ -595,12 +602,22 @@ const strays = fs.existsSync(debugPath(ROOT))
   ? fs.readdirSync(debugPath(ROOT)).filter((name) => !DEBUG_HOMES.includes(name))
   : []
 if (strays.length > 0) {
-  problems.push(`.debug: ${strays.length} entries outside its homes (${DEBUG_HOMES.join(', ')}): ${strays.slice(0, 5).join(', ')}${strays.length > 5 ? ', …' : ''} — scratch goes through \`npm run tmp\`, a tool's output through scripts/shared/debug-paths.mjs`)
+  localProblems.push(`.debug: ${strays.length} entries outside its homes (${DEBUG_HOMES.join(', ')}): ${strays.slice(0, 5).join(', ')}${strays.length > 5 ? ', …' : ''} — scratch goes through \`npm run tmp\`, a tool's output through scripts/shared/debug-paths.mjs`)
 }
 
-if (problems.length > 0) {
-  for (const problem of problems) console.error(`lint: ${problem}`)
-  console.error(`lint: ${problems.length} problems in ${sources.length} sources and ${markdown.length} documents`)
+if (reportFile !== null) {
+  const target = path.resolve(ROOT, reportFile)
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.writeFileSync(target, `${JSON.stringify({
+    sourceProblems: problems.length,
+    localProblems: localProblems.length,
+  }, null, 2)}\n`)
+}
+
+const allProblems = [...problems, ...localProblems]
+if (allProblems.length > 0) {
+  for (const problem of allProblems) console.error(`lint: ${problem}`)
+  console.error(`lint: ${allProblems.length} problems in ${sources.length} sources and ${markdown.length} documents`)
   process.exitCode = 1
 } else {
   console.log(`lint: ${sources.length} sources, ${markdown.length} documents, ${links} links, ${citations} decision citations in ${decisionFiles} decision files, ${prosePaths} prose paths, ${lookups} recorded whole-document lookups, ${collections.total} element-keyed collections recorded, ${featureUiChecked} feature modules' ui, ${specs.length} specs and ${spelledMarks} recorded skin marks in the older test code clean (stop line ${MAX_LINES} lines; no copied code anywhere)`)

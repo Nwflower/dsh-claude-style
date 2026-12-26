@@ -29,8 +29,9 @@ const CACHE = cachePath(ROOT, 'verify')
 /** Resolve the installed Vitest entry so nested and hoisted installs behave alike. */
 const VITEST = path.join(path.dirname(require.resolve('vitest/package.json')), 'vitest.mjs')
 /** Bumped when a recorded verdict stops meaning what this file reads it as. */
-const FORMAT = 2
+const FORMAT = 3
 /** Read structured reports only after their gates finish. */
+const LINT_REPORT = runsPath(ROOT, 'verify', 'lint.json')
 const UNIT_REPORT = runsPath(ROOT, 'verify', 'unit.json')
 const STAND_IN_REPORT = runsPath(ROOT, 'stand-in', 'report.json')
 /**
@@ -180,7 +181,7 @@ function gatesFor(request) {
   const jobs = browserJobs(request)
   const gates = [
     // The checks that need no build first, so a document mistake fails in seconds.
-    { id: 'lint', minutes: 5, script: 'scripts/checks/lint.mjs', args: [] },
+    { id: 'lint', minutes: 5, script: 'scripts/checks/lint.mjs', args: ['--report', path.relative(ROOT, LINT_REPORT).replace(/\\/g, '/')], report: LINT_REPORT },
     { id: 'docs', minutes: 5, script: 'scripts/checks/decisions-index.mjs', args: ['--check'] },
     { id: 'changelog', minutes: 5, script: 'scripts/release/changelog.mjs', args: ['--check'] },
     { id: 'agents', minutes: 5, script: 'scripts/checks/agents-commands.mjs', args: ['--check'] },
@@ -273,6 +274,27 @@ function standInOutcome(gate) {
   return { outcome: 'unjudged', reason: 'ended nonzero without a lane outcome' }
 }
 
+/** Separate deterministic source failures from transient local `.debug/` failures. */
+function lintOutcome(gate) {
+  let report
+  try {
+    report = JSON.parse(fs.readFileSync(gate.report, 'utf8'))
+  } catch {
+    return { outcome: 'fail', reason: 'exit 1 (no lint report; not cached)', cacheable: false }
+  }
+  const source = Number(report.sourceProblems ?? 0)
+  const local = Number(report.localProblems ?? 0)
+  if (local > 0 && source === 0) {
+    const noun = local === 1 ? 'problem' : 'problems'
+    return { outcome: 'fail', reason: `${local} local .debug/ ${noun} (not cached)`, cacheable: false }
+  }
+  if (local > 0) {
+    return { outcome: 'fail', reason: `${source} source and ${local} local .debug/ problems (not cached)`, cacheable: false }
+  }
+  const noun = source === 1 ? 'problem' : 'problems'
+  return { outcome: 'fail', reason: `${source} source ${noun}`, cacheable: true }
+}
+
 /**
  * What one gate's ending says. Only a gate that names a failed assertion is a verdict;
  * everything the system ended, or that never reached a test, runs again on the next
@@ -288,6 +310,7 @@ function classifyGate(gate, code, signal, timedOut) {
     return { outcome: 'unjudged', reason }
   }
   if (code < 0 || code > 255) return { outcome: 'unjudged', reason: `ended with an abnormal exit code ${code}` }
+  if (gate.id === 'lint') return lintOutcome(gate)
   if (gate.id === 'unit') return unitOutcome(gate)
   if (gate.id === 'stand-in') return standInOutcome(gate)
   return { outcome: 'fail', reason: `exit ${code}` }
@@ -351,9 +374,9 @@ async function runStage(stage) {
     const startedAt = Date.now()
     const { code, signal, timedOut } = await runGate(gate)
     const ms = Date.now() - startedAt
-    const { outcome, reason } = classifyGate(gate, code, signal, timedOut)
+    const { outcome, reason, cacheable } = classifyGate(gate, code, signal, timedOut)
     say(`verify: ${gate.id} ${gateWord(outcome, reason)} (${seconds(ms)})`)
-    return { id: gate.id, code, ms, outcome, reason }
+    return { id: gate.id, code, ms, outcome, reason, cacheable: cacheable !== false }
   }))
 }
 
@@ -377,6 +400,7 @@ async function runAll(request, tree, key) {
   }
   const failed = gates.some((gate) => gate.outcome === 'fail')
   const unjudged = gates.some((gate) => gate.outcome === 'unjudged')
+  const uncacheable = gates.some((gate) => gate.cacheable === false)
   const exitCode = failed ? 1 : unjudged ? UNJUDGED_EXIT : 0
   const swapped = exitCode === 0 && libHash() !== built
   const record = {
@@ -389,8 +413,8 @@ async function runAll(request, tree, key) {
     at: new Date().toISOString(),
     ms: Date.now() - started,
     exitCode: swapped ? 1 : exitCode,
-    // A run that left a gate unjudged answers nothing a later request could reuse.
-    filed: !swapped && !unjudged,
+    // A run that left a gate unjudged or failed on local `.debug/` state answers nothing a later request could reuse.
+    filed: !swapped && !unjudged && !uncacheable,
     gates,
   }
   if (swapped) {
