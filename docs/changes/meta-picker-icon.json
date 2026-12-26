@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-26",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复选模菜单中 Meta 品牌模型行缺失厂商图标的问题，同时保留纯字标品牌的过滤保护",
+  "en": "Restore the vendor mark on Meta model rows in the model picker while keeping wordmark-only brands filtered out"
+}

@@ -101,7 +101,7 @@
     ],
     "lockups": {
       "note": "Per-brand overrides for the vendored lockup, applied by scripts/data/fetch-lobe-combines.py. `word` is the word the lockup stands in for inside a model name, `lockup` opts into replacing the leading word with the combined mark, `local` names a repository-supplied SVG under `packages/assets/src/icons/` (with optional `textFrom` splitting mark and wordmark at a fraction of width), `mark` and `text` name the Lobe icons the two halves are taken from, and `tint` sets the brand colour on light canvases.",
-      "meta": { "word": "Meta", "lockup": true },
+      "meta": { "word": "Meta" },
       "openai": { "word": "GPT", "local": "openai.svg", "textFrom": 0.529 },
       "tencent": { "word": "Hunyuan", "local": "tencent.svg" },
       "stepfun": { "word": "Step", "mark": "stepfun", "text": "stepfun" },

@@ -74,13 +74,7 @@ test('keeps the vendor lockup beside the words a plugin owns', () => {
 })
 
 
-test('scopes every lockup clone ID and rewrites its internal references', () => {
-  const first = buildModelLabel('Gemini 2.5 Pro', 'gemini')
-  const second = buildModelLabel('Gemini 2.5 Flash', 'gemini')
-  document.body.appendChild(first)
-  document.body.appendChild(second)
-
-  const labels = [first, second]
+function expectScopedSvgIds(labels: HTMLElement[]) {
   const ids = labels.flatMap(label => [...label.querySelectorAll('[id]')].map(el => el.getAttribute('id')))
   expect(new Set(ids).size).toBe(ids.length)
 
@@ -96,6 +90,45 @@ test('scopes every lockup clone ID and rewrites its internal references', () => 
         if (fragment !== null) expect(local.has(fragment[1])).toBe(true)
       }
     }
+  }
+}
+
+test('scopes every lockup clone ID and rewrites its internal references', () => {
+  const first = buildModelLabel('Gemini 2.5 Pro', 'gemini')
+  const second = buildModelLabel('Gemini 2.5 Flash', 'gemini')
+  document.body.appendChild(first)
+  document.body.appendChild(second)
+  expectScopedSvgIds([first, second])
+})
+
+test('renders Meta lockup layers for Muse and Llama rows with isolated gradient IDs', () => {
+  const muse = buildModelLabel('Muse Glimmer 1.5', 'meta')
+  const llama = buildModelLabel('Llama 4 Scout', 'meta')
+  document.body.appendChild(muse)
+  document.body.appendChild(llama)
+
+  for (const label of [muse, llama]) {
+    const lockup = label.querySelector(surfaceSelector('model.combine'))
+    expect(lockup).not.toBeNull()
+    expect(lockup!.querySelector('.dsh-combine-mark-color')).not.toBeNull()
+    expect(lockup!.querySelector('.dsh-combine-mark-mono')).not.toBeNull()
+    expect(lockup!.querySelector('.dsh-combine-text')).not.toBeNull()
+    expect(lockup!.querySelectorAll('linearGradient').length).toBe(13)
+  }
+
+  expectScopedSvgIds([muse, llama])
+})
+
+test('keeps wordmark-only brands without a vendor lockup', () => {
+  const cases: Array<[string, string]> = [
+    ['Jamba 1.6 Large', 'ai21'],
+    ['Granite 3.3 8B', 'ibm'],
+    ['SCNet-Max', 'scnet'],
+  ]
+  for (const [name, brand] of cases) {
+    const label = buildModelLabel(name, brand)
+    expect(label.querySelector(surfaceSelector('model.combine'))).toBeNull()
+    expect(label.textContent).toBe(name)
   }
 })
 
