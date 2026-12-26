@@ -2,7 +2,7 @@ name: CI
 
 # Master pushes run checks and the lanes selected by the change (D92);
 # feature-only pushes leave the remaining quick smoke and behaviour specs to
-# Observe, outside the branch rule.
+# the non-blocking observe job, outside the branch rule.
 #
 # Pull requests and merge queues run full smoke, Linux behaviour and e2e;
 # manual runs add macOS for the release matrix. Tag pushes belong to Release.
@@ -12,7 +12,7 @@ name: CI
 #
 # Concurrency is per event and branch/PR; merge-queue and manual dispatch runs
 # are never cancelled so release verdicts stay intact.
-# `required` aggregates every job with `always()` because GitHub counts skipped
+# `required` aggregates every blocking job with `always()` because GitHub counts skipped
 # jobs as passed.
 on:
   push:
@@ -60,19 +60,43 @@ jobs:
       # Reject snapshots moved without their sheets and ledgers that only
       # shrink (D92, D9).
       - run: node scripts/ci/ci-scope.mjs --appearance --ledgers --base "${{ github.event.pull_request.base.sha || github.event.before || 'origin/master' }}"
+      # Linux jobs share this run's installation. Tar preserves executable bits
+      # and the workspace symlinks; other platforms install their own native tools.
+      - run: |
+          mkdir -p .debug/cache
+          shopt -s nullglob
+          tar -cf .debug/cache/dependencies.tar node_modules packages/*/node_modules
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-dependencies
+          path: .debug/cache/dependencies.tar
+          include-hidden-files: true
+          retention-days: 1
+          compression-level: 1
+          if-no-files-found: error
 
   checks:
+    needs: changed
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - &checkout
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
+      - &dependencies
+        id: dependencies
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-dependencies
+          path: .debug/cache
+      - &unpack
+        id: unpack
+        run: tar -xf .debug/cache/dependencies.tar
       - run: npm run lint
       - run: npm run docs:check
       - run: npm run changelog:check
@@ -85,14 +109,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+      - *checkout
+      - *node
+      - *dependencies
+      - *unpack
       - uses: actions/cache@v6
         with:
           path: .debug/cache/build
@@ -112,15 +132,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@v8
+      - *checkout
+      - *node
+      - *dependencies
+      - *unpack
+      - &lib
+        id: artifact
+        uses: actions/download-artifact@v8
         with:
           name: lib
           path: lib
@@ -142,6 +160,40 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # D92: observe the full quick tier after a feature-only push. Manual
+  # dispatch retains the independent observation alongside the release gates.
+  observe:
+    needs: [changed, build]
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && needs.changed.outputs.code == 'true' && needs.changed.outputs.selection != '')
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - *checkout
+      - *node
+      - *dependencies
+      - *unpack
+      - *lib
+      - id: stand-in
+        run: node packages/testing/stand-in.mjs --quick
+        timeout-minutes: 45
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: observe-behaviour
+          path: .debug/runs/behaviour
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Report what failed
+        if: always()
+        timeout-minutes: 5
+        env:
+          DEPENDENCIES_OUTCOME: ${{ steps.dependencies.outcome }}
+          UNPACK_OUTCOME: ${{ steps.unpack.outcome }}
+          ARTIFACT_OUTCOME: ${{ steps.artifact.outcome }}
+          STAND_IN_OUTCOME: ${{ steps['stand-in'].outcome }}
+        run: node scripts/ci/observe-summary.mjs
+
   # Windows exercises host filesystem behavior only; page behavior is covered
   # on Linux and macOS.
   smoke-windows:
@@ -158,10 +210,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v8
-        with:
-          name: lib
-          path: lib
+      - *lib
       - run: node packages/testing/stand-in.mjs --host
         timeout-minutes: 10
 
@@ -181,10 +230,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - uses: actions/download-artifact@v8
-        with:
-          name: lib
-          path: lib
+      - *lib
       - run: npm run stand-in
         timeout-minutes: 15
       - uses: actions/upload-artifact@v7
@@ -207,18 +253,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - uses: actions/download-artifact@v8
-        with:
-          name: lib
-          path: lib
+      - *checkout
+      - *node
+      - *dependencies
+      - *unpack
+      - *lib
       # The host CLI needs pnpm to install profile plugins.
       - run: npm install --global pnpm@11 @deepseek-ai/dsh@$(node packages/testing/host-version.mjs)
         timeout-minutes: 10

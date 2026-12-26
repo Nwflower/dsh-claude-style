@@ -22,7 +22,9 @@ const reportAt = (() => {
 })()
 
 const STEPS = [
-  { id: 'build', env: 'BUILD_OUTCOME', what: 'the build' },
+  { id: 'dependencies', env: 'DEPENDENCIES_OUTCOME', what: 'download Linux dependencies' },
+  { id: 'unpack', env: 'UNPACK_OUTCOME', what: 'restore the installation' },
+  { id: 'artifact', env: 'ARTIFACT_OUTCOME', what: 'download the shared build' },
   { id: 'stand-in', env: 'STAND_IN_OUTCOME', what: "the stand-in page's quick tier and behaviour specs" },
 ]
 
@@ -70,7 +72,7 @@ for (const step of failed) {
   }
 }
 if (failed.some((step) => step.id === 'stand-in') && blocking.length === 0) {
-  lines.push(`- The behaviour lane failed before it wrote a report; the \`behaviour\` step's log in this job carries the output.`)
+  lines.push("- The stand-in checks failed. See the `stand-in` step's log.")
 }
 /** Why a blocking result blocked: an assertion's own message, or a quarantined test that passed. */
 function whyBlocked(result) {
@@ -87,7 +89,7 @@ if (blocking.length > 0) {
   lines.push('### Behaviour failures', '')
   for (const result of blocking) lines.push(`- \`${result.id}\` — ${detail(result)}`)
 }
-if (failed.length === 0 && blocking.length === 0) lines.push('Every step that ran passed.')
+if (outcomes.every((step) => step.outcome === 'success') && blocking.length === 0) lines.push('Every step passed.')
 lines.push('')
 
 const summary = lines.join('\n')
