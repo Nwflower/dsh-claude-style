@@ -9,10 +9,10 @@
 import { lstat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { missing, sameDir } from './paths.js'
-import { gitWorkspace, locateGit, snapshotTree, type GitRepository, type SnapshotOptions } from './session-rewind-git.js'
+import { gitWorkspace, locateRepository, snapshotTree, type GitRepository, type SnapshotOptions } from './session-rewind-git.js'
 
-/** Longest one turn's first tool call may wait for its snapshot; a single Git command keeps its own shorter limit. */
-const BASELINE_LIMIT_MS = 60_000
+/** The whole turn baseline shares half the normal Git command timeout (D111). */
+const BASELINE_LIMIT_MS = 15_000
 
 export interface StoredGit extends GitRepository {
   cwd: string
@@ -25,6 +25,7 @@ export interface StoredGit extends GitRepository {
  * handed to `work` aborts and the caller stops waiting; a late result is dropped.
  */
 export async function withinDeadline<T>(parent: AbortSignal, limitMs: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  parent.throwIfAborted()
   const stop = new AbortController()
   const relay = () => stop.abort(parent.reason)
   const timer = setTimeout(() => stop.abort(new Error(`workspace snapshot timed out after ${String(limitMs)}ms`)), limitMs)
@@ -33,7 +34,6 @@ export async function withinDeadline<T>(parent: AbortSignal, limitMs: number, wo
   })
   parent.addEventListener('abort', relay, { once: true })
   try {
-    if (parent.aborted) relay()
     return await Promise.race([stopped, work(stop.signal)])
   } finally {
     clearTimeout(timer)
@@ -42,11 +42,13 @@ export async function withinDeadline<T>(parent: AbortSignal, limitMs: number, wo
 }
 
 /** The nearest directory at or above `cwd` with a `.git` entry, and what tells a rewritten `.git` file apart. */
-async function repositoryMarker(cwd: string): Promise<{ root: string, stamp: string } | null> {
+async function repositoryMarker(cwd: string, signal: AbortSignal): Promise<{ root: string, stamp: string } | null> {
   for (let directory = resolve(cwd); ; directory = dirname(directory)) {
+    signal.throwIfAborted()
     try {
       const info = await lstat(join(directory, '.git'))
-      return { root: directory, stamp: info.isDirectory() ? 'directory' : `${String(info.size)}:${String(info.mtimeMs)}` }
+      const stamp = info.isDirectory() ? String(info.ino) : `${info.ino}:${info.size}:${info.mtimeMs}`
+      return { root: directory, stamp }
     } catch (error) {
       // An entry this process may not read is Git's to judge: no marker, so the lookup runs.
       if (!missing(error)) return null
@@ -77,12 +79,14 @@ export class BaselineRecorder {
 
   /** Skip the Git lookup while the nearest `.git` entry is the one the last lookup resolved to. */
   private async locate(cwd: string, signal: AbortSignal): Promise<GitRepository | null> {
-    const marker = await repositoryMarker(cwd)
+    const marker = await repositoryMarker(cwd, signal)
+    signal.throwIfAborted()
     const held = this.located
     if (held !== null && marker !== null && held.cwd === cwd && held.stamp === marker.stamp && sameDir(held.repository.root, marker.root)) {
       return held.repository
     }
-    const repository = await locateGit(cwd, signal)
+    const repository = await locateRepository(cwd, signal)
+    signal.throwIfAborted()
     // A linked path or an environment override resolves elsewhere than the entry found here: ask Git every time.
     this.located = repository !== null && marker !== null && sameDir(repository.root, marker.root)
       ? { cwd, stamp: marker.stamp, repository }

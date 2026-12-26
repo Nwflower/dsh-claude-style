@@ -67,7 +67,7 @@ async function hostRewindStorage() {
   check('disposing the host releases a waiting tool at once', await pending === 'stopped')
 
   // Over quota with every tree but the newest evictable, so a sweep has real objects to delete.
-  const workspace = gitMod.gitWorkspace(await gitMod.locateGit(repo), storage)
+  const workspace = await gitMod.locateGit(repo, storage)
   const checkpoints = { sweep: [] }
   const snapshot = async (turn, fill) => {
     fs.writeFileSync(path.join(repo, 'blob.bin'), Buffer.from(`${fill}\n`.repeat(3000)))
@@ -78,22 +78,22 @@ async function hostRewindStorage() {
   for (let turn = 1; turn <= 3; turn += 1) checkpoints.sweep.push(await snapshot(turn, `turn ${turn}`))
   const full = await storeMod.measureRewindStorage(storage)
   const limitBytes = Math.floor(full / 2)
-  const prune = signal => storeMod.pruneRewindStorage({
-    storageDir: storage, defaultStorageDir: storage, limitBytes, checkpoints, protectedTrees: [], signal, warn: message => { throw new Error(message) },
+  const prune = options => storeMod.pruneRewindStorage({
+    storageDir: storage, defaultStorageDir: storage, limitBytes, checkpoints, protectedTrees: [], ...options, warn: message => { throw new Error(message) },
   })
-  const halted = await prune(AbortSignal.abort())
+  const halted = await prune({ signal: AbortSignal.abort() })
   check('a sweep stopped before it starts deletes nothing',
     !halted.changed && checkpoints.sweep.length === 3 && await storeMod.measureRewindStorage(storage) === full, JSON.stringify(halted))
 
   const sweeps = []
   const failures = []
   const maintenance = new RewindMaintenance(
-    async directory => await storeMod.measureRewindStorage(directory) > limitBytes,
-    async (_directory, signal) => {
-      const sweep = { stopped: false, ended: false }
-      sweeps.push(sweep)
-      await prune(signal)
-      Object.assign(sweep, { stopped: signal.aborted, ended: true })
+    async (_directory, sweep) => {
+      const record = { stopped: false, ended: false }
+      sweeps.push(record)
+      sweep.signal.addEventListener('abort', () => { record.stopped = true })
+      await prune({ sweep })
+      record.ended = true
     },
     error => failures.push(error),
     1,
@@ -104,12 +104,12 @@ async function hostRewindStorage() {
   }
   maintenance.schedule(storage)
   const running = await until(() => sweeps.length === 1)
-  let overlapped = false
+  let preempted = false
   await maintenance.use(async () => {
-    overlapped = !sweeps[0].ended
+    preempted = sweeps[0].stopped && !sweeps[0].ended
     checkpoints.sweep.push(await snapshot(4, 'turn 1'))
   })
-  check('a snapshot that arrives during a sweep stops it and runs alone', running && !overlapped && sweeps[0].stopped, JSON.stringify(sweeps))
+  check('a snapshot cancels deletion without waiting for the background scan to finish', running && preempted, JSON.stringify(sweeps))
   const settled = await until(() => sweeps.length > 1 && sweeps.at(-1).ended && !sweeps.at(-1).stopped)
   const newest = checkpoints.sweep.at(-1)
   const reachable = await gitMod.listReachableObjects(workspace, [newest.git.beforeTree]).then(found => found.size, () => 0)

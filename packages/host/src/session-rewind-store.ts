@@ -1,9 +1,39 @@
 /** Storage size accounting and oldest-first pruning for workspace rewind checkpoints. */
-import { createHash } from 'node:crypto'
-import { chmod, lstat, mkdir, readdir, readFile as readFileAsync, readlink, rename, rmdir, stat, symlink, unlink, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { chmod, lstat, mkdir, readdir, readFile as readFileAsync, readlink, rename, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { missing, sameDir } from './paths.js'
+import { RewindSweep } from './session-rewind-maintenance.js'
 import { gitWorkspace, listReachableObjects, type GitRepository, type GitWorkspace } from './session-rewind-git.js'
+
+async function removeTemporary(temporary: string, error: unknown): Promise<void> {
+  try { await unlink(temporary) } catch (cleanup) {
+    if (!missing(cleanup)) throw new AggregateError([error, cleanup], 'session rewind: temporary cleanup failed')
+  }
+}
+
+/** D111. Publish complete documents only. On Windows a short-lived reader can prevent replacement. */
+export async function writeRewindDocument(path: string, text: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 })
+  const temporary = path + '.' + randomUUID() + '.tmp'
+  try {
+    await writeFile(temporary, text, { flag: 'wx', mode: 0o600 })
+    for (let wait = 16; ; wait *= 2) {
+      try {
+        await rename(temporary, path)
+        return
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (process.platform !== 'win32' || wait > 512 || !['EBUSY', 'EACCES', 'EPERM'].includes(code ?? '')) throw error
+        await delay(wait)
+      }
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') await removeTemporary(temporary, error)
+    throw error
+  }
+}
 
 export type Capture =
   | { kind: 'absent' }
@@ -43,6 +73,7 @@ interface PruneOptions {
   protectedCheckpoints?: readonly PrunableCheckpoint[]
   /** Stops the sweep before its next deletion; what it already removed or evicted stands. */
   signal?: AbortSignal
+  sweep?: RewindSweep
   warn: (message: string) => void
 }
 
@@ -66,6 +97,7 @@ async function dirSize(dir: string, signal?: AbortSignal): Promise<number> {
   }
   let total = 0
   for (const entry of entries) {
+    signal?.throwIfAborted()
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
       total += await dirSize(full, signal)
@@ -92,7 +124,7 @@ export async function measureRewindStorage(storageDir: string, signal?: AbortSig
 async function pruneCaptures(
   storageDir: string,
   referencedHashes: ReadonlySet<string>,
-  signal: AbortSignal | undefined,
+  sweep: RewindSweep,
 ): Promise<void> {
   const capturesDir = join(storageDir, 'captures')
   let entries
@@ -104,9 +136,8 @@ async function pruneCaptures(
   }
   for (const entry of entries) {
     if (!entry.isFile() || referencedHashes.has(entry.name)) continue
-    signal?.throwIfAborted()
     try {
-      await unlink(join(capturesDir, entry.name))
+      await sweep.remove(join(capturesDir, entry.name))
     } catch (error) {
       if (!missing(error)) throw error
     }
@@ -116,7 +147,7 @@ async function pruneCaptures(
 async function pruneLooseObjects(
   storageDir: string,
   reachable: ReadonlySet<string>,
-  signal: AbortSignal | undefined,
+  sweep: RewindSweep,
 ): Promise<void> {
   const objectsDir = join(storageDir, 'objects')
   let buckets
@@ -127,6 +158,7 @@ async function pruneLooseObjects(
     throw error
   }
   for (const bucket of buckets) {
+    sweep.signal.throwIfAborted()
     if (!bucket.isDirectory() || !HEX2_RE.test(bucket.name)) continue
     const bucketDir = join(objectsDir, bucket.name)
     let entries
@@ -147,16 +179,15 @@ async function pruneLooseObjects(
         remaining++
         continue
       }
-      signal?.throwIfAborted()
       try {
-        await unlink(join(bucketDir, entry.name))
+        await sweep.remove(join(bucketDir, entry.name))
       } catch (error) {
         if (!missing(error)) throw error
       }
     }
     if (remaining === 0) {
       try {
-        await rmdir(bucketDir)
+        await sweep.remove(bucketDir, true)
       } catch (error) {
         const code = (error as { code?: unknown }).code
         if (code !== 'ENOENT' && code !== 'ENOTEMPTY' && code !== 'EEXIST') throw error
@@ -171,7 +202,7 @@ async function collectGarbage(
   checkpoints: Record<string, PrunableCheckpoint[]>,
   protectedTrees: readonly ProtectedTree[],
   protectedCheckpoints: readonly PrunableCheckpoint[],
-  signal: AbortSignal | undefined,
+  sweep: RewindSweep,
   warn: (message: string) => void,
 ): Promise<void> {
   const referencedCaptures = new Set<string>()
@@ -199,7 +230,8 @@ async function collectGarbage(
   for (const entry of protectedTrees) {
     if (sameDir(entry.workspace.objects, join(storageDir, 'objects'))) addTree(entry.workspace, entry.tree)
   }
-  await pruneCaptures(storageDir, referencedCaptures, signal)
+  const { signal } = sweep
+  await pruneCaptures(storageDir, referencedCaptures, sweep)
 
   const reachable = new Set<string>()
   let allResolved = true
@@ -215,25 +247,26 @@ async function collectGarbage(
       break
     }
   }
-  if (allResolved) await pruneLooseObjects(storageDir, reachable, signal)
+  if (allResolved) await pruneLooseObjects(storageDir, reachable, sweep)
 }
 
 /** Evict oldest checkpoints and unreachable objects until storage sits within limitBytes or the signal aborts. */
 export async function pruneRewindStorage(options: PruneOptions): Promise<PruneResult> {
   const result: PruneResult = { changed: false, bytes: 0 }
+  const sweep = options.sweep ?? new RewindSweep(options.signal ?? new AbortController().signal)
   try {
-    await sweepStorage(options, result)
+    await sweepStorage(options, result, sweep)
   } catch (error) {
     // An interrupted sweep is a normal stop: its result still reports the evictions the caller must save.
-    if (options.signal?.aborted !== true) throw error
+    if (error !== sweep.signal.reason) throw error
   }
   return result
 }
 
-async function sweepStorage(options: PruneOptions, result: PruneResult): Promise<void> {
-  const { storageDir, defaultStorageDir, limitBytes, checkpoints, protectedTrees, protectedCheckpoints = [], signal, warn } = options
-  const collect = () => collectGarbage(storageDir, defaultStorageDir, checkpoints, protectedTrees, protectedCheckpoints, signal, warn)
-  const measure = async () => { result.bytes = await measureRewindStorage(storageDir, signal) }
+async function sweepStorage(options: PruneOptions, result: PruneResult, sweep: RewindSweep): Promise<void> {
+  const { storageDir, defaultStorageDir, limitBytes, checkpoints, protectedTrees, protectedCheckpoints = [], warn } = options
+  const collect = () => collectGarbage(storageDir, defaultStorageDir, checkpoints, protectedTrees, protectedCheckpoints, sweep, warn)
+  const measure = async () => { result.bytes = await measureRewindStorage(storageDir, sweep.signal) }
   await measure()
   if (result.bytes <= limitBytes) return
 
@@ -259,6 +292,7 @@ async function sweepStorage(options: PruneOptions, result: PruneResult): Promise
 
   let cursor = 0
   while (result.bytes > targetBytes && cursor < evictable.length) {
+    sweep.signal.throwIfAborted()
     const remaining = evictable.length - cursor
     const batchSize = Math.max(1, Math.ceil(remaining / 4))
     const victims = new Set(evictable.slice(cursor, cursor + batchSize))
@@ -341,9 +375,7 @@ export async function restoreCapturedFile(absolute: string, capture: Capture, st
     await rename(temporary, absolute)
   } catch (error) {
     // A failed replace leaves no temporary beside the target; the original failure propagates.
-    try { await unlink(temporary) } catch (cleanup) {
-      if (!missing(cleanup)) throw new AggregateError([error, cleanup], 'session rewind: temporary cleanup failed')
-    }
+    await removeTemporary(temporary, error)
     throw error
   }
 }

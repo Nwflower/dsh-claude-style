@@ -357,7 +357,7 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
 
   // Oldest-first storage pruning removes expired checkpoints and unreachable loose objects cleanly.
   const pruneStorage = path.join(root, 'prune-storage')
-  const pruneWs = gitMod.gitWorkspace(await gitMod.locateGit(repo), pruneStorage)
+  const pruneWs = await gitMod.locateGit(repo, pruneStorage)
   const pruneCheckpoints = { 'session-prune': [] }
   for (let turn = 1; turn <= 4; turn += 1) {
     fs.writeFileSync(path.join(repo, 'prune-blob.bin'), Buffer.alloc(12_000, turn))
@@ -415,6 +415,22 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
   const laterRequests = await countTurnRequests(11)
   check('the next tool does not stat each retained capture after a turn', laterRequests < initialRequests + extraCaptures,
     JSON.stringify({ initialRequests, laterRequests, extraCaptures }))
+
+  const simultaneous = [session, plainSession].map(async (active) => {
+    const actor = { agent: { session: active } }
+    await host.emit('session/event', active, { type: 'turn/start', data: { turn: 12 } })
+    await host.emit('tools/pre-execute', actor, async () => {})
+    const target = { path: path.join(repo, 'ignored.txt') }
+    await Promise.all(['fs/write-intent', 'fs/edit-intent'].map(name => host.emit(name, target, actor, async () => ({}))))
+    await host.emit('session/event', active, { type: 'turn/end', data: { turn: 12 } })
+    await request(host, PLAN, 'POST', JSON.stringify({ sessionId: active.id, messageSeq: 1, turn: 13 }), browser)
+    return JSON.parse(fs.readFileSync(statePath, 'utf8')).checkpoints[active.id].find(row => row.turn === 12)
+  })
+  const recorded = await Promise.all(simultaneous)
+  check('concurrent turns persist both baselines and the same original bytes across overlapping file intents',
+    recorded.every(row => row?.complete && row.git?.beforeTree && Object.keys(row.captures).length === 1
+      && fs.readFileSync(path.join(quotaDir, 'captures', Object.values(row.captures)[0].hash)).equals(fs.readFileSync(path.join(repo, 'ignored.txt')))),
+    JSON.stringify(recorded.map(row => row?.turn)))
 
   // Process-tree kill on timeout/abort and host disposal leaves no listeners or hanging git workers.
   const abortStart = Date.now()

@@ -9,9 +9,8 @@
  * and work-tree tree so a late press cannot restore over newer activity.
  */
 import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
 import { existsSync, readFileSync, renameSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import type {
   LogicalConversation,
   RewindAction,
@@ -25,7 +24,7 @@ import type { HostLiveSession, HostSessionPersistence, HostSessionsService, Host
 import { pluginPath } from './paths.js'
 import { SESSION_ID_RE } from './session-name.js'
 import { rewindPeerActive } from './rewind-peer.js'
-import { RewindMaintenance } from './session-rewind-maintenance.js'
+import { RewindMaintenance, type RewindSweep } from './session-rewind-maintenance.js'
 import { forkBoundaryBeforeTurn } from './session-rewind-boundary.js'
 import { planCapturedFiles, restorePlannedFiles, verifyCapturedFiles, type PlannedFile } from './session-rewind-files.js'
 import { readRewindConfig, type HostConfigSource, type RewindRuntimeConfig } from './session-rewind-config.js'
@@ -44,8 +43,8 @@ import {
 } from './session-rewind-git.js'
 import {
   captureFile,
-  measureRewindStorage,
   pruneRewindStorage,
+  writeRewindDocument,
   type Capture,
   type ProtectedTree,
 } from './session-rewind-store.js'
@@ -147,8 +146,7 @@ export class SessionRewind {
   /** The write that has not started yet; it takes in every change made before it does. */
   private queuedWrite: Promise<void> | null = null
   readonly maintenance = new RewindMaintenance(
-    async directory => (await measureRewindStorage(directory)) > this.runtimeConfig().storageLimitBytes,
-    (directory, signal) => this.prune(directory, signal),
+    (directory, sweep) => this.prune(directory, sweep),
     error => { if (!this.disposed) this.warn('storage prune failed: ' + messageOf(error)) },
   )
   readonly activeCheckpoints = new Set<TurnCheckpoint>()
@@ -212,13 +210,10 @@ export class SessionRewind {
   private save(): Promise<void> {
     if (this.queuedWrite !== null) return this.queuedWrite
     const run = this.writes.then(async () => {
+      // Coalesce completed turns and let tool continuations run before serializing the document.
+      await new Promise<void>(resolve => setImmediate(resolve))
       this.queuedWrite = null
-      const text = JSON.stringify(this.document)
-      await mkdir(dirname(this.documentPath), { recursive: true, mode: 0o700 })
-      const temporary = this.documentPath + '.' + process.pid + '.tmp'
-      await writeFile(temporary, text, { mode: 0o600 })
-      await chmod(temporary, 0o600)
-      await rename(temporary, this.documentPath)
+      await writeRewindDocument(this.documentPath, JSON.stringify(this.document))
     })
     // Keep the write queue alive after a single transient I/O error while returning the rejection to its caller.
     this.writes = run.then(() => undefined, () => undefined)
@@ -314,7 +309,7 @@ export class SessionRewind {
     return this.save().catch(error => this.warn('checkpoint not saved: ' + messageOf(error)))
   }
 
-  private async prune(storageDir: string, signal: AbortSignal): Promise<void> {
+  private async prune(storageDir: string, sweep: RewindSweep): Promise<void> {
     const protectedCheckpoints = new Set(this.activeCheckpoints)
     const protectedTrees: ProtectedTree[] = []
     for (const plan of this.plans.values()) {
@@ -325,10 +320,9 @@ export class SessionRewind {
     const result = await pruneRewindStorage({
       storageDir, defaultStorageDir: this.defaultStorage, limitBytes: this.runtimeConfig().storageLimitBytes,
       checkpoints: this.document.checkpoints, protectedCheckpoints: [...protectedCheckpoints], protectedTrees,
-      signal, warn: message => this.warn(message),
+      sweep, warn: message => this.warn(message),
     })
-    // Recorders wait for a sweep to stop, never for this write.
-    if (result.changed && !this.disposed) void this.save().catch(error => this.warn('pruned state not saved: ' + messageOf(error)))
+    if (result.changed && !this.disposed) await this.save()
   }
 
   checkpointStorage(): string {
