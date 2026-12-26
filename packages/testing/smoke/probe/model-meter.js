@@ -22,7 +22,7 @@
           var option = options[i]
           var meter = option.querySelector('.dsh-claude-peakrate')
           var check = option.querySelector('.dsh-claude-popover-check')
-          var name = option.querySelector('.dsh-claude-model-name')
+          var name = option.querySelector(probe.surface('model.row-name'))
           var desc = option.querySelector('.dsh-claude-model-desc')
           var value = meter === null ? null : meter.querySelector('.dsh-claude-peakrate-value')
           var countdown = meter === null ? null : meter.querySelector('.dsh-claude-peakrate-countdown')
@@ -67,7 +67,8 @@
         return rows
       }
 
-      var levelOneCard = function () { return document.querySelector('.dsh-claude-model-popover:not(.dsh-claude-model-popover-sub)') }
+      var levelOneCard = function () { return document.querySelector(probe.surface('model.card')) }
+      var levelOneOpen = function () { return document.querySelector(probe.surface('model.card') + '[data-open="true"]') !== null }
       /** The first level's open card and how many rows it holds, or null before it is drawn. */
       var levelOneState = function () {
         var card = levelOneCard()
@@ -90,16 +91,16 @@
       trigger.dispatchEvent(new MouseEvent('mouseleave'))
       trigger.dispatchEvent(new MouseEvent('mouseenter'))
       // The dwell opens the card; the press is taken on the card it left open.
-      await probe.until(function () { return document.querySelector('.dsh-claude-model-popover:not(.dsh-claude-model-popover-sub)[data-open="true"]') !== null },
+      await probe.until(levelOneOpen,
         function (read) { return read[read.length - 1] === true }, 'the model card to open under the pointer')
-      var triggerOpen = document.querySelector('.dsh-claude-model-popover:not(.dsh-claude-model-popover-sub)[data-open="true"]') !== null
+      var triggerOpen = levelOneOpen()
       // With hover on, the press keeps the open card by doing nothing: the
       // handler's own decision is synchronous, so the state is read when the
       // press returns.
       trigger.click()
       r.modelPress = {
         opened: triggerOpen,
-        kept: document.querySelector('.dsh-claude-model-popover:not(.dsh-claude-model-popover-sub)[data-open="true"]') !== null,
+        kept: levelOneOpen(),
       }
 
       // The More-models cell opens the second level, beside the first.
@@ -117,7 +118,7 @@
         // The last row of level 1 is the seat's own: a provider level 1 does
         // not list, so the picker adds that row under the list.
         currentRow: levelOne.length === 0 ? null : levelOne[levelOne.length - 1],
-        levelTwo: readRows(document.querySelector('.dsh-claude-model-popover-sub')),
+        levelTwo: readRows(document.querySelector(probe.surface('model.sub-card'))),
       }
       // The description line has a switch of its own under the picker's row, and
       // the card repaints on a preference change: the same page reads its rows
@@ -178,9 +179,9 @@
         await probe.until(levelOneState,
           function (read) { var last = read[read.length - 1]; return last !== null && last.open && last.rows > 0 },
           'the model picker to open its first level again')
-        var seatRows = document.querySelectorAll('.dsh-claude-model-popover:not(.dsh-claude-model-popover-sub) .dsh-claude-model-option')
+        var seatRows = document.querySelectorAll(probe.surface('model.row'))
         for (var s = 0; s < seatRows.length; s++) {
-          var seatName = seatRows[s].querySelector('.dsh-claude-model-name')
+          var seatName = seatRows[s].querySelector(probe.surface('model.row-name'))
           if (seatName !== null && seatName.textContent === 'V4.1 Flash') {
             seatRows[s].click()
             break
@@ -216,10 +217,12 @@
       var externalTrigger = externalTriggers[externalTriggers.length - 1]
       if (externalTrigger !== null) externalTrigger.click()
       // The external card opens on the pass after the press.
-      await probe.until(function () { return document.querySelector('[data-dsh-claude-model-owner^="external-"][data-open="true"]') !== null },
+      var externalOpen = function () { return document.querySelector('[' + probe.surface('model.owner') + '^="external-"][data-open="true"]') !== null }
+      await probe.until(externalOpen,
         function (read) { return read[read.length - 1] === true }, 'the external model picker to open')
-      var mountedCount = document.querySelectorAll('.dsh-claude-' + 'model-btn').length
-      var externalPopover = document.querySelector('[data-dsh-claude-' + 'model-owner^="external-"][data-open="true"]') !== null
+      var triggerCount = function () { return document.querySelectorAll(probe.surface('model.trigger')).length }
+      var mountedCount = triggerCount()
+      var externalPopover = externalOpen()
       var externalStyle = externalTrigger === null ? null : getComputedStyle(externalTrigger)
       var externalStyleValues = externalStyle === null ? null : { display: externalStyle.getPropertyValue('display'), height: externalStyle.getPropertyValue('height'), border: externalStyle.getPropertyValue('border-top-width'), background: externalStyle.getPropertyValue('background-color') }
       var unknownRejected = false
@@ -228,7 +231,7 @@
       externalSlot.remove()
       // The unmount takes the external trigger away; the one trigger left is
       // the primary seat's.
-      await probe.until(function () { return document.querySelectorAll('.dsh-claude-' + 'model-btn').length },
+      await probe.until(triggerCount,
         function (read) { return read[read.length - 1] === 1 }, 'the external model picker to unmount')
       r.externalControls = {
         available: controls.has('model-picker'),
@@ -236,8 +239,8 @@
         externalPopover: externalPopover,
         externalStyle: externalStyleValues,
         unknownRejected: unknownRejected,
-        remainingCount: document.querySelectorAll('.dsh-claude-' + 'model-btn').length,
-        slotClean: externalSlot.querySelector('.dsh-claude-' + 'model-btn') === null,
+        remainingCount: triggerCount(),
+        slotClean: externalSlot.querySelector(probe.surface('model.trigger')) === null,
       }
     })
   })

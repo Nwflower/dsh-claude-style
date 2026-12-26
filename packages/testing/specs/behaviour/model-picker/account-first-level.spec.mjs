@@ -10,6 +10,8 @@
 import { spec } from '../../fixtures/behaviour.mjs'
 
 const trigger = (page) => page.getByRole('button', { name: 'Select model, currently DeepSeek V4.1 Flash' })
+const names = (t, level) => t.page.locator(t.surface(level)).evaluateAll(
+  (rows, selector) => rows.map((row) => row.querySelector(selector)?.textContent ?? ''), t.surface('model.row-name'))
 
 export default spec({ page: 'model-account' }, ({ test }) => {
   test('with no API key, the signed-in account leads the first level beside the chosen provider', async (t) => {
@@ -31,9 +33,18 @@ export default spec({ page: 'model-account' }, ({ test }) => {
     await t.settle()
     await t.page.getByRole('menuitem', { name: 'More models' }).click()
     await t.settle()
+    // Read both levels together so the submenu cannot displace the account rows.
+    const owner = t.surface.attribute('model.owner')
+    t.expectThat.equal(await t.read.attribute(t.surface('model.sub-card'), owner), 'composer', 'More models belongs to the composer picker')
+    t.expectThat.equal(await names(t, 'model.row'), ['DeepSeek V4.1 Flash', 'GLM-5.3'], 'the account and quick provider keep their names and order')
+    t.expectThat.equal(await t.page.locator(t.surface('model.rule')).first().textContent(), 'DeepSeek Account', 'the account still heads the first level')
+    const submenu = await names(t, 'model.sub-row')
+    t.expectThat.equal(submenu.includes('Gateway Flash'), true, 'the gateway has its own model row')
+    t.expectThat.equal(submenu.includes('DeepSeek V4.1 Flash'), false, 'the account model has no second row')
     const secondLevel = await t.page.locator(t.surface('model.sub-row')).allInnerTexts()
     t.expectThat.equal(secondLevel.some((row) => row.includes('Gateway Flash')), true, `the remaining provider is behind More models (${JSON.stringify(secondLevel)})`)
     t.expectThat.equal(secondLevel.some((row) => row.includes('DeepSeek V4.1 Flash')), false, 'the account that leads level 1 is not listed again')
     t.expectThat.equal(await t.read.text(t.surface('model.sub-label')), 'Gateway', 'the remaining provider is named above its models')
+    t.expectThat.equal(await t.page.evaluate(() => window.__errors), [], 'no feature reports a failure while opening either level')
   })
 })

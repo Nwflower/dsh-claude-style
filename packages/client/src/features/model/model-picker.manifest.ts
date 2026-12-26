@@ -34,5 +34,5 @@ export default {
     title: 'modelGroupsFoldedTitle',
     desc: 'modelGroupsFoldedDesc',
   }],
-  cases: ['brand', 'composer', 'settings', 'sync-fault', 'model-meter', 'model-account']
+  cases: ['brand', 'composer', 'settings', 'sync-fault', 'model-meter']
 } satisfies FeatureManifest
