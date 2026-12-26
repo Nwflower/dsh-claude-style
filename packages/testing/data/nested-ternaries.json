@@ -9,7 +9,6 @@
     "packages/client/src/features/caret/caret.ts": 2,
     "packages/client/src/features/chat-files/chat-files.ts": 6,
     "packages/client/src/features/chat-files/file-row-model.ts": 3,
-    "packages/client/src/features/chat-send/send-flight.ts": 1,
     "packages/client/src/features/chat-wait/activity-phrase.ts": 1,
     "packages/client/src/features/chat-wait/chat-wait.settings.ts": 1,
     "packages/client/src/features/chat-wait/chat-wait.ts": 1,

@@ -58,7 +58,8 @@
       // bubble's own fill from the first frame: a fill of its own that has to be
       // grown out to meet the shape shows the page through the shape until it
       // gets there, which reads as the bubble turning pale and then blue.
-      if (sendInput !== null) sendInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      // Start this flight with the host button so both submission paths exercise the built plugin.
+      document.getElementById('send').click()
       await sleep(50)
       var plateEcho = document.createElement('div')
       plateEcho.setAttribute('data-submission-echo', '')

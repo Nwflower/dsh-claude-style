@@ -137,7 +137,7 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
   }
   const surface = chatSendSurface(card, cardStyle)
   const surfaceStyle = surface.element === card ? cardStyle : window.getComputedStyle(surface.element)
-  const surfaceBox = inPageBox(surface.element.getBoundingClientRect())
+  const surfaceBox = surface.element === card ? box : inPageBox(surface.element.getBoundingClientRect())
   const surfaceRect = {
     left: surfaceBox.left - box.left,
     top: surfaceBox.top - box.top,
@@ -157,8 +157,8 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
     return [r.left - box.left, r.top - box.top, r.width, r.height]
   }
   const collect = (element: Element, path: number[]) => {
-    const width = rectOf(element)[2]
-    const height = rectOf(element)[3]
+    const rect = rectOf(element)
+    const [, , width, height] = rect
     if (width * height === 0) {
       if (window.getComputedStyle(element).display !== 'contents') return
       Array.from(element.children).forEach((child, index) => {
@@ -166,18 +166,18 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
       })
       return
     }
-    const groups = Array.from(element.children).filter((child) => {
-      const rect = rectOf(child)
-      return rect[2] * rect[3] > 0
-    })
-    if (width >= box.width * 0.9 && groups.length >= 2) {
+    if (width >= box.width * 0.9 && element.childElementCount >= 2) {
+      const groups: typeof paths = []
       Array.from(element.children).forEach((child, index) => {
-        const rect = rectOf(child)
-        if (rect[2] * rect[3] > 0) paths.push({ path: [...path, index], rect })
+        const group = rectOf(child)
+        if (group[2] * group[3] > 0) groups.push({ path: [...path, index], rect: group })
       })
-      return
+      if (groups.length >= 2) {
+        paths.push(...groups)
+        return
+      }
     }
-    paths.push({ path, rect: rectOf(element) })
+    paths.push({ path, rect })
   }
   Array.from(card.children).forEach((child, index) => {
     if (child !== scroll) collect(child, [index])
@@ -253,7 +253,7 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
   // The draft area's height is pinned: the hero state's minimum height hangs
   // off `.hero .input`, so the clone would collapse once it leaves `.hero`
   // and the toolbar would ride up with it.
-  const scrollBox = inPageBox(scroll.getBoundingClientRect())
+  const scrollBox = scroll === surface.element ? surfaceBox : inPageBox(scroll.getBoundingClientRect())
   draft.style.height = scrollBox.height + 'px'
   draft.style.minHeight = '0px'
   draft.style.maxHeight = 'none'
