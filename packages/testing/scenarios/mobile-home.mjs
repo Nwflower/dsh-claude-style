@@ -2,9 +2,15 @@
 import path from 'node:path'
 import { COMPOSER_CARD_SELECTOR, COMPOSER_STACK_SELECTOR, DARK_THEME_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { check } from '../lane.mjs'
+import { surfaceAttribute } from '../surface.mjs'
 import { sanitizePage } from '../../../scripts/shared/privacy.mjs'
 
-async function read(page) {
+async function readLayout(page, viewport, narrow) {
+  await page.setViewportSize(viewport)
+  // The resize handler projects the scaled width onto the body before layout (D81, D92).
+  const mark = `[${surfaceAttribute('skin.page-under-768')}]`
+  const body = narrow ? `body${mark}` : `body:not(${mark})`
+  await page.waitForSelector(`${body} section[aria-busy="false"] [aria-label]`, { timeout: 30000 })
   return page.evaluate((host) => {
     const panel = document.querySelector('section[aria-busy="false"]')
     const card = document.querySelector(host.card)
@@ -40,17 +46,13 @@ function mobileHomeScenario() {
     script: 'greeting',
     prompt: 'hello there',
     async beforeSend({ page, notes, out }) {
-      await page.setViewportSize({ width: 390, height: 844 })
-      await page.waitForSelector('section[aria-busy="false"]', { timeout: 30000 })
-      await page.waitForFunction(() => document.querySelector('section[aria-busy="false"]')?.querySelector('[aria-label]') !== null, undefined, { timeout: 30000 })
-      notes.phone = await read(page)
+      notes.phone = await readLayout(page, { width: 390, height: 844 }, true)
       for (const scheme of ['light', 'dark']) {
         await page.evaluate(([name, attribute]) => document.body.toggleAttribute(attribute, name === 'dark'), [scheme, DARK_THEME_ATTRIBUTE])
         await sanitizePage((expression) => page.evaluate(expression))
         await page.screenshot({ path: path.join(out, `mobile-home-${scheme}.png`) })
       }
-      await page.setViewportSize({ width: 1280, height: 900 })
-      notes.desktop = await read(page)
+      notes.desktop = await readLayout(page, { width: 1280, height: 900 }, false)
     },
     async assert({ session, notes }) {
       const phone = notes.phone ?? {}
