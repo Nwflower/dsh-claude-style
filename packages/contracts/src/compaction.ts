@@ -26,6 +26,11 @@ export interface CompactionInputs {
   reservedOutput?: unknown
   /** The backend's policy for the routed model, or null when it states none. */
   policy?: CompactionPolicy | null
+  /**
+   * Whether to deduct the request's output reservation from the pressure budget.
+   * Earlier compaction engines deduct it; DSH 0.4.0-alpha.1+ compares against `window - headroom`.
+   */
+  deductReservedOutput?: boolean
 }
 
 const positive = (value: unknown): number | null =>
@@ -46,7 +51,10 @@ export function compactionThreshold(inputs: CompactionInputs): number | null {
   const ratio = positive(inputs.policy?.thresholdRatio)
   if (window === null || ratio === null || ratio > 1) return null
   const headroom = nonNegative(inputs.policy?.headroomTokens) ?? 0
-  const reserved = nonNegative(inputs.reservedOutput) ?? nonNegative(inputs.policy?.maxTokens) ?? 0
+  let reserved = 0
+  if (inputs.deductReservedOutput !== false) {
+    reserved = nonNegative(inputs.reservedOutput) ?? nonNegative(inputs.policy?.maxTokens) ?? 0
+  }
   const pressureBudget = window - reserved - headroom
   if (pressureBudget <= 0) return null
   return Math.floor(Math.min(window * ratio, pressureBudget))
@@ -77,3 +85,9 @@ export interface PanelCompactAnswer {
  * has a registered /compact command (D118).
  */
 export const DEFAULT_COMPACTION_POLICY: CompactionPolicy = { thresholdRatio: 0.8, headroomTokens: 65_536 }
+
+/**
+ * The default policy shipped by DSH 0.4.0-alpha.1+ (`compaction-basic`): 90% of
+ * the window, keeping 32 Ki tokens free without deducting the request's output reservation.
+ */
+export const CURRENT_COMPACTION_POLICY: CompactionPolicy = { thresholdRatio: 0.9, headroomTokens: 32_768 }

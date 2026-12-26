@@ -29,7 +29,7 @@ export function panelHost(): HostContext | null {
 }
 
 /** Open one produced file in the host's own preview page. */
-export function openPanelFile(sessionId: string, directory: string | undefined, path: string) {
+export function openPanelFile(sessionId: string, directory: string | undefined, path: string, hostId?: string) {
   if (host === null) throw new Error('the session panel sections are not installed')
-  openHostFile(host, sessionId, directory, path)
+  openHostFile(host, sessionId, directory, path, hostId)
 }

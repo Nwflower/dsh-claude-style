@@ -11,7 +11,7 @@
  * agent is the only evidence that the default policy applies (D118). A registry
  * can remain mounted with neither compaction plugin active.
  */
-import { DEFAULT_COMPACTION_POLICY, compactionThreshold } from '@dsh-claude-style/contracts/compaction'
+import { CURRENT_COMPACTION_POLICY, DEFAULT_COMPACTION_POLICY, compactionThreshold } from '@dsh-claude-style/contracts/compaction'
 import type { CompactionPolicy, PanelCompactAnswer } from '@dsh-claude-style/contracts/compaction'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
 import type { PanelCompaction } from '@dsh-claude-style/contracts/session-panel'
@@ -51,28 +51,49 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * @param provider - the provider the latest request was sent to.
  * @param model - the model the latest request named.
  * @param manual - whether /compact confirms a backend in an isolated scope.
+ * @param defaults - default policy matching the detected compaction engine generation.
  * @returns the merged policy, or null without evidence of automatic compaction.
  */
-function policyOf(config: unknown, provider: string, model: string, manual: boolean): CompactionPolicy | null {
-  if (!isRecord(config)) return manual ? DEFAULT_COMPACTION_POLICY : null
+function policyOf(config: unknown, provider: string, model: string, manual: boolean, defaults: CompactionPolicy): CompactionPolicy | null {
+  if (!isRecord(config)) return manual ? defaults : null
   if (config.auto === false) return null
   const overrides = Array.isArray(config.modelPolicies) ? config.modelPolicies : []
   const match = overrides.find(entry => isRecord(entry) && entry.provider === provider && entry.model === model)
   const stated = isRecord(match) ? match : {}
   return {
-    thresholdRatio: stated.thresholdRatio ?? config.thresholdRatio ?? DEFAULT_COMPACTION_POLICY.thresholdRatio,
-    headroomTokens: stated.headroomTokens ?? config.headroomTokens ?? DEFAULT_COMPACTION_POLICY.headroomTokens,
-    maxTokens: stated.maxTokens ?? config.maxTokens ?? DEFAULT_COMPACTION_POLICY.maxTokens,
+    thresholdRatio: stated.thresholdRatio ?? config.thresholdRatio ?? defaults.thresholdRatio,
+    headroomTokens: stated.headroomTokens ?? config.headroomTokens ?? defaults.headroomTokens,
+    maxTokens: stated.maxTokens ?? config.maxTokens ?? defaults.maxTokens,
   }
 }
 
-/** The backend's published configuration, when the host lets a plugin see it. */
-function backendConfigOf(ctx: DshContext, agent: unknown): unknown {
+/** The backend service itself, when the host lets a plugin see it. */
+function backendOf(ctx: DshContext, agent: unknown): Record<string, unknown> | undefined {
   const agentScope = (agent as { ctx?: ServiceScope } | null | undefined)?.ctx
   const fromAgent = agentScope?.get?.('compaction')
-  if (isRecord(fromAgent)) return fromAgent.config
+  if (isRecord(fromAgent)) return fromAgent
   const fromRoot = (ctx as unknown as ServiceScope).get?.('compaction')
-  return isRecord(fromRoot) ? fromRoot.config : undefined
+  return isRecord(fromRoot) ? fromRoot : undefined
+}
+
+/**
+ * Whether the compaction engine follows DSH 0.4.0-alpha.1+ pressure semantics
+ * (`0.9 / 32768`, comparing against `window - headroom` without deducting output reservation).
+ */
+function usesWindowHeadroomOnly(ctx: DshContext, backend: Record<string, unknown> | undefined): boolean {
+  if (backend !== undefined) {
+    if (typeof backend.compactRange === 'function') return true
+    const config = backend.config
+    if (!isRecord(config)) return false
+    return typeof config.minSummaryTokens === 'number'
+      || typeof config.retainTail === 'boolean'
+      || typeof config.quoteTokens === 'number'
+  }
+  const workspaces = ctx.get('workspaceRegistry') as Record<string, unknown> | null | undefined
+  if (isRecord(workspaces?.environments)) return true
+  if (ctx.get('sessionSearch') !== undefined && ctx.get('sessionSearch') !== null) return true
+  const timer = ctx.get('std:timer')
+  return timer !== undefined && timer !== null
 }
 
 /**
@@ -93,8 +114,16 @@ export function panelCompactionOf(
   const { agent, commands } = compactTarget(ctx, sessionId)
   const manual = agent !== undefined && typeof commands?.execute === 'function'
     && isRecord(commands.find?.(agent, COMPACT_COMMAND))
-  const policy = policyOf(backendConfigOf(ctx, agent), state.provider, state.model, manual)
-  const thresholdTokens = compactionThreshold({ contextWindow: window, reservedOutput: state.reservedOutput, policy })
+  const backend = backendOf(ctx, agent)
+  const windowHeadroomOnly = usesWindowHeadroomOnly(ctx, backend)
+  const defaults = windowHeadroomOnly ? CURRENT_COMPACTION_POLICY : DEFAULT_COMPACTION_POLICY
+  const policy = policyOf(backend?.config, state.provider, state.model, manual, defaults)
+  const thresholdTokens = compactionThreshold({
+    contextWindow: window,
+    reservedOutput: state.reservedOutput,
+    policy,
+    deductReservedOutput: !windowHeadroomOnly,
+  })
   return thresholdTokens !== null && thresholdTokens > 0 ? { thresholdTokens, manual } : undefined
 }
 

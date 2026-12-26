@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-26",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "兼容 DeepSeek Harness 0.4.0-alpha.2 的自动压缩阈值策略与远程执行机产出文件显式主机地址预览，同时保留 0.2.2-rc.3 起的旧版支持",
+  "en": "Support DeepSeek Harness 0.4.0-alpha.2 automatic compaction thresholds and explicit execution-host file preview addresses while keeping support for DSH 0.2.2-rc.3 and later"
+}

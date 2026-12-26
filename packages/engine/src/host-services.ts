@@ -276,11 +276,23 @@ export function registerRightPage(ctx: HostContext, id: string, title: () => str
   })
 }
 
+type FileAddressForWithHost = (sessionId: string, cwd: string | undefined, path: string, hostId?: string) => string
+
 /** Open a file in the host's preview through its canonical resource address (D3, D113). */
-export function openHostFile(lookup: HostServiceLookup, sessionId: string, directory: string | undefined, path: string): void {
+export function openHostFile(
+  lookup: HostServiceLookup,
+  sessionId: string,
+  directory: string | undefined,
+  path: string,
+  hostId?: string,
+  addressFor: FileAddressForWithHost = fileAddressFor as FileAddressForWithHost,
+): void {
   const sidebar = hostRightPane(lookup)
   if (typeof sidebar?.openResource !== 'function') throw new Error('the host has no file preview controller')
-  sidebar.openResource(fileAddressFor(sessionId, directory, path))
+  const address = hostId !== undefined && hostId !== ''
+    ? addressFor(sessionId, directory, path, hostId)
+    : addressFor(sessionId, directory, path)
+  sidebar.openResource(address)
 }
 
 export function hostPluginNavigation(lookup: HostServiceLookup | null | undefined): HostValue {
