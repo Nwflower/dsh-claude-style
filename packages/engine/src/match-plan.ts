@@ -3,6 +3,8 @@
  * Keeps matching and pruning free of whole-document lookups and long-lived element collections.
  */
 
+import { indexableAttribute } from './selector-features'
+
 export interface MatchTarget { readonly selector: string; items: Set<Element> }
 export interface RemovedNodes { readonly all: Set<Node>; readonly connected: Set<Node> }
 
@@ -20,7 +22,6 @@ export interface MatchPlan {
   readonly fallback: MatchPlanEntry[]
 }
 
-const STANDALONE_ATTR = /^\[\s*([a-z][a-z0-9_-]*)\s*(?:([~^]?=)\s*(?:"([^"\\]*)"|'([^'\\]*)'))?\s*\]$/
 const CSS_WHITESPACE = /[ \t\n\r\f]/
 
 function hasAncestor(start: Element | null, seen: { has(node: Element): boolean }): boolean {
@@ -42,14 +43,12 @@ export function pruneRemoved(items: Set<Element>, removed: RemovedNodes): boolea
 }
 
 function standaloneMatcher(selector: string): { attr: string; matcher: AttrMatcher } | null {
-  const m = STANDALONE_ATTR.exec(selector.trim())
-  if (m === null) return null
-  const attr = m[1]
-  const op = m[2]
+  const test = indexableAttribute(selector)
+  if (test === null) return null
+  const { attr, op, value } = test
   if (op === undefined) return { attr, matcher: { mode: 'exists' } }
   // HTML case-sensitive attributes where JS string comparison matches CSS operators exactly.
   if (!(attr.startsWith('data-') || attr.startsWith('aria-') || attr === 'role')) return { attr, matcher: { mode: 'matches' } }
-  const value = m[3] ?? m[4] ?? ''
   if (op === '=') return { attr, matcher: { mode: 'equals', value } }
   if (op === '^=' && value.length > 0) return { attr, matcher: { mode: 'prefix', value } }
   if (op === '~=' && value.length > 0 && !CSS_WHITESPACE.test(value)) return { attr, matcher: { mode: 'token', value } }
@@ -114,11 +113,9 @@ export function dispatchMatchedElement(plan: MatchPlan, el: Element, changed: Se
       for (let j = 0; j < bucket.length; j += 1) {
         const entry = bucket[j]
         if (entry.target.items.has(el)) continue
-        const matched = entry.matcher.mode === 'exists'
-          ? true
-          : entry.matcher.mode === 'matches'
-            ? el.matches(entry.selector)
-            : matchAttrValue(entry.matcher, value ??= el.getAttribute(name) ?? '')
+        const matched = entry.matcher.mode === 'matches'
+          ? el.matches(entry.selector)
+          : entry.matcher.mode === 'exists' || matchAttrValue(entry.matcher, value ??= el.getAttribute(name) ?? '')
         if (matched) recordMatch(entry.target, el, changed)
       }
     }

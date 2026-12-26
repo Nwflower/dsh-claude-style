@@ -4,6 +4,7 @@ import type { HoldRelation, PartsTableVocabulary } from './parts-table'
 import { localClassName, setAttributeIfChanged } from './dom'
 import { batchAdditions, subscribeMutations } from './bus'
 import { announceClasses, meetClass } from './part-classes'
+import { partTokens } from './selector-features'
 
 /**
  * The marking pass behind the skin's part vocabulary (D3) and the holds a
@@ -168,8 +169,6 @@ let OTHER_HOLD_STATES: HoldState[] = []
 let OTHER_HELD_SELECTOR = ''
 let HOLD_ATTRIBUTES = new Set<string>()
 
-const STANDALONE_PART_TOKEN = /^\[\s*([A-Za-z_][\w-]*)\s*~=\s*"([^"\\]+)"\s*\]$/
-
 function buildHoldIndexes(partAttr: string) {
   HOLD_BY_PART = new Map()
   HOLD_BY_ATTR = new Map()
@@ -181,12 +180,12 @@ function buildHoldIndexes(partAttr: string) {
       if (!list.includes(state)) list.push(state)
       HOLD_BY_ATTR.set(attr, list)
     }
-    const matches = state.spec.held.split(',').map((raw) => STANDALONE_PART_TOKEN.exec(raw.trim()))
-    if (matches.length > 0 && matches.every((match) => match !== null && match[1] === partAttr)) {
-      for (const match of matches) {
-        const bucket = HOLD_BY_PART.get(match![2]) ?? []
+    const tokens = partTokens(state.spec.held, partAttr)
+    if (tokens !== null) {
+      for (const token of tokens) {
+        const bucket = HOLD_BY_PART.get(token) ?? []
         if (!bucket.includes(state)) bucket.push(state)
-        HOLD_BY_PART.set(match![2], bucket)
+        HOLD_BY_PART.set(token, bucket)
       }
       continue
     }

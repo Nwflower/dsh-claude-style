@@ -2,6 +2,7 @@ import { knownBatchShape, normalizeAttributeFilter, selectBatchRecords } from '.
 import type { MutationOptions, MutationSubscription } from './batch-select'
 import { compileMatchPlan, compileSelectorPredicate, dispatchMatchedElement, pruneRemoved, scanPlanAdditions } from './match-plan'
 import type { BatchAdditions, MatchPlan, MatchTarget, RemovedNodes } from './match-plan'
+import { selectorFeatures } from './selector-features'
 
 export { addedGroupsOf, forEachAddedMatch, hasAddedMatch } from './match-plan'
 export type { AddedGroups, BatchAdditions } from './match-plan'
@@ -553,13 +554,9 @@ export function observeMatches<T extends Element>(selector: string, onChange?: (
  * attribute nor a class has no arrival to hear and is refused here.
  */
 function markerAttributes(selector: string): string[] {
-  const names = new Set<string>()
-  // Strip quoted attribute values so brackets or dots inside literals never masquerade as selectors.
-  const stripped = selector.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""')
-  for (const match of stripped.matchAll(/\[\s*([\w-]+)/g)) names.add(match[1])
-  if (/\.[A-Za-z_-]/.test(stripped)) names.add('class')
-  if (names.size === 0) throw new Error(`observeMarker: "${selector}" names no attribute or class, so no arrival can be watched`)
-  return [...names]
+  const { attrs } = selectorFeatures(selector, 'marker')
+  if (attrs.length === 0) throw new Error(`observeMarker: "${selector}" names no attribute or class, so no arrival can be watched`)
+  return attrs
 }
 
 /** The elements a marker sits on, kept current as the marker arrives and leaves (D40). */
@@ -595,12 +592,7 @@ function indexMarkerAttrs(registries: Iterable<MarkerRegistry>): Map<string, Mar
     bucket.push(registry)
   }
   for (const registry of registries) {
-    for (let i = 0; i < registry.attributes.length; i += 1) {
-      const attr = registry.attributes[i]
-      add(attr, registry)
-      const lower = attr.toLowerCase()
-      if (lower !== attr) add(lower, registry)
-    }
+    for (const attr of registry.attributes) add(attr, registry)
   }
   return byAttr
 }

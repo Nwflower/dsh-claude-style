@@ -12,6 +12,7 @@ import { batchAdditions, hasAddedMatch, observeMatches, subscribeDynamicMutation
 import type { BatchAdditions } from './bus'
 import { closestFrom, inlineStyleAbove, shown } from './dom'
 import { skin } from './skin'
+import { selectorFeatures } from './selector-features'
 
 /** A batch-scoped flow index: one group query and one answer query per container (D3, D40).
  * The caller drops this reader when its mutation batch or frame ends.
@@ -62,23 +63,7 @@ function sameEarlierSiblings(element: Element, verified: readonly Element[]): bo
     && index === verified.length
 }
 
-type SeatSelectorMeta = { attrs: string[], complex: boolean }
-
-function parseSeatSelector(query: string): SeatSelectorMeta {
-  const unquoted = query.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '')
-  const attrSet = new Set<string>()
-  for (const match of unquoted.matchAll(/\[\s*([a-zA-Z_][\w:-]*)/g)) {
-    const name = match[1]
-    attrSet.add(name)
-    const lower = name.toLowerCase()
-    if (lower !== name) attrSet.add(lower)
-  }
-  const bare = unquoted.replace(/\[[^\]]*\]/g, '')
-  if (/\.[a-zA-Z_-]/.test(bare)) attrSet.add('class')
-  if (/#[a-zA-Z_-]/.test(bare)) attrSet.add('id')
-  const complex = /[+~]|:(?:first|last|nth|only|empty|checked|disabled|enabled|focus|hover|open|target)/i.test(bare)
-  return { attrs: [...attrSet], complex }
-}
+type SeatSelectorMeta = ReturnType<typeof selectorFeatures>
 
 /** The batch count the one shared body watch has seen: `cachePerBatch` retries once per batch. */
 let matchEpoch = 0
@@ -134,7 +119,7 @@ function seatEpochOf(meta: SeatSelectorMeta): number {
 function registerSeatSelector(query: string): SeatSelectorMeta {
   const existing = activeSeatMeta.get(query)
   if (existing !== undefined) return existing
-  const meta = parseSeatSelector(query)
+  const meta = selectorFeatures(query, 'seat')
   activeSeatMeta.set(query, meta)
   combinedSeatSelector = combinedSeatSelector === '' ? query : `${combinedSeatSelector}, ${query}`
   let grew = false

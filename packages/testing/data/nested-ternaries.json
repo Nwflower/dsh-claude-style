@@ -58,7 +58,6 @@
     "packages/contracts/src/tokens.ts": 1,
     "packages/engine/src/batch-select.ts": 4,
     "packages/engine/src/host-chat.ts": 1,
-    "packages/engine/src/match-plan.ts": 1,
     "packages/host/src/mascot-routes.ts": 1,
     "packages/host/src/session-compact.ts": 2,
     "packages/host/src/session-panel-round.ts": 1,
