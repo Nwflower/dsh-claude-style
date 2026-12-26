@@ -1,5 +1,6 @@
 import { buildElement, closestFrom } from '@dsh-claude-style/engine/dom'
 import { copy } from './copy'
+import { closeSubExtensions, openSubExtensions } from './row-extensions'
 import { motionEaseAt, motionMs, motionValue } from '../../shared/motion'
 import { releaseCardHeight, travelCardHeight } from './card-resize'
 import { motionReduced } from '../../core/prefs'
@@ -189,8 +190,9 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
       list.clearActive()
       body.scrollTop = 0
     }
+    if (isOpen) openSubExtensions(body)
     if (needFilter) list.applyFilter(query)
-    else list.syncWindow()
+    else list.syncWindow(false, true)
 
     const isLarge = list.visibleCount() > LARGE_CATALOG_THRESHOLD
     card?.toggleAttribute('data-large', isLarge)
@@ -420,6 +422,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     clearQuery,
     /** Fold the card's own state away: a query does not outlive the card that held it. */
     forget() {
+      closeSubExtensions(body)
       cancelPendingSearch()
       emptyField(true)
       settle(false)
@@ -430,6 +433,7 @@ export function createModelSubMenu(options: ModelSubMenuOptions) {
     },
     /** Drop the flight with the card: the feature is leaving the page. */
     release() {
+      closeSubExtensions(body)
       cancelPendingSearch()
       emptyField(true)
       settle(false)

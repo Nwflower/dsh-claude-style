@@ -71,6 +71,15 @@ body[data-dsh-claude-style] .dsh-claude-home-heat {
   contain: layout style;
 }
 
+/* The extension shares the grid's coordinate space at any zoom (D81).
+   Keep the day cells interactive and their tip above the decoration. */
+body[data-dsh-claude-style] [data-dsh-claude-extension="home.heatmap"] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
 /* Claude Code's heat grid is a blue data ramp, not the brand ember: the empty
    cell is the neutral base tone, and each level mixes the data blue into that
    same tone by its share of the ramp (constants.ts's HOME_HEAT_RAMP; the build

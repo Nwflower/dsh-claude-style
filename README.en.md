@@ -97,6 +97,7 @@ To enable them, install the `.ttf` files on your system, or copy them into `$DSH
 | [Architecture](https://github.com/Nwflower/dsh-claude-style/blob/master/docs/ARCHITECTURE.md) | Repository layout, engine and half boundaries, cross-module invariants |
 | [Design tokens](https://github.com/Nwflower/dsh-claude-style/blob/master/docs/STYLE.md) | Palette, typography, shape, motion and layer rules |
 | [Architecture decisions](https://github.com/Nwflower/dsh-claude-style/blob/master/docs/adr/README.md) | One page per direction: background, decision, consequences, revisiting conditions |
+| [Plugin API](docs/PLUGIN_API.md) | Model and provider badges, home heatmap, waiting indicator, composer styles and on-demand appearance notifications |
 | [Changelog](docs/CHANGELOG.md) | Version history |
 | [Contributing](https://github.com/Nwflower/dsh-claude-style/blob/master/CONTRIBUTING.md) | Contribution flow and change-fragment format |
 

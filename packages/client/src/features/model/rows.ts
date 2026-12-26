@@ -494,6 +494,7 @@ export function createModelRows(options: {
   }
 
   return {
+    painted,
     buildProviderRule,
     buildProviderGroupShell,
     buildProviderGroup,

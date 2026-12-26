@@ -51,7 +51,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let coldSeat: { stack: Element, element: HTMLElement, root: ReactDOM.Root } | null = null
 
   const usage = createHomeUsage(ctx)
-  const overview = createHomeOverview()
   const models = createHomeModels()
 
   /** The dock renders inside conversations too; only the hero phase counts as home. */
@@ -92,6 +91,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   function HomeUsagePanel() {
     const state = useUsage()
+    const overview = React.useMemo(createHomeOverview, [])
     const tabState = React.useState('overview')
     const tab = tabState[0]
     const setTab = tabState[1]

@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-25",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "第三方插件可按需附加模型和供应商标签、装饰首页热力图、接管等待动画并跟随输入样式，减少无关页面更新引起的侧栏测量",
+  "en": "Plugins can add model and provider badges, decorate the home heatmap, replace the waiting indicator and follow composer styles on demand. Unrelated page updates skip sidebar title measurements."
+}

@@ -7,6 +7,7 @@ import { pageViewport } from '../../shared/page-zoom'
 import { releaseCardHeight } from './card-resize'
 import { MODEL_PANE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { createModelSubMenu } from './sub-menu'
+import { closeMainExtensions } from './row-extensions'
 import type { createPluginPane, ModelPaneRequest } from './plugin-pane'
 
 type PluginPane = ReturnType<typeof createPluginPane>
@@ -148,6 +149,7 @@ export function createModelCards(options: {
     const subOpen = modelSubPop !== null && modelSubPop.getAttribute('data-open') === 'true'
     const hasQuery = modelSub !== null && modelSub.hasQuery()
     if (!mainOpen && !subOpen && !hasQuery) return
+    closeMainExtensions(modelBody)
     showModelsView()
     if (modelSub !== null) modelSub.forget()
     if (mainOpen && modelPop !== null) setMenuPopoverOpen(modelPop, false, options.trigger())
@@ -302,6 +304,7 @@ export function createModelCards(options: {
     // answered to the caller, whose next paint drops its render signature and
     // fills the fresh nodes before the card can be seen.
     if (modelPop === null || modelPop.parentElement === null) {
+      closeMainExtensions(modelBody)
       rebuilt = true
       modelPop = document.createElement('div')
       modelPop.className = 'dsh-claude-popover-card dsh-claude-model-popover'
@@ -344,6 +347,7 @@ export function createModelCards(options: {
       document.body.appendChild(modelPop)
     }
     if (modelSubPop === null || modelSubPop.parentElement === null) {
+      modelSub?.release()
       rebuilt = true
       modelSubPop = document.createElement('div')
       modelSubPop.className = 'dsh-claude-popover-card dsh-claude-model-popover dsh-claude-model-popover-sub'
@@ -421,6 +425,7 @@ export function createModelCards(options: {
     sweep() { removeStrayNodes(document, popoverSelector, [modelPop, modelSubPop]) },
     /** Take both cards out of the document and forget their nodes; the seat is the pass's to sweep. */
     dropNodes() {
+      closeMainExtensions(modelBody)
       stopCardSizes?.()
       stopCardSizes = null
       modelPane?.dispose()
@@ -438,6 +443,7 @@ export function createModelCards(options: {
     },
     /** Leave the shared popover registry, with no dwell left waiting to open a card, and stop a travel whose animation would outlive this generation. */
     dispose() {
+      closeMainExtensions(modelBody)
       stopCardSizes?.()
       stopCardSizes = null
       subIntent.cancel()

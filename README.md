@@ -97,6 +97,7 @@ dsh plugin --profile web add Nwflower/dsh-claude-style#dist      # GitHub 发布
 | [架构](https://github.com/Nwflower/dsh-claude-style/blob/master/docs/ARCHITECTURE.md) | 仓库结构、引擎与两半边边界、跨模块不变量 |
 | [设计令牌](https://github.com/Nwflower/dsh-claude-style/blob/master/docs/STYLE.md) | 配色、字体、形状、动效与层级规则 |
 | [架构决策](https://github.com/Nwflower/dsh-claude-style/blob/master/docs/adr/README.md) | 方向性决策记录：背景、决定、后果与重审条件 |
+| [插件接入](docs/PLUGIN_API.md) | 模型与供应商标签、首页热力图、等待动画、输入样式与按需外观通知 |
 | [更新日志](docs/CHANGELOG.md) | 版本历史 |
 | [贡献指南](https://github.com/Nwflower/dsh-claude-style/blob/master/CONTRIBUTING.md) | 贡献流程与变更记录格式 |
 

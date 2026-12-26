@@ -8,6 +8,7 @@ import { withSlots } from '@dsh-claude-style/engine/host'
 import { createModelCatalog } from '../../shared/model-catalog'
 import { createModelSubMenu } from './sub-menu'
 import { createModelRows, modelComparator } from './rows'
+import { openMainExtensions, repaintMainExtensions } from './row-extensions'
 import { buildElement, closestFrom } from '@dsh-claude-style/engine/dom'
 import { dropHostRejection } from '../../shared/host-rejection'
 import type { HostContext } from '@dsh-claude-style/engine/host'
@@ -152,7 +153,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
     onOpen() {
       const dir = modelCatalog.directory()
       if (dir && typeof dir.load === 'function') dropHostRejection(dir.load())
-      renderModelBody()
+      const rebuilt = renderModelBody()
+      openMainExtensions(cards.body(), modelRows.painted, rebuilt)
       modelLabel.publish()
     },
     createSub() {
@@ -402,7 +404,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>, mount:
       modelLabel.publish()
       return
     }
-    renderModelBody()
+    if (renderModelBody()) repaintMainExtensions(cards.body())
     modelLabel.publish()
     modelFooter.refresh()
     cards.refreshDetail()

@@ -1,5 +1,7 @@
 import { buildElement } from '@dsh-claude-style/engine/dom'
-import { motionReduced } from '../../core/prefs'
+import { BRAND_CLAUDE } from '../../constants'
+import { hasExtensions, renderWaitLoader } from '../../core/extensions'
+import { motionReduced, readPrefs } from '../../core/prefs'
 import { motionMs } from '../../shared/motion'
 import { CornerDotsPlayer } from './corner-dots-player'
 import type { CornerDotsPlayerOptions } from './corner-dots-player'
@@ -27,7 +29,8 @@ const PERIOD_TOKENS = {
 } as const satisfies Record<WaitLoaderMotion, string>
 
 type LoaderState = {
-  player: CornerDotsPlayer
+  player: CornerDotsPlayer | null
+  stopExtension?: () => void
   activity: WaitLoaderMotion
   visible: boolean
 }
@@ -63,7 +66,7 @@ function mountDots(loader: HTMLElement, state: WaitLoaderMotion, animated: boole
 const visibility = new IntersectionObserver((entries) => {
   for (const entry of entries) {
     const state = loaders.get(entry.target as HTMLElement)
-    if (state === undefined) continue
+    if (!state?.player) continue
     state.visible = entry.isIntersecting
     state.player.setVisible(state.visible)
   }
@@ -80,12 +83,55 @@ export function buildWaitLoader(): HTMLElement {
 export function startWaitLoader(loader: HTMLElement) {
   if (loaders.has(loader)) return
   const state: LoaderState = {
-    player: mountDots(loader, STILL_MOTION, !motionReduced()),
+    player: null,
     activity: STILL_MOTION,
     visible: false,
   }
   loaders.set(loader, state)
-  visibility.observe(loader)
+  refreshWaitLoader(loader, state)
+}
+
+function stopDots(loader: HTMLElement, state: LoaderState) {
+  if (!state.player) return
+  visibility.unobserve(loader)
+  state.player.destroy()
+  state.player = null
+  state.visible = false
+}
+
+// Both render and cleanup can synchronously register a successor or drop the row.
+function replacedDuringCallback(loader: HTMLElement, state: LoaderState) {
+  return state.stopExtension !== undefined || loaders.get(loader) !== state
+}
+
+/** The host's whale owns other brands. A replacement owns the decoration
+ * alone, never the live wording, clock or activity (D74). */
+export function refreshWaitLoader(loader: HTMLElement, state = loaders.get(loader)) {
+  if (state === undefined) return
+  const previous = state.stopExtension
+  if (previous) {
+    delete state.stopExtension
+    previous()
+    if (replacedDuringCallback(loader, state)) return
+  }
+  const visibleBrand = readPrefs().brand === BRAND_CLAUDE
+  if (visibleBrand && hasExtensions('wait.loader')) {
+    const stop = renderWaitLoader(loader)
+    if (replacedDuringCallback(loader, state)) {
+      stop?.()
+      return
+    }
+    if (stop) state.stopExtension = stop
+  }
+  if (visibleBrand && !state.stopExtension) {
+    if (state.player !== null) return
+    state.player = mountDots(loader, state.activity, !motionReduced())
+    visibility.observe(loader)
+  } else if (state.player !== null) {
+    stopDots(loader, state)
+    loader.removeAttribute('aria-label')
+    loader.removeAttribute('data-dsh-claude-wait-phase')
+  }
 }
 
 /** Let the animation follow the turn's activity; repeated passes do not restart it. */
@@ -93,13 +139,13 @@ export function setWaitLoaderActivity(loader: HTMLElement, activity: WaitLoaderM
   const state = loaders.get(loader)
   if (state === undefined || state.activity === activity) return
   state.activity = activity
-  state.player.setState(activity)
+  state.player?.setState(activity)
 }
 
 /** Apply a flipped animation choice to the activity in force without carrying a transition over. */
 export function resyncWaitLoader(loader: HTMLElement) {
   const state = loaders.get(loader)
-  if (state === undefined) return
+  if (!state?.player) return
   state.player.destroy()
   state.player = mountDots(loader, state.activity, !motionReduced())
   state.player.setVisible(state.visible)
@@ -108,7 +154,7 @@ export function resyncWaitLoader(loader: HTMLElement) {
 export function releaseWaitLoader(loader: HTMLElement) {
   const state = loaders.get(loader)
   if (state === undefined) return
-  visibility.unobserve(loader)
-  state.player.destroy()
   loaders.delete(loader)
+  stopDots(loader, state)
+  state.stopExtension?.()
 }

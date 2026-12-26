@@ -3,6 +3,7 @@ import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
 import { formatHomeCount, homeShortDate, homeShortDateFormat } from './data'
 import type { HeatCell, HomePanel } from './data'
 import { formatCompactTokens } from '../../shared/format'
+import { clearHeatmap, setHeatmap } from '../../core/extensions'
 import { tooltipAnchor } from '../../shared/host-tooltip'
 import { HEAT_CELL_SELECTOR, HEAT_HINT_CLASS, HEAT_HINT_TEXT_CLASS, hideHeatTip, showHeatTip } from './heat-tip'
 import { POINTER_HINT_CLASS } from '../../shared/pointer-hint'
@@ -25,6 +26,15 @@ import { copy } from './copy'
  * @returns `{ view(data) }`, where `data` is `homePanelData`'s answer.
  */
 export function createHomeOverview() {
+  // The cold-start panel and the dock may overlap. Detach only this panel's
+  // grid, even when its replacement has already mounted (D40, D74).
+  let grid: HTMLElement | null = null
+  function heatmapRef(element: HTMLDivElement | null) {
+    if (grid !== null) clearHeatmap(grid)
+    grid = element
+    if (grid !== null) setHeatmap(grid)
+  }
+
   function statCell(key: string, label: string, text: string, skeleton: boolean) {
     const value = React.createElement('span', { className: 'dsh-claude-home-stat-value' }, skeleton ? '' : text)
     return React.createElement(
@@ -70,6 +80,7 @@ export function createHomeOverview() {
         'div',
         {
           className: 'dsh-claude-home-heat',
+          ref: heatmapRef,
           'data-skeleton': data.known ? undefined : '',
           // The pill is wider than a cell and the gutters between cells are the
           // grid's own, so the pointer is followed on the grid: a crossing names

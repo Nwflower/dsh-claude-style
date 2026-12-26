@@ -11,7 +11,7 @@ import { motionMs } from '../../shared/motion'
 import { releaseSwappingText, setSwappingText } from '../../shared/swapping-text'
 import { activityChoice, waitingWord, THINKING_KEY } from './turn-activity'
 import { sessionProjectionFaces } from '../../shared/session-projections'
-import { buildWaitLoader, startWaitLoader, releaseWaitLoader, resyncWaitLoader, setWaitLoaderActivity } from './wait-loader'
+import { buildWaitLoader, startWaitLoader, refreshWaitLoader, releaseWaitLoader, resyncWaitLoader, setWaitLoaderActivity } from './wait-loader'
 import { CHAT_FLOW_SELECTOR, CHAT_RUNNING_SELECTOR, CHAT_RUNNING_HOLDING_ATTRIBUTE, CHAT_RUNNING_TEXT_SELECTOR, SHIMMER_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 import { createComposerHeightMirror, WAIT_COMPOSER_HEIGHT_VAR } from './composer-height'
 import { openTurn, overtimeMargin, waitStart, wordForPass } from './wait-state'
@@ -110,19 +110,27 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** The badge exits still playing; the teardown cancels every one of them. */
   const badgeTimers = new Set<number>()
 
+  function refreshLoaders() {
+    for (const line of lines.values()) refreshWaitLoader(line.loader)
+  }
+
   // The detail choice is read on every pass; a change of it rewrites the line
   // at once rather than waiting out the standing word's lock. The animation
   // answer moves the loaders standing on the page with it: a rotation armed under
   // the other answer would fold the next motion in place with nothing moving the
   // dots (wait-loader.ts).
   let detailChoice = readPrefs().statusDetail
+  let loaderBrand = readPrefs().brand
   let motionChoice = motionReduced()
   const offPrefs = subscribePrefs(prefs => {
     const reducedNow = motionReduced()
-    if (reducedNow !== motionChoice) {
-      motionChoice = reducedNow
+    if (loaderBrand !== prefs.brand) {
+      loaderBrand = prefs.brand
+      refreshLoaders()
+    } else if (reducedNow !== motionChoice) {
       for (const line of lines.values()) resyncWaitLoader(line.loader)
     }
+    motionChoice = reducedNow
     if (prefs.statusDetail === detailChoice) return
     detailChoice = prefs.statusDetail
     wording.clear()
@@ -223,6 +231,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       standing.key = key
       return standing
     }
+    if (standing !== undefined) removeLine(row, standing)
     const line = buildElement('span', 'dsh-claude-chat-wait')
     line.setAttribute(QUIET_ATTR, '')
     // The host's own words are hidden while this line stands in for them
@@ -457,18 +466,20 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     badgeTimers.add(exit)
   }
 
+  function removeLine(row: HTMLElement, parts: WaitLine) {
+    lines.delete(row)
+    releaseSwappingText(parts.label)
+    releaseWaitLoader(parts.loader)
+    parts.line.remove()
+    // A row standing for no turn holds its own wording; one standing for a
+    // turn leaves it to the turn, which its next row picks up again (syncRow).
+    if (typeof parts.key !== 'string') wording.delete(parts.key)
+  }
+
   /** Take one row's line down and give the host's words back. */
   function release(row: HTMLElement) {
     const parts = lines.get(row)
-    if (parts !== undefined) {
-      releaseSwappingText(parts.label)
-      releaseWaitLoader(parts.loader)
-      parts.line.remove()
-      // A row standing for no turn holds its own wording; one standing for a
-      // turn leaves it to the turn, which its next row picks up again (syncRow).
-      if (typeof parts.key !== 'string') wording.delete(parts.key)
-    }
-    lines.delete(row)
+    if (parts !== undefined) removeLine(row, parts)
     tailVerdicts.delete(row)
     foreignVerdicts.delete(row)
     hostWords.get(row)?.removeAttribute(WORDS_ATTR)
@@ -558,7 +569,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
   }
 
-  ui.chatWait = { measure: readTails, sync: syncInFrame, onCopyChange: sync, skipOnContentOnly: true }
+  ui.chatWait = { measure: readTails, sync: syncInFrame, onCopyChange: sync, skipOnContentOnly: true, refreshLoaders }
 
   return () => {
     stopped = true

@@ -3,6 +3,7 @@
  * the production entry imports neither.
  */
 
+export { installPluginApi } from './external'
 export { default as SETTINGS_BRAND_LOCKUP_SHEET } from './features/settings/settings-brand-lockup.css?raw'
 export { default as BRAND_CARDS_SHEET } from './features/settings/brand-cards.css?raw'
 export { createFooterMirror } from './features/account/footer-mirror'
@@ -20,6 +21,7 @@ export { createChatProcessFollow } from './features/chat-follow/process-follow'
 export { createProcessSummary, PROCESS_SUMMARY_ATTR, PROCESS_SUMMARY_CLASS, PROCESS_SUMMARY_REPLACED_ATTR } from './features/chat-fold/process-summary'
 export { HEAT_CELL_SELECTOR, HEAT_HINT_CLASS, HEAT_HINT_SHOWN_ATTR, HEAT_HINT_SIDE_ATTR, HEAT_HINT_TEXT_CLASS, HEAT_TIP_GAP, hideHeatTip, placeHeatTip, showHeatTip } from './features/home/heat-tip'
 export { default as HOME_OVERVIEW_SHEET } from './features/home/home-overview.css?raw'
+export { createHomeOverview } from './features/home/overview'
 export { keepFlowChildMark } from './features/sodium/flow-items'
 export { SODIUM_MEMBERS } from './features/sodium/members'
 export { createSodiumEngine, matchesAdapterSheet } from './features/sodium/sodium-engine'

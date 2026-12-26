@@ -3,6 +3,7 @@ import { POPOVER_CHECK_SVG } from '../../shared/popover'
 import { modelGroupName } from '../../shared/provider-name'
 import { modelBrand } from './brand'
 import { copy } from './copy'
+import { repaintSubExtensions } from './row-extensions'
 import { compareByBrand } from './model-order'
 import type { createModelRows, ProviderGroupShell } from './rows'
 import type { HostModelEntry, HostModelGroup } from '@dsh-claude-style/contracts/services'
@@ -40,7 +41,7 @@ interface RenderedChunk {
   bottom: number
 }
 
-interface RenderedGroup {
+export interface RenderedGroup {
   group: HostModelGroup
   shell: ProviderGroupShell
   items: IndexedModel[]
@@ -175,7 +176,7 @@ export function createSubMenuList(options: SubMenuListOptions) {
     return activeItemRef !== null && chunk.items.includes(activeItemRef)
   }
 
-  function syncWindow(publish = false) {
+  function syncWindow(publish = false, selectionOrOpen = false) {
     const viewTop = body.scrollTop
     const viewHeight = body.clientHeight || 520
     const eager = totalVisible <= EAGER_MOUNT_THRESHOLD
@@ -212,6 +213,7 @@ export function createSubMenuList(options: SubMenuListOptions) {
     }
 
     if (toMount.length === 0 && toUnmount.length === 0) {
+      if (publish || selectionOrOpen) repaintSubExtensions(body, renderedGroups)
       if (publish) options.onPaint?.()
       return
     }
@@ -230,6 +232,7 @@ export function createSubMenuList(options: SubMenuListOptions) {
       releaseChunkDom(toUnmount[i]!, unmountHeights[i]!)
     }
 
+    repaintSubExtensions(body, renderedGroups)
     let scrollAdjust = 0
     for (let i = 0; i < toMount.length; i += 1) {
       const entry = toMount[i]!

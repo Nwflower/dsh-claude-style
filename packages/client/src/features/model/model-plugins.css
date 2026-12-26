@@ -1,3 +1,21 @@
+/* Only mounted labels share space with the name. An empty contribution must
+   not take a flex gap, and long balance labels must not stretch a card. */
+body[data-dsh-claude-style] [data-dsh-claude-extension="model-option.trailing"],
+body[data-dsh-claude-style] [data-dsh-claude-extension="model-group.trailing"] {
+  min-width: 0;
+  max-width: 35%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-secondary);
+}
+body[data-dsh-claude-style] [data-dsh-claude-extension="model-option.trailing"]:empty,
+body[data-dsh-claude-style] [data-dsh-claude-extension="model-group.trailing"]:empty {
+  display: none;
+}
+
 /* Plugin-owned model menu rows and keyed detail panes share the picker's
    row metrics, hover plate, radius, ink and controls. These rules key on the
    semantic attributes the plugins already publish. */

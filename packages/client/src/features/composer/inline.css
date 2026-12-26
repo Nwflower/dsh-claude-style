@@ -16,6 +16,12 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card]:focus-within {
   --dsh-claude-input-corner-radius: 14px;
   --dsh-claude-input-frame-stroke: 0px;
+  /* Sibling overlays inherit the editor's type and clear its scroll box
+     without measuring or modifying the Lexical tree (D9, D115). */
+  --dsh-claude-input-font-family: var(--dsw-font-family);
+  --dsh-claude-input-font-size: var(--dsh-claude-mobile-editable-size, calc(14px * var(--dsh-claude-interface-font-scale, 1)));
+  --dsh-claude-input-line-height: 24px;
+  --dsh-claude-input-overlay-z: 3;
   background: transparent;
   border: none;
   /* No canvas wash here: the seat behind the composer paints the opaque bar and
@@ -296,9 +302,10 @@ body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"]
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-composer-input] {
   min-height: 24px;
   height: auto;
-  line-height: 24px;
+  line-height: var(--dsh-claude-input-line-height);
   padding: 0;
-  font-size: calc(14px * var(--dsh-claude-interface-font-scale, 1));
+  font-size: var(--dsh-claude-input-font-size);
+  font-family: var(--dsh-claude-input-font-family);
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;

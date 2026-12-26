@@ -368,6 +368,9 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="text-mono-label"] {
    own compact input sizes (features/composer/inline.css), whose selectors
    outrank this one; a reader's enlarged interface scale keeps growing past the
    floor. */
+body[data-dsh-claude-style][data-dsh-claude-page-under-768] {
+  --dsh-claude-mobile-editable-size: max(16px, calc(16px * var(--dsh-claude-interface-font-scale, 1)));
+}
 body[data-dsh-claude-style][data-dsh-claude-page-under-768] :is(textarea, input, select, [contenteditable="true"], [contenteditable=""]) {
-  font-size: max(16px, calc(16px * var(--dsh-claude-interface-font-scale, 1))) !important;
+  font-size: var(--dsh-claude-mobile-editable-size) !important;
 }
