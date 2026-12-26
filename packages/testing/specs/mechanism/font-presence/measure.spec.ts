@@ -1,9 +1,8 @@
 /**
  * The measurement that decides whether a face really draws (D75): the page has no
  * truthful "is this font installed" answer — `document.fonts.check` reports true
- * for a family nothing declares — so the two-fallback width comparison stands in
- * its place. A name nothing provides leaves both fallbacks to draw the probe and
- * their advances differ; a name that resolves draws both the same.
+ * for a family nothing declares. A resolved family keeps the same probe width
+ * across fallbacks, even on systems where two generic families share a face.
  *
  * @capability font-presence
  * @features settings
