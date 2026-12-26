@@ -9,7 +9,8 @@
  * @features effort
  * @risk A consumer plugin mounts the slider and it reaches into the composer, paints the wrong level, sends no pick back, or keeps its frame and listener waits alive after the card is dropped.
  */
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { mountEffortCard } from '@dsh-claude-style/client/mechanisms'
 import { surfaceSelector } from '../../fixtures/surface'
 import { moduleStops } from '../../fixtures/module-stops'
@@ -32,21 +33,22 @@ function callerCard() {
 }
 
 /** The catalog descriptor the caller's state reports: three named levels, one in force. */
-function source(effective: string) {
+function source(effective: string, defaultEffort?: string) {
   return {
-    reasoning: { defaultEffort: 'medium', efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }] },
+    reasoning: { defaultEffort, efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }] },
     effective,
     label: effective[0].toUpperCase() + effective.slice(1),
   }
 }
 
 /** Mount the slider into a fresh caller card and keep the handles the caller would hold. */
-function mount(effective: string, onPick: (levelId: string | undefined) => void = () => {}) {
+function mount(effective: string, onPick: (levelId: string | undefined) => void = () => {}, disabled = false) {
   const card = callerCard()
-  let state = source(effective)
+  let state = source(effective, 'medium')
   let drive: Drive | null = null
   const stop = mountEffortCard({
     card,
+    disabled,
     read: () => state,
     onPick,
     onReady: (handles) => { drive = handles },
@@ -56,7 +58,12 @@ function mount(effective: string, onPick: (levelId: string | undefined) => void 
     card,
     stop,
     track: () => card.querySelector(TRACK) as HTMLElement,
-    setEffective(next: string) { state = source(next) },
+    showDefault() {
+      state.reasoning.defaultEffort = undefined
+      drive?.update()
+      return card.querySelector<HTMLButtonElement>('button[aria-pressed]')!
+    },
+    setEffective(next: string) { state = source(next, state.reasoning.defaultEffort) },
     update() { drive?.update() },
   }
 }
@@ -81,6 +88,83 @@ test('a keyboard commit at the track end sends the last level id to the caller',
   track.focus()
   track.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
   expect(picked).toEqual(['high'])
+})
+
+function interactiveCard(disabled = false) {
+  const picks: (string | undefined)[] = []
+  const m = mount('low', id => picks.push(id), disabled)
+  const track = m.track()
+  track.style.cssText = 'width:240px;height:24px'
+  const knob = track.querySelector<HTMLElement>(surfaceSelector('effort.knob'))!
+  knob.style.width = '16px'
+  const send = (type: string, pointerId: number, clientX = track.getBoundingClientRect().right) => {
+    track.dispatchEvent(new PointerEvent(type, { pointerId, clientX, bubbles: true, cancelable: true }))
+  }
+  return { m, track, knob, picks, send }
+}
+
+test('cancelling a drag drops its queued move and restores the selected stop', async () => {
+  const { track, knob, send, picks } = interactiveCard()
+  const initial = knob.style.translate
+  let preview = ''
+  track.addEventListener('pointerdown', event => {
+    preview = knob.style.translate
+    send('pointermove', event.pointerId)
+    send('pointercancel', event.pointerId)
+  }, { once: true })
+  await userEvent.click(track)
+  expect(preview).not.toBe(initial)
+  expect(picks).toEqual([])
+  expect(knob.style.translate).toBe(initial)
+  expect(track.getAttribute('aria-valuetext')).toBe('Low')
+})
+
+test('only the pointer that pressed the track may move or release it', async () => {
+  const { track, send, picks } = interactiveCard()
+  let earlyPicks = -1
+  track.addEventListener('pointerdown', event => {
+    const other = event.pointerId + 1
+    send('pointerdown', other)
+    send('pointermove', other)
+    send('pointerup', other)
+    send('pointercancel', other)
+    earlyPicks = picks.length
+  }, { once: true })
+  await userEvent.click(track)
+  expect(earlyPicks).toBe(0)
+  expect(picks).toEqual(['medium'])
+})
+
+test('a disabled external slider stays disabled across updates and ignores input', () => {
+  const { m, track, send, picks } = interactiveCard(true)
+  m.update()
+  expect(track.getAttribute('aria-disabled')).toBe('true')
+  const reset = m.showDefault()
+  expect(reset.disabled).toBe(true)
+  reset.click()
+  track.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))
+  send('pointerdown', 1)
+  send('pointerup', 1)
+  expect(picks).toEqual([])
+  expect(track.getAttribute('aria-valuetext')).toBe('Low')
+})
+
+test.each(['high', undefined])('an unconfirmed pick of %s returns to the latest host level without a further refresh', id => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  stops.push(() => vi.useRealTimers())
+  const picks: (string | undefined)[] = []
+  const m = mount('low', value => picks.push(value))
+  const track = m.track()
+  const reset = m.showDefault()
+  if (id === undefined) reset.click()
+  else track.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }))
+  m.setEffective('medium')
+  m.update()
+  if (id === undefined) expect(reset.getAttribute('aria-pressed')).toBe('true')
+  else expect(track.getAttribute('aria-valuetext')).toBe('High')
+  vi.advanceTimersByTime(12000)
+  expect(track.getAttribute('aria-valuetext')).toBe('Medium')
+  expect(picks).toEqual([id])
 })
 
 test('teardown takes the slider out of the card and disposes it', () => {

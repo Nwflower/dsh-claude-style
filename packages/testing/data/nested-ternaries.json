@@ -21,7 +21,6 @@
     "packages/client/src/features/context-stats/meter-ring.ts": 1,
     "packages/client/src/features/context-stats/stats-bar-settings.ts": 2,
     "packages/client/src/features/effort/ladder.ts": 1,
-    "packages/client/src/features/effort/slider.ts": 1,
     "packages/client/src/features/effort/tier-fx.ts": 1,
     "packages/client/src/features/header-band/header-band.ts": 2,
     "packages/client/src/features/header-band/placement.ts": 1,
