@@ -122,21 +122,25 @@ export default spec({ page: 'crab-states', densities: [1.25, 2] }, ({ test }) =>
       }
       t.expectThat.equal(maxRestDiff, 0, `resting crab frames stay pixel-identical at ${pref}% zoom`)
 
-      // A device screenshot can arrive after the eyes reopen. Trigger on the canvas
-      // transition and judge the captured pixels, including every body pixel (D92).
+      // The compositor can take longer than a blink to capture device pixels.
+      // Hold the page clock only after the real canvas changes on its own (D92).
       const eyeBand = [Math.floor(openSnap.rgba.height * 0.08), Math.ceil(openSnap.rgba.height * 0.45)]
       const waitForEyes = open => t.page.waitForFunction(
         ([selector, resting, expected]) => (document.querySelector(selector).toDataURL() === resting) === expected,
         [stripSel, openSnap.fp, open], { timeout: 5000 })
-      let blinkPixels = 0
-      for (let cycle = 0; cycle < 2 && blinkPixels === 0; cycle++) {
+      const session = await t.page.context().newCDPSession(t.page)
+      let shot
+      try {
         await waitForEyes(true)
         await waitForEyes(false)
-        const blink = await decodeRgba(t, await t.page.screenshot({ clip, scale: 'device' }))
-        t.expectThat.equal(diffPixels(openSnap.rgba, blink, eyeBand), 0, 'body and legs stay pixel-identical during blink')
-        blinkPixels = diffPixels(openSnap.rgba, blink)
+        await session.send('Emulation.setVirtualTimePolicy', { policy: 'pause' })
+        shot = await t.page.screenshot({ clip, scale: 'device' })
+      } finally {
+        await session.detach()
       }
-      t.expectThat.equal(blinkPixels > 0, true, 'a device screenshot shows the eyes change within two idle cycles')
+      const blink = await decodeRgba(t, shot)
+      t.expectThat.equal(diffPixels(openSnap.rgba, blink) > 0, true, 'the device screenshot shows the eyes change')
+      t.expectThat.equal(diffPixels(openSnap.rgba, blink, eyeBand), 0, 'body and legs stay pixel-identical during blink')
 
       const crabMuts = await t.page.evaluate(() => {
         window.__crabObs?.disconnect()
