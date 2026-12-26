@@ -4,7 +4,7 @@ import { readPrefs } from '../../core/prefs'
 import { POPOVER_CHECK_SVG, POPOVER_CLOSE_DELAY, POPOVER_OPEN_DELAY, buildPopoverItem, closeOtherPopovers, createHoverIntent, positionAnchoredPopover, pressKeepsPopoverOpen, registerPopover, removeStrayNodes, setMenuPopoverOpen, unregisterPopover } from '../../shared/popover'
 import { copy } from './copy'
 import type { CopyKey } from './copy'
-import type { WorkspaceView } from './view-store'
+import type { WorkspaceView } from '../../shared/view-store'
 
 /** The menu's three views, in the order the rows stand: 工作区 is the default. */
 export const VIEWS: { id: WorkspaceView, key: CopyKey }[] = [
