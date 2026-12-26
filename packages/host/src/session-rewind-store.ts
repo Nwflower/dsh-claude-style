@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { chmod, lstat, mkdir, readdir, readFile as readFileAsync, readlink, rename, rmdir, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { missing, sameDir } from './paths.js'
-import { listReachableObjects, type GitWorkspace } from './session-rewind-git.js'
+import { gitWorkspace, listReachableObjects, type GitRepository, type GitWorkspace } from './session-rewind-git.js'
 
 export type Capture =
   | { kind: 'absent' }
@@ -11,10 +11,7 @@ export type Capture =
   | { kind: 'symlink'; target: string; directory: boolean }
   | { kind: 'oversized' | 'unsupported' }
 
-interface StoredGitRef {
-  root: string
-  gitDir: string
-  repositoryObjects: string
+interface StoredGitRef extends GitRepository {
   beforeTree: string
 }
 
@@ -44,6 +41,7 @@ interface PruneOptions {
   checkpoints: Record<string, PrunableCheckpoint[]>
   protectedTrees: readonly ProtectedTree[]
   protectedCheckpoints?: readonly PrunableCheckpoint[]
+  /** Stops the sweep before its next deletion; what it already removed or evicted stands. */
   signal?: AbortSignal
   warn: (message: string) => void
 }
@@ -57,7 +55,8 @@ const HEX2_RE = /^[0-9a-f]{2}$/i
 const HEX38_RE = /^[0-9a-f]{38}$/i
 const PRUNE_TARGET_RATIO = 0.85
 
-async function dirSize(dir: string): Promise<number> {
+async function dirSize(dir: string, signal?: AbortSignal): Promise<number> {
+  signal?.throwIfAborted()
   let entries
   try {
     entries = await readdir(dir, { withFileTypes: true })
@@ -69,7 +68,7 @@ async function dirSize(dir: string): Promise<number> {
   for (const entry of entries) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
-      total += await dirSize(full)
+      total += await dirSize(full, signal)
     } else if (entry.isFile()) {
       try {
         total += (await lstat(full)).size
@@ -82,10 +81,10 @@ async function dirSize(dir: string): Promise<number> {
 }
 
 /** Measure total bytes stored under objects/ and captures/ in one rewind storage directory. */
-export async function measureRewindStorage(storageDir: string): Promise<number> {
+export async function measureRewindStorage(storageDir: string, signal?: AbortSignal): Promise<number> {
   const [objectsBytes, capturesBytes] = await Promise.all([
-    dirSize(join(storageDir, 'objects')),
-    dirSize(join(storageDir, 'captures')),
+    dirSize(join(storageDir, 'objects'), signal),
+    dirSize(join(storageDir, 'captures'), signal),
   ])
   return objectsBytes + capturesBytes
 }
@@ -93,6 +92,7 @@ export async function measureRewindStorage(storageDir: string): Promise<number> 
 async function pruneCaptures(
   storageDir: string,
   referencedHashes: ReadonlySet<string>,
+  signal: AbortSignal | undefined,
 ): Promise<void> {
   const capturesDir = join(storageDir, 'captures')
   let entries
@@ -104,6 +104,7 @@ async function pruneCaptures(
   }
   for (const entry of entries) {
     if (!entry.isFile() || referencedHashes.has(entry.name)) continue
+    signal?.throwIfAborted()
     try {
       await unlink(join(capturesDir, entry.name))
     } catch (error) {
@@ -115,6 +116,7 @@ async function pruneCaptures(
 async function pruneLooseObjects(
   storageDir: string,
   reachable: ReadonlySet<string>,
+  signal: AbortSignal | undefined,
 ): Promise<void> {
   const objectsDir = join(storageDir, 'objects')
   let buckets
@@ -145,6 +147,7 @@ async function pruneLooseObjects(
         remaining++
         continue
       }
+      signal?.throwIfAborted()
       try {
         await unlink(join(bucketDir, entry.name))
       } catch (error) {
@@ -173,7 +176,6 @@ async function collectGarbage(
 ): Promise<void> {
   const referencedCaptures = new Set<string>()
   const gitGroups = new Map<string, { workspace: GitWorkspace, trees: Set<string> }>()
-  const objects = join(storageDir, 'objects')
   const addTree = (workspace: GitWorkspace, tree: string) => {
     const key = workspace.root + '\0' + workspace.gitDir + '\0' + workspace.repositoryObjects
     let group = gitGroups.get(key)
@@ -190,23 +192,14 @@ async function collectGarbage(
         if (capture.kind === 'file' && typeof capture.hash === 'string') referencedCaptures.add(capture.hash)
       }
       if (checkpoint.git !== null) {
-        addTree({
-          root: checkpoint.git.root,
-          gitDir: checkpoint.git.gitDir,
-          repositoryObjects: checkpoint.git.repositoryObjects,
-          objects,
-          env: {
-            GIT_OBJECT_DIRECTORY: objects,
-            GIT_ALTERNATE_OBJECT_DIRECTORIES: checkpoint.git.repositoryObjects,
-          },
-        }, checkpoint.git.beforeTree)
+        addTree(gitWorkspace(checkpoint.git, storageDir), checkpoint.git.beforeTree)
       }
     }
   }
   for (const entry of protectedTrees) {
-    if (sameDir(entry.workspace.objects, objects)) addTree(entry.workspace, entry.tree)
+    if (sameDir(entry.workspace.objects, join(storageDir, 'objects'))) addTree(entry.workspace, entry.tree)
   }
-  await pruneCaptures(storageDir, referencedCaptures)
+  await pruneCaptures(storageDir, referencedCaptures, signal)
 
   const reachable = new Set<string>()
   let allResolved = true
@@ -215,25 +208,38 @@ async function collectGarbage(
       const found = await listReachableObjects(group.workspace, [...group.trees], signal)
       for (const oid of found) reachable.add(oid)
     } catch (error) {
+      signal?.throwIfAborted()
       allResolved = false
       const detail = error instanceof Error ? error.message : String(error)
       warn('skipping loose-object GC while repository is unavailable: ' + detail)
       break
     }
   }
-  if (allResolved) await pruneLooseObjects(storageDir, reachable)
+  if (allResolved) await pruneLooseObjects(storageDir, reachable, signal)
 }
 
-/** Evict oldest checkpoints and unreachable objects until storage sits within limitBytes. */
+/** Evict oldest checkpoints and unreachable objects until storage sits within limitBytes or the signal aborts. */
 export async function pruneRewindStorage(options: PruneOptions): Promise<PruneResult> {
+  const result: PruneResult = { changed: false, bytes: 0 }
+  try {
+    await sweepStorage(options, result)
+  } catch (error) {
+    // An interrupted sweep is a normal stop: its result still reports the evictions the caller must save.
+    if (options.signal?.aborted !== true) throw error
+  }
+  return result
+}
+
+async function sweepStorage(options: PruneOptions, result: PruneResult): Promise<void> {
   const { storageDir, defaultStorageDir, limitBytes, checkpoints, protectedTrees, protectedCheckpoints = [], signal, warn } = options
   const collect = () => collectGarbage(storageDir, defaultStorageDir, checkpoints, protectedTrees, protectedCheckpoints, signal, warn)
-  let bytes = await measureRewindStorage(storageDir)
-  if (bytes <= limitBytes) return { changed: false, bytes }
+  const measure = async () => { result.bytes = await measureRewindStorage(storageDir, signal) }
+  await measure()
+  if (result.bytes <= limitBytes) return
 
   await collect()
-  bytes = await measureRewindStorage(storageDir)
-  if (bytes <= limitBytes) return { changed: false, bytes }
+  await measure()
+  if (result.bytes <= limitBytes) return
 
   const targetBytes = Math.floor(limitBytes * PRUNE_TARGET_RATIO)
   const owned: PrunableCheckpoint[] = []
@@ -251,23 +257,21 @@ export async function pruneRewindStorage(options: PruneOptions): Promise<PruneRe
     return true
   })
 
-  let changed = false
   let cursor = 0
-  while (bytes > targetBytes && cursor < evictable.length) {
+  while (result.bytes > targetBytes && cursor < evictable.length) {
     const remaining = evictable.length - cursor
     const batchSize = Math.max(1, Math.ceil(remaining / 4))
     const victims = new Set(evictable.slice(cursor, cursor + batchSize))
     cursor += batchSize
     for (const [sessionId, rows] of Object.entries(checkpoints)) {
       const kept = rows.filter(row => !victims.has(row))
-      if (kept.length !== rows.length) changed = true
+      if (kept.length !== rows.length) result.changed = true
       if (kept.length === 0) delete checkpoints[sessionId]
       else checkpoints[sessionId] = kept
     }
     await collect()
-    bytes = await measureRewindStorage(storageDir)
+    await measure()
   }
-  return { changed, bytes }
 }
 
 /** Snapshot one file or symlink into captures/ before a file-tool mutation. */

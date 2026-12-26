@@ -137,8 +137,8 @@ async function rewindWorkingDirectoryChecks({ mod, fakeHost, request, browser })
     const end = { seq: seq++, type: 'turn/end', time: seq * 1000, data: { turn } }
     pushEvent(end)
     await host.emit('session/event', session, end)
-    // Flush the end-of-turn checkpoint write before reading persisted state.
-    await host.emit('tools/pre-execute', { agent: { session } }, async () => ({}))
+    // A plan waits for the finished turn to reach the state file; naming a turn that does not exist takes no snapshot.
+    await planTurn(turn + 1)
   }
   const planTurn = async (turn) => {
     const response = await request(host, PLAN, 'POST', JSON.stringify({ sessionId, messageSeq: 1, turn }), browser)

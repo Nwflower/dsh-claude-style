@@ -25,10 +25,14 @@ export const DEFAULT_MAX_FILE_BYTES = 16 * 1024 * 1024
 const DEFAULT_MAX_DIRTY_FILES = 10_000
 export const DEFAULT_MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024
 
-export interface GitWorkspace {
+/** One repository as Git resolves it, independent of where the plugin stores its objects. */
+export interface GitRepository {
   root: string
   gitDir: string
   repositoryObjects: string
+}
+
+export interface GitWorkspace extends GitRepository {
   objects: string
   env: Record<string, string>
 }
@@ -247,7 +251,7 @@ async function text(
 }
 
 /** Locate a repository, or answer null for a directory outside one or guarded ancestor roots. */
-export async function locateGit(cwd: string, storage: string, signal?: AbortSignal): Promise<GitWorkspace | null> {
+export async function locateGit(cwd: string, signal?: AbortSignal): Promise<GitRepository | null> {
   let found: string
   try {
     found = await text(['rev-parse', '--show-toplevel', '--absolute-git-dir', '--git-path', 'objects'], cwd, {}, { signal })
@@ -264,6 +268,11 @@ export async function locateGit(cwd: string, storage: string, signal?: AbortSign
   if (!sameDir(root, cwd) && (sameDir(root, homedir()) || sameDir(dirname(root), root))) {
     return null
   }
+  return { root, gitDir, repositoryObjects }
+}
+
+/** Bind a repository to one storage directory: new objects land there, and the repository's own stay readable. */
+export function gitWorkspace({ root, gitDir, repositoryObjects }: GitRepository, storage: string): GitWorkspace {
   const objects = join(storage, 'objects')
   return {
     root,

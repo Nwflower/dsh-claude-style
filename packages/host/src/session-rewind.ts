@@ -20,7 +20,7 @@ import type {
   RewindPlan,
 } from '@dsh-claude-style/contracts/session-rewind'
 import type { DshContext, DshSessionObservation } from '@dsh-claude-style/engine/node/dsh'
-import { readEvents } from '@dsh-claude-style/engine/node/session-events'
+import { readEvents, releaseObservation } from '@dsh-claude-style/engine/node/session-events'
 import type { HostLiveSession, HostSessionPersistence, HostSessionsService, HostWorkspaceRegistry } from './host-services.js'
 import { pluginPath } from './paths.js'
 import { SESSION_ID_RE } from './session-name.js'
@@ -30,12 +30,13 @@ import { forkBoundaryBeforeTurn } from './session-rewind-boundary.js'
 import { planCapturedFiles, restorePlannedFiles, verifyCapturedFiles, type PlannedFile } from './session-rewind-files.js'
 import { readRewindConfig, type HostConfigSource, type RewindRuntimeConfig } from './session-rewind-config.js'
 import { rewindTurnTarget } from './session-directory.js'
+import { BaselineRecorder, type StoredGit } from './session-rewind-baseline.js'
 import {
   applyTree,
   DEFAULT_MAX_SNAPSHOT_BYTES,
   DEFAULT_MAX_FILE_BYTES,
   diffTrees,
-  locateGit,
+  gitWorkspace,
   pathInWorkspace,
   snapshotTree,
   type GitWorkspace,
@@ -52,15 +53,6 @@ import {
 const DOCUMENT_VERSION = 1
 const PLAN_LIFETIME_MS = 5 * 60_000
 const PLAN_LIMIT = 32
-
-interface StoredGit {
-  cwd: string
-  root: string
-  gitDir: string
-  repositoryObjects: string
-  beforeTree: string
-  oversized?: string[]
-}
 
 interface TurnCheckpoint {
   sessionId: string
@@ -152,9 +144,11 @@ export class SessionRewind {
   private readonly abort = new AbortController()
   private disposed = false
   private writes: Promise<void> = Promise.resolve()
+  /** The write that has not started yet; it takes in every change made before it does. */
+  private queuedWrite: Promise<void> | null = null
   readonly maintenance = new RewindMaintenance(
     async directory => (await measureRewindStorage(directory)) > this.runtimeConfig().storageLimitBytes,
-    directory => this.prune(directory),
+    (directory, signal) => this.prune(directory, signal),
     error => { if (!this.disposed) this.warn('storage prune failed: ' + messageOf(error)) },
   )
   readonly activeCheckpoints = new Set<TurnCheckpoint>()
@@ -216,15 +210,19 @@ export class SessionRewind {
   }
 
   private save(): Promise<void> {
+    if (this.queuedWrite !== null) return this.queuedWrite
     const run = this.writes.then(async () => {
+      this.queuedWrite = null
+      const text = JSON.stringify(this.document)
       await mkdir(dirname(this.documentPath), { recursive: true, mode: 0o700 })
       const temporary = this.documentPath + '.' + process.pid + '.tmp'
-      await writeFile(temporary, JSON.stringify(this.document), { mode: 0o600 })
+      await writeFile(temporary, text, { mode: 0o600 })
       await chmod(temporary, 0o600)
       await rename(temporary, this.documentPath)
     })
     // Keep the write queue alive after a single transient I/O error while returning the rejection to its caller.
     this.writes = run.then(() => undefined, () => undefined)
+    this.queuedWrite = run
     return run
   }
 
@@ -294,7 +292,6 @@ export class SessionRewind {
         return
       }
       await entry.recorder.capture(targetPath)
-      await entry.recorder.settled()
     }
     for (const name of ['fs/write-intent', 'fs/edit-intent', 'fs/delete-intent']) {
       listen(name, async (target: unknown, actor: object | undefined, next: () => Promise<unknown>) => {
@@ -305,18 +302,19 @@ export class SessionRewind {
     }
   }
 
-  async putCheckpoint(checkpoint: TurnCheckpoint): Promise<void> {
-    if (this.disposed) return
+  /** Publish one finished turn at once; the promise settles when the state file holds it. */
+  putCheckpoint(checkpoint: TurnCheckpoint): Promise<void> {
+    if (this.disposed) return Promise.resolve()
     const rows = Object.hasOwn(this.document.checkpoints, checkpoint.sessionId) ? this.document.checkpoints[checkpoint.sessionId] : []
     const next = rows.filter(row => row.turn !== checkpoint.turn)
     next.push(checkpoint)
     next.sort((a, b) => a.turn - b.turn)
     this.document.checkpoints[checkpoint.sessionId] = next
-    await this.save()
     this.maintenance.schedule(this.storageOf(checkpoint))
+    return this.save().catch(error => this.warn('checkpoint not saved: ' + messageOf(error)))
   }
 
-  private async prune(storageDir: string): Promise<void> {
+  private async prune(storageDir: string, signal: AbortSignal): Promise<void> {
     const protectedCheckpoints = new Set(this.activeCheckpoints)
     const protectedTrees: ProtectedTree[] = []
     for (const plan of this.plans.values()) {
@@ -327,9 +325,10 @@ export class SessionRewind {
     const result = await pruneRewindStorage({
       storageDir, defaultStorageDir: this.defaultStorage, limitBytes: this.runtimeConfig().storageLimitBytes,
       checkpoints: this.document.checkpoints, protectedCheckpoints: [...protectedCheckpoints], protectedTrees,
-      signal: this.abort.signal, warn: message => this.warn(message),
+      signal, warn: message => this.warn(message),
     })
-    if (result.changed && !this.disposed) await this.save()
+    // Recorders wait for a sweep to stop, never for this write.
+    if (result.changed && !this.disposed) void this.save().catch(error => this.warn('pruned state not saved: ' + messageOf(error)))
   }
 
   checkpointStorage(): string {
@@ -350,20 +349,6 @@ export class SessionRewind {
     const link = Object.hasOwn(this.document.links, sessionId) ? this.document.links[sessionId] : undefined
     return link === undefined || seq === undefined || seq > link.cutSeq
       ? undefined : this.checkpoint(link.sourceSessionId, turn, seq, seen)
-  }
-
-  private workspaceOf(stored: StoredGit, storage: string): GitWorkspace {
-    const objects = join(storage, 'objects')
-    return {
-      root: stored.root,
-      gitDir: stored.gitDir,
-      repositoryObjects: stored.repositoryObjects,
-      objects,
-      env: {
-        GIT_OBJECT_DIRECTORY: objects,
-        GIT_ALTERNATE_OBJECT_DIRECTORIES: stored.repositoryObjects,
-      },
-    }
   }
 
   private conversationFor(sessionId: string): LogicalConversation | undefined {
@@ -397,8 +382,7 @@ export class SessionRewind {
     if (typeof query?.observeSession !== 'function') return true
     try {
       const observation = await query.observeSession(sessionId, { projectionMode: 'none' })
-      if (typeof observation.dispose === 'function') observation.dispose()
-      else if (Symbol.dispose in observation) (observation as unknown as { [Symbol.dispose](): void })[Symbol.dispose]()
+      releaseObservation(observation)
       return true
     } catch (error) {
       if ((error as { code?: unknown }).code === 'SESSION_QUERY_SESSION_NOT_FOUND') return false
@@ -475,7 +459,7 @@ export class SessionRewind {
 
   async plan(sessionId: string, messageSeq: number, turn: number): Promise<RewindPlan> {
     await this.commitChain
-    await this.recorders.get(sessionId)?.settled()
+    await this.recorders.get(sessionId)?.saved()
     return this.maintenance.use(() => this.prepare(sessionId, messageSeq, turn))
   }
 
@@ -505,7 +489,7 @@ export class SessionRewind {
     let skipPaths = new Set<string>()
     let files: RewindFile[] = []
     if (reason === '' && target?.git != null) {
-      workspace = this.workspaceOf(target.git, storage)
+      workspace = gitWorkspace(target.git, storage)
       const currentSnap = await snapshotTree(workspace, storage, this.snapshotOptions())
       currentTree = currentSnap.tree
       skipPaths = new Set([...(target.git.oversized ?? []), ...currentSnap.oversized])
@@ -636,6 +620,8 @@ export class SessionRewind {
 class SessionRecorder {
   private chain: Promise<void> = Promise.resolve()
   private active: (TurnCheckpoint & { storage: string }) | null = null
+  private readonly baseline = new BaselineRecorder()
+  private write: Promise<void> = Promise.resolve()
 
   constructor(private readonly owner: SessionRewind, private readonly sessionId: string, private cwd: string, private remote: boolean) {}
   setTarget(cwd: string, remote: boolean): void { this.cwd = cwd; this.remote = remote }
@@ -657,12 +643,7 @@ class SessionRecorder {
       this.active = state
       this.owner.activeCheckpoints.add(state)
       try {
-        const workspace = state.complete ? await locateGit(state.cwd, state.storage, this.owner.signal()) : null
-        if (workspace !== null) {
-          const snap = await snapshotTree(workspace, state.storage, this.owner.snapshotOptions())
-          state.git = { cwd: state.cwd, root: workspace.root, gitDir: workspace.gitDir,
-            repositoryObjects: workspace.repositoryObjects, beforeTree: snap.tree, oversized: snap.oversized }
-        }
+        if (state.complete) state.git = await this.baseline.record(state.cwd, state.storage, this.owner.snapshotOptions(), this.owner.signal())
       } catch (error) {
         // A checkpoint failure must not stop the Agent's turn; the dialog later refuses code restoration explicitly.
         state.complete = false
@@ -675,7 +656,7 @@ class SessionRecorder {
   end(turn: number): void {
     this.enqueue(async () => {
       if (this.active?.turn !== turn) return
-      await this.owner.putCheckpoint(this.active)
+      this.write = this.owner.putCheckpoint(this.active)
       this.release()
     })
   }
@@ -714,8 +695,15 @@ class SessionRecorder {
     this.enqueue(async () => this.release())
   }
 
+  /** The baseline and every queued capture are taken: all a tool call has to wait for. */
   settled(): Promise<void> {
     return this.chain
+  }
+
+  /** Also wait until the last finished turn is on disk, for a reader about to act on it. */
+  async saved(): Promise<void> {
+    await this.chain
+    await this.write
   }
 
   private enqueue(task: () => Promise<void>): Promise<void> {

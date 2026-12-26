@@ -23,6 +23,7 @@ import { hostStaticFiles } from './host-half-static.mjs'
 
 import { fakeHost, request } from './host-harness.mjs'
 import { hostRewind } from './host-half-rewind.mjs'
+import { hostRewindStorage } from './host-half-rewind-storage.mjs'
 import { hostProperties } from './host-half-properties.mjs'
 import { hostSessionDisposal } from './host-half-session-disposal.mjs'
 import { hostSessionDisposalSharing } from './host-half-session-disposal-sharing.mjs'
@@ -316,6 +317,7 @@ async function hostHalf() {
   check('independent appearance edits from two pages both persist', saves.every(save => save.status === 200)
     && overlayRead?.paletteColorsOverride === 'brand' && overlayRead.brandingPresetOverride === 'deepseek', JSON.stringify(overlayRead))
   await hostRewind({ mod, fakeHost, request, browser, crossSite })
+  await hostRewindStorage()
   await hostProperties({ mod, fakeHost, request, browser })
 
   // The routed assets, on the public prefix route: the manifest the

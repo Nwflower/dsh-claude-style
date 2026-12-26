@@ -275,8 +275,8 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
     await host.emit('tools/pre-execute', plainExecution, async () => {})
     await host.emit('fs/write-intent', { path: path.join(repo, 'note.txt') }, plainExecution, async () => ({}))
     await host.emit('session/event', plainSession, { seq: 20 + turn, type: 'turn/end', data: { turn } })
-    // A later tool call waits for the recorder's queue, which ends once the checkpoint is written.
-    await host.emit('tools/pre-execute', plainExecution, async () => {})
+    // A plan waits for the finished turn to reach the state file; a tool call does not.
+    await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-plain', messageSeq: 1, turn: 1 }), browser)
   }
   const plainTurns = () => (JSON.parse(fs.readFileSync(path.join(rewindHome, 'state.json'), 'utf8')).checkpoints['session-plain'] ?? []).map(row => row.turn)
   loaderEntries.push(peer)
@@ -357,7 +357,7 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
 
   // Oldest-first storage pruning removes expired checkpoints and unreachable loose objects cleanly.
   const pruneStorage = path.join(root, 'prune-storage')
-  const pruneWs = await gitMod.locateGit(repo, pruneStorage)
+  const pruneWs = gitMod.gitWorkspace(await gitMod.locateGit(repo), pruneStorage)
   const pruneCheckpoints = { 'session-prune': [] }
   for (let turn = 1; turn <= 4; turn += 1) {
     fs.writeFileSync(path.join(repo, 'prune-blob.bin'), Buffer.alloc(12_000, turn))
