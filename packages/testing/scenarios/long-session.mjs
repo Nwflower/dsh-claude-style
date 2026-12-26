@@ -19,6 +19,7 @@
  * scenario).
  */
 import { sendPrompt, waitForTurn } from '../prompt.mjs'
+import { retryPastLateOverlay } from '../dsh-web.mjs'
 import { bound } from '../bounds.mjs'
 import { CONVERSATION_SESSION_ATTRIBUTE, CONVERSATION_SESSION_SELECTOR, SESSION_ROW_KEY_ATTRIBUTE, SIDEBAR_NEW_SESSION_SELECTOR, STREAMING_SELECTOR } from '@dsh-claude-style/contracts/dom'
 
@@ -64,10 +65,28 @@ async function resetRound(page) {
   })
 }
 
+// Every scripted long reply streams. The previous turn's tail is still in
+// the DOM between Enter and the first new token, so it cannot establish that
+// this response has settled. Use the same boundary in both rounds (D92).
+async function waitForReply(page) {
+  await page.waitForSelector(STREAMING_SELECTOR)
+  await waitForTurn(page)
+}
+
+async function fill(page, start, end) {
+  for (let index = start; index < end; index += 1) {
+    const send = () => sendPrompt(page, `fill the transcript ${index + 1}`)
+    // The first warm-up precedes the lane's own guarded send.
+    if (index === 0) await retryPastLateOverlay(page, send)
+    else await send()
+    await waitForReply(page)
+  }
+}
+
 async function measureTurn(page, prompt) {
   await resetRound(page)
   await sendPrompt(page, prompt)
-  await waitForTurn(page)
+  await waitForReply(page)
   return read(page)
 }
 
@@ -194,19 +213,14 @@ function longSessionScenario({ check }) {
      */
     async beforeSend(context) {
       const { page } = context
-      for (let index = 0; index < SHORT_TURNS; index += 1) {
-        await sendPrompt(page, `fill the transcript ${index + 1}`)
-        await waitForTurn(page)
-      }
+      await fill(page, 0, SHORT_TURNS)
       context.notes.short = await measureTurn(page, 'write a long answer')
-      for (let index = SHORT_TURNS; index < FILL_TURNS - 1; index += 1) {
-        await sendPrompt(page, `fill the transcript ${index + 1}`)
-        await waitForTurn(page)
-      }
+      await fill(page, SHORT_TURNS, FILL_TURNS - 1)
       const filled = await read(page)
       context.notes.filled = filled
       await resetRound(page)
     },
+    waitForReply,
     async assert({ page, session, notes }) {
       const measured = await read(page)
       // The stretch of wall clock the sampled frames cover: a display that draws fewer frames a second is judged on the same span.

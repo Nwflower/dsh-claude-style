@@ -355,7 +355,9 @@ async function runScenario(name, options) {
       step('waiting for the turn to settle')
       // A scenario that acts while the turn runs, beside the wait rather than after it.
       const during = scenario.duringTurn === undefined ? null : scenario.duringTurn(context)
-      await waitForTurn(page)
+      // Repeated-turn measurements need the same start and finish signals
+      // for the warm-up and the measured reply (D92).
+      await (scenario.waitForReply ?? waitForTurn)(page)
       if (during !== null) await during
       context.trace = await page.evaluate(() => window.__e2eTrace ?? [])
       if (scenario.afterTurn !== undefined) {
