@@ -61,14 +61,18 @@ export interface DraftBlock {
 }
 
 export interface DraftBlocks {
+  source: string
   blocks: DraftBlock[]
   /** Reference-style link definitions, which a block reads from anywhere in the draft. */
   links: TokensList['links']
+  linksKey: string
 }
 
 /** Lex the draft and place each top-level block on the lines its source spans. */
-export function splitBlocks(lines: readonly string[]): DraftBlocks {
-  const tokens = markdown.lexer(lines.join('\n'))
+export function splitBlocks(lines: readonly string[], previous?: DraftBlocks): DraftBlocks {
+  const source = lines.join('\n')
+  if (previous?.source === source) return previous
+  const tokens = markdown.lexer(source)
   const blocks: DraftBlock[] = []
   let line = 0
   for (const token of tokens) {
@@ -79,7 +83,8 @@ export function splitBlocks(lines: readonly string[]): DraftBlocks {
     }
     line += breaks
   }
-  return { blocks, links: tokens.links }
+  const links = tokens.links
+  return { source, blocks, links, linksKey: JSON.stringify(links) }
 }
 
 /**
