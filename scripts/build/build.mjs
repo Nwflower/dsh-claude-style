@@ -338,18 +338,26 @@ async function main() {
     BUILD_ID: BUILD_ID_SLOT,
     // The client build version the host's account Remote carries on every call.
     CLIENT_VERSION: PACKAGE.version,
-    CRAB_SHEET_URLS: crab,
-    // Idle sheet alone for the settings card preview so the settings chunk carries no other crab animations.
-    CRAB_IDLE_SHEET_URL: crab.idle,
-    DEEPY_SHEET_URLS: deepyUrls,
-    GEMINI_PREVIEW_URL: geminiPreview.url,
-    WHALE_GIRL_SHEET_URLS: whaleGirlUrls,
     // The motion tokens, by name: the browser half reads the same table the token
     // stylesheet carries, so a duration cannot differ between CSS and a Web Animations call (D9).
     MOTION: motionValues(tokenDoc),
     // The colour cards as the settings page shows them: the data the token sheet resolves.
     PALETTE_CARDS: tokenDoc.palette.cards,
   })
+  // Mascot-only generated assets stay in the deferred mascot chunk rather than client.js (D76).
+  const mascotAssets = generatedModule({
+    CRAB_SHEET_URLS: crab,
+    DEEPY_SHEET_URLS: deepyUrls,
+    GEMINI_PREVIEW_URL: geminiPreview.url,
+    WHALE_GIRL_SHEET_URLS: whaleGirlUrls,
+  }, 'virtual:dsh-claude-style/mascot-assets')
+  // Idle preview entries alone for the deferred settings chunk so settings pulls no full sheets.
+  const mascotPreview = generatedModule({
+    CRAB_IDLE_SHEET_URL: crab.idle,
+    DEEPY_IDLE_SHEET_URL: deepyUrls.idle,
+    WHALE_GIRL_IDLE_SHEET_URL: whaleGirlUrls.idle,
+  }, 'virtual:dsh-claude-style/mascot-preview')
+  const valuePlugins = [generated, mascotAssets, mascotPreview]
 
   /**
    * The bundle's esbuild options around a feature registry and a chunk-module table; the
@@ -372,7 +380,7 @@ async function main() {
     // The factory around the body is part of the output, so the source map counts its lines.
     banner: { js: FACTORY_OPEN },
     footer: { js: FACTORY_CLOSE },
-    plugins: [featuresModule(manifests, chunkNames), chunkModulesModule(shared), settingsControlsModule(manifests), generated],
+    plugins: [featuresModule(manifests, chunkNames), chunkModulesModule(shared), settingsControlsModule(manifests), ...valuePlugins],
   })
 
   // The deferred features leave the bundle for chunks of their own (D76); a graph
@@ -386,7 +394,7 @@ async function main() {
       const graph = await esbuild.build({ ...clientOptions(standIns, promoted), minify: false, sourcemap: false })
       return new Set(ownModuleIds(graph.metafile))
     },
-    options: { external: HOST_PACKAGES, plugins: [settingsControlsModule(manifests), generated] },
+    options: { external: HOST_PACKAGES, plugins: [settingsControlsModule(manifests), ...valuePlugins] },
     slot: BUILD_ID_SLOT,
   })
   const chunkNames = {}

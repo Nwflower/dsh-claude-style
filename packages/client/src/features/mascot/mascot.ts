@@ -8,7 +8,9 @@ import { createMascotPlayer } from './mascot-player'
 import { packCharacter } from './pack-player'
 import { createRotation } from './pack-motion'
 import { registerRightPage } from '@dsh-claude-style/engine/host'
+import { importFiles } from './pack-import'
 import { Workshop, connectWorkshop } from './workshop'
+import { registerWorkshopRuntime } from './workshop-channel'
 import { copy } from './copy'
 import { getCatalogue, getPack, packChange } from './pack-store'
 import type { Catalogue } from './pack-store'
@@ -16,6 +18,8 @@ import { createModelCatalog } from '../../shared/model-catalog'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './mascot.manifest'
+
+registerWorkshopRuntime({ Workshop, importFiles })
 
 function samePlayback(a: Catalogue, b: Catalogue) {
   return JSON.stringify([a.packs, a.options]) === JSON.stringify([b.packs, b.options])

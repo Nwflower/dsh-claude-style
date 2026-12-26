@@ -1,7 +1,7 @@
 import { WHALE_GIRL_FRAME_MS, WHALE_GIRL_SHEETS } from './sheets'
 import { createMascotPlayer } from './mascot-player'
 import { createRoutedSheetAdapter } from './routed-sheets'
-import { WHALE_GIRL_SHEET_URLS } from 'virtual:dsh-claude-style/generated'
+import { WHALE_GIRL_SHEET_URLS } from 'virtual:dsh-claude-style/mascot-assets'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './mascot.manifest'

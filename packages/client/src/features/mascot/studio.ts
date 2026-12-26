@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { DEPLOY_ROOT, assetUrlUnder } from '@dsh-claude-style/contracts/routes'
-import { GEMINI_PREVIEW_URL } from 'virtual:dsh-claude-style/generated'
+import { GEMINI_PREVIEW_URL } from 'virtual:dsh-claude-style/mascot-assets'
 import type { PackSummary } from '@dsh-claude-style/contracts/mascot-packs'
 import { readPrefs, savePrefs, subscribePrefs } from '../../core/prefs'
 import { vendorImages } from '../../shared/vendor-brands'
@@ -10,9 +10,10 @@ import type { Catalogue } from './pack-store'
 import { importFiles } from './pack-import'
 import { gemini, installGemini } from './gemini-install'
 import type { Progress } from './gemini-install'
+import type { StudioTab } from './workshop-channel'
 
 const h = React.createElement
-export type StudioTab = 'discover' | 'library' | 'actions'
+export type { StudioTab }
 type Props = { tab: StudioTab; setTab: (tab: StudioTab) => void; editor: React.ReactNode }
 const tools = 'https://github.com/Tlyer233/dsh-claude-style'
 const link = (href: string, label: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, label)

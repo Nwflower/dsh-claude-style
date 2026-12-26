@@ -14,19 +14,31 @@ declare module 'virtual:dsh-claude-style/generated' {
   export const BUILD_ID: string
   /** The version of the package this bundle was built from; the account Remote wants a client build version. */
   export const CLIENT_VERSION: string
-  /** The address each of Deepy's sheets plays from, by animation name */
+  /** The motion tokens, by name (packages/client/src/theme/tokens.json, D9); read through shared/motion.ts. */
+  export const MOTION: Record<string, string>
+  /** The colour cards the token sheet resolves (packages/client/src/theme/tokens.json, D97); the settings page's swatches read them. */
+  export const PALETTE_CARDS: { id: string, accent: string, canvas: { light: string, dark: string }, text: { light: string, dark: string }, sidebar?: { light: string, dark: string }, bubble?: { light: string, dark: string }, link?: { light: string, dark: string }, code: { light: string, dark: string }, edges: 'highlight' | 'surface', logoInk: 'ink' | 'accent' }[]
+}
+
+/** Generated assets consumed exclusively by the deferred mascot chunk (D76). */
+declare module 'virtual:dsh-claude-style/mascot-assets' {
+  /** The address each of Deepy's sheets plays from, by animation name. */
   export const DEEPY_SHEET_URLS: Record<string, string>
   export const GEMINI_PREVIEW_URL: string
   /** Whalegirl's sheets' addresses by animation name, served from the assets route. */
   export const WHALE_GIRL_SHEET_URLS: Record<string, string>
   /** The crab's sheets as data URIs by animation name: its body and its ink mask. */
   export const CRAB_SHEET_URLS: Record<string, { body: string, ink: string }>
+}
+
+/** Idle preview entries consumed exclusively by the deferred settings chunk (D76). */
+declare module 'virtual:dsh-claude-style/mascot-preview' {
   /** The crab's idle sheet alone, for the settings preview card. */
   export const CRAB_IDLE_SHEET_URL: { body: string, ink: string }
-  /** The motion tokens, by token name (packages/client/src/theme/tokens.json, D9); read through shared/motion.ts. */
-  export const MOTION: Record<string, string>
-  /** The colour cards the token sheet resolves (packages/client/src/theme/tokens.json, D97); the settings page's swatches read them. */
-  export const PALETTE_CARDS: { id: string, accent: string, canvas: { light: string, dark: string }, text: { light: string, dark: string }, sidebar?: { light: string, dark: string }, bubble?: { light: string, dark: string }, link?: { light: string, dark: string }, code: { light: string, dark: string }, edges: 'highlight' | 'surface', logoInk: 'ink' | 'accent' }[]
+  /** Deepy's idle sheet address for the settings preview card. */
+  export const DEEPY_IDLE_SHEET_URL: string
+  /** Whalegirl's idle sheet address for the settings preview card. */
+  export const WHALE_GIRL_IDLE_SHEET_URL: string
 }
 
 /** Chunk import ids map to repository modules or host packages (D76). */

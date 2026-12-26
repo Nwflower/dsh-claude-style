@@ -10,7 +10,7 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..')
 const SRC = path.join(ROOT, 'packages', 'client', 'src')
 
 /** The manifest fields the browser half reads (FeatureRuntime in packages/client/src/core/feature.ts). */
-const RUNTIME_FIELDS = ['id', 'handle', 'order', 'pref', 'prefValues', 'ungated', 'yieldsTo', 'settingsRows']
+const RUNTIME_FIELDS = ['id', 'handle', 'order', 'pref', 'prefValues', 'yieldsTo', 'settingsRows']
 
 /** Include settings copy eagerly because labels must render before deferred features install (D76). */
 export function featuresModule(manifests, chunks) {
@@ -81,13 +81,15 @@ export function generatedSource(values) {
 }
 
 
-export function generatedModule(values) {
+export function generatedModule(values, specifier = 'virtual:dsh-claude-style/generated') {
   const contents = generatedSource(values)
+  const namespace = specifier.slice(specifier.lastIndexOf('/') + 1)
+  const filter = new RegExp(`^${specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
   return {
-    name: 'generated',
+    name: namespace,
     setup(build) {
-      build.onResolve({ filter: /^virtual:dsh-claude-style\/generated$/ }, (args) => ({ path: args.path, namespace: 'generated' }))
-      build.onLoad({ filter: /.*/, namespace: 'generated' }, () => ({ contents, loader: 'js' }))
+      build.onResolve({ filter }, (args) => ({ path: args.path, namespace }))
+      build.onLoad({ filter: /.*/, namespace }, () => ({ contents, loader: 'js' }))
     },
   }
 }

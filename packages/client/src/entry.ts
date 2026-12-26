@@ -487,7 +487,7 @@ export function apply(ctx: HostContext) {
   // keep adopting the host answers for the next takeover (D74, D75).
   adoptPrefs(prefs)
 
-  setFeatureRegistry(FEATURES)
+  setFeatureRegistry(FEATURES, loadFeatureChunk)
   const live = FEATURES.filter(isLive)
   const handleNames = FEATURES.map(handleName)
   // Keep the presence watch alive for the page's lifetime: another plugin
