@@ -67,8 +67,8 @@ function diffPixels(a, b, skipBand = null) {
   return changed
 }
 
-/** Only the screenshot must fit inside a blink. Decoding and transferring pixels can outlast it (D92). */
-async function captureStableFrame(t, clip, stripSel) {
+/** Only compare resting screenshots bracketed by the same canvas frame (D92). */
+async function captureRestFrame(t, clip, stripSel) {
   for (let attempt = 0; attempt < 6; attempt++) {
     const before = await t.page.evaluate(sel => document.querySelector(sel).toDataURL(), stripSel)
     const shot = await t.page.screenshot({ clip, scale: 'device' })
@@ -107,7 +107,7 @@ export default spec({ page: 'crab-states', densities: [1.25, 2] }, ({ test }) =>
       // Capture 4 bracketed resting frames spaced across the open-eyed hold.
       const captured = []
       for (let i = 0; i < 4; i++) {
-        const snap = await captureStableFrame(t, clip, stripSel)
+        const snap = await captureRestFrame(t, clip, stripSel)
         if (snap !== null) captured.push(snap)
         if (i < 3) await t.page.waitForTimeout(120)
       }
@@ -122,23 +122,21 @@ export default spec({ page: 'crab-states', densities: [1.25, 2] }, ({ test }) =>
       }
       t.expectThat.equal(maxRestDiff, 0, `resting crab frames stay pixel-identical at ${pref}% zoom`)
 
-      // Wait for the blink frame and capture a bracketed blink screenshot (confirming blink pixels changed inside the eye band only).
-      let blinkSnap = null
-      for (let w = 0; w < 105; w++) {
-        const curFp = await t.page.evaluate(sel => document.querySelector(sel).toDataURL(), stripSel)
-        if (curFp !== openSnap.fp) {
-          const snap = await captureStableFrame(t, clip, stripSel)
-          if (snap !== null && snap.fp !== openSnap.fp) {
-            blinkSnap = snap
-            break
-          }
-        }
-        await t.page.waitForTimeout(40)
-      }
-      t.expectThat.equal(blinkSnap !== null, true, 'the idle crab blinks cleanly within two cycles')
-      t.expectThat.equal(diffPixels(openSnap.rgba, blinkSnap.rgba) > 0, true, 'the captured blink screenshot visibly differs from open eyes')
+      // A device screenshot can arrive after the eyes reopen. Trigger on the canvas
+      // transition and judge the captured pixels, including every body pixel (D92).
       const eyeBand = [Math.floor(openSnap.rgba.height * 0.08), Math.ceil(openSnap.rgba.height * 0.45)]
-      t.expectThat.equal(diffPixels(openSnap.rgba, blinkSnap.rgba, eyeBand), 0, 'body and legs stay pixel-identical during blink')
+      const waitForEyes = open => t.page.waitForFunction(
+        ([selector, resting, expected]) => (document.querySelector(selector).toDataURL() === resting) === expected,
+        [stripSel, openSnap.fp, open], { timeout: 5000 })
+      let blinkPixels = 0
+      for (let cycle = 0; cycle < 2 && blinkPixels === 0; cycle++) {
+        await waitForEyes(true)
+        await waitForEyes(false)
+        const blink = await decodeRgba(t, await t.page.screenshot({ clip, scale: 'device' }))
+        t.expectThat.equal(diffPixels(openSnap.rgba, blink, eyeBand), 0, 'body and legs stay pixel-identical during blink')
+        blinkPixels = diffPixels(openSnap.rgba, blink)
+      }
+      t.expectThat.equal(blinkPixels > 0, true, 'a device screenshot shows the eyes change within two idle cycles')
 
       const crabMuts = await t.page.evaluate(() => {
         window.__crabObs?.disconnect()
