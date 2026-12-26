@@ -45,7 +45,7 @@ function dragAtEnd() {
 function expectHold(scroller: HTMLElement, held: boolean) {
   expect(readerHolds(scroller)).toBe(held)
   expect(scroller.hasAttribute(READER_HOLD_ATTR)).toBe(held)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(!held)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(!held)
 }
 
 async function moveTo(box: HTMLElement, top: number) {
@@ -90,7 +90,7 @@ test.each([MOTION_FULL, MOTION_REDUCED])('composer growth respects a touch-held 
   await moveTo(scroller, scroller.scrollHeight - scroller.clientHeight - 100)
   const top = scroller.scrollTop
   expect(writeScroll(scroller, scroller.scrollHeight, 'composer')).toBe(false)
-  expect(easeScrollToEndFor(scroller, 'composer', wanted)).toBe(false)
+  expect(writeScroll(scroller, scroller.scrollHeight, 'process')).toBe(false)
   expect(scroller.scrollTop).toBe(top)
   expectHold(scroller, true)
   touch(content, 'touchmove', 380)

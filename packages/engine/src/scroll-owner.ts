@@ -5,26 +5,11 @@ import { CHAT_RUNNING_SELECTOR, COMPOSER_SELECTOR, CONVERSATION_SCROLL_SELECTOR,
 import { SCROLL_KEYS, SUBMISSION_ROW_SELECTOR, conversationScroller, findFollowTailButton, isScrollbarStrip } from './chat-dom'
 import { SCROLL_EASE_LEAD_PX, easeScroll, isScrollEasing, scrollEasePosition, scrollEnd, stopAllScrollEases, stopScrollEase } from './scroll-ease'
 
-/**
- * The chat area's scroll positions have one writer (D40): features ask, this module decides on the spring of scroll-ease.ts. Sources rank jump > fold > reader > composer > follow > process; a request below the ease running is refused, and composer, follow and process are refused while the reader holds the container. The reader source is his own position held under a stream's growth.
- * While content streams nothing here writes: the host's follow pins the end, and the follow feature slides what the pin pushed up (D116). The reader's own wheel stays the browser's and is only recorded (noteIntent), so the following sources stand down; the scroller above a held container carries skin().readerHold for the waiting line's pin.
- */
-
 export { SCROLL_EASE_LEAD_PX }
 
-export type ScrollSource ='jump' | 'fold' | 'reader' | 'composer' | 'follow' | 'process'
-
-/** Each source's rank; a higher rank's claim stands over a lower one's. */
-const SCROLL_SOURCE_RANK: Record<ScrollSource, number> = {
-  process: 1,
-  follow: 2,
-  composer: 3,
-  reader: 4,
-  fold: 5,
-  jump: 6,
-}
-/** The sources that only follow the end: the reader holding a container stops them. */
-const FOLLOWING_SOURCES = new Set<ScrollSource>(['composer', 'follow', 'process'])
+/** Only jumps and process catch-up run a spring. The host pins streaming content (D40, D116). */
+type EaseSource = 'jump' | 'process'
+export type ScrollSource = EaseSource | 'fold' | 'reader' | 'composer'
 
 /** How close to a process body's end the reader has to come for his hold on it to end. */
 const PROCESS_RELEASE_THRESHOLD_PX = 4
@@ -56,18 +41,20 @@ function isReaderScrollIntent(event: Event) {
 }
 
 /** The source of the ease running on each container, stale once the spring has let go. A WeakMap because a spring that arrives on its own never asks again, and a Map would hold the container and its conversation subtree for the life of the page. */
-const easeSources = new WeakMap<Element, ScrollSource>()
-/** The containers the reader holds: an intent was seen there and he has not come back to the end. A Set, so leaving the owner can take every mark off again. */
-const held = new Set<Element>()
-/** The position the reader chose on each held container; host writes to the tail never replace it. */
-const readerPositions = new WeakMap<Element, number>()
-/** Increments when a held container's position changes away from its tail. */
-const readerRevisions = new WeakMap<Element, number>()
+const easeSources = new WeakMap<Element, EaseSource>()
+
+interface ReaderHold {
+  /** Host writes to the tail never replace the reader's position or advance its revision. */
+  position: number
+  revision: number
+  /** The previous scroll range distinguishes growth from a return to the tail. */
+  floor: number
+  towardEnd: boolean
+}
+
+/** Per session (D91). A detached container cannot send the scroll that ends its hold. */
+const held = new Map<Element, ReaderHold>()
 let nextReaderRevision = 1
-/** The scroll range (scrollHeight - clientHeight) when readerPositions was last recorded, to tell a host growth pin from reader travel. */
-const readerFloors = new WeakMap<Element, number>()
-/** The held containers the reader has since moved toward the end of: his own way back to it. */
-const heldTowardEnd = new WeakSet<Element>()
 /** The conversation scrollers carrying the hold mark, so leaving the owner can take every one off again. */
 const markedScrollers = new Set<Element>()
 let lastMovingIntentAt = 0
@@ -90,7 +77,6 @@ function contactY(event: TouchEvent): number | null {
 }
 /** Until this moment the stream slide stands down: the reader's own message just arrived. */
 let submissionHoldUntil = 0
-/** The conversation the owner last worked in, for the hold above; null before the first is claimed. */
 /** How many features use the owner; its listeners live while one does. */
 let members = 0
 /** Bumped when the owner's listeners go: work begun by one installation ends with it. */
@@ -98,23 +84,12 @@ let ownerGeneration = 0
 let stopSubmissionWatch: (() => void) | null = null
 let stopSessionWatch: (() => void) | null = null
 
-/**
- * Drop the containers the page took away. A detached container never sends the
- * scroll that ends its hold, so an entry left in `held` would keep the whole
- * transcript under it reachable: a session switch replaces the conversation
- * subtree, and the holds taken on the old one are finished there.
- */
-function forgetDetached() {
-  for (const container of [...held]) {
-    if (container.isConnected) continue
-    held.delete(container)
-    readerPositions.delete(container)
-    readerRevisions.delete(container)
-    readerFloors.delete(container)
-    heldTowardEnd.delete(container)
+function clearHolds(scope: 'detached' | 'session') {
+  for (const container of held.keys()) {
+    if (scope === 'session' || !container.isConnected) held.delete(container)
   }
-  for (const scroller of [...markedScrollers]) {
-    if (scroller.isConnected) continue
+  for (const scroller of markedScrollers) {
+    if (scope === 'detached' && scroller.isConnected) continue
     scroller.removeAttribute(skin().readerHold)
     markedScrollers.delete(scroller)
   }
@@ -122,11 +97,11 @@ function forgetDetached() {
 
 /** Publish the hold on the container's conversation scroller, where the waiting line's pin hangs (chat-wait.css); a flip there invalidates the conversation's subtree rather than the document (D9). A held container with no conversation scroller above it marks nothing. */
 function syncHoldMark(container: Element) {
-  forgetDetached()
+  clearHolds('detached')
   const scroller = container.closest(CONVERSATION_SCROLL_SELECTOR)
   if (scroller === null) return
   let anyHeld = false
-  for (const candidate of held) {
+  for (const candidate of held.keys()) {
     if (candidate === scroller || scroller.contains(candidate)) {
       anyHeld = true
       break
@@ -141,26 +116,23 @@ function syncHoldMark(container: Element) {
   markedScrollers.delete(scroller)
 }
 
-/** Put a container's hold down or take it up with the mark the page reads (the waiting line's pin, chat-wait.css); every change of `held` goes through here, so the two cannot disagree. */
 function floorOf(container: Element) {
-  return Math.max(0, container.scrollHeight - container.clientHeight)
+  return Math.max(0, scrollEnd(container))
 }
 
-function setHeld(container: Element, holding: boolean) {
-  if (holding === held.has(container)) return
-  if (holding) {
-    held.add(container)
-    readerPositions.set(container, container.scrollTop)
-    readerRevisions.set(container, nextReaderRevision)
-    nextReaderRevision += 1
-    readerFloors.set(container, floorOf(container))
-  } else {
-    held.delete(container)
-    readerPositions.delete(container)
-    readerRevisions.delete(container)
-    readerFloors.delete(container)
-    heldTowardEnd.delete(container)
+function takeHold(container: Element, direction: boolean | null, touchAim: boolean | null = null) {
+  const hold = held.get(container)
+  if (hold !== undefined) {
+    hold.towardEnd = direction ?? touchAim ?? hold.towardEnd
+    if (direction) hold.floor = floorOf(container)
+    return
   }
+  held.set(container, {
+    position: container.scrollTop,
+    revision: nextReaderRevision++,
+    floor: floorOf(container),
+    towardEnd: direction ?? false,
+  })
   syncHoldMark(container)
 }
 
@@ -175,62 +147,54 @@ function runningSource(container: Element) {
 /** Whether `source` may move `container` now. */
 function claim(container: Element, source: ScrollSource) {
   claimConversation()
-  const running = runningSource(container)
-  if (running !== undefined && SCROLL_SOURCE_RANK[source] < SCROLL_SOURCE_RANK[running]) return false
-  if (FOLLOWING_SOURCES.has(source) && readerHolds(container)) return false
+  if (source !== 'jump' && runningSource(container) === 'jump') return false
+  if (source === 'composer' || source === 'process') return !readerHolds(container)
   return true
 }
 
 /** The reader's chosen position, or null while that container is not held. */
 export function readerScrollPosition(container: Element): number | null {
-  return readerPositions.get(container) ?? null
+  return held.get(container)?.position ?? null
 }
 
 /** The held position's revision: a growth consumer can tell new travel from an old record. */
 export function readerScrollRevision(container: Element): number {
-  return readerRevisions.get(container) ?? 0
+  return held.get(container)?.revision ?? 0
 }
 
-/**
- * Whether the reader holds this container: he made an intent there and has not come back within its end's threshold since. A position at the end does not end the hold, because the host's follow keeps writing it there; only his own move toward the end does (heldTowardEnd).
- */
-/**
- * Whether a tail reading on the container came from the host pinning new growth
- * rather than the reader travelling to the end: the floor grew while the
- * reader's last recorded position still sat beyond the release band.
- */
-function isHostGrowthPin(container: Element, floor: number, threshold: number) {
+function releaseThreshold(container: Element) {
+  return container.matches(PROCESS_BODY_SELECTOR) ? PROCESS_RELEASE_THRESHOLD_PX : FOLLOW_THRESHOLD_PX
+}
+
+/** The floor grew while the reader's last position still sat beyond the release band. */
+function isHostGrowthPin(container: Element, hold: ReaderHold, floor: number, threshold: number) {
   if (scrollbarDrag === container || floor - container.scrollTop > 0.5) return false
-  const prevTop = readerPositions.get(container)
-  const prevFloor = readerFloors.get(container)
-  return prevTop !== undefined
-    && prevFloor !== undefined
-    && floor > prevFloor + 0.5
-    && prevFloor - prevTop > threshold
+  return floor > hold.floor + 0.5 && hold.floor - hold.position > threshold
 }
 
 export function readerHolds(container: Element) {
-  if (!held.has(container)) return false
+  const hold = held.get(container)
+  if (hold === undefined) return false
   // Only a move toward the end can end a hold, so a hold without one is
   // answered without reading the position: every following source asks on
   // every frame it runs, and a reading taken after the host's writes is a
   // layout pass over the whole page (D9).
-  if (!heldTowardEnd.has(container)) return true
-  const threshold = container.matches(PROCESS_BODY_SELECTOR) ? PROCESS_RELEASE_THRESHOLD_PX : FOLLOW_THRESHOLD_PX
+  if (!hold.towardEnd) return true
+  const threshold = releaseThreshold(container)
   const floor = floorOf(container)
   if (floor - container.scrollTop > threshold) return true
-  if (isHostGrowthPin(container, floor, threshold)) {
-    heldTowardEnd.delete(container)
-    readerFloors.set(container, floor)
+  if (isHostGrowthPin(container, hold, floor, threshold)) {
+    hold.towardEnd = false
+    hold.floor = floor
     return true
   }
-  setHeld(container, false)
+  releaseReader(container)
   return false
 }
 
 /** End the reader's hold on a container that no longer shows its own position (a folded body). */
 export function releaseReader(container: Element) {
-  setHeld(container, false)
+  if (held.delete(container)) syncHoldMark(container)
 }
 
 /**
@@ -250,8 +214,7 @@ function releaseAtTail(container: Element) {
  * @param container - the container the reader is now reading.
  */
 export function holdReader(container: Element) {
-  heldTowardEnd.delete(container)
-  setHeld(container, true)
+  takeHold(container, false)
 }
 
 /** Whether the reader made a moving intent anywhere after `since` (a performance.now() reading). */
@@ -273,16 +236,8 @@ function releaseSession() {
   submissionHoldUntil = 0
   touchContactY = null
   stopAllScrollEases()
-  for (const container of held) {
-    readerPositions.delete(container)
-    readerRevisions.delete(container)
-    readerFloors.delete(container)
-    heldTowardEnd.delete(container)
-  }
-  held.clear()
+  clearHolds('session')
   if (scrollbarDrag !== null) endScrollbarDrag()
-  for (const scroller of markedScrollers) scroller.removeAttribute(skin().readerHold)
-  markedScrollers.clear()
 }
 
 /**
@@ -340,7 +295,7 @@ function noteIntent(event: Event) {
   // would otherwise hold a reader who is leaving.
   if (TOUCH_END_TYPES.has(event.type)) {
     touchContactY = null
-    for (const container of [...held]) releaseAtTail(container)
+    for (const container of [...held.keys()]) releaseAtTail(container)
     return
   }
   // Direction follows the gesture itself: wheel delta, scroll key polarity, or
@@ -370,27 +325,16 @@ function noteIntent(event: Event) {
     event.type !== 'pointerdown'
     || (event instanceof PointerEvent && (isScrollbarStrip(container, event, target) || event.button === 1))
 
-  if (event.type !== 'touchmove') {
+  const direction = moving ? towardEnd : null
+  if (event.type !== 'touchmove' || touchAim !== null) {
     const scroller = conversationScroller()
     claimConversation()
-    if (scroller !== null && intentReaches(scroller, event) && isScrollPointer(scroller) && scroller.scrollHeight - scroller.clientHeight > 0) {
+    if (touchAim !== null) {
+      const hold = scroller && held.get(scroller)
+      if (hold) hold.towardEnd = touchAim
+    } else if (scroller !== null && intentReaches(scroller, event) && isScrollPointer(scroller) && scrollEnd(scroller) > 0) {
       if (event.type === 'pointerdown') beginScrollbarDrag(scroller)
-      if (moving) {
-        if (towardEnd) {
-          heldTowardEnd.add(scroller)
-          readerFloors.set(scroller, floorOf(scroller))
-        } else {
-          heldTowardEnd.delete(scroller)
-        }
-      }
-      setHeld(scroller, true)
-    }
-  } else if (touchAim !== null) {
-    const scroller = conversationScroller()
-    claimConversation()
-    if (scroller !== null && held.has(scroller)) {
-      if (touchAim) heldTowardEnd.add(scroller)
-      else heldTowardEnd.delete(scroller)
+      takeHold(scroller, direction)
     }
   }
   if (event.type === 'beforematch') return
@@ -400,18 +344,7 @@ function noteIntent(event: Event) {
   if (!isScrollPointer(body)) return
   if (event.type === 'keydown' && event.defaultPrevented) return
   if (event.type === 'pointerdown') beginScrollbarDrag(body)
-  if (moving) {
-    if (towardEnd) {
-      heldTowardEnd.add(body)
-      readerFloors.set(body, floorOf(body))
-    } else {
-      heldTowardEnd.delete(body)
-    }
-  } else if (touchAim !== null && held.has(body)) {
-    if (touchAim) heldTowardEnd.add(body)
-    else heldTowardEnd.delete(body)
-  }
-  setHeld(body, true)
+  takeHold(body, direction, touchAim)
 }
 
 function endScrollbarDrag() {
@@ -433,24 +366,22 @@ function beginScrollbarDrag(container: Element) {
 /** Release a held container as it comes back to its end, before growth can move the end away again, and hand a released conversation back to the host's follow. */
 function noteScroll(event: Event) {
   const target = event.target
-  if (!(target instanceof Element) || !held.has(target)) return
+  if (!(target instanceof Element)) return
+  const hold = held.get(target)
+  if (hold === undefined) return
   const floor = floorOf(target)
-  const prevTop = readerPositions.get(target)
-  if (scrollbarDrag === target && prevTop !== undefined) {
-    if (target.scrollTop > prevTop + 0.5) heldTowardEnd.add(target)
-    else if (target.scrollTop < prevTop - 0.5) heldTowardEnd.delete(target)
+  const top = target.scrollTop
+  if (scrollbarDrag === target && Math.abs(top - hold.position) > 0.5) {
+    hold.towardEnd = top > hold.position
   }
-  const threshold = target.matches(PROCESS_BODY_SELECTOR) ? PROCESS_RELEASE_THRESHOLD_PX : FOLLOW_THRESHOLD_PX
-  const hostGrowthPin = isHostGrowthPin(target, floor, threshold)
-  if (floor - target.scrollTop > 0.5) {
-    if (prevTop !== target.scrollTop) {
-      readerRevisions.set(target, nextReaderRevision)
-      nextReaderRevision += 1
-    }
-    readerPositions.set(target, target.scrollTop)
-    readerFloors.set(target, floor)
+  if (floor - top > 0.5) {
+    if (hold.position !== top) hold.revision = nextReaderRevision++
+    hold.position = top
+    hold.floor = floor
+  } else if (isHostGrowthPin(target, hold, floor, releaseThreshold(target))) {
+    return
   }
-  if (!hostGrowthPin) releaseAtTail(target)
+  releaseAtTail(target)
 }
 
 function hasSubmissionNode(nodes: NodeList) {
@@ -489,11 +420,6 @@ function noteSubmission(records: MutationRecord[]) {
   }
 }
 
-/** Every observed change of the body: a submission's arrival. */
-function noteBodyChanges(records: MutationRecord[]) {
-  noteSubmission(records)
-}
-
 /**
  * Use the owner while a feature is installed: its intent, scroll and
  * submission watches live while any feature does.
@@ -506,7 +432,7 @@ export function joinScrollOwner() {
     stopSessionWatch = observeSession(() => claimConversation())
     for (const type of INTENT_TYPES) document.addEventListener(type, noteIntent, { capture: true, passive: true })
     window.addEventListener('scroll', noteScroll, { capture: true, passive: true })
-    stopSubmissionWatch = subscribeMutations(document.body, { childList: true, subtree: true, skipQuiet: true }, noteBodyChanges)
+    stopSubmissionWatch = subscribeMutations(document.body, { childList: true, subtree: true, skipQuiet: true }, noteSubmission)
   }
   let left = false
   return () => {
@@ -527,8 +453,7 @@ export function joinScrollOwner() {
 
 export function writeScroll(container: Element, value: number, source: ScrollSource) {
   if (!claim(container, source)) return false
-  const running = runningSource(container)
-  if (running !== undefined && SCROLL_SOURCE_RANK[running] <= SCROLL_SOURCE_RANK[source]) stopScrollEase(container)
+  stopScrollEase(container)
   container.scrollTop = value
   return true
 }
@@ -541,26 +466,25 @@ export function writeScroll(container: Element, value: number, source: ScrollSou
  * @param lead - the longest stretch glided (packages/engine/src/scroll-ease.ts).
  * @returns whether the request was carried out.
  */
-export function easeScrollFor(container: Element, source: ScrollSource, destination: (element: Element, end: number) => number, wanted: () => boolean, lead = SCROLL_EASE_LEAD_PX) {
+export function easeScrollFor(container: Element, source: EaseSource, destination: (element: Element, end: number) => number, wanted: () => boolean, lead = SCROLL_EASE_LEAD_PX) {
   if (!claim(container, source)) return false
   if (skin().motionReduced()) {
     stopScrollEase(container)
     container.scrollTop = destination(container, scrollEnd(container))
     return true
   }
-  const following = FOLLOWING_SOURCES.has(source)
-  easeScroll(container, destination, () => wanted() && !(following && readerHolds(container)), lead)
+  easeScroll(container, destination, () => wanted() && (source === 'jump' || !readerHolds(container)), lead)
   easeSources.set(container, source)
   return true
 }
 
 /** Walk a container's position to its end, wherever the end goes. */
-export function easeScrollToEndFor(container: Element, source: ScrollSource, wanted: () => boolean) {
+export function easeScrollToEndFor(container: Element, source: EaseSource, wanted: () => boolean) {
   return easeScrollFor(container, source, (_element, end) => end, wanted)
 }
 
 /** End the ease running on a container, when it serves `source` (or whichever source, without one). */
-export function stopScrollFor(container: Element, source?: ScrollSource) {
+export function stopScrollFor(container: Element, source?: EaseSource) {
   const running = runningSource(container)
   if (running === undefined) return
   if (source !== undefined && running !== source) return
