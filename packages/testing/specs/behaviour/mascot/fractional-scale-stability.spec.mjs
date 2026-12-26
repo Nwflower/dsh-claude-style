@@ -41,8 +41,7 @@ async function mountConversationCrab(t) {
   await t.page.waitForSelector(`${t.surface('mascot.crab')}[${t.surface.attribute('mascot.animation')}="idle"]`, { timeout: 5000 })
 }
 
-async function captureRgba(t, clip) {
-  const shot = await t.page.screenshot({ clip, scale: 'device' })
+async function decodeRgba(t, shot) {
   return t.page.evaluate(async (uri) => {
     const img = new Image()
     img.src = uri
@@ -68,13 +67,13 @@ function diffPixels(a, b, skipBand = null) {
   return changed
 }
 
-/** Bracket a device screenshot with canvas fingerprints so frame transitions mid-capture are rejected. */
+/** Only the screenshot must fit inside a blink. Decoding and transferring pixels can outlast it (D92). */
 async function captureStableFrame(t, clip, stripSel) {
   for (let attempt = 0; attempt < 6; attempt++) {
     const before = await t.page.evaluate(sel => document.querySelector(sel).toDataURL(), stripSel)
-    const rgba = await captureRgba(t, clip)
+    const shot = await t.page.screenshot({ clip, scale: 'device' })
     const after = await t.page.evaluate(sel => document.querySelector(sel).toDataURL(), stripSel)
-    if (before === after) return { fp: before, rgba }
+    if (before === after) return { fp: before, rgba: await decodeRgba(t, shot) }
   }
   return null
 }
