@@ -190,7 +190,7 @@ body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-
   background: var(--dsw-specific-input-major, #ffffff);
   color: var(--dsw-alias-label-primary, #161616);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--dsh-claude-mobile-editable-size, 13px);
   line-height: 20px;
 }
 body[data-dsh-claude-style] .dsh-claude-model-plugin-body [data-dsh-part="model-menu-pane"] input[role="searchbox"]:focus {

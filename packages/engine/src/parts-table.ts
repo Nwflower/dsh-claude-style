@@ -53,6 +53,7 @@ const SIDEBAR_PARTS: PartTable = {
   panelList: 'panel-list',
   panelEntry: 'panel-entry',
   panelRow: 'panel-row',
+  moreAnchor: 'more-anchor',
   panelGlyph: 'panel-glyph',
   regionArea: 'region-area',
   footArea: 'foot-area',
