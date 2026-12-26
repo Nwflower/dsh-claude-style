@@ -589,3 +589,5 @@ export const PLUGIN_HEADER_MEASURING_SELECTOR = `[${PLUGIN_BAR_ATTRIBUTE}][${PLU
 export const TOOLTIP_ROLE_SELECTOR = '[role="tooltip"]'
 /** Hold-duration custom property on the host's Toast banner, identifying anchor-centered toasts that write inline `left` without `top` (D81). */
 export const TOAST_HOLD_PROPERTY = '--dsh-toast-hold'
+/** Set by the host on the focused control while input modality is pointer (DSH 0.4.0-rc.1+, D3). */
+export const POINTER_FOCUS_SELECTOR = '[data-dsh-pointer-focus]'

@@ -289,12 +289,12 @@ body[data-dsh-claude-style] ::-webkit-scrollbar-track {
 }
 
 body[data-dsh-claude-style] ::-webkit-scrollbar-thumb {
-  background: var(--dsh-claude-scrollbar);
+  background: var(--dsh-scrollbar-thumb, var(--dsh-claude-scrollbar));
   border-radius: 9999px;
 }
 
 body[data-dsh-claude-style] ::-webkit-scrollbar-thumb:hover {
-  background: var(--dsh-claude-scrollbar-hover);
+  background: var(--dsh-scrollbar-thumb-hover, var(--dsh-claude-scrollbar-hover));
 }
 
 /* Text selection: white on blue, gray on black while the window is blurred.
@@ -351,6 +351,16 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme])[data-dsh-window-blur] [dat
 :where(body[data-dsh-claude-style] :is(button, input, textarea, select, [role="button"], [role="tab"], [role="treeitem"]):focus-visible) {
   outline: 2px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 1px;
+}
+
+/* Mirror the host's per-control pointer focus ring suppression at skin weight
+   so pointer clicks on themed controls stay quiet without document-wide restyles. */
+html body[data-dsh-claude-style] [data-dsh-pointer-focus]:focus-visible:not(:read-write) {
+  outline-color: transparent;
+}
+
+html body[data-dsh-claude-style][data-dsh-claude-palette="claude"] [data-dsh-pointer-focus]:focus-visible:not(:read-write) {
+  --dsw-focus-ring-color: transparent;
 }
 
 /* Content a couple of pixels too wide — a wide inline atom, a rounded

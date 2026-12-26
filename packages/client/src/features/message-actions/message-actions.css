@@ -88,7 +88,7 @@ body[data-dsh-claude-style] [data-dsh-claude-message-editing] [data-message-bubb
    right-aligned column, and the box is as wide as a message bubble is. */
 body[data-dsh-claude-style] .dsh-claude-message-editor {
   width: 100%;
-  max-width: min(calc(var(--dsh-chat-content-width, 748px) * 0.702), 82%);
+  max-width: min(var(--dsh-chat-bubble-max-width, calc(var(--dsh-chat-content-width, 748px) * 0.702)), 82%);
   display: flex;
   flex-direction: column;
   gap: 8px;

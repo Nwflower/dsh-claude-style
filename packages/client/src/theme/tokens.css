@@ -80,9 +80,9 @@ body[data-dsh-claude-style]:not([data-ds-dark-theme]) pre {
 
 
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) ::-webkit-scrollbar-thumb {
-  background: var(--dsh-claude-scrollbar);
+  background: var(--dsh-scrollbar-thumb, var(--dsh-claude-scrollbar));
 }
 
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) ::-webkit-scrollbar-thumb:hover {
-  background: var(--dsh-claude-scrollbar-hover);
+  background: var(--dsh-scrollbar-thumb-hover, var(--dsh-claude-scrollbar-hover));
 }

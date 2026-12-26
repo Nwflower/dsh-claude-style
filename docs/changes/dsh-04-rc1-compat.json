@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-27",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "兼容并利用 DeepSeek Harness 0.4.0-rc.1 的布局宽度隔离、输入栏包装层、侧栏滚动条静默淡出与单控件指针焦点环标记，保持编辑器、提问卡片、底部统计栏与窄屏模型按钮排版正常，并减少样式重排范围",
+  "en": "Support and adopt DeepSeek Harness 0.4.0-rc.1 width variable scoping, input bar wrappers, quiet sidebar list scrollbar fading and per-control pointer focus ring suppression, keeping inline editors, question cards, footer stats and narrow toolbar model buttons aligned while reducing restyle scope"
+}

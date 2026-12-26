@@ -26,7 +26,7 @@ body[data-dsh-claude-style] .dsh-claude-composer-live-block h2 { font-size: 1.35
 body[data-dsh-claude-style] .dsh-claude-composer-live-block h3 { font-size: 1.15em; }
 body[data-dsh-claude-style] .dsh-claude-composer-live-block :is(h4, h5, h6) { font-size: 1em; }
 body[data-dsh-claude-style] .dsh-claude-composer-live-block :is(ul, ol) { padding-left: 24px; }
-body[data-dsh-claude-style] .dsh-claude-composer-live-block li + li { margin-top: 2px; }
+body[data-dsh-claude-style] .dsh-claude-composer-live-block li:not(:first-child) { margin-top: 2px; }
 body[data-dsh-claude-style] .dsh-claude-composer-live-block blockquote { padding-left: 12px; border-left: 3px solid var(--dsh-claude-divider); color: var(--dsw-alias-label-secondary); }
 body[data-dsh-claude-style] .dsh-claude-composer-live-block code { padding: 2px 5px; border-radius: 4px; background: var(--dsh-claude-inline-code-bg); color: var(--dsh-claude-inline-code-fg); font-family: var(--dsh-claude-font-code); font-size: 0.9em; }
 body[data-dsh-claude-style] .dsh-claude-composer-live-block pre { max-width: 100%; overflow: hidden; padding: 8px 12px; border-radius: 8px; background: var(--dsw-alias-markdown-code-block); }

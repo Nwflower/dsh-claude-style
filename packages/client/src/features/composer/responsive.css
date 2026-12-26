@@ -60,7 +60,7 @@ body[data-dsh-claude-style] [data-composer-card][data-dsh-claude-composer-layout
   width: 100%;
 }
 
-body[data-dsh-claude-style] [data-dsh-claude-composer-toolbar] > [data-dsh-claude-part~="trailing"] > [data-slot="conversation.input.model"] {
+body[data-dsh-claude-style] [data-dsh-claude-composer-toolbar] > [data-dsh-claude-part~="trailing"] [data-slot="conversation.input.model"] {
   min-width: 0;
 }
 /* SlotOutlet anchors use display:contents. Group their effective children in

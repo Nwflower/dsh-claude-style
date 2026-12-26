@@ -1,3 +1,9 @@
+@property --dsh-claude-question-width {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
 body[data-dsh-claude-style] [data-dsh-claude-question-relocated] {
   display: none;
 }
@@ -7,7 +13,7 @@ body[data-dsh-claude-style] [data-dsh-claude-question-relocated] {
    so the card is centred on the column and overhangs it by the same amount.
    Every question then draws at one width, whatever its title's length. */
 body[data-dsh-claude-style] .dsh-claude-question-flow-item {
-  --dsh-claude-question-width: min(var(--dsh-composer-card-max-width, 100%), 100% + var(--dsh-composer-side-clearance, 0px) * 2);
+  --dsh-claude-question-width: min(var(--dsh-composer-card-max-width, calc(100% + var(--dsh-composer-side-clearance, 0px) * 2)), 100% + var(--dsh-composer-side-clearance, 0px) * 2);
   box-sizing: border-box;
   width: var(--dsh-claude-question-width);
   min-width: 0;
