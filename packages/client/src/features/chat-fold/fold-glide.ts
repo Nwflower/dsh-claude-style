@@ -31,7 +31,7 @@ export function installChatFoldGlide() {
    * the roll settles, so a quick second fold is delayed by the animation
    * instead of being dropped.
    */
-  let queuedPress: Element | null = null
+  let queuedPress: HTMLElement | null = null
   /** The intercepted click is being replayed to React, and that one must not be intercepted again. */
   let glideReplaying = false
   /** These waits write scroll or click host controls; teardown and a new fold must cancel them. */
@@ -66,7 +66,7 @@ export function installChatFoldGlide() {
   function flushQueued() {
     const target = queuedPress
     queuedPress = null
-    if (!(target instanceof HTMLElement) || !target.isConnected) return
+    if (target === null || !target.isConnected) return
     if (glideShutting) {
       queuedPress = target
       return
@@ -185,21 +185,21 @@ export function installChatFoldGlide() {
     if (target.closest(CHAT_FLOW_SELECTOR) === null) return
     // A popup opens no folding body: menus and dialogs must not move the chat flow.
     if (target.closest(FOLD_POPUP_SELECTOR) !== null) return
-    // A collapse is rolling: the click waits for it instead of being dropped,
-    // so a quick second fold lands one animation later.
-    if (glideShutting) {
-      queuedPress = target
-      event.stopPropagation()
-      event.preventDefault()
-      return
-    }
-    glideIntent = null
     const control = foldControlAt(target)
     if (control === null) return
     // A turn's header and its trigger notice are skipped whole: what they open
     // is a whole turn's content, neither road suits it, and the host's own
     // instant toggle is steadier there.
     if (control.closest(FOLD_SKIPPED_CONTROL_SELECTOR) !== null) return
+    // Only another fold can wait for replay. Links and actions need the
+    // original click, including its modifiers and user activation.
+    if (glideShutting) {
+      queuedPress = control
+      event.stopPropagation()
+      event.preventDefault()
+      return
+    }
+    glideIntent = null
     // A group's header controls its body, a member row does not — see foldProcessBody.
     const groupBody = foldProcessBody(control)
     const groupParent = groupBody === null ? null : groupBody.parentElement

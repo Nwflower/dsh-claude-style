@@ -9,6 +9,7 @@ export { default as BRAND_CARDS_SHEET } from './features/settings/brand-cards.cs
 export { createFooterMirror } from './features/account/footer-mirror'
 export { createFooterVisibility } from './features/account/footer-visibility'
 export { createReasoningFold } from './features/chat-fold/reasoning-fold'
+export { installChatFoldGlide } from './features/chat-fold/fold-glide'
 export { createProcessFold } from './features/chat-fold/process-fold'
 export { install as installRightbarFit } from './features/rightbar-fit/rightbar-fit'
 export { install as installBottomPanelFit } from './features/bottom-panel-fit/bottom-panel-fit'
