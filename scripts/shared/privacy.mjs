@@ -18,6 +18,12 @@ const USERNAME_RE_SOURCE = 'Nwflower'
 const PATH_RE_SOURCE = '[A-Z]:[\\\\/][^\\s"\']*'
 const BALANCE_RE_SOURCE = '\u00a5\\s?[0-9][0-9.,]*'
 
+const LEAK_RULES = [
+  { category: 'username', source: USERNAME_RE_SOURCE, flags: 'gi' },
+  { category: 'drive-path', source: PATH_RE_SOURCE, flags: 'gi' },
+  { category: 'balance', source: BALANCE_RE_SOURCE, flags: 'g' },
+]
+
 /**
  * Replace private labels with unused stand-ins. Username nodes lose the class whose
  * footer synchronization would restore the inferred real name.
@@ -70,7 +76,7 @@ const SANITIZE_JS = `(() => {
   return swapped
 })()`
 
-/** Rewrite any surviving username / drive-path / quota text; report what was caught. */
+/** Rewrite any surviving username / drive-path / quota text; report matched categories only. */
 const SWEEP_JS = `(() => {
   const userRe = new RegExp(${JSON.stringify(USERNAME_RE_SOURCE)}, 'gi')
   const pathRe = new RegExp(${JSON.stringify(PATH_RE_SOURCE)}, 'g')
@@ -81,8 +87,12 @@ const SWEEP_JS = `(() => {
     const node = walker.currentNode
     const text = node.nodeValue || ''
     userRe.lastIndex = 0; pathRe.lastIndex = 0; balRe.lastIndex = 0
-    if (userRe.test(text) || pathRe.test(text) || balRe.test(text)) {
-      caught.push(text.trim().slice(0, 80))
+    const categories = []
+    if (userRe.test(text)) categories.push('username')
+    if (pathRe.test(text)) categories.push('drive-path')
+    if (balRe.test(text)) categories.push('balance')
+    if (categories.length > 0) {
+      caught.push(categories.join('+'))
       node.nodeValue = text
         .replace(userRe, ${JSON.stringify(USERNAME)})
         .replace(pathRe, '…')
@@ -92,11 +102,26 @@ const SWEEP_JS = `(() => {
   return caught
 })()`
 
+/** Count leak matches by rule category without retaining raw matched text. */
+function scanLeaks(visibleText) {
+  const text = typeof visibleText === 'string' ? visibleText : ''
+  const findings = []
+  for (const rule of LEAK_RULES) {
+    const matches = text.match(new RegExp(rule.source, rule.flags))
+    if (matches !== null && matches.length > 0) {
+      findings.push({ category: rule.category, count: matches.length })
+    }
+  }
+  return findings
+}
+
 /** The palette must not contain personal data anywhere in its visible text. */
 function assertClean(visibleText) {
-  const leak = new RegExp(`${USERNAME_RE_SOURCE}|${PATH_RE_SOURCE}|${BALANCE_RE_SOURCE}`, 'i')
-  const found = leak.exec(visibleText)
-  if (found !== null) throw new Error(`sensitive text still visible after sanitize: ${JSON.stringify(found[0].slice(0, 60))}\n${visibleText}`)
+  const text = typeof visibleText === 'string' ? visibleText : ''
+  const findings = scanLeaks(text)
+  if (findings.length === 0) return
+  const summary = findings.map(({ category, count }) => `${category} (${count})`).join(', ')
+  throw new Error(`sensitive text still visible after sanitize: matched ${summary}; raw text redacted (${text.length} chars)`)
 }
 
 /** Sanitize the page behind `run` and prove the result carries no personal data. */
@@ -108,7 +133,7 @@ async function sanitizePage(run) {
   for (let attempt = 0; attempt < 3; attempt++) {
     caught.push(...await run(SWEEP_JS))
     const visibleText = await run('document.body.innerText')
-    if (!new RegExp(`${USERNAME_RE_SOURCE}|${PATH_RE_SOURCE}|${BALANCE_RE_SOURCE}`, 'i').test(visibleText)) return { swapped, caught, visibleText }
+    if (scanLeaks(visibleText).length === 0) return { swapped, caught, visibleText }
     await run('new Promise(resolve => setTimeout(resolve, 100))')
   }
   const visibleText = await run('document.body.innerText')
@@ -116,7 +141,7 @@ async function sanitizePage(run) {
   return { swapped, caught, visibleText }
 }
 
-if (!new RegExp(`${USERNAME_RE_SOURCE}|${PATH_RE_SOURCE}`, 'i').test('C:\\Users\\Nwflower\\tmp')) {
+if (scanLeaks('C:\\Users\\Nwflower\\tmp').length === 0) {
   throw new Error('leak regex failed self-test')
 }
 
