@@ -93,7 +93,7 @@ export function compileSelectorPredicate(selector: string): (el: Element) => boo
   }
 }
 
-function recordMatch(target: MatchTarget, el: Element, changed: Set<MatchTarget>) {
+export function recordMatch(target: MatchTarget, el: Element, changed: Set<MatchTarget>) {
   if (target.items.has(el)) return
   target.items.add(el)
   changed.add(target)
