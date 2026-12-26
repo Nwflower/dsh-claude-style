@@ -98,15 +98,15 @@ export function createFooterLayout(refit: () => void) {
     return true
   }
 
-  function fit(toolbarRoom: number, cardRoom: number, toolbar: boolean, widthFor: (detail: DetailStep) => number) {
+  function fit(toolbarRoom: number, cardRoom: number, toolbar: boolean, widthFor: (detail: DetailStep, placement: Exclude<FooterMode, ''>) => number) {
     if (toolbar && toolbarRoom > 0) {
       for (const detail of TOOLBAR_STEPS) {
-        if (widthFor(detail) <= toolbarRoom) return { detail, placement: 'toolbar' as const }
+        if (widthFor(detail, 'toolbar') <= toolbarRoom) return { detail, placement: 'toolbar' as const }
       }
     }
     if (cardRoom > 0) {
       for (const detail of BELOW_STEPS) {
-        if (widthFor(detail) <= cardRoom) return { detail, placement: 'below' as const }
+        if (widthFor(detail, 'below') <= cardRoom) return { detail, placement: 'below' as const }
       }
     }
     return { detail: 0 as DetailStep, placement: 'below' as const }

@@ -35,6 +35,7 @@ async function reading(t) {
       position: line === null ? null : getComputedStyle(line).position,
       segments: visible.length,
       order: segments,
+      clipped: line !== null && line.scrollWidth > line.clientWidth,
       singleLine: new Set(tops).size === 1,
       gap: line === null ? null : getComputedStyle(line).columnGap,
       text: segments.join(' '),
@@ -142,11 +143,13 @@ export default spec({ page: 'stats-inline' }, ({ test }) => {
       // A wrapped toolbar line orders its children by row start; only a single-line
       // sample says which detail step fits before the line gives way.
       if (fitted.mode === 'toolbar' && fitted.singleLine && !found.has(fitted.detail)) {
+        t.expectThat.equal(fitted.clipped, false, `the ${fitted.detail} figures fit without clipping`)
         found.set(fitted.detail, fitted)
         for (const source of ['off', 'inline']) {
           await t.prefs({ statsPosition: source })
           await t.prefs({ statsPosition: 'footer' })
           const switched = await reading(t)
+          t.expectThat.equal(switched.clipped, false, `switching from ${source} keeps every figure visible`)
           t.expectThat.equal([switched.mode, switched.detail, switched.order], [fitted.mode, fitted.detail, fitted.order], `switching from ${source} preserves the fitting footer detail without a resize`)
           t.expectThat.boxWithin(switched.line, switched.toolbar, 'the switched footer stays inside the toolbar')
           t.expectThat.boxesApart(switched.line, switched.trailing, 'the switched footer leaves room for the model and ring')

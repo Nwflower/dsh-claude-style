@@ -394,7 +394,7 @@ body[data-dsh-claude-style] .dsh-claude-inline-cost {
    the cost there, so a switch's box stands where no pair of figures can show its
    slack, and the room the amount does not need is the line's leading edge
    instead of a gap between two figures (docs/STYLE.md). */
-body[data-dsh-claude-style] [data-dsh-claude-footer-line="toolbar"] .dsh-claude-inline-cost {
+body[data-dsh-claude-style] :is([data-dsh-claude-footer-line="toolbar"], [data-dsh-claude-inline-probe="toolbar"]) .dsh-claude-inline-cost {
   min-width: 7ch;
   justify-content: flex-end;
 }

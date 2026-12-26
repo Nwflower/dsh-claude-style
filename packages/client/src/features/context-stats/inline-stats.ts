@@ -1,5 +1,6 @@
 import { COMPOSER_ATTR, QUIET_ATTR, STATS_POSITION_FOOTER, STATS_POSITION_OFF } from '../../constants'
 import { readPrefs } from '../../core/prefs'
+import { setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { findComposerCard, findComposerStats } from '@dsh-claude-style/engine/host'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { inPagePixels } from '../../shared/page-zoom'
@@ -93,8 +94,10 @@ export function createInlineStats(read: () => StatsReading, chatText: () => Host
     return length
   }
 
-  function probeDetailWidth(shown: Line, step: DetailStep, chat: HostText, reading: StatsReading) {
+  function probeDetailWidth(shown: Line, step: DetailStep, placement: 'toolbar' | 'below', chat: HostText, reading: StatsReading) {
     const twin = mountProbe(shown)
+    // The cost reserves space only in the toolbar, even when measuring from the dock (D113).
+    setAttributeIfChanged(twin.root, INLINE_PROBE_ATTR, placement)
     writeLine(twin, step, chat, reading.stats, reading.usage, reading.cost, reading.billing, reading.costPending, currency())
     return inPagePixels(twin.root.getBoundingClientRect().width)
   }
@@ -114,7 +117,7 @@ export function createInlineStats(read: () => StatsReading, chatText: () => Host
     return {
       toolbarWidth: toolbarRoom,
       cardWidth: cardRoom,
-      ...footer.fit(toolbarRoom, cardRoom, toolbar, step => probeDetailWidth(shown, step, chat, goal)),
+      ...footer.fit(toolbarRoom, cardRoom, toolbar, (step, placement) => probeDetailWidth(shown, step, placement, chat, goal)),
     }
   }
 

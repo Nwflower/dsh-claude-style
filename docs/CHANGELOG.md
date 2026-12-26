@@ -21,6 +21,7 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 ### 问题修复
 
 - 修复部分 Windows 系统上设置页将缺失字体显示为已安装的问题。
+- 输入框工具栏会为费用预留足够宽度，避免空间不足时裁掉缓存命中率。
 - 记住上一次采用的配色与字体，设置表单和外观叠加返回前先恢复它们，启动时不再先显示默认的 Claude 配色。
 - 手机端把会话底栏的用量饼图右缘对齐输入框底部圆角起点，长模型名先经省略号让位，档位与用量控件不再提前换行。
 - 输入框带着附件时，键入或删空草稿后替身占位提示与发送按钮的灰态标记同帧更新，不再等页面上无关的变化来触发
@@ -61,6 +62,7 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 ### Bug Fixes
 
 - Fix missing fonts appearing as installed in settings on some Windows systems.
+- Account for the cost field when fitting composer toolbar statistics so the cache hit rate stays visible.
 - Remember the last adopted colors and typefaces until settings and appearance overlays answer, avoiding the default Claude palette flash at startup.
 - On phones the context pie aligns with the start of the input's bottom-right corner, long model names yield through their ellipsis first, and the effort and usage controls stop wrapping early.
 - With an attachment in the composer, typing or emptying the draft refreshes the stand-in hint and the send button's empty-draft mark in the same frame, instead of waiting for an unrelated page change
