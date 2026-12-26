@@ -11,12 +11,9 @@
  * @risk A pointer passing over the transcript's edge flashes a 2px rule down the
  *   page, or a reader who rests on the handle — or presses it — gets no bar at all.
  */
-import { host, spec, surface } from '../../fixtures/behaviour.mjs'
+import { host, spec } from '../../fixtures/behaviour.mjs'
 
-const HANDLE = host('shell.width-handle')
-/** The handle's own attribute: the contract states the handle as a selector. */
-const HANDLE_ATTR = HANDLE.replace(/^\[|\]$/g, '')
-const REST = surface.attribute('width-handle.rest')
+const HANDLE = '#handle-stage ' + host('shell.width-handle')
 
 /**
  * The host's own handle and its bar (ui-conversation's ConversationRoot.module.css,
@@ -41,55 +38,36 @@ const mount = (t) => t.page.evaluate((handleAttr) => {
   handle.style.left = '150px'
   stage.append(handle)
   document.body.append(stage)
-}, HANDLE_ATTR)
+}, host.attribute('shell.width-handle'))
 
-/** The bar as the reader sees it, and the mark the skin puts on a handle whose bar is up. */
-const read = (t) => t.page.evaluate(([handleAttr, restAttr]) => {
-  const handle = document.querySelector(`#handle-stage [${handleAttr}]`)
-  const box = handle.getBoundingClientRect()
-  return {
-    opacity: Number.parseFloat(getComputedStyle(handle, '::after').opacity),
-    rest: handle.hasAttribute(restAttr),
-    centre: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-  }
-}, [HANDLE_ATTR, REST])
-
-/** Wait until the bar stands at `wanted`, past the fade the sheet states. */
-const waitForBar = (t, wanted) => t.page.waitForFunction(([handleAttr, value]) => {
-  const handle = document.querySelector(`#handle-stage [${handleAttr}]`)
-  return Number.parseFloat(getComputedStyle(handle, '::after').opacity) === value
-}, [HANDLE_ATTR, wanted], { timeout: 3000 })
+const opacity = (t) => t.read.computed(HANDLE, 'opacity', '::after')
 
 export default spec({ page: 'desktop', bands: ['wide'] }, ({ test }) => {
-  test('a pointer that passes over the handle leaves no bar, a rest or a press reveals it', async (t) => {
-    await mount(t)
-    await t.settle()
-    await t.page.mouse.move(10, 10)
-    const idle = await read(t)
-    t.expectThat.equal({ opacity: idle.opacity, rest: idle.rest }, { opacity: 0, rest: false }, 'a pointer away from the handle leaves the bar down')
+  for (const theme of ['light', 'dark']) {
+    test(`only hover waits to reveal the width handle in ${theme}`, async (t) => {
+      await t.page.evaluate(([name, dark]) => document.body.toggleAttribute(name, dark), [host('shell.dark-theme'), theme === 'dark'])
+      await mount(t)
+      await t.settle()
+      const handle = t.page.locator(HANDLE)
+      await t.page.mouse.move(10, 10)
+      t.expectThat.equal(await opacity(t), '0', 'the idle bar is hidden')
 
-    await t.page.mouse.move(idle.centre.x, idle.centre.y)
-    const entered = await read(t)
-    t.expectThat.equal({ opacity: entered.opacity, rest: entered.rest }, { opacity: 0, rest: false }, 'the frame the pointer enters the strip shows no bar')
+      await handle.hover()
+      t.expectThat.equal(await opacity(t), '0', 'entering the strip does not flash the bar')
+      t.expectThat.equal(await t.read.computed(HANDLE, 'transition-delay', '::after'), '0.22s', 'hover waits for the full rest')
+      await t.page.waitForFunction(selector => getComputedStyle(document.querySelector(selector), '::after').opacity === '1', HANDLE, { timeout: 3000 })
+      await t.page.mouse.move(10, 10)
+      t.expectThat.equal(await opacity(t), '0', 'leaving hides the bar immediately')
 
-    // Past the rest the skin asks for, and past the fade it states.
-    await waitForBar(t, 1)
-    const rested = await read(t)
-    t.expectThat.equal(rested.rest, true, 'a pointer that rests on the handle reveals the bar')
-    t.expectThat.equal(rested.opacity, 1, 'the bar is up at full strength once the pointer has rested')
-
-    await t.page.mouse.move(10, 10)
-    await waitForBar(t, 0)
-    const left = await read(t)
-    t.expectThat.equal({ opacity: left.opacity, rest: left.rest }, { opacity: 0, rest: false }, 'a pointer that leaves puts the bar down and takes the mark off')
-
-    // A press is the reader's answer, not a hover: the bar is up without waiting for the rest.
-    await t.page.mouse.move(idle.centre.x, idle.centre.y)
-    await t.page.mouse.down()
-    const pressed = await read(t)
-    t.expectThat.equal(pressed.rest, true, 'a press puts the mark on at once')
-    await waitForBar(t, 1)
-    t.expectThat.equal((await read(t)).opacity, 1, 'the bar is up under a press, without waiting for the rest')
-    await t.page.mouse.up()
-  })
+      await handle.hover()
+      await t.page.mouse.down()
+      t.expectThat.equal(await opacity(t), '1', 'pressing cancels a pending rest immediately')
+      await t.page.mouse.up()
+      await t.page.mouse.move(10, 10)
+      await handle.evaluate(element => { element.dataset.dragging = '' })
+      t.expectThat.equal(await opacity(t), '1', 'the host drag keeps the bar visible outside the strip')
+      await handle.evaluate(element => { delete element.dataset.dragging })
+      t.expectThat.equal(await opacity(t), '0', 'ending the drag outside hides the bar immediately')
+    })
+  }
 })
