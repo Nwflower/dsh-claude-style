@@ -44,14 +44,61 @@ async function runAsyncCheck(label, fn) {
 
 export async function hostProperties({ mod, fakeHost, request, browser }) {
   console.log('\nhost half — property and bounded invariant checks')
-  const [httpMod, pathsMod, usageFold, sessionCost, panelCtx, rewindMod] = await Promise.all([
+  const [httpMod, multipartMod, pathsMod, usageFold, sessionCost, panelCtx, rewindMod] = await Promise.all([
     importEngineNode('http.ts'),
+    importEngineNode('multipart.ts'),
     importHost('paths.js'),
     importHost('usage-fold.js'),
     importHost('session-cost.js'),
     importHost('session-panel-context.js'),
     importHost('session-rewind.js'),
   ])
+
+  /** One body through the parser, cut at the given offsets; answers its parts in order. */
+  const parseParts = (type, body, cuts) => {
+    const parts = []
+    const parser = multipartMod.createMultipartParser(multipartMod.multipartBoundary(type), (name, file) => {
+      const one = { name, file, chunks: [], ended: false }
+      parts.push(one)
+      return { write: bytes => { one.chunks.push(Buffer.from(bytes)) }, end: () => { one.ended = true } }
+    })
+    let from = 0
+    for (const cut of [...new Set(cuts.map(cut => cut % (body.length + 1)))].sort((a, b) => a - b)) {
+      parser.write(body.subarray(from, cut))
+      from = cut
+    }
+    parser.write(body.subarray(from))
+    parser.end()
+    return parts.map(one => ({ name: one.name, file: one.file, ended: one.ended, bytes: Buffer.concat(one.chunks).toString('latin1') }))
+  }
+  await runAsyncCheck('the multipart parser reads back what FormData serialized, wherever the chunks are cut', async () => {
+    // Bytes drawn from the delimiter's own characters keep near-delimiters common.
+    const bytesArb = fc.array(fc.constantFrom('\r', '\n', '\r\n', '-', '--', '\r\n--', '\r\n------', 'form', '\0', '\xff'), { maxLength: 24 }).map(parts => parts.join(''))
+    const entryArb = fc.record({ name: fc.constantFrom('a', 'spritesheet/动作.webp', 'q"uote', 'line\r\nend', '../up', ''), file: fc.boolean(), bytes: bytesArb })
+    await fc.assert(fc.asyncProperty(fc.array(entryArb, { maxLength: 6 }), fc.array(fc.nat(), { maxLength: 12 }), async (entries, cuts) => {
+      const form = new FormData()
+      for (const { name, file, bytes } of entries) {
+        if (file) form.append(name, new Blob([Buffer.from(bytes, 'latin1')]), 'data')
+        else form.append(name, 'plain')
+      }
+      const response = new Response(form)
+      const body = Buffer.from(await response.arrayBuffer())
+      assert.deepEqual(parseParts(response.headers.get('content-type'), body, cuts),
+        entries.map(({ name, file, bytes }) => ({ name, file, ended: true, bytes: file ? bytes : 'plain' })))
+    }), { numRuns: 200 })
+  })
+  runCheck('the multipart parser refuses truncated bodies, foreign framing and unbounded headers', () => {
+    const type = 'multipart/form-data; boundary=edge'
+    const body = Buffer.from('--edge\r\nContent-Disposition: form-data; name="a"; filename="b"\r\n\r\nbytes\r\n--edge--\r\n')
+    assert.equal(parseParts(type, body, []).length, 1)
+    for (let end = 0; end < body.length - 2; end += 1) assert.throws(() => parseParts(type, body.subarray(0, end), []), /Malformed/)
+    assert.throws(() => parseParts(type, Buffer.concat([Buffer.from('preamble'), body]), []), /Malformed/)
+    assert.throws(() => parseParts(type, Buffer.from('--edge\r\n' + 'x'.repeat(64 * 1024)), []), /Malformed/)
+    assert.throws(() => parseParts(type, Buffer.from('--edge\r\nContent-Type: text/plain\r\n\r\n'), []), /Malformed/)
+    assert.equal(multipartMod.multipartBoundary('multipart/form-data; boundary="quoted edge"'), 'quoted edge')
+    assert.equal(multipartMod.multipartBoundary('multipart/form-data'), null)
+    assert.equal(multipartMod.multipartBoundary('application/json'), null)
+  })
 
   runCheck('appearance v2 encode/format/decode is a lossless bijection over arbitrary state tables', () => {
     const styleArb = fc.dictionary(
