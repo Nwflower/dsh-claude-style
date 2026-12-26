@@ -20,7 +20,9 @@
  * poll pays for the events that arrived since the last one, not for the whole log.
  */
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
-import { releaseObservation } from '@dsh-claude-style/engine/node/session-events'
+import { sequenceOf, sessionEventWatch, withSessionObservation } from '@dsh-claude-style/engine/node/session-events'
+import { CLOSED_SESSION_TTL_MS, remember } from './session-log.js'
+import { liveSessionOf } from './host-services.js'
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import type { PanelContextProjections, SessionPanelValue } from '@dsh-claude-style/contracts/session-panel'
@@ -36,23 +38,6 @@ import { directoryReadingOf } from './session-directory.js'
 const KEPT_SESSIONS = 32
 /** How long a built answer is reused before the host folds again. */
 const ANSWER_TTL_MS = 1200
-/** Closed sessions cannot mutate without reopening live or emitting session/event. */
-const CLOSED_ANSWER_TTL_MS = 5 * 60_000
-
-/** The session-query service, in the members this module reads. */
-interface SessionQueryReader {
-  observeSession?(sessionId: string, options?: { projectionMode?: 'all' | 'none' }): Promise<SessionObservation>
-}
-
-/** One prepared or live observation; its lease is released as soon as the answers are read. */
-interface SessionObservation {
-  header?: { cwd?: string }
-  cursor?: number
-  events?: readonly PanelEvent[]
-  projections?: { values?: Record<string, unknown> }
-  dispose?(): void
-  [Symbol.dispose]?(): void
-}
 
 /** The projections the fold reads, as the host's merged table types them. */
 interface PanelProjections extends PanelContextProjections {
@@ -79,11 +64,9 @@ interface SessionPanelService {
   get(sessionId: string, fresh?: boolean): Promise<SessionPanelValue>
   /** Start the session-event watch that marks folds stale. */
   ensure(): void
+  /** Forget one session's cached fold after deletion. */
+  evict(sessionId: string): void
   dispose(): void
-}
-
-function text(value: unknown): string | null {
-  return typeof value === 'string' && value !== '' ? value : null
 }
 
 /**
@@ -93,32 +76,13 @@ function text(value: unknown): string | null {
  */
 export function createSessionPanel(ctx: DshContext): SessionPanelService {
   const entries = new Map<string, Entry>()
-  /** Stops the session-event watch; opened by `ensure`. */
-  let stopEvents: (() => void) | null = null
-  let disposed = false
-
-  function query(): SessionQueryReader | null {
-    const reader = ctx.get('sessionQuery') as SessionQueryReader | null | undefined
-    return reader ?? null
-  }
-
-  function remember(sessionId: string, entry: Entry) {
-    entries.delete(sessionId)
-    entries.set(sessionId, entry)
-    while (entries.size > KEPT_SESSIONS) {
-      const oldest = entries.keys().next().value
-      if (oldest === undefined || oldest === sessionId) break
-      entries.delete(oldest)
+  const watch = sessionEventWatch(ctx, id => {
+    const entry = entries.get(id)
+    if (entry !== undefined) {
+      entry.at = 0
+      entry.revision += 1
     }
-  }
-
-  function observe(sessionId: string): Promise<SessionObservation> {
-    const reader = query()
-    if (reader === null || typeof reader.observeSession !== 'function') {
-      return Promise.reject(new Error('the host carries no session query service'))
-    }
-    return reader.observeSession(sessionId, { projectionMode: 'all' })
-  }
+  })
 
   /** The events that arrived after the fold's cursor, oldest first. */
   function arrivals(events: readonly PanelEvent[], cursor: number): PanelEvent[] {
@@ -127,23 +91,16 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     return index === events.length ? [] : events.slice(index)
   }
 
-  function liveSeqOf(sessionId: string): number | null {
-    const sessions = ctx.get('sessions') as { get?(id: string): { seq?: unknown } | undefined } | null | undefined
-    const seq = sessions?.get?.(sessionId)?.seq
-    return typeof seq === 'number' && Number.isFinite(seq) ? seq : null
-  }
-
   async function build(sessionId: string, entry: Entry, revision: number): Promise<Entry> {
-    const observation = await observe(sessionId)
-    try {
+    const result = withSessionObservation(ctx, sessionId, 'all', observation => {
       const projections = (observation.projections?.values ?? {}) as PanelProjections
       // workingDirectory reflects directory moves; header.cwd only names the original project.
       // A session with neither works in the reader's home, as the host's own default does.
       const working = directoryReadingOf(observation.projections?.values, observation.header?.cwd)
       const resolvedDirectory = resolve(working.directory ?? homedir())
       const outputBase = working.host?.cwd ?? resolvedDirectory
-      const events = observation.events ?? []
-      const lastSeq = events.length > 0 ? (events[events.length - 1].seq ?? -1) : -1
+      const events = (observation.events ?? []) as readonly PanelEvent[]
+      const lastSeq = sequenceOf(events.at(-1)) ?? -1
       // Reset cached fold when the session log truncated or rewound to a lower seq.
       if (entry.cursor >= 0 && (events.length === 0 || lastSeq < entry.cursor)) {
         entry.context = createPanelContext()
@@ -166,15 +123,15 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       }
       if (entry.revision === revision) entry.at = Date.now()
       return entry
-    } finally {
-      releaseObservation(observation)
-    }
+    })
+    if (!result) throw new Error('the host carries no session query service')
+    return result
   }
 
   async function folded(sessionId: string, fresh: boolean): Promise<Entry> {
     const held = entries.get(sessionId)
     if (held !== undefined) {
-      remember(sessionId, held)
+      remember(entries, sessionId, held)
       while (held.loading !== null) {
         if (!fresh) return await held.loading
         await held.loading.catch(() => undefined)
@@ -182,9 +139,9 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       if (!fresh && held.at > 0) {
         const age = Date.now() - held.at
         if (age < ANSWER_TTL_MS) return held
-        const liveSeq = liveSeqOf(sessionId)
+        const liveSeq = sequenceOf(liveSessionOf(ctx, sessionId))
         if (liveSeq !== null && liveSeq === held.cursor + 1) return held
-        if (liveSeq === null && stopEvents !== null && age < CLOSED_ANSWER_TTL_MS) return held
+        if (liveSeq === null && watch.detachable && age < CLOSED_SESSION_TTL_MS) return held
       }
     }
     const entry: Entry = held ?? {
@@ -196,7 +153,7 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
       loading: null,
       revision: 0,
     }
-    remember(sessionId, entry)
+    remember(entries, sessionId, entry, KEPT_SESSIONS)
     const work = build(sessionId, entry, entry.revision)
     entry.loading = work
     try {
@@ -214,30 +171,14 @@ export function createSessionPanel(ctx: DshContext): SessionPanelService {
     return compaction === undefined ? value : { ...value, context: { ...value.context, compaction } }
   }
 
-  function ensure() {
-    if (stopEvents !== null || typeof ctx.on !== 'function') return
-    const off = ctx.on('session/event', (session: { id?: unknown } | null) => {
-      if (disposed) return
-      const id = text(session?.id)
-      if (id === null) return
-      const entry = entries.get(id)
-      // The next ask folds the events that moved; the kept answer is reused
-      // until then.
-      if (entry !== undefined) {
-        entry.at = 0
-        entry.revision += 1
-      }
-    })
-    stopEvents = typeof off === 'function' ? (off as () => void) : null
-  }
-
   return {
     get,
-    ensure,
+    ensure: watch.ensure,
+    evict(sessionId: string) {
+      entries.delete(sessionId)
+    },
     dispose() {
-      disposed = true
-      if (stopEvents !== null) stopEvents()
-      stopEvents = null
+      watch.dispose()
       entries.clear()
     },
   }

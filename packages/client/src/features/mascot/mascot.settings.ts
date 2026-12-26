@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { DEPLOY_ROOT, assetUrlUnder } from '@dsh-claude-style/contracts/routes'
-import { CRAB_IDLE_SHEET_URL, DEEPY_SHEET_URLS, WHALE_GIRL_SHEET_URLS } from 'virtual:dsh-claude-style/generated'
+import { CRAB_IDLE_SHEET_URL, DEEPY_IDLE_SHEET_URL, WHALE_GIRL_IDLE_SHEET_URL } from 'virtual:dsh-claude-style/mascot-preview'
 import { MASCOT_BRAND, MASCOT_CRAB, MASCOT_DEEPY, MASCOT_OFF, MASCOT_WHALEGIRL } from '../../constants'
 import { pageHidden, subscribePageHidden } from '../../core/page-visibility'
 import { resolveMascot } from '../../core/prefs'
@@ -55,7 +55,7 @@ function loadPreviewImages(id: CharacterId): Promise<DecodedSheetImages> {
     return Promise.all([decodeImage(CRAB_IDLE_SHEET_URL.body), decodeImage(CRAB_IDLE_SHEET_URL.ink)])
       .then(([body, ink]) => ({ body, ink }))
   }
-  const address = id === MASCOT_DEEPY ? DEEPY_SHEET_URLS.idle : WHALE_GIRL_SHEET_URLS.idle
+  const address = id === MASCOT_DEEPY ? DEEPY_IDLE_SHEET_URL : WHALE_GIRL_IDLE_SHEET_URL
   return decodeImage(assetUrlUnder(address, DEPLOY_ROOT)).then(body => ({ body }))
 }
 

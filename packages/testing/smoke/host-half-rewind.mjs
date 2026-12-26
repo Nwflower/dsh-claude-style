@@ -275,8 +275,8 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
     await host.emit('tools/pre-execute', plainExecution, async () => {})
     await host.emit('fs/write-intent', { path: path.join(repo, 'note.txt') }, plainExecution, async () => ({}))
     await host.emit('session/event', plainSession, { seq: 20 + turn, type: 'turn/end', data: { turn } })
-    // A later tool call waits for the recorder's queue, which ends once the checkpoint is written.
-    await host.emit('tools/pre-execute', plainExecution, async () => {})
+    // A plan waits for the finished turn to reach the state file; a tool call does not.
+    await request(host, PLAN, 'POST', JSON.stringify({ sessionId: 'session-plain', messageSeq: 1, turn: 1 }), browser)
   }
   const plainTurns = () => (JSON.parse(fs.readFileSync(path.join(rewindHome, 'state.json'), 'utf8')).checkpoints['session-plain'] ?? []).map(row => row.turn)
   loaderEntries.push(peer)
@@ -415,6 +415,22 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
   const laterRequests = await countTurnRequests(11)
   check('the next tool does not stat each retained capture after a turn', laterRequests < initialRequests + extraCaptures,
     JSON.stringify({ initialRequests, laterRequests, extraCaptures }))
+
+  const simultaneous = [session, plainSession].map(async (active) => {
+    const actor = { agent: { session: active } }
+    await host.emit('session/event', active, { type: 'turn/start', data: { turn: 12 } })
+    await host.emit('tools/pre-execute', actor, async () => {})
+    const target = { path: path.join(repo, 'ignored.txt') }
+    await Promise.all(['fs/write-intent', 'fs/edit-intent'].map(name => host.emit(name, target, actor, async () => ({}))))
+    await host.emit('session/event', active, { type: 'turn/end', data: { turn: 12 } })
+    await request(host, PLAN, 'POST', JSON.stringify({ sessionId: active.id, messageSeq: 1, turn: 13 }), browser)
+    return JSON.parse(fs.readFileSync(statePath, 'utf8')).checkpoints[active.id].find(row => row.turn === 12)
+  })
+  const recorded = await Promise.all(simultaneous)
+  check('concurrent turns persist both baselines and the same original bytes across overlapping file intents',
+    recorded.every(row => row?.complete && row.git?.beforeTree && Object.keys(row.captures).length === 1
+      && fs.readFileSync(path.join(quotaDir, 'captures', Object.values(row.captures)[0].hash)).equals(fs.readFileSync(path.join(repo, 'ignored.txt')))),
+    JSON.stringify(recorded.map(row => row?.turn)))
 
   // Process-tree kill on timeout/abort and host disposal leaves no listeners or hanging git workers.
   const abortStart = Date.now()

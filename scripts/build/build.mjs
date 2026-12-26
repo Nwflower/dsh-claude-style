@@ -13,7 +13,7 @@ import { brotliCompressSync } from 'node:zlib'
 import esbuild from 'esbuild'
 import { PNG } from 'pngjs'
 import { buildHostHalf } from './build-host.mjs'
-import { buildFonts, checkClaimed, checkSheetPixels, checkSheets, layoutCells, planAssets, vectorizeSheet, writeAssets } from '../../packages/assets/assets.mjs'
+import { buildFonts, checkClaimed, checkSheetPixels, checkSheets, createSheetEncoder, layoutCells, planAssets, writeAssets } from '../../packages/assets/assets.mjs'
 import { openBuildCache } from './build-cache.mjs'
 import { checkContracts, checkCycles, checkDependencies, checkListed, checkManifests, checkMotionSources, checkScrollOwner, checkTypes } from './build-checks.mjs'
 import { chunkFiles, chunkModules, ownModuleIds, splitChunks } from './chunks.mjs'
@@ -48,7 +48,7 @@ const LIB = path.join(ROOT, 'lib')
 const OUT = path.join(LIB, 'client.js')
 /** The slow steps' results between runs (scripts/build/build-cache.mjs). */
 const CACHE_DIR = cachePath(ROOT, 'build')
-/** The code that checks and vectorizes a sheet: part of every vector's cache key. */
+/** Cached sheets must pass the current pixel checks and use the current encoder. */
 const ASSETS_MODULE = path.join(ROOT, 'packages', 'assets', 'assets.mjs')
 
 /** The clay icon remains visible on both canvases where the plain black mark does not. */
@@ -184,56 +184,40 @@ const BRAND_MARKS = [
   'github-mark.svg',
 ]
 
-/**
- * Deepy's sheets as the vectors the browser plays: each PNG held to its animation table's
- * crop box and rebuilt as SVG over the sprite's own cell layout. A vector is cached under
- * the PNG's bytes, its table entry, the scale, the gutter and packages/assets/assets.mjs,
- * so a hit stands for a sheet that passed checkSheetPixels with these inputs.
- */
-function vectorizeDeepySheets(cache) {
-  const dir = path.join(ASSETS, 'mascot', 'deepy')
-  const sheets = CONSTANTS.DEEPY_SHEETS
-  checkSheets('DEEPY_SHEETS', sheets, [52, 52], dir, (name) => [`${name}.png`])
+/** Both players crop the same padded cell layout, at different source scales. */
+async function mascotSheets(cache) {
   const code = fs.readFileSync(ASSETS_MODULE)
   const generated = new Map()
   const replaced = new Set()
-  for (const [name, sheet] of Object.entries(sheets)) {
-    const png = fs.readFileSync(path.join(dir, `${name}.png`))
-    const shape = JSON.stringify({ sheet, scale: CONSTANTS.DEEPY_SCALE, gutter: CONSTANTS.DEEPY_GUTTER })
-    const svg = cache.get('deepy-vector', [code, png, shape], () => {
+  const route = new Set()
+  const encode = await createSheetEncoder()
+  const add = (table, name, source, target, scale, gutter) => {
+    const sheet = CONSTANTS[table][name]
+    const png = fs.readFileSync(path.join(ASSETS, source))
+    const webp = target.endsWith('.webp')
+    const codec = webp ? PACKAGE.devDependencies['@jsquash/webp'] : PACKAGE.devDependencies.pngjs
+    const shape = JSON.stringify({ sheet, scale, gutter, codec })
+    generated.set(target, cache.get(webp ? 'deepy-webp' : 'crab-gutter', [code, png, shape], () => {
       const image = PNG.sync.read(png)
-      checkSheetPixels('DEEPY_SHEETS', name, image, sheet, CONSTANTS.DEEPY_SCALE)
-      return Buffer.from(vectorizeSheet(image, sheet.box, CONSTANTS.DEEPY_SCALE, CONSTANTS.DEEPY_GUTTER).svg, 'utf8')
-    }).toString('utf8')
-    generated.set(`mascot/deepy/${name}.svg`, svg)
-    replaced.add(`mascot/deepy/${name}.png`)
+      checkSheetPixels(table, name, image, sheet, scale)
+      const laid = layoutCells(image, sheet.box, scale, gutter)
+      return webp ? encode(laid, source) : PNG.sync.write(laid)
+    }))
+    if (target !== source) replaced.add(source)
   }
-  return { generated, replaced }
-}
-
-/**
- * The crab's sheets laid out with CRAB_GUTTER of transparency around every frame, the
- * colour sheet and the ink mask alike, under their own paths.
- */
-function gutterCrabSheets(cache) {
-  const dir = path.join(ASSETS, 'mascot', 'crab')
-  const code = fs.readFileSync(ASSETS_MODULE)
-  const generated = new Map()
-  for (const [name, sheet] of Object.entries(CONSTANTS.CRAB_SHEETS)) {
-    for (const file of [`${name}.png`, `${name}-ink.png`]) {
-      const png = fs.readFileSync(path.join(dir, file))
-      const shape = JSON.stringify({ sheet, gutter: CONSTANTS.CRAB_GUTTER })
-      generated.set(`mascot/crab/${file}`, cache.get('crab-gutter', [code, png, shape], () => {
-        const image = PNG.sync.read(png)
-        checkSheetPixels('CRAB_SHEETS', name, image, sheet, 1)
-        const laid = layoutCells(image, sheet.box, 1, CONSTANTS.CRAB_GUTTER)
-        const out = new PNG({ width: laid.width, height: laid.height })
-        laid.data.copy(out.data)
-        return PNG.sync.write(out)
-      }))
+  checkSheets('DEEPY_SHEETS', CONSTANTS.DEEPY_SHEETS, [52, 52], path.join(ASSETS, 'mascot', 'deepy'), (name) => [`${name}.png`])
+  for (const name of Object.keys(CONSTANTS.DEEPY_SHEETS)) {
+    const target = `mascot/deepy/${name}.webp`
+    add('DEEPY_SHEETS', name, `mascot/deepy/${name}.png`, target, CONSTANTS.DEEPY_SCALE, CONSTANTS.DEEPY_GUTTER)
+    route.add(target)
+  }
+  for (const name of Object.keys(CONSTANTS.CRAB_SHEETS)) {
+    for (const file of [`mascot/crab/${name}.png`, `mascot/crab/${name}-ink.png`]) {
+      add('CRAB_SHEETS', name, file, file, 1, CONSTANTS.CRAB_GUTTER)
     }
   }
-  return generated
+  for (const name of Object.keys(CONSTANTS.WHALE_GIRL_SHEETS)) route.add(`mascot/whalegirl/${name}.png`)
+  return { generated, replaced, route }
 }
 
 async function main() {
@@ -248,16 +232,7 @@ async function main() {
   const sheets = styleFiles(manifests)
 
   const cache = openBuildCache(CACHE_DIR)
-  const deepy = vectorizeDeepySheets(cache)
-  const builtSheets = new Map([...deepy.generated, ...gutterCrabSheets(cache)])
-  const plan = planAssets({
-    assetsDir: ASSETS,
-    generated: builtSheets,
-    replaced: deepy.replaced,
-    // Whalegirl's strips keep the deferred mascot chunk small: her art is fetched
-    // from the route when an animation is first wanted, as Deepy's is.
-    route: new Set(Object.keys(CONSTANTS.WHALE_GIRL_SHEETS).map((name) => `mascot/whalegirl/${name}.png`)),
-  })
+  const plan = planAssets({ assetsDir: ASSETS, ...await mascotSheets(cache) })
   const claimed = new Set()
   const images = {}
   for (const file of BRAND_MARKS) {
@@ -283,23 +258,16 @@ async function main() {
     crab[name] = { body: body.url, ink: ink.url }
   }
 
-  // Deepy's sheets are the vectors the build produced, addressed by the route: only the played ones are fetched.
-  const deepyUrls = {}
-  for (const name of Object.keys(CONSTANTS.DEEPY_SHEETS)) {
-    const entry = plan.entries.get(`mascot/deepy/${name}.svg`)
-    // vectorizeDeepySheets built every one of them, so absence is a bug here.
-    if (entry === undefined) throw new Error(`build: DEEPY_SHEETS["${name}"] has no vector; the sheets and the table disagree`)
-    claimed.add(entry.file)
-    deepyUrls[name] = entry.url
-  }
-  // Whalegirl's strips are small PNGs, so each rides the deferred mascot chunk as a data URI.
-  const whaleGirlUrls = {}
-  for (const name of Object.keys(CONSTANTS.WHALE_GIRL_SHEETS)) {
-    const entry = plan.entries.get(`mascot/whalegirl/${name}.png`)
-    if (entry === undefined) throw new Error(`build: WHALE_GIRL_SHEETS["${name}"] has no sheet under packages/assets/src/mascot/whalegirl/`)
-    claimed.add(entry.file)
-    whaleGirlUrls[name] = entry.url
-  }
+  // Even the small idle previews stay on the asset route (D76).
+  const routedUrls = (sheets, dir, extension) => Object.fromEntries(Object.keys(sheets).map((name) => {
+    const file = `mascot/${dir}/${name}.${extension}`
+    const entry = plan.entries.get(file)
+    if (!entry || entry.inline) throw new Error(`build: missing routed sheet ${file}`)
+    claimed.add(file)
+    return [name, entry.url]
+  }))
+  const deepyUrls = routedUrls(CONSTANTS.DEEPY_SHEETS, 'deepy', 'webp')
+  const whaleGirlUrls = routedUrls(CONSTANTS.WHALE_GIRL_SHEETS, 'whalegirl', 'png')
   const geminiPreview = plan.entries.get('mascot/gemini-preview.webp')
   if (!geminiPreview) throw new Error('Missing Gemini workshop preview')
   claimed.add(geminiPreview.file)
@@ -338,18 +306,26 @@ async function main() {
     BUILD_ID: BUILD_ID_SLOT,
     // The client build version the host's account Remote carries on every call.
     CLIENT_VERSION: PACKAGE.version,
-    CRAB_SHEET_URLS: crab,
-    // Idle sheet alone for the settings card preview so the settings chunk carries no other crab animations.
-    CRAB_IDLE_SHEET_URL: crab.idle,
-    DEEPY_SHEET_URLS: deepyUrls,
-    GEMINI_PREVIEW_URL: geminiPreview.url,
-    WHALE_GIRL_SHEET_URLS: whaleGirlUrls,
     // The motion tokens, by name: the browser half reads the same table the token
     // stylesheet carries, so a duration cannot differ between CSS and a Web Animations call (D9).
     MOTION: motionValues(tokenDoc),
     // The colour cards as the settings page shows them: the data the token sheet resolves.
     PALETTE_CARDS: tokenDoc.palette.cards,
   })
+  // Mascot-only generated assets stay in the deferred mascot chunk rather than client.js (D76).
+  const mascotAssets = generatedModule({
+    CRAB_SHEET_URLS: crab,
+    DEEPY_SHEET_URLS: deepyUrls,
+    GEMINI_PREVIEW_URL: geminiPreview.url,
+    WHALE_GIRL_SHEET_URLS: whaleGirlUrls,
+  }, 'virtual:dsh-claude-style/mascot-assets')
+  // Idle preview entries alone for the deferred settings chunk so settings pulls no full sheets.
+  const mascotPreview = generatedModule({
+    CRAB_IDLE_SHEET_URL: crab.idle,
+    DEEPY_IDLE_SHEET_URL: deepyUrls.idle,
+    WHALE_GIRL_IDLE_SHEET_URL: whaleGirlUrls.idle,
+  }, 'virtual:dsh-claude-style/mascot-preview')
+  const valuePlugins = [generated, mascotAssets, mascotPreview]
 
   /**
    * The bundle's esbuild options around a feature registry and a chunk-module table; the
@@ -372,7 +348,7 @@ async function main() {
     // The factory around the body is part of the output, so the source map counts its lines.
     banner: { js: FACTORY_OPEN },
     footer: { js: FACTORY_CLOSE },
-    plugins: [featuresModule(manifests, chunkNames), chunkModulesModule(shared), settingsControlsModule(manifests), generated],
+    plugins: [featuresModule(manifests, chunkNames), chunkModulesModule(shared), settingsControlsModule(manifests), ...valuePlugins],
   })
 
   // The deferred features leave the bundle for chunks of their own (D76); a graph
@@ -386,7 +362,7 @@ async function main() {
       const graph = await esbuild.build({ ...clientOptions(standIns, promoted), minify: false, sourcemap: false })
       return new Set(ownModuleIds(graph.metafile))
     },
-    options: { external: HOST_PACKAGES, plugins: [settingsControlsModule(manifests), generated] },
+    options: { external: HOST_PACKAGES, plugins: [settingsControlsModule(manifests), ...valuePlugins] },
     slot: BUILD_ID_SLOT,
   })
   const chunkNames = {}

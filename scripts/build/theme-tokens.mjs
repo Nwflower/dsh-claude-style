@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import Ajv2020 from 'ajv/dist/2020.js'
 import { parse, converter, formatHex, formatRgb } from 'culori'
+import { tableCell, writeRegion } from '../shared/markdown-table.mjs'
 import { loadModule } from '../shared/ts-module.mjs'
 
 const { PALETTE_LINK_SHIFT } = loadModule('packages/contracts/src/palette-schemes.ts')
@@ -17,87 +18,117 @@ const SCOPE = 'body[data-dsh-claude-style]'
 const TABLE_BEGIN = '<!-- generated:tokens (packages/client/src/theme/tokens.json) -->'
 const TABLE_END = '<!-- /generated:tokens -->'
 /** The schemes, in the order the tables show them. */
-const SCHEMES = ['light', 'dark']
+export const SCHEMES = ['light', 'dark']
 
 const oklch = converter('oklch')
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+const clamp = (value, max) => Math.min(max, Math.max(0, value))
 
-/** A colour moved along its own lightness axis, for the link a card does not name. */
-function shift(colour, dl, m) {
-  const base = oklch(parse(colour))
-  return formatHex({ mode: 'oklch', l: clamp(base.l + dl, 0, 1), c: base.c * m, h: base.h ?? 0 })
+// D97: presets round each rung to sRGB. Custom schemes keep the same operations
+// in CSS so they can follow live seeds without quantizing intermediate colours.
+function channel(value, offset = 0, factor) {
+  if (typeof value === 'number') return factor === undefined ? value + offset : value * factor
+  if (factor !== undefined) return `calc(${value} * ${factor})`
+  if (offset === 0) return value
+  return `calc(${value} ${offset > 0 ? '+' : '-'} ${Math.abs(offset)})`
 }
 
-/** A card's link colour for one scheme: the one it names, or its accent moved along its lightness (the client's oklch.ts resolves the same step). */
+function stepChannels({ l, c, h }, step) {
+  return {
+    l: step.l ?? channel(l, step.dl),
+    c: step.c ?? channel(c, step.dc, step.m),
+    h: channel(h ?? 0, step.h),
+  }
+}
+
+function toneColour(seed, step, hueSeed = seed) {
+  const base = oklch(parse(seed))
+  if (hueSeed !== seed) base.h = oklch(parse(hueSeed)).h ?? base.h
+  const { l, c, h } = stepChannels(base, step)
+  const colour = { mode: 'oklch', l: clamp(l, 1), c: clamp(c, 0.4), h: (h + 360) % 360, alpha: step.a ?? 1 }
+  return colour.alpha >= 1 ? formatHex(colour) : formatRgb(colour)
+}
+
+function relativeColour(seed, step) {
+  const { l, c, h } = stepChannels({ l: 'l', c: 'c', h: 'h' }, step)
+  const sameChroma = c === 'c' || (step.m === 1 && step.c === undefined)
+  if (l === 'l' && sameChroma && h === 'h' && step.a === undefined) return seed
+  const alpha = step.a === undefined ? '' : ` / ${step.a}`
+  return `oklch(from ${seed} ${l} ${c} ${h}${alpha})`
+}
+
+function linkStep(scheme) {
+  return { dl: PALETTE_LINK_SHIFT[scheme] }
+}
+
 export function cardLink(card, scheme) {
-  return card.link?.[scheme] ?? shift(card.accent, PALETTE_LINK_SHIFT[scheme], 1)
+  return card.link?.[scheme] ?? toneColour(card.accent, linkStep(scheme))
 }
 
-/** The colour a seed names for one card and scheme: a card's own seed, or a tone already resolved above. */
-function seedColour(card, seed, scheme, resolved) {
-  if (seed === 'canvas') return card.canvas[scheme]
-  if (seed === 'text') return card.text[scheme]
-  if (seed === 'accent') return card.accent
-  if (seed === 'link') return cardLink(card, scheme)
-  const tone = resolved.get(seed)
-  if (tone === undefined) throw new Error(`build: a tone reads ${seed} before it is resolved`)
-  return tone
-}
+const toneName = (id) => `--dsh-tone-${id}`
+const toneReference = (id) => `var(${toneName(id)})`
 
-/** One tone's colour: its lightness and chroma from the seed, its hue from the seed or another one. */
-function toneColour(tone, step, card, scheme, resolved) {
-  const base = oklch(parse(seedColour(card, step.seed ?? tone.seed, scheme, resolved)))
-  const hueSeed = step.hue === undefined ? undefined : oklch(parse(seedColour(card, step.hue, scheme, resolved)))
-  const l = clamp(step.l !== undefined ? step.l : base.l + (step.dl ?? 0), 0, 1)
-  const c = clamp(step.c !== undefined ? step.c : step.m !== undefined ? base.c * step.m : base.c + (step.dc ?? 0), 0, 0.4)
-  const h = (((hueSeed?.h ?? base.h) ?? 0) + (step.h ?? 0) + 360) % 360
-  const colour = { mode: 'oklch', l, c, h, alpha: step.a ?? 1 }
-  return step.a === undefined || step.a >= 1 ? formatHex(colour) : formatRgb(colour)
-}
-
-/** Every tone's value for one card and scheme, keyed by tone id, resolved in the document's order. */
-function toneValues(doc, card, scheme) {
+/** Seeds outrank earlier tones of the same name, including canvas and link (D97). */
+function toneValues(palette, scheme, seeds, relative = false) {
   const values = new Map()
-  for (const tone of doc.palette.tones) {
+  const read = (name) => {
+    if (Object.hasOwn(seeds, name)) return seeds[name]
+    if (!values.has(name)) throw new Error(`build: a tone reads ${name} before it is resolved`)
+    return relative ? toneReference(name) : values.get(name)
+  }
+  for (const tone of palette.tones) {
     const step = tone[scheme]
     if (step === undefined) continue
-    values.set(tone.id, toneColour(tone, step, card, scheme, values))
+    const seed = read(step.seed)
+    const hueSeed = step.hue === undefined ? seed : read(step.hue)
+    values.set(tone.id, relative ? relativeColour(seed, step) : toneColour(seed, step, hueSeed))
   }
   return values
 }
 
-/** The tone a token reads: its flat edge rung on dark surfaces under a card with flat contours. */
-function tokenTone(spec, card, scheme) {
-  return card.edges === 'surface' && spec.flat !== undefined && scheme === 'dark' ? spec.flat : spec.tone
+/** The same token bindings serve static cards and the page's relative ladder (D97). */
+function tokenValues(palette, scheme, edges, tone, card) {
+  const flat = edges === 'surface' && scheme === 'dark'
+  const valueOf = (spec) => {
+    if (spec.literal !== undefined) return spec.literal[scheme]
+    if (spec.alias !== undefined) return `var(${spec.alias})`
+    if (spec.tone !== undefined) return tone(flat && spec.flat !== undefined ? spec.flat : spec.tone)
+    if (spec.card === 'logoInk') {
+      if (!card) return undefined
+      return card.logoInk === 'ink' ? tone('ink') : card.accent
+    }
+    const property = `--dsh-claude-custom-${spec.card}-${scheme}`
+    if (spec.card === 'code') return card ? card.code[scheme] : `var(${property})`
+    if (spec.card === 'sidebar' || spec.card === 'bubble') {
+      const fallback = tone(flat && spec.card === 'bubble' ? 'bubble-flat' : spec.card)
+      return card ? card[spec.card]?.[scheme] ?? fallback : `var(${property}, ${fallback})`
+    }
+    throw new Error('build: a palette token names no colour source')
+  }
+  const values = new Map()
+  for (const spec of palette.tokens) {
+    if (spec.schemes !== undefined && !spec.schemes.includes(scheme)) continue
+    const value = valueOf(spec)
+    if (value !== undefined) values.set(spec.token, value)
+  }
+  if (!card) {
+    // The brand layer chooses the ink over custom accent fills by contrast.
+    const ink = 'var(--dsh-claude-custom-accent-ink)'
+    values.set('--dsw-alias-brand-text', ink)
+    values.set('--dsw-alias-label-primary-foreground', ink)
+  }
+  return values
 }
 
-/** One token's value for one card and scheme, or undefined where the token does not paint that scheme. */
-function tokenValue(spec, card, scheme, tones) {
-  if (spec.schemes !== undefined && !spec.schemes.includes(scheme)) return undefined
-  if (spec.literal !== undefined) return spec.literal[scheme]
-  if (spec.alias !== undefined) return `var(${spec.alias})`
-  if (spec.tone !== undefined) return tones.get(tokenTone(spec, card, scheme))
-  if (spec.card === 'logoInk') return card.logoInk === 'ink' ? tones.get('ink') : card.accent
-  if (spec.card === 'code') return card.code[scheme]
-  // A card that names neither takes the steps of its canvas a reader's scheme takes (customPaletteBlocks).
-  if (spec.card === 'sidebar') return card.sidebar?.[scheme] ?? tones.get('sidebar')
-  if (spec.card === 'bubble') return card.bubble?.[scheme] ?? tones.get(card.edges === 'surface' && scheme === 'dark' ? 'bubble-flat' : 'bubble')
-  throw new Error('build: a palette token names no colour source')
-}
-
-/** Every card's resolved palette: card id → scheme → token → value. */
-function resolvePalette(doc) {
+function resolvePalette({ palette }) {
   const out = new Map()
-  for (const card of doc.palette.cards) {
+  for (const card of palette.cards) {
     const schemes = new Map()
     for (const scheme of SCHEMES) {
-      const tones = toneValues(doc, card, scheme)
-      const values = new Map()
-      for (const spec of doc.palette.tokens) {
-        const value = tokenValue(spec, card, scheme, tones)
-        if (value !== undefined) values.set(spec.token, value)
-      }
-      schemes.set(scheme, values)
+      const tones = toneValues(palette, scheme, {
+        canvas: card.canvas[scheme], text: card.text[scheme], accent: card.accent,
+        code: card.code[scheme], link: cardLink(card, scheme),
+      })
+      schemes.set(scheme, tokenValues(palette, scheme, card.edges, (id) => tones.get(id), card))
     }
     out.set(card.id, schemes)
   }
@@ -121,7 +152,7 @@ export function loadTokens(srcDir) {
   for (const tone of doc.palette.tones) {
     if (tones.has(tone.id)) throw new Error(`build: packages/client/src/${TOKEN_SHEET} names the tone ${tone.id} twice`)
     // A tone reads a card seed or a tone resolved above it: the ladder is one pass, in document order.
-    for (const scheme of ['light', 'dark']) {
+    for (const scheme of SCHEMES) {
       const seed = tone[scheme]?.seed
       const hue = tone[scheme]?.hue
       if (seed === undefined) continue
@@ -155,31 +186,13 @@ function tokenBlock(selector, declarations) {
   return `${selector} {\n${declarations.map(([token, value]) => `  ${token}: ${value};`).join('\n')}\n}\n`
 }
 
-/** The declarations one card paints with in one scheme, in the document's own order. */
-function declarationsOf(doc, values) {
-  return doc.palette.tokens.flatMap((spec) => {
-    const value = values.get(spec.token)
-    return value === undefined ? [] : [[spec.token, value]]
-  })
+function changes(values, base) {
+  return [...values].filter(([token, value]) => base?.get(token) !== value)
 }
 
 /** The attribute selector a gate names. */
 function gateOf({ attribute }, value) {
   return `[${attribute}="${value}"]`
-}
-
-/** The relative-colour form of one tone step: the seed's own colour, moved by the step. */
-function relativeColour(seed, step) {
-  const l = step.l !== undefined
-    ? String(step.l)
-    : step.dl === undefined || step.dl === 0 ? 'l' : `calc(l ${step.dl > 0 ? '+' : '-'} ${Math.abs(step.dl)})`
-  const c = step.c !== undefined
-    ? String(step.c)
-    : step.m !== undefined ? `calc(c * ${step.m})`
-      : step.dc === undefined || step.dc === 0 ? 'c' : `calc(c ${step.dc > 0 ? '+' : '-'} ${Math.abs(step.dc)})`
-  const h = step.h === undefined || step.h === 0 ? 'h' : `calc(h ${step.h > 0 ? '+' : '-'} ${Math.abs(step.h)})`
-  const alpha = step.a === undefined ? '' : ` / ${step.a}`
-  return `oklch(from ${seed} ${l} ${c} ${h}${alpha})`
 }
 
 /** A streaming answer is still a process member. Use the same row contract as the
@@ -203,56 +216,28 @@ function answerPaletteBlocks(palette) {
   ]
 }
 
-/**
- * A scheme's own palette (a reader's scheme, D97), resolved in the page as relative
- * colours over the seeds the brand layer writes on <body>. A link seed the scheme
- * does not carry follows its accent. The blocks stand under the scheme's contour
- * drawing, which the scheme owns, whichever brand the page shows.
- */
-function customPaletteBlocks(doc, gates) {
+/** Each contour mode uses the same ladder. Only dark flat edges need overrides (D97). */
+function customPaletteBlocks({ palette }, gates, scope, schemeOf) {
   const blocks = []
-  for (const edges of gates.customEdges.values) {
-    for (const scheme of SCHEMES) {
-      const custom = `[data-dsh-claude-custom-palette]${gateOf(gates.customEdges, edges)}`
-      const accentLink = relativeColour('var(--dsh-claude-custom-accent)', { dl: PALETTE_LINK_SHIFT[scheme] })
-      const seeds = {
-        canvas: `var(--dsh-claude-custom-canvas-${scheme})`,
-        text: `var(--dsh-claude-custom-text-${scheme})`,
-        accent: 'var(--dsh-claude-custom-accent)',
-        code: `var(--dsh-claude-custom-code-${scheme})`,
-        link: `var(--dsh-claude-custom-link-${scheme}, ${accentLink})`,
-      }
-      const declarations = []
-      for (const tone of doc.palette.tones) {
-        const step = tone[scheme]
-        if (step === undefined) continue
-        const seed = seeds[step.seed] ?? `var(--dsh-tone-${step.seed})`
-        // A step that moves nothing is the seed itself: a direct reference keeps the value a plain colour.
-        const plain = step.l === undefined && step.c === undefined && step.a === undefined &&
-          (step.dl === undefined || step.dl === 0) && (step.dc === undefined || step.dc === 0) &&
-          (step.m === undefined || step.m === 1) && (step.h === undefined || step.h === 0)
-        declarations.push([`--dsh-tone-${tone.id}`, plain ? seed : relativeColour(seed, step)])
-      }
-      for (const spec of doc.palette.tokens) {
-        if (spec.schemes !== undefined && !spec.schemes.includes(scheme)) continue
-        // The brand art's ink belongs to the brand, not to the colour card.
-        if (spec.card === 'logoInk') continue
-        let value
-        if (spec.tone !== undefined) value = `var(--dsh-tone-${edges === 'surface' && spec.flat !== undefined && scheme === 'dark' ? spec.flat : spec.tone})`
-        else if (spec.literal !== undefined) value = spec.literal[scheme]
-        else if (spec.alias !== undefined) value = `var(${spec.alias})`
-        else if (spec.card === 'code') value = `var(--dsh-claude-custom-code-${scheme})`
-        // The scheme's canvas carries its own sidebar step; a preset's override keeps the preset's hand-tuned colour while its background stands.
-        else if (spec.card === 'sidebar') value = `var(--dsh-claude-custom-sidebar-${scheme}, var(--dsh-tone-sidebar))`
-        // The bubble follows the scheme's canvas, a hand-tuned colour aside; contours drawn as surfaces read the dark rung.
-        else if (spec.card === 'bubble') value = `var(--dsh-claude-custom-bubble-${scheme}, var(--dsh-tone-${edges === 'surface' && scheme === 'dark' ? 'bubble-flat' : 'bubble'}))`
-        else throw new Error('build: a palette token names no colour source')
-        declarations.push([spec.token, value])
-      }
-      // Text on a custom accent fill is picked by contrast, not derived from the canvas.
-      declarations.push(['--dsw-alias-brand-text', 'var(--dsh-claude-custom-accent-ink)'])
-      declarations.push(['--dsw-alias-label-primary-foreground', 'var(--dsh-claude-custom-accent-ink)'])
-      blocks.push(tokenBlock(`${SCOPE}${gateOf(gates.palette, gates.palette.claude)}${custom}${scheme === 'dark' ? '[data-ds-dark-theme]' : ':not([data-ds-dark-theme])'}`, declarations))
+  const [first, ...rest] = gates.customEdges.values
+  for (const scheme of SCHEMES) {
+    const selector = (edges) => `${scope}[data-dsh-claude-custom-palette]${gateOf(gates.customEdges, edges)}${schemeOf(scheme)}`
+    const accent = 'var(--dsh-claude-custom-accent)'
+    const tones = toneValues(palette, scheme, {
+      canvas: `var(--dsh-claude-custom-canvas-${scheme})`,
+      text: `var(--dsh-claude-custom-text-${scheme})`,
+      code: `var(--dsh-claude-custom-code-${scheme})`,
+      accent,
+      link: `var(--dsh-claude-custom-link-${scheme}, ${relativeColour(accent, linkStep(scheme))})`,
+    }, true)
+    const bindings = (edges) => tokenValues(palette, scheme, edges, toneReference)
+    const base = bindings(first)
+    blocks.push(tokenBlock(gates.customEdges.values.map(selector).join(', '), [
+      ...Array.from(tones, ([id, value]) => [toneName(id), value]),
+      ...base,
+    ]))
+    for (const edges of rest) {
+      blocks.push(tokenBlock(selector(edges), changes(bindings(edges), base)))
     }
   }
   return blocks
@@ -275,23 +260,18 @@ export function tokenSheet(doc, gates, images) {
   const light = ':not([data-ds-dark-theme])'
   const gate = gateOf
   const palette = `${SCOPE}${gate(gates.palette, gates.palette.claude)}`
-  const gated = (card) => `${palette}${card === undefined ? '' : gate(gates.paletteCard, card)}`
   const typeface = (value) => `${SCOPE}${gate(gates.typeface, value)}`
   const values = resolvePalette(doc)
-  const [first, ...rest] = doc.palette.cards
-  // The brand art's ink is the brand's own: it stays under the brand attribute, whichever card paints the palette.
-  const paletteTokens = (map) => declarationsOf(doc, map).filter(([token]) => token !== '--dsh-claude-logo-ink')
+  const [first] = doc.palette.cards
   const schemeOf = (scheme) => scheme === 'dark' ? dark : light
   const blocks = []
-  for (const scheme of SCHEMES) {
-    blocks.push(tokenBlock(`${gated(undefined)}${schemeOf(scheme)}`, paletteTokens(values.get(first.id).get(scheme))))
-  }
-  for (const card of rest) {
+  for (const card of doc.palette.cards) {
+    const scope = card === first ? palette : palette + gate(gates.paletteCard, card.id)
     for (const scheme of SCHEMES) {
-      const mine = values.get(card.id).get(scheme)
-      const base = values.get(first.id).get(scheme)
-      const changed = new Map([...mine].filter(([token, value]) => base.get(token) !== value))
-      blocks.push(tokenBlock(`${gated(card.id)}${schemeOf(scheme)}`, paletteTokens(changed)))
+      const base = card === first ? undefined : values.get(first.id).get(scheme)
+      const tokens = changes(values.get(card.id).get(scheme), base)
+      // The brand art always takes its ink from the brand's own preset.
+      blocks.push(tokenBlock(scope + schemeOf(scheme), tokens.filter(([token]) => token !== '--dsh-claude-logo-ink')))
     }
   }
   // One block per brand, from the card that brand defaults to; a card no brand defaults to draws no brand art.
@@ -323,15 +303,10 @@ export function tokenSheet(doc, gates, images) {
     tokenBlock(`${SCOPE}${light}`, doc.apex.map((item) => [item.token, item.light])),
     ...rootCanvases,
     ...blocks,
-    ...customPaletteBlocks(doc, gates),
+    ...customPaletteBlocks(doc, gates, palette, schemeOf),
     ...answerPaletteBlocks(palette),
     tokenBlock(`${SCOPE}${gate(gates.palette, gates.palette.host)}`, doc.palette.tokens.flatMap((spec) => (spec.host === undefined ? [] : spec.token === '--dsh-claude-logo-ink' ? [[spec.token, spec.host], ['--dsh-claude-logo-ink-own', spec.host]] : [[spec.token, spec.host]]))),
   ].filter((block) => block !== '').join('\n')
-}
-
-/** A token value as a Markdown table cell: a code span, with the backslash escaped before the pipe. */
-function tableCell(value) {
-  return '`' + value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|') + '`'
 }
 
 /** One tone step as a cell: the lightness step, its chroma, hue shift and alpha. */
@@ -417,12 +392,5 @@ function tokenTable(doc) {
  * @returns whether the file changed.
  */
 export function writeTokenTable(stylePath, doc) {
-  const text = fs.readFileSync(stylePath, 'utf8')
-  const from = text.indexOf(TABLE_BEGIN)
-  const to = text.indexOf(TABLE_END)
-  if (from === -1 || to < from) throw new Error(`build: ${path.basename(stylePath)} lacks the ${TABLE_BEGIN} … ${TABLE_END} region`)
-  const next = text.slice(0, from + TABLE_BEGIN.length) + '\n' + tokenTable(doc) + '\n' + text.slice(to)
-  if (next === text) return false
-  fs.writeFileSync(stylePath, next)
-  return true
+  return writeRegion(stylePath, TABLE_BEGIN, TABLE_END, tokenTable(doc))
 }

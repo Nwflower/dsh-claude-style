@@ -158,7 +158,6 @@ export type SettingsControlsOf<M> = Record<RowControlNames<M>, React.ComponentTy
 export type FeatureRuntime = FeatureIdentity & Pick<FeatureFields, 'order' | 'yieldsTo' | 'settingsRows'> & {
   pref?: keyof Prefs
   prefValues?: string[]
-  ungated?: string
   /** Settings copy remains available while the feature is uninstalled (D76). */
   copy?: CopyEntries
 }
@@ -189,9 +188,18 @@ export type FeatureUi<M> = SchedulerCalls & { [K in OwnHandle<M> | ReadHandles<M
 
 /** The registry the entry installs from, kept for readers outside the install loop (the settings page). */
 let registry: readonly Feature[] = []
+let chunkLoader: ((fileName: string) => Promise<unknown>) | null = null
 
-export function setFeatureRegistry(features: readonly Feature[]) {
+export function setFeatureRegistry(features: readonly Feature[], loadChunk?: (fileName: string) => Promise<unknown>) {
   registry = features
+  chunkLoader = loadChunk ?? null
+}
+
+/** Ensure a deferred feature's chunk has loaded and evaluated (D76). */
+export async function ensureFeatureChunk(id: string): Promise<void> {
+  const chunk = registry.find(feature => feature.id === id)?.chunk
+  if (chunk === undefined || chunkLoader === null) throw new Error(`Feature chunk "${id}" unavailable`)
+  await chunkLoader(chunk)
 }
 
 /** One settings row in a slot, with the feature that owns it (its copy carries the row's lines). */

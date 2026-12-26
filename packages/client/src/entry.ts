@@ -9,7 +9,8 @@ import { motionReduced } from './core/prefs'
 import { setHostContext } from './core/host-context'
 import { loadUsername } from './shared/identity'
 import { installWebfonts } from './shared/webfonts'
-import type { HostContext, HostFiber } from '@dsh-claude-style/engine/host'
+import type { HostContext } from '@dsh-claude-style/engine/host'
+import { notifyAll } from '@dsh-claude-style/engine/notify'
 import { loadModelCopy } from './shared/model-copy'
 import { installPluginApi } from './external'
 import { adoptPrefs, adoptSettingsForm, armOverlayEarly, clearPrefsAttributes, disposePrefsBinding, prefs, readPrefs, retireComposerRestyle, retireFooterTakeover, subscribePrefs } from './core/prefs'
@@ -81,6 +82,20 @@ const KEPT_FOR: Record<PageOwner, string[]> = {
   'ds-bot': ['surface'],
 }
 
+type Stop = () => void
+
+/** Drain before calling out so re-entry cannot run a stop twice. Each stop is isolated by notifyAll (D12). */
+function drain(groups: Stop[][]) {
+  notifyAll(groups.splice(0).reverse().flat())
+}
+
+/** Register a group before its first install. Related resources leave in order within each group. */
+function cleanupGroup(groups: Stop[][]) {
+  const stops: Stop[] = []
+  groups.push(stops)
+  return stops
+}
+
 export function apply(ctx: HostContext) {
   const body = document.body
   const ui: Ui = { retire }
@@ -88,27 +103,10 @@ export function apply(ctx: HostContext) {
   let installed: { id: string, handle: HandleName | null, stop: () => void }[] = []
   /** Features retired after failing: a preference flip never brings one back this generation. */
   const failed = new Set<string>()
-  /** Unsubscribes the live features from the preferences; set once the features install. */
-  let offSwitches: (() => void) | null = null
-  /** Keeps the other chat plugin's presence watch alive; set once the features install. */
-  let offPeerWatch: (() => void) | null = null
-  /** Watches the page owners' marks; D74. */
-  let offOwnerWatch: (() => void) | null = null
-  /** Late `configForms` injection scope, disposed on teardown (D12). */
-  let stopConfigForms: HostFiber | null = null
-  /** Unmounts this generation's stylesheet; set once the sheet is mounted. */
-  let stopStylesheet: (() => void) | null = null
-  /** Unmounts the sheet registering the optional webfonts in place; set with that sheet. */
-  let stopWebfonts: (() => void) | null = null
-  /** Mirrors the page's visibility onto the document; set with the sheet that reads it. */
-  let stopVisibility: (() => void) | null = null
-  /** Writes the marks the sheet's selection paints key on; set with that sheet. */
-  let stopSelectionPaint: (() => void) | null = null
-  /** Carries the host's floating layer in a page drawn at a scale; set with the sheet that scales it. */
-  let stopScale: (() => void) | null = null
-  /** Stops the part-marking pass; set once the page is taken (D3). */
-  let stopParts: (() => void) | null = null
-  let stopExternalControls: (() => void) | null = null
+  // A yield drains only the page. Host services and ownership watches survive it (D74).
+  const pageStops: Stop[][] = []
+  const generationStops: Stop[][] = []
+  const switchStops: Stop[] = []
   let disposed = false
   /** Who has the page while this theme stands down; null while the theme has it (D74). */
   let owner = pageOwner()
@@ -145,10 +143,7 @@ export function apply(ctx: HostContext) {
    */
   function release(keep: string[] = []) {
     // First, so no preference flip installs a feature mid-release.
-    if (offSwitches !== null) {
-      offSwitches()
-      offSwitches = null
-    }
+    notifyAll(switchStops.splice(0))
     const kept = []
     for (let i = installed.length - 1; i >= 0; i--) {
       if (keep.includes(installed[i].id)) {
@@ -163,39 +158,12 @@ export function apply(ctx: HostContext) {
     installed = kept.reverse()
     // Each body attribute goes with whoever writes it: a feature's own with
     // its teardown above, the preference mirror's here, the stamps last.
-    clearPrefsAttributes()
-    body.removeAttribute(STYLE_STAMP_ATTR)
-    body.removeAttribute(HANDOFF_ATTR)
-    // The visibility mark is the sheet's to read, so it goes before the sheet does.
-    if (stopVisibility !== null) {
-      stopVisibility()
-      stopVisibility = null
-    }
-    if (stopSelectionPaint !== null) {
-      stopSelectionPaint()
-      stopSelectionPaint = null
-    }
-    // This generation's own sheet, handed over rather than taken away when a
-    // newer generation has mounted after it (mountStylesheet). The carried layer
-    // goes with it: it is this sheet's own zoom those cards are carried under.
-    if (stopScale !== null) {
-      stopScale()
-      stopScale = null
-    }
-    if (stopStylesheet !== null) {
-      stopStylesheet()
-      stopStylesheet = null
-    }
-    if (stopWebfonts !== null) {
-      stopWebfonts()
-      stopWebfonts = null
-    }
-    // Last: the part marks name host elements for the sheet, and the features
-    // above may have stamped a menu card the pass had marked (D3).
-    if (stopParts !== null) {
-      stopParts()
-      stopParts = null
-    }
+    pageStops.push([
+      clearPrefsAttributes,
+      () => body.removeAttribute(STYLE_STAMP_ATTR),
+      () => body.removeAttribute(HANDOFF_ATTR),
+    ])
+    drain(pageStops)
   }
 
   /**
@@ -206,36 +174,27 @@ export function apply(ctx: HostContext) {
   function teardown() {
     if (disposed) return
     disposed = true
-    if (offOwnerWatch !== null) {
-      offOwnerWatch()
-      offOwnerWatch = null
-    }
-    release()
-    if (offPeerWatch !== null) {
-      offPeerWatch()
-      offPeerWatch = null
-    }
-    if (stopExternalControls !== null) {
-      stopExternalControls()
-      stopExternalControls = null
-    }
-    if (stopConfigForms !== null) {
-      stopConfigForms.dispose()
-      stopConfigForms = null
-    }
+    drain(generationStops)
+  }
+
+  function clearStandInPass() {
     const standIn = window as unknown as { __dshClaudePass?: () => void }
     if (standIn.__dshClaudePass === wake) delete standIn.__dshClaudePass
-    // The seats' shared body watch and service subscriptions belong to this
-    // generation: a page handed back keeps no subscription, and a later
-    // generation opens its own.
-    closeHostSeats()
-    closeHostServices()
-    resetBodyProperties()
-    resetPartVocabulary()
-    resetAppearanceOverlay()
-    setHostContext(null)
-    disposePrefsBinding()
   }
+
+  generationStops.push([
+    clearStandInPass,
+    closeHostSeats,
+    closeHostServices,
+    resetBodyProperties,
+    resetPartVocabulary,
+    resetAppearanceOverlay,
+    () => setHostContext(null),
+    disposePrefsBinding,
+  ])
+  const controls = cleanupGroup(generationStops)
+  const peers = cleanupGroup(generationStops)
+  generationStops.push([release])
 
   // Registered before anything is installed: registered last, a feature that
   // threw half-way through left the stylesheet and every listener installed
@@ -425,44 +384,38 @@ export function apply(ctx: HostContext) {
     // styles reads the settled numbers; the scheduler is installed below, so
     // `schedule` is looked up when the batch runs.
     adoptPartVocabulary()
-    if (stopParts === null) {
-      stopParts = installParts({
+    if (pageStops.length === 0) {
+      pageStops.push([installParts({
         part: PART_ATTR,
         holds: HOLDS_ATTR,
         regions: { account: ACCOUNT_MENU_ATTR, hero: HERO_MENU_ATTR, more: MORE_MENU_ATTR },
         marks: SKIN_PART_MARKS,
-      }, wake)
+      }, wake)])
+      const sheets = cleanupGroup(pageStops)
+      sheets.push(mountStylesheet())
+      sheets.push(installWebfonts())
+      // Remove marks and the scaled layer before the sheets that read them, then the parts (D3).
+      const marks = cleanupGroup(pageStops)
+      marks.push(installPageVisibility())
+      marks.push(installSelectionPaint())
+      marks.push(installPageScale())
     }
-    // The sheet carries this package's own tags and is unmounted by
-    // release(); the features install onto a page that already wears it.
-    if (stopStylesheet === null) stopStylesheet = mountStylesheet()
-    // The faces the reader supplied are declared apart from the sheet, once the
-    // host half says which ones the drop point holds (shared/webfonts.ts).
-    if (stopWebfonts === null) stopWebfonts = installWebfonts()
-    // The page's visibility, mirrored for the sheet just mounted and for the
-    // clocks in script that stop with it (core/page-visibility.ts).
-    if (stopVisibility === null) stopVisibility = installPageVisibility()
-    // The marks the sheet's selection paints key on (core/selection-paint.ts).
-    if (stopSelectionPaint === null) stopSelectionPaint = installSelectionPaint()
-    // With the sheet: the page is drawn at the reader's own scale from here on,
-    // and the host's floating cards are carried under it (engine/src/scaled-layer.ts).
-    if (stopScale === null) stopScale = installPageScale()
     for (const feature of FEATURES) {
       if (!shouldStand(feature, null) || installed.some(entry => entry.id === feature.id)) continue
       if (isLive(feature)) applySwitch(feature)
       else installFeature(feature)
     }
-    if (offSwitches === null) {
-      offSwitches = subscribePrefs(() => {
+    if (switchStops.length === 0) {
+      switchStops.push(subscribePrefs(() => {
         for (const feature of live) applySwitch(feature)
         wake()
-      })
+      }))
     }
     // Last: its passes read the `ui` handles lazily. Without it nothing syncs,
     // and a live stylesheet over overrides that never run is worse than no
     // skin at all — so if it cannot install, the whole skin rolls back.
     if (installed.some(entry => entry.id === 'scheduler')) return
-    if (!install('scheduler', null, () => installScheduler(ctx, ui, handleNames))) teardown()
+    if (!install('scheduler', null, () => installScheduler(ctx, ui, handleNames))) return teardown()
     // A stand-in page asks for one scheduler pass by name (docs/DEBUGGING.md):
     // the smoke prelude sets the marker before the bundle boots, and a page the
     // reader opens never carries it.
@@ -472,7 +425,7 @@ export function apply(ctx: HostContext) {
   }
 
   setHostContext(ctx)
-  stopExternalControls = installPluginApi(ctx, ui)
+  controls.push(installPluginApi(ctx, ui))
   // Bind the official settings form before anything reads a preference:
   // the host serves namespaces through `ctx.configForms`. Bound once here,
   // and retried when the settings page installs.
@@ -480,29 +433,29 @@ export function apply(ctx: HostContext) {
   // The service can mount after this plugin: wait for it declaratively and
   // bind then, so the first settings change never meets an unbound store.
   armOverlayEarly()
-  if (typeof ctx.inject === 'function') stopConfigForms = ctx.inject(['configForms'], scope => { adoptSettingsForm(scope) })
+  if (typeof ctx.inject === 'function') {
+    const forms = ctx.inject(['configForms'], scope => { adoptSettingsForm(scope) })
+    controls.push(() => forms.dispose())
+  }
   loadModelCopy()
   loadUsername()
   // Mirror the startup appearance before the sheets mount. Even while yielded,
   // keep adopting the host answers for the next takeover (D74, D75).
   adoptPrefs(prefs)
 
-  setFeatureRegistry(FEATURES)
+  setFeatureRegistry(FEATURES, loadFeatureChunk)
   const live = FEATURES.filter(isLive)
   const handleNames = FEATURES.map(handleName)
-  // Keep the presence watch alive for the page's lifetime: another plugin
-  // arriving or leaving re-runs the preference stream, which brings the
-  // features that yield to it in or out (packages/client/src/shared/peer-plugin.ts). The
-  // subscription itself carries no logic.
-  offPeerWatch = subscribePeerPresence(() => {})
+  // Peer changes reach the live features through the preference stream (D74).
+  peers.push(subscribePeerPresence())
   // An owner can arrive or leave whichever way the page booted; the
   // verdict is read again on every change rather than remembered (D74).
-  offOwnerWatch = subscribePageOwner(next => {
+  generationStops.push([subscribePageOwner(next => {
     if (next === owner) return
     owner = next
     if (next === null) own()
     else yieldTo(next)
-  })
+  })])
 
   // Another owner already has this page (D74): adoptPrefs mirrors nothing
   // onto it, and the release leaves the owner's KEPT_FOR features alone.

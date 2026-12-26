@@ -1,7 +1,6 @@
 {
   "about": "The skin's own page surface as the specs reach it (D92): every name a spec reads off an element the skin draws — a class, an attribute — stands here once, under a stable id, with what the reader sees there. A rename in the skin is one line of this file; lint holds every name to a literal the browser half writes and every entry to a spec that reads it.",
   "surface": [
-    { "id": "width-handle.rest", "attribute": "data-dsh-claude-handle-rest", "feature": "width-handle", "sees": "the conversation width handle whose bar is up because the pointer has rested on it" },
     { "id": "model.release-tag", "selector": ".dsh-claude-model-tag", "feature": "model", "sees": "the secondary model release tag, which yields before the model identity in tight toolbars" },
     { "id": "model.combine", "selector": ".dsh-claude-model-combine", "feature": "model", "sees": "the vendor lockup on a model row, which stays beside the words a plugin contributes through the host label slot" },
     { "id": "composer.frame", "attribute": "data-dsh-claude-composer-frame", "feature": "composer", "sees": "the structurally verified main native phase frame owned by the active composer; only its active phase clips accidental outer scrolling while the inner transcript keeps its native scroll" },
@@ -170,6 +169,8 @@
     { "id": "account.embed", "selector": ".dsh-claude-popover-embed", "feature": "account", "sees": "a live copy of a footer widget a plugin mounted (the usage plugin's foot card), standing in the account surface with the plugin's own markup so its figures and its controls keep working" },
     { "id": "model.sub-card", "selector": ".dsh-claude-model-popover-sub", "feature": "model", "sees": "the model picker's second level: the providers the first level does not list, with a search field above them" },
     { "id": "model.row", "selector": ".dsh-claude-model-popover:not(.dsh-claude-model-popover-sub) .dsh-claude-model-option", "feature": "model", "sees": "one model row of the first level, under its provider's rule" },
+    { "id": "model.row-name", "selector": ".dsh-claude-model-name", "feature": "model", "sees": "the name inside a model option, separate from its badge, description and rate" },
+    { "id": "model.owner", "attribute": "data-dsh-claude-model-owner", "feature": "model", "sees": "the picker that opened a model card, distinguishing an external control from the composer" },
     { "id": "model.description", "selector": ".dsh-claude-model-popover:not(.dsh-claude-model-popover-sub) .dsh-claude-model-desc", "feature": "model", "sees": "one model's catalog description in the first level, wrapping within the row's available width" },
     { "id": "model.rule", "selector": ".dsh-claude-model-popover:not(.dsh-claude-model-popover-sub) .dsh-claude-model-rule-name", "feature": "model", "sees": "the provider's name on the rule above its models in the first level" },
     { "id": "model.search-field", "selector": ".dsh-claude-model-search-input", "feature": "model", "sees": "the search field at the top of the second level: the reader types a model's name into it and the list under it narrows" },

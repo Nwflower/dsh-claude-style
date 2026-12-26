@@ -6,17 +6,19 @@ export function foreignRunningLineOwns(words: HTMLElement, ownLine: HTMLElement 
   if (siblings === undefined) return false
   const replacement = [...siblings].some(element =>
     element !== words && element !== ownLine && element instanceof HTMLElement &&
-    element.getAttribute('aria-hidden') !== 'true' && element.checkVisibility(VISIBILITY) &&
+    element.getAttribute('aria-hidden') !== 'true' && element.textContent.trim() !== '' &&
+    element.checkVisibility(VISIBILITY) &&
     element.innerText.trim() !== '',
   )
   if (!replacement) return false
-  // Our hiding marker is removed only during this synchronous reading, before
-  // the browser paints; another plugin's own hiding remains in effect.
-  const marked = words.hasAttribute(wordsAttribute)
-  if (marked) words.removeAttribute(wordsAttribute)
+  if (!words.hasAttribute(wordsAttribute)) return !words.checkVisibility(VISIBILITY)
+  // D74: computed display:none cannot identify which stylesheet hid the words.
+  // Only a readable replacement warrants probing the live cascade without our
+  // rule. Restore the marker synchronously, even if the visibility read fails.
+  words.removeAttribute(wordsAttribute)
   try {
     return !words.checkVisibility(VISIBILITY)
   } finally {
-    if (marked) words.setAttribute(wordsAttribute, '')
+    words.setAttribute(wordsAttribute, '')
   }
 }

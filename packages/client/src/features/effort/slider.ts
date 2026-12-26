@@ -47,6 +47,7 @@ export interface EffortTrackBox {
 export function createEffortControl(opts: {
   read: () => ReturnType<ModelCatalog['effort']>
   onPick: (levelId: string | undefined) => void
+  disabled?: boolean
   onDragStart?: () => void
   onDragEnd?: (event: PointerEvent) => void
 }) {
@@ -60,6 +61,10 @@ export function createEffortControl(opts: {
   const defaultBtn = buildElement('button', 'dsh-claude-effort-default') as HTMLButtonElement
   defaultBtn.type = 'button'
   defaultBtn.hidden = true
+  if (opts.disabled) {
+    root.setAttribute('data-disabled', '')
+    defaultBtn.disabled = true
+  }
   const ends = buildElement('div', 'dsh-claude-effort-ends')
   const fasterEl = buildElement('span', 'dsh-claude-effort-end')
   const smarterEl = buildElement('span', 'dsh-claude-effort-end')
@@ -377,9 +382,10 @@ export function createEffortControl(opts: {
     if (defaultPressed && !pressed) setAttributeIfChanged(root, 'data-default', '')
     else root.removeAttribute('data-default')
     setAttributeIfChanged(track, 'aria-label', labels.label)
+    if (opts.disabled || steps.length === 0) setAttributeIfChanged(track, 'aria-disabled', 'true')
+    else track.removeAttribute('aria-disabled')
     if (steps.length === 0) {
       setAttributeIfChanged(root, 'data-empty', '')
-      setAttributeIfChanged(track, 'aria-disabled', 'true')
       track.removeAttribute('aria-valuemin')
       track.removeAttribute('aria-valuemax')
       track.removeAttribute('aria-valuenow')
@@ -388,11 +394,10 @@ export function createEffortControl(opts: {
     }
     const at = Math.max(0, selected)
     root.removeAttribute('data-empty')
-    track.removeAttribute('aria-disabled')
     setAttributeIfChanged(track, 'aria-valuemin', '0')
     setAttributeIfChanged(track, 'aria-valuemax', String(steps.length - 1))
     setAttributeIfChanged(track, 'aria-valuenow', String(at))
-    setAttributeIfChanged(track, 'aria-valuetext', isDefault ? labels.defaultLabel : (steps[at] ? steps[at].name : ''))
+    setAttributeIfChanged(track, 'aria-valuetext', isDefault ? labels.defaultLabel : steps[at]?.name ?? '')
   }
 
   /** Drop the wait for the host's echo (echo seen, ladder changed, or timeout). */
@@ -405,6 +410,18 @@ export function createEffortControl(opts: {
     pendingId = undefined
   }
 
+  function requestPick(id: string | undefined) {
+    pendingEcho = true
+    pendingId = id
+    if (pendingTimer !== 0) clearTimeout(pendingTimer)
+    pendingTimer = setTimeout(() => {
+      clearPending()
+      // An external card may have no further scheduler pass to read the host (D43).
+      update()
+    }, PENDING_ECHO_MS)
+    opts.onPick(id)
+  }
+
   /** Commit one level, once: the host is told only when the level moved. */
   function commit(index: number) {
     if (index < 0 || index >= steps.length || index === selected) return
@@ -412,80 +429,67 @@ export function createEffortControl(opts: {
     isDefault = false
     root.removeAttribute('data-default')
     setAttributeIfChanged(defaultBtn, 'aria-pressed', 'false')
-    /* Hold the knob here until the host's snapshot agrees (see pendingEcho). */
-    pendingEcho = true
-    pendingId = steps[index].id
-    if (pendingTimer !== 0) clearTimeout(pendingTimer)
-    pendingTimer = setTimeout(clearPending, PENDING_ECHO_MS)
-    opts.onPick(steps[index].id)
+    requestPick(steps[index].id)
     tierFx.play(effortTier(steps, selected), Math.round(positionFor(selected) + geometry().size / 2))
   }
 
   /** Return to the model's unpinned provider-default state (`reasoningEffort: undefined`). */
   function commitDefault() {
-    if (!hasDefaultChoice || isDefault) return
+    if (opts.disabled || !hasDefaultChoice || isDefault) return
     selected = -1
     isDefault = true
-    pendingEcho = true
-    pendingId = undefined
-    if (pendingTimer !== 0) clearTimeout(pendingTimer)
-    pendingTimer = setTimeout(clearPending, PENDING_ECHO_MS)
-    opts.onPick(undefined)
+    requestPick(undefined)
     place(0, false)
     paintApex(-1)
     paintAria(state().labels)
     nameSwap.normalise()
   }
 
-  function releaseCapture() {
+  function endGesture() {
+    document.removeEventListener('pointerup', onRelease, true)
+    document.removeEventListener('pointercancel', onRelease, true)
+    cancelPendingFrame?.()
+    cancelPendingFrame = null
+    pressed = false
+    dragging = false
+    live = -1
+    root.removeAttribute('data-dragging')
     if (pointerId !== null && track.hasPointerCapture(pointerId)) track.releasePointerCapture(pointerId)
     pointerId = null
   }
 
   /** The gesture ends: the knob lands on the nearest level and commits it. */
   function settle() {
-    if (!pressed) return
-    if (moveQueued) {
-      // Land the still-pending position first, so the release settles on
-      // where the pointer actually is rather than one event behind.
-      if (cancelPendingFrame !== null) cancelPendingFrame()
-      moveQueued = false
-      cancelPendingFrame = null
-      applyPending()
-      if (!pressed) return
-    }
-    pressed = false
-    dragging = false
-    root.removeAttribute('data-dragging')
-    releaseCapture()
+    if (cancelPendingFrame !== null) applyPending()
     const index = live
     const previous = selected
-    live = -1
+    endGesture()
     /* Commit FIRST, then paint ONCE on the committed level: painting before the
        commit read the OLD `selected`, flipping the apex off and on — which hid
        the matrix and restarted its entrance sweep, a visible double take. */
     commit(index)
     place(positionFor(selected), true)
+    paintAria(state().labels)
     paintApex(selected)
     nameSwap.settle(selected, previous)
   }
 
-  /**
-   * The physical release, wherever it lands: the pointer may be outside the
-   * card, where the picker closes it. It is heard on the document in the
-   * capture phase, so a host handler's stopPropagation cannot steal it, and it
-   * fires BEFORE the track's bubble-phase pointerup (settle) — safe, since the
-   * close it may cause only flips data-open.
-   */
+  /** Capture release even outside the card, before a host handler can stop propagation. */
   function onRelease(e: PointerEvent) {
     if (e.pointerId !== pointerId) return
-    document.removeEventListener('pointerup', onRelease, true)
-    document.removeEventListener('pointercancel', onRelease, true)
-    if (typeof opts.onDragEnd === 'function') opts.onDragEnd(e)
+    if (e.type === 'pointercancel') {
+      endGesture()
+      nameSwap.reset()
+      place(positionFor(selected), true)
+      update()
+    } else {
+      settle()
+    }
+    opts.onDragEnd?.(e)
   }
 
   function onPointerDown(e: PointerEvent) {
-    if (e.button !== 0) return
+    if (opts.disabled || pointerId !== null || e.button !== 0) return
     e.preventDefault()
     e.stopPropagation()
     painted = true
@@ -521,7 +525,6 @@ export function createEffortControl(opts: {
    * costs one layout flush per frame instead of one forced reflow per event.
    */
   let cancelPendingFrame: (() => void) | null = null
-  let moveQueued = false
   let pendingX = 0
   /** Where the press landed, so a click's incidental movement is not a drag. */
   let downX = 0
@@ -544,7 +547,7 @@ export function createEffortControl(opts: {
   }
 
   function onPointerMove(e: PointerEvent) {
-    if (!pressed) return
+    if (e.pointerId !== pointerId || !pressed) return
     if (!dragging && Math.abs(inPagePixels(e.clientX - downX)) >= DRAG_THRESHOLD_PX) {
       // The pointer has left the click's tolerance: the knob must follow it
       // without easing.
@@ -552,8 +555,7 @@ export function createEffortControl(opts: {
       root.setAttribute('data-dragging', '')
     }
     pendingX = e.clientX
-    if (moveQueued) return
-    moveQueued = true
+    if (cancelPendingFrame !== null) return
     cancelPendingFrame = requestFrame({
       // The track's box and its edge are read in the frame's read phase (D40);
       // the writes below then run without forcing a layout of their own.
@@ -561,7 +563,6 @@ export function createEffortControl(opts: {
         measureTrack()
       },
       write() {
-        moveQueued = false
         cancelPendingFrame = null
         applyPending()
       },
@@ -575,10 +576,8 @@ export function createEffortControl(opts: {
   })
   track.addEventListener('pointerdown', onPointerDown)
   track.addEventListener('pointermove', onPointerMove)
-  track.addEventListener('pointerup', () => { settle() })
-  track.addEventListener('pointercancel', () => { settle() })
   track.addEventListener('keydown', e => {
-    if (steps.length === 0) return
+    if (opts.disabled || steps.length === 0) return
     const base = selected < 0 ? 0 : selected
     let next = base
     if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = selected < 0 ? 0 : Math.max(0, base - 1)
@@ -675,14 +674,9 @@ export function createEffortControl(opts: {
       if (cancelGeometryFrame !== null) cancelGeometryFrame()
       cancelGeometryFrame = null
       dotMatrix.dispose()
-      document.removeEventListener('pointerup', onRelease, true)
-      document.removeEventListener('pointercancel', onRelease, true)
-      if (cancelPendingFrame !== null) cancelPendingFrame()
-      cancelPendingFrame = null
+      endGesture()
       tierFx.dispose()
       nameSwap.dispose()
-      moveQueued = false
-      releaseCapture()
       clearPending()
     },
   }

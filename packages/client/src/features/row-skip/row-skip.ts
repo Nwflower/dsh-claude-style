@@ -3,7 +3,8 @@ import { batchAdditions, forEachAddedMatch, observeMarker, observeMatches, obser
 import { conversationScroller } from '@dsh-claude-style/engine/chat-dom'
 import { rendered } from '@dsh-claude-style/engine/dom'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
-import { INTERFACE_FONT_SIZE_ATTR } from '../../constants'
+import { INTERFACE_FONT_SIZE_ATTR, PAGE_ZOOM_ATTR } from '../../constants'
+import { inPagePixels, pageZoomFactor } from '../../shared/page-zoom'
 import { createRowHeightCache, rowHeightKey } from './row-heights'
 
 /**
@@ -26,7 +27,7 @@ import { createRowHeightCache, rowHeightKey } from './row-heights'
  * first frame. Without that, a switch lays every row of a long transcript out
  * only to skip it afterwards, which is the expensive half of the switch. A
  * height holds only for the layout it was taken at, so a change of the column's
- * width or of the interface text's size drops every one of them.
+ * width, the interface text's size or page zoom drops every one of them.
  *
  * A row under a `hidden` element (a folded process group's body, a folded
  * turn's members) has no layout to remember, so it carries no mark: one marked
@@ -61,17 +62,12 @@ export function install() {
   let settleTimer: number | null = null
   /** The heights rows were last laid out at, and the layout those heights hold for. */
   const heights = createRowHeightCache()
-  let layoutSignature = ''
-
-  /** The things a kept height stands for: the column's width and the interface text's size. */
-  const currentSignature = () => `${Math.round(width)}|${document.body.getAttribute(INTERFACE_FONT_SIZE_ATTR) ?? ''}`
+  const currentSignature = () => `${Math.round(width)}|${document.body.getAttribute(INTERFACE_FONT_SIZE_ATTR) ?? ''}|${pageZoomFactor()}`
+  let layoutSignature = currentSignature()
 
   /** A kept height holds only for the layout it was taken at. */
   const syncSignature = () => {
-    const next = currentSignature()
-    if (next === layoutSignature) return
-    layoutSignature = next
-    heights.clear()
+    if (currentSignature() !== layoutSignature) relayAll()
   }
 
   /** Take the mark and the kept height off a row whose layout is about to change. */
@@ -122,7 +118,8 @@ export function install() {
               if (!row.isConnected || isNested(row) || !rendered(row)) continue
               laidOut.push(row)
               const key = rowHeightKey(row)
-              if (key !== null) laidOutHeights.set(row, { key, height: row.getBoundingClientRect().height })
+              // Intrinsic sizes are written in page pixels, while DOMRects include body zoom (D81).
+              if (key !== null) laidOutHeights.set(row, { key, height: inPagePixels(row.getBoundingClientRect().height) })
             }
           },
           write() {
@@ -171,6 +168,11 @@ export function install() {
 
   /** Every row's mark comes off and every row waits for a layout of its own again. */
   const relayAll = () => {
+    // Discard reads queued under the previous layout before measuring again (D90).
+    cancelFrame?.()
+    cancelFrame = null
+    waiting.clear()
+    layoutSignature = currentSignature()
     for (const row of rows.all()) {
       unmark(row)
       if (!isNested(row)) waiting.add(row)
@@ -207,6 +209,7 @@ export function install() {
     if (settleTimer !== null) {
       window.clearTimeout(settleTimer)
       settleTimer = null
+      syncSignature()
     }
     scroller = next
     // The width a replaced scroller reports is the one the page had: a session
@@ -233,7 +236,6 @@ export function install() {
   /** The rows that arrived without the mark wait for their first layout. */
   const collect = () => {
     followWidth()
-    syncSignature()
     for (const row of rows.all()) {
       if (isNested(row)) {
         unmark(row)
@@ -273,7 +275,7 @@ export function install() {
    * layout through `onArrivals` as before.
    */
   const onCachedArrivals = (records: MutationRecord[]) => {
-    if (heights.size === 0) return
+    if (heights.size === 0 || settleTimer !== null) return
     syncSignature()
     forEachAddedMatch(batchAdditions(records), ROW_SELECTOR, row => {
       if (isNested(row)) {
@@ -284,6 +286,9 @@ export function install() {
     })
   }
 
+  const stopLayout = subscribeMutations(document.body, {
+    attributes: true, attributeFilter: [INTERFACE_FONT_SIZE_ATTR, PAGE_ZOOM_ATTR], beforePaint: true,
+  }, syncSignature)
   const stopHidden = subscribeMutations(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'], skipQuiet: true }, onHiddenFlip)
   // Register beforePaint cached-height stamping ahead of onArrivals so small synchronous batches skip re-measuring cached rows.
   const stopCachedArrivals = subscribeMutations(document.body, { subtree: true, childList: true, beforePaint: true, skipQuiet: true }, onCachedArrivals)
@@ -291,6 +296,7 @@ export function install() {
   collect()
 
   return () => {
+    stopLayout()
     stopHidden()
     stopArrivals()
     stopCachedArrivals()

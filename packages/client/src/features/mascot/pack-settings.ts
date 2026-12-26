@@ -9,11 +9,27 @@ import { ClaudeStyleSwitch } from '../../shared/settings-switch'
 import { copy } from './copy'
 import { assetUrl, getCatalogue, packChange, publish, saveOptions } from './pack-store'
 import type { Catalogue } from './pack-store'
-import { importFiles } from './pack-import'
 import { PACK_BASE_HEIGHT } from './pack-geometry'
-import { openWorkshop, Workshop } from './workshop'
-import type { StudioTab } from './studio'
+import { getWorkshopRuntime, loadWorkshopRuntime, openWorkshop } from './workshop-channel'
+import type { StudioTab, WorkshopRuntime } from './workshop-channel'
 const h = React.createElement
+
+function InlineWorkshop({ start }: { start: StudioTab }) {
+  const [loaded, setLoaded] = React.useState<WorkshopRuntime | null>(() => getWorkshopRuntime())
+  const [failed, setFailed] = React.useState(false)
+  React.useEffect(() => {
+    if (loaded !== null) return
+    let alive = true
+    void loadWorkshopRuntime().then(
+      next => { if (alive) setLoaded(next) },
+      () => { if (alive) setFailed(true) },
+    )
+    return () => { alive = false }
+  }, [loaded])
+  if (failed) return h('p', { role: 'alert' }, copy('packFail'))
+  if (loaded === null) return h('p', null, copy('packLoading'))
+  return h(loaded.Workshop, { start })
+}
 export function PackSettings({ prefs, write, disabled, close }: SettingsRowView) {
   const [editing, edit] = React.useState<StudioTab>()
   function launch(tab: StudioTab) {
@@ -74,6 +90,7 @@ export function PackSettings({ prefs, write, disabled, close }: SettingsRowView)
     event.currentTarget.value = ''
     if (!files.length) return
     void action(async () => {
+      const { importFiles } = await loadWorkshopRuntime()
       const result = await importFiles(files)
       const added = result.packs.find(pack => pack.id === result.added)
       if (added) await pin(added, result)
@@ -150,6 +167,6 @@ export function PackSettings({ prefs, write, disabled, close }: SettingsRowView)
     ) : null,
     catalogue?.problems.length ? h('small', { className: 'dsh-claude-settings-error' }, copy('packMissing') + ' · ' + catalogue.problems.join(', ')) : null,
     h('span', { role: 'status', className: 'dsh-claude-settings-row-desc' }, busy ? copy('packLoading') : status),
-    editing && h('div', { className: 'dsh-claude-workshop-inline' }, h(Workshop, { start: editing, key: editing })),
+    editing && h('div', { className: 'dsh-claude-workshop-inline' }, h(InlineWorkshop, { start: editing, key: editing })),
   )
 }

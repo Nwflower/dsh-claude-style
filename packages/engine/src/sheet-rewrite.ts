@@ -10,6 +10,7 @@
  * Licensed under the PolyForm Shield License 1.0.0, not the MIT license of the
  * rest of this repository (packages/client/src/features/sodium/LICENSE).
  */
+import { styleRules } from './style-rules'
 
 /** One rewrite: a selector in, the selector to take its place out. */
 export interface SelectorRewrite {
@@ -28,14 +29,6 @@ export interface RewrittenRule {
   readonly rewritten: string
   /** The owner's class names the rewrite read out of the selector, by role. */
   readonly captured: Readonly<Record<string, string>>
-}
-
-/** Every style rule under `rules`, those nested in grouping rules and in other style rules included. */
-function* styleRules(rules: CSSRuleList): Generator<CSSStyleRule> {
-  for (const rule of rules) {
-    if (rule instanceof CSSStyleRule) yield rule
-    if (rule instanceof CSSGroupingRule || rule instanceof CSSStyleRule) yield* styleRules(rule.cssRules)
-  }
 }
 
 /**

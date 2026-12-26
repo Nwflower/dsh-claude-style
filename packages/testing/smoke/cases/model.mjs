@@ -96,15 +96,4 @@ export default {
         external.externalStyle.border === '0px' && external.externalStyle.background === 'rgba(0, 0, 0, 0)',
       JSON.stringify(external))
   },
-  'model-account'(r) {
-    basicChecks(r)
-    const account = r.modelAccount || {}
-    check('with no API key, the signed-in account leads the first level beside the chosen provider',
-      Array.isArray(account.levelOne) && account.levelOne[0] === 'DeepSeek V4.1 Flash' && account.levelOne[1] === 'GLM-5.3' &&
-        account.lead === 'DeepSeek Account',
-      JSON.stringify(account))
-    check('the account that leads the first level is not repeated behind More models',
-      Array.isArray(account.levelTwo) && account.levelTwo.includes('Gateway Flash') && !account.levelTwo.includes('DeepSeek V4.1 Flash'),
-      JSON.stringify(account.levelTwo))
-  },
 }

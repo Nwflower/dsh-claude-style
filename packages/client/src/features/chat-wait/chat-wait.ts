@@ -23,6 +23,12 @@ import type { FeatureUi } from '../../core/feature'
 import type manifest from './chat-wait.manifest'
 import { copy, copyState } from './copy'
 
+interface OwnershipWatch {
+  root: Element
+  stop(): void
+  verdict?: { words: HTMLElement, foreign: boolean }
+}
+
 interface WaitLine {
   line: HTMLElement
   loader: HTMLElement
@@ -80,7 +86,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   const wording = new Map<string | HTMLElement, RowWords>()
   const follows = new Map<HTMLElement, { sessionId: string, stop: () => void }>()
-  const ownershipWatches = new Map<HTMLElement, () => void>()
+  // Per running row, including rows yielded to another plugin (D74).
+  const ownershipWatches = new Map<HTMLElement, OwnershipWatch>()
   const composerHeight = createComposerHeightMirror(() => requestTailPass())
   let timer: number | null = null
   let cancelTick: (() => void) | null = null
@@ -88,24 +95,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let cancelTailPass: (() => void) | null = null
   /** A single frame's tail and composer-height readings, consumed once by its first write. */
   let tailReadings: Map<HTMLElement, { tail: boolean, composerHeight: string }> | null = null
-  /**
-   * What the last reading saw of one row's surroundings, and the structure it
-   * saw it on.
-   *
-   * Both surroundings questions resolve styles: `followedByContent` asks each
-   * sibling whether it is visible, and the foreign-line test lays the words'
-   * subtree out through `innerText`. The clock asks once a second, and a row
-   * whose chain to the column kept its child counts cannot have gained a line or
-   * content below it, so a reading stands until that shape moves or a second
-   * passes. A sibling that only flips its visibility is caught by that
-   * second, and a row arriving or leaving moves the column's own count, which
-   * is part of the shape.
-   */
-  // Per row: WeakMaps release automatically as soon as the host detaches a row.
-  const tailVerdicts = new WeakMap<HTMLElement, { shape: number, tail: boolean, at: number }>()
-  const foreignVerdicts = new WeakMap<HTMLElement, { shape: number, foreign: boolean, at: number }>()
-  /** How long a reading stands when the structure around its row did not move. */
-  const REREAD_MS = 1000
   let stopped = false
   /** The badge exits still playing; the teardown cancels every one of them. */
   const badgeTimers = new Set<number>()
@@ -170,47 +159,44 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     follows.set(row, { sessionId, stop: target.subscribe(scheduleSync) })
   }
 
-  /**
-   * The row's own watch for the marks the hand-over reads (the subscription bus,
-   * D40): the host's holding mark, the words' shimmer mark, and the marks a
-   * sibling line's visibility turns on. The ownership verdict is held for a
-   * second on a shape that has not moved, which is exactly what a mark or a
-   * sibling line landing does not change — so the watch drops the verdict and
-   * asks for the pass in the batch the change arrived in, instead of leaving the
-   * words with the wrong owner until the clock next looks. Yielded rows stay
-   * watched even though they hold no line: a style-only change is what gives
-   * the line back.
-   */
+  /** D40: listen across the flow slot so a sibling moving across the row,
+   * or changing visibility in place, wakes the pin without a host publish. */
   function watchOwnership(row: HTMLElement) {
-    if (ownershipWatches.has(row)) return
-    ownershipWatches.set(row, subscribeMutations(row, {
+    const root = row.closest(CHAT_FLOW_SELECTOR) ?? row
+    const previous = ownershipWatches.get(row)
+    if (previous?.root === root) return previous
+    previous?.stop()
+    const stop = subscribeMutations(root, {
       childList: true,
+      characterData: true,
       subtree: true,
-      attributes: true,
       attributeFilter: [CHAT_RUNNING_HOLDING_ATTRIBUTE, SHIMMER_ATTRIBUTE, 'aria-hidden', 'hidden', 'class', 'style'],
-      // The line's own writes stand inside its quiet mark and are no page change.
       skipQuiet: true,
     }, records => {
-      // Streaming rewrites the words' own text many times a second, and the
-      // foreign-line reading flushes layout: only a mark, or a change beside the
-      // words or of their place, can hand the line to another owner.
-      const words = row.querySelector(CHAT_RUNNING_TEXT_SELECTOR)
-      let handedOver = false
-      for (const record of records) {
-        if (record.type === 'attributes') {
-          if (record.target === row && record.attributeName === 'style' && composerHeight.isOwnStyle(row)) continue
-          handedOver = true
-          break
+      for (const { target, type, attributeName } of records) {
+        if (!row.contains(target)) {
+          if (type === 'characterData') continue
+          // Only ancestors and their direct children can move or hide a
+          // following box. Ignore the rest of a streaming transcript.
+          if (!target.contains(row)) {
+            if (type === 'attributes' && target.parentElement?.contains(row)) requestTailPass()
+            continue
+          }
+          requestTailPass()
+          if (type === 'childList') continue
         }
-        if (!(record.target instanceof Element) || words === null || !words.contains(record.target)) {
-          handedOver = true
-          break
-        }
+        if (target === row && attributeName === 'style' && composerHeight.isOwnStyle(row)) continue
+        // Streaming the host words changes no sibling's claim. A replacement
+        // can edit a Text node in place, even after we have yielded the row.
+        if (type !== 'attributes' && row.querySelector(CHAT_RUNNING_TEXT_SELECTOR)?.contains(target)) continue
+        watch.verdict = undefined
+        scheduleSync()
+        return
       }
-      if (!handedOver) return
-      foreignVerdicts.delete(row)
-      scheduleSync()
-    }))
+    })
+    const watch: OwnershipWatch = { root, stop }
+    ownershipWatches.set(row, watch)
+    return watch
   }
 
   /** The line inside one row, built the first time beside the host's words. */
@@ -275,52 +261,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     return false
   }
 
-  /**
-   * The child counts from a row up to the transcript's column: rows added or
-   * taken away, and parts added inside them, move it. Read off the DOM without
-   * resolving styles, which is what makes it cheaper than the questions it
-   * guards.
-   */
-  function shapeOf(row: HTMLElement) {
-    const column = row.closest(CHAT_FLOW_SELECTOR)
-    if (column === null) return 0
-    let shape = column.childElementCount
-    let ancestor: HTMLElement = row
-    while (ancestor !== column) {
-      shape = (shape * 31 + ancestor.childElementCount) | 0
-      const parent = ancestor.parentElement
-      if (parent === null) return 0
-      ancestor = parent
-    }
-    return shape
-  }
-
-  /** Whether the row is the transcript's tail, read again only when its shape moved. */
-  function tailOf(row: HTMLElement, shape: number, now: number) {
-    const standing = tailVerdicts.get(row)
-    if (standing !== undefined && standing.shape === shape && now - standing.at < REREAD_MS) return standing.tail
-    const tail = !followedByContent(row)
-    tailVerdicts.set(row, { shape, tail, at: now })
-    return tail
-  }
-
-  /** Whether another line replaced the host's words, read again only when the shape moved. */
-  function foreignLineOwns(row: HTMLElement, words: HTMLElement, shape: number, now: number) {
-    const standing = foreignVerdicts.get(row)
-    if (standing !== undefined && standing.shape === shape && now - standing.at < REREAD_MS) return standing.foreign
-    const foreign = foreignRunningLineOwns(words, lines.get(row)?.line, WORDS_ATTR)
-    foreignVerdicts.set(row, { shape, foreign, at: now })
-    return foreign
-  }
-
   /** Read the pin's classification and live composer height before any frame task writes its words. */
   function readTails() {
     if (stopped || tailReadings !== null) return
     const readings = new Map<HTMLElement, { tail: boolean, composerHeight: string }>()
     if (hostChatSeat(ctx) !== null) {
-      const now = Date.now()
       for (const row of runningRows.all()) {
-        readings.set(row, { tail: tailOf(row, shapeOf(row), now), composerHeight: composerHeight.read(row) })
+        readings.set(row, { tail: !followedByContent(row), composerHeight: composerHeight.read(row) })
       }
     }
     tailReadings = readings
@@ -369,7 +316,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // Watched from the first pass that sees the row, drawn or yielded: the marks
     // the hand-over reads arrive without a publish, and this pass may have
     // released the line before the next clock tick.
-    watchOwnership(row)
+    const watch = watchOwnership(row)
     // The host keeps the running row's slot after the turn stops, marked
     // `data-holding`, until the actions row replaces it (RunningStatus). It
     // still answers `[data-chat-running]` and holds its content span, so a pass
@@ -379,8 +326,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       return
     }
     const words = row.querySelector<HTMLElement>(CHAT_RUNNING_TEXT_SELECTOR)
-    const shape = words === null ? 0 : shapeOf(row)
-    if (words === null || foreignLineOwns(row, words, shape, now)) {
+    if (words === null) {
+      release(row)
+      return
+    }
+    if (watch.verdict?.words !== words) {
+      watch.verdict = { words, foreign: foreignRunningLineOwns(words, lines.get(row)?.line, WORDS_ATTR) }
+    }
+    if (watch.verdict.foreign) {
       release(row)
       return
     }
@@ -410,9 +363,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // standing from before holds the line instead of falling back and returning.
     const waiting = waitingWord(prefs.brand, hostChatCopy('chat.deepDiving', 'Deep diving', ctx), copy(THINKING_KEY))
     const own = activity !== null && activity.key === null && activity.aboutCall === undefined
-    const said = activity === null || activity.key === THINKING_KEY
-      ? null
-      : activity.key === null ? (activity.text ?? '') : copyState(activity.key, activity.params)
+    let said: string | null = null
+    if (activity !== null && activity.key !== THINKING_KEY) {
+      said = activity.key === null ? (activity.text ?? '') : copyState(activity.key, activity.params)
+    }
     const pass = wordForPass({
       word: said,
       own,
@@ -480,8 +434,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function release(row: HTMLElement) {
     const parts = lines.get(row)
     if (parts !== undefined) removeLine(row, parts)
-    tailVerdicts.delete(row)
-    foreignVerdicts.delete(row)
     hostWords.get(row)?.removeAttribute(WORDS_ATTR)
     hostWords.delete(row)
     follows.get(row)?.stop()
@@ -503,9 +455,9 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const row of [...lines.keys()]) {
       if (!running.has(row)) release(row)
     }
-    for (const [row, stop] of [...ownershipWatches]) {
+    for (const [row, watch] of ownershipWatches) {
       if (running.has(row)) continue
-      stop()
+      watch.stop()
       ownershipWatches.delete(row)
       composerHeight.release(row)
     }
@@ -528,6 +480,9 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
           read: readTails,
           write() {
             cancelTick = null
+            // CSS rules, animations and media queries can change visibility
+            // without a DOM record. Only the existing clock forces a reread.
+            for (const watch of ownershipWatches.values()) watch.verdict = undefined
             try { syncLines() } finally { writeTails() }
           },
         })
@@ -597,8 +552,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // still standing.
     for (const followed of [...follows.values()]) followed.stop()
     follows.clear()
-    for (const [row, stop] of [...ownershipWatches]) {
-      stop()
+    for (const [row, watch] of ownershipWatches) {
+      watch.stop()
       composerHeight.release(row)
     }
     ownershipWatches.clear()

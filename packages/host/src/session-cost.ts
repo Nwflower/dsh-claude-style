@@ -13,13 +13,13 @@
  * the memory and refolds on the next ask. A replaced price table clears every
  * total, so the next ask re-prices the log against the table in force.
  */
-import { PACKAGE_NAME } from '@dsh-claude-style/contracts/package'
 import { costMicro, isPeak, priceFor } from '@dsh-claude-style/contracts/prices'
 import { overlayBilling, parseBillingTable } from '@dsh-claude-style/contracts/billing-table'
 import type { BillingRow } from '@dsh-claude-style/contracts/billing-table'
 import type { PriceDocument, PriceUsage, SessionCostAnswer } from '@dsh-claude-style/contracts/prices'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
-import { readEvents } from '@dsh-claude-style/engine/node/session-events'
+import { liveTail, nextSequence, sequenceOf, sessionEventWatch } from '@dsh-claude-style/engine/node/session-events'
+import { CLOSED_SESSION_TTL_MS, readSessionLog, remember } from './session-log.js'
 import { liveSessionOf } from './host-services.js'
 import { modelOf, usageOf } from './usage-fold.js'
 import type { UsageEvent } from './usage-fold.js'
@@ -175,56 +175,32 @@ export function foldSessionCost(events: readonly UsageEvent[], document: PriceDo
 interface SessionCostStore {
   ensure(): void
   get(sessionId: string, billing?: BillingRows): Promise<SessionCostAnswer | null>
+  evict(sessionId: string): void
   dispose(): void
 }
 
 /** How long a total is trusted without a live session or event subscription before refolding. */
 const STALE_MS = 10_000
-/** Closed sessions cannot mutate without reopening live or emitting session/event. */
-const CLOSED_STALE_MS = 5 * 60_000
-
-function nextSeqOf(events: readonly UsageEvent[]): number | null {
-  if (events.length === 0) return 0
-  const last = events[events.length - 1]?.seq
-  return typeof last === 'number' && Number.isFinite(last) ? last + 1 : null
-}
 
 export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionCostStore {
-  const states = new Map<string, CostState>()
-  /** Next expected event sequence number per folded session, or null when events carry no seq. */
-  const nextSeqs = new Map<string, number | null>()
+  const states = new Map<string, { state: CostState, next: number | null, at: number }>()
   /**
    * The rows the live subscription prices with, and the signature of the last
    * ask: a reader who edits the table gets every total folded again.
    */
   let liveBilling: BillingRows = NO_BILLING
   let billingSignature = ''
-  /** When each total was last advanced, by a live event or by a fold. */
-  const touchedAt = new Map<string, number>()
-  /** In-flight folds, keyed by session and the billing rows they price with. */
-  const pending = new Map<string, { billing: BillingRows, work: Promise<SessionCostAnswer | null> }>()
-  let stopEvents: (() => void) | null = null
-  const offPriceChange = prices.onChange(() => {
-    // The next ask re-prices the log against the table now in force.
-    states.clear()
-    nextSeqs.clear()
-    touchedAt.clear()
-    pending.clear()
-  })
+  const pending = new Map<string, Promise<SessionCostAnswer | null>>()
+  const watch = sessionEventWatch(ctx, observe)
+  const offPriceChange = prices.onChange(clear)
 
-  function touchState(sessionId: string, state: CostState) {
-    states.delete(sessionId)
-    states.set(sessionId, state)
+  function clear() {
+    states.clear()
+    pending.clear()
   }
 
-  function trim() {
-    while (states.size > KEPT_SESSIONS) {
-      const oldest = states.keys().next().value
-      if (oldest === undefined || oldest === '') break
-      states.delete(oldest)
-      nextSeqs.delete(oldest)
-      touchedAt.delete(oldest)
-    }
+  function keep(id: string, state: CostState, next: number | null) {
+    remember(states, id, { state, next, at: Date.now() }, KEPT_SESSIONS)
   }
 
   function answer(state: CostState): SessionCostAnswer {
@@ -233,26 +209,13 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
 
   /** Price one committed event into a session already folded. */
   function observe(sessionId: string, event: UsageEvent) {
-    const state = states.get(sessionId)
-    if (state === undefined) return
+    const held = states.get(sessionId)
+    if (held === undefined) return
     const document = prices.document()
     if (document === null) return
-    const seq = typeof event?.seq === 'number' && Number.isFinite(event.seq) ? event.seq : null
-    const expected = nextSeqs.get(sessionId) ?? null
-    if (seq !== null && expected !== null && seq < expected) return
-    const next = applyCostEvent(state, event, document, liveBilling)
-    touchState(sessionId, next)
-    nextSeqs.set(sessionId, seq !== null ? seq + 1 : null)
-    touchedAt.set(sessionId, Date.now())
-  }
-
-  function ensure() {
-    if (stopEvents !== null || typeof ctx.on !== 'function') return
-    const off = ctx.on('session/event', (session: { id?: unknown } | null, event: UsageEvent) => {
-      const id = typeof session?.id === 'string' ? session.id : ''
-      if (id !== '') observe(id, event)
-    })
-    stopEvents = typeof off === 'function' ? off as () => void : () => {}
+    const seq = sequenceOf(event)
+    if (seq !== null && held.next !== null && seq < held.next) return
+    keep(sessionId, applyCostEvent(held.state, event, document, liveBilling), seq === null ? null : seq + 1)
   }
 
   async function get(sessionId: string, billing: BillingRows = NO_BILLING): Promise<SessionCostAnswer | null> {
@@ -261,76 +224,55 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
     if (signature !== billingSignature) {
       billingSignature = signature
       liveBilling = billing
-      states.clear()
-      nextSeqs.clear()
-      touchedAt.clear()
-      // Drop in-flight folds from the previous billing rows so they cannot write stale totals into the new table.
-      pending.clear()
+      clear()
     }
     const document = prices.document()
     const held = states.get(sessionId)
-    const touched = touchedAt.get(sessionId)
     const live = liveSessionOf<UsageEvent>(ctx, sessionId)
+    const liveSeq = sequenceOf(live)
     if (held !== undefined) {
-      const liveSeq = typeof live?.seq === 'number' && Number.isFinite(live.seq) ? live.seq : null
-      const expected = nextSeqs.get(sessionId) ?? null
-      if (live !== null && liveSeq !== null && expected !== null) {
-        if (liveSeq === expected) {
-          touchState(sessionId, held)
-          touchedAt.set(sessionId, Date.now())
-          return answer(held)
-        }
-        if (liveSeq > expected && typeof live.snapshotEvents === 'function' && document !== null) {
-          let state = held
-          for (const event of live.snapshotEvents(expected)) {
-            state = applyCostEvent(state, event, document, liveBilling)
-          }
-          touchState(sessionId, state)
-          nextSeqs.set(sessionId, liveSeq)
-          touchedAt.set(sessionId, Date.now())
+      if (liveSeq !== null && held.next !== null) {
+        const tail = liveTail(live, held.next)
+        if (tail && (document !== null || tail.next === held.next)) {
+          let state = held.state
+          if (document) for (const event of tail.events) state = applyCostEvent(state, event, document, liveBilling)
+          keep(sessionId, state, tail.next)
           return answer(state)
         }
-      } else if (touched !== undefined) {
-        const ttl = stopEvents !== null && live === null ? CLOSED_STALE_MS : STALE_MS
-        if (Date.now() - touched < ttl) {
-          touchState(sessionId, held)
-          return answer(held)
-        }
+      } else {
+        const ttl = watch.active && live === null ? CLOSED_SESSION_TTL_MS : STALE_MS
+        if (Date.now() - held.at < ttl) return answer(remember(states, sessionId, held).state)
       }
     }
     const running = pending.get(sessionId)
-    if (running !== undefined && billingKeyOf(running.billing) === signature) return running.work
+    if (running !== undefined) return running
     if (document === null) return null
-    const work = readEvents<UsageEvent>(ctx, PACKAGE_NAME, sessionId, 'the session cost')
+    const work = readSessionLog<UsageEvent>(ctx, sessionId, liveSeq, 'the session cost')
       .then((events) => {
         if (events === null) return null
         const state = foldSessionCost(events, document, billing)
         // An ask priced with other rows displaced this fold; its answer still
         // reaches its own caller and leaves the cache to the newer rows.
-        if (pending.get(sessionId)?.work !== work) return answer(state)
-        touchState(sessionId, state)
-        nextSeqs.set(sessionId, nextSeqOf(events))
-        touchedAt.set(sessionId, Date.now())
-        trim()
+        if (pending.get(sessionId) === work) keep(sessionId, state, nextSequence(events))
         return answer(state)
       }).finally(() => {
-        if (pending.get(sessionId)?.work === work) pending.delete(sessionId)
+        if (pending.get(sessionId) === work) pending.delete(sessionId)
       })
-    pending.set(sessionId, { billing, work })
+    pending.set(sessionId, work)
     return work
   }
 
   return {
-    ensure,
+    ensure: watch.ensure,
     get,
+    evict(sessionId: string) {
+      states.delete(sessionId)
+      pending.delete(sessionId)
+    },
     dispose() {
       offPriceChange()
-      if (stopEvents !== null) stopEvents()
-      stopEvents = null
-      states.clear()
-      nextSeqs.clear()
-      touchedAt.clear()
-      pending.clear()
+      watch.dispose()
+      clear()
     },
   }
 }

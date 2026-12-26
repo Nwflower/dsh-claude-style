@@ -7,6 +7,7 @@ import { clearSurfaceFromToggles, type SurfaceToggleBox } from './band-clearance
 import { cacheFirstMatch, findSidebarBrand, findSidebarRoot, findSidebarToggle, findWindowsMenu } from '@dsh-claude-style/engine/host'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { onModelCopyLoaded } from '../../shared/model-copy'
+import { waitForDom } from '../../shared/wait-for-dom'
 import { mountStylesheet } from '../../core/stylesheet'
 import { buildElement, createStamp, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { dsBotInstalled, dsBotSurfaceActive, subscribePageOwner } from '../../shared/visual-owner'
@@ -115,30 +116,39 @@ export function install() {
     button.click()
   }
 
-  /**
-   * ds-bot's own route to Agent mode, the last item of its account menu. The
-   * menu renders after the click returns, so the item is pressed on the next
-   * frame, and the menu is kept out of sight until it has closed again.
-   */
+  let cancelSwitch: (() => void) | null = null
+
+  function finishSwitch() {
+    cancelSwitch?.()
+    cancelSwitch = null
+    body.removeAttribute(SWITCHING_ATTR)
+  }
+
+  /** Keep the portal hidden across both commits, including delayed menu removal (D74). */
   function pressAgentItem() {
+    if (cancelSwitch !== null) return
     const account = seat.botAccount()
     if (account === null) throw new Error('surface: ds-bot\'s account button is not on the page')
     body.toggleAttribute(SWITCHING_ATTR, true)
-    account.click()
-    cancelSwitchFrame = requestFrame({
-      write() {
-        cancelSwitchFrame = null
-        const item = seat.botAgentItem()
-        cancelSwitchFrame = requestFrame({
-          write() {
-            cancelSwitchFrame = null
-            body.removeAttribute(SWITCHING_ATTR)
-          },
+    const menuChanges = { timeoutMs: 1000, attributeFilter: ['class', 'role'], beforePaint: true }
+    cancelSwitch = waitForDom({
+      ...menuChanges,
+      read: seat.botAgentItem,
+      ready(item) {
+        cancelSwitch = waitForDom({
+          ...menuChanges,
+          read: () => item.isConnected ? null : true,
+          ready: finishSwitch,
+          onTimeout: finishSwitch,
         })
-        if (item === null) throw new Error('surface: ds-bot\'s account menu carries no Agent mode item')
         item.click()
       },
+      onTimeout() {
+        finishSwitch()
+        throw new Error('surface: ds-bot\'s account menu carries no Agent mode item')
+      },
     })
+    account.click()
   }
 
   function choose(mode: Mode) {
@@ -282,12 +292,6 @@ export function install() {
 
   // The pass reads and writes, so it runs in the frame's write phase (D40).
   let cancelPass: (() => void) | null = null
-  /**
-   * The two frames the mode switch presses ds-bot's own menu in. They outlive
-   * the press, so the teardown drops them: a press still waiting would click
-   * ds-bot's item, and the mark it lifts, after the switch is off the page.
-   */
-  let cancelSwitchFrame: (() => void) | null = null
   const pass = {
     write() {
       cancelPass = null
@@ -309,8 +313,7 @@ export function install() {
   return () => {
     if (cancelPass !== null) cancelPass()
     cancelPass = null
-    if (cancelSwitchFrame !== null) cancelSwitchFrame()
-    cancelSwitchFrame = null
+    finishSwitch()
     stopMutations()
     stopOwner()
     stopCopy()
@@ -320,7 +323,6 @@ export function install() {
     detach()
     for (const { tip } of options) tip.release()
     body.removeAttribute(SURFACE_ATTR)
-    body.removeAttribute(SWITCHING_ATTR)
     stopSheet()
   }
 }

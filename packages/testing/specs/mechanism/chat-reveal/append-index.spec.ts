@@ -81,6 +81,22 @@ test('the characters fading at once stay bounded in total', () => {
   expect(state.textSnapshots.get(container)!.length).toBe(11)
 })
 
+test('an append can fill the remaining capacity exactly but never partially fades an oversized batch', () => {
+  const state = freshState()
+  const { scan } = scannerFor(state)
+  const container = streamingContainer('a')
+  scan(null)
+  const tail = 'b'.repeat(CHAT_REVEAL_ACTIVE_LIMIT)
+  container.firstChild!.textContent += tail
+  scan(null)
+  expect(state.liveRuns).toHaveLength(1)
+  expect(state.textSnapshots.get(container)?.length).toBe(1 + tail.length)
+  container.firstChild!.textContent += tail.slice(1)
+  scan(null)
+  expect(state.liveRuns).toHaveLength(CHAT_REVEAL_ACTIVE_LIMIT)
+  expect(state.liveRuns[1]!.start).toBe(1 + tail.length)
+})
+
 test('one index answers an offset and a slice by binary search', () => {
   const first = document.createTextNode('ab')
   const second = document.createTextNode('cd')

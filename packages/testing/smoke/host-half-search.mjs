@@ -101,7 +101,83 @@ export async function hostSearch({ mod, fakeHost, request, browser, crossSite, s
   check("reading an open session's log costs the store one listing, the prewarm's own",
     same(liveLists, [3]), JSON.stringify(liveLists))
   fs.rmSync(liveHome, { recursive: true, force: true })
+  await hostSearchServiceDelegation({ mod, fakeHost, request, browser, scratchHome, searchEvents, stored })
   await hostSearchBudget({ mod, fakeHost, scratchHome })
+}
+
+/** Host `ctx.sessionSearch` delegation, disabled fallback, and deletion-event cache eviction. */
+async function hostSearchServiceDelegation({ mod, fakeHost, request, browser, scratchHome, searchEvents, stored }) {
+  const SEARCH = '/dsh-claude-style/session-search'
+  const delegatedCalls = []
+  const delegatedLists = []
+  const delegatedReads = []
+  const delegatedHost = fakeHost(mod, {
+    fenced: true,
+    home: path.join(scratchHome, 'search-delegated'),
+    events: searchEvents,
+    stored,
+    lists: delegatedLists,
+    reads: delegatedReads,
+    sessionSearch: {
+      capabilities: () => ({ enabled: true, indexedFields: ['prompt', 'response'], maxLimit: 20 }),
+      search: async (query, options) => {
+        delegatedCalls.push({ query, hasSignal: options?.signal !== undefined })
+        return {
+          items: [{
+            sessionId: 'session-host-hit',
+            match: { field: 'prompt', seq: 7, time: 9000, snippet: '这是官方全文搜索命中', highlights: [{ start: 4, end: 8 }] },
+          }],
+        }
+      },
+    },
+  })
+  const warmAnswer = await request(delegatedHost, SEARCH, 'GET', '', browser)
+  const hitAnswer = await request(delegatedHost, `${SEARCH}?q=${encodeURIComponent('全文搜索')}`, 'GET', '', browser)
+  const hitBody = JSON.parse(hitAnswer.body)
+  check('enabled ctx.sessionSearch skips warm reads and maps delegated hits with highlights',
+    warmAnswer.status === 200 && hitAnswer.status === 200 && delegatedLists.length === 0 && delegatedReads.length === 0
+      && delegatedCalls.length === 1 && delegatedCalls[0].query.limit === 20
+      && hitBody.sessions[0]?.sessionId === 'session-host-hit' && hitBody.sessions[0]?.role === 'user'
+      && hitBody.sessions[0]?.seq === 7 && hitBody.sessions[0]?.snippet.slice(...hitBody.sessions[0].match) === '全文搜索',
+    JSON.stringify({ delegatedCalls, delegatedLists, delegatedReads, hitBody }))
+  delegatedHost.dispose()
+
+  const fallbackReads = []
+  const fallbackHost = fakeHost(mod, {
+    fenced: true,
+    home: path.join(scratchHome, 'search-disabled'),
+    events: searchEvents,
+    stored,
+    reads: fallbackReads,
+    sessionSearch: {
+      capabilities: () => ({ enabled: false, indexedFields: ['prompt', 'response'] }),
+      search: async () => { throw new Error('disabled sessionSearch must not be called') },
+    },
+  })
+  const fallbackAnswer = await request(fallbackHost, `${SEARCH}?q=${encodeURIComponent('搜索框')}`, 'GET', '', browser)
+  const fallbackBody = JSON.parse(fallbackAnswer.body)
+  check('disabled ctx.sessionSearch falls back cleanly to local corpus search',
+    fallbackAnswer.status === 200 && fallbackBody.sessions[0]?.sessionId === 'session-a' && fallbackReads.length === 2,
+    JSON.stringify({ fallbackBody, fallbackReads }))
+  fallbackHost.dispose()
+
+  const evictHome = path.join(scratchHome, 'search-evict')
+  const evictHost = fakeHost(mod, {
+    fenced: true,
+    listen: true,
+    home: evictHome,
+    events: searchEvents,
+    stored,
+  })
+  await request(evictHost, `${SEARCH}?q=${encodeURIComponent('搜索框')}`, 'GET', '', browser)
+  const cacheDir = path.join(evictHome, 'cache', 'dsh-claude-style', 'search')
+  const beforeFiles = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(name => name.endsWith('.json')) : []
+  await evictHost.emit('workspace/session-deleted', { sessionIds: ['session-a'] })
+  const afterFiles = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(name => name.endsWith('.json')) : []
+  check('workspace/session-deleted removes the deleted session cache file',
+    beforeFiles.length > afterFiles.length,
+    JSON.stringify({ beforeFiles, afterFiles }))
+  evictHost.dispose()
 }
 
 /** Drive the shipped search module through the same session-service boundary as its route. */

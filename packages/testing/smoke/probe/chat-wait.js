@@ -419,9 +419,6 @@
           follow: document.body.hasAttribute('data-dsh-claude-chat-follow'),
         }
       }
-      // A change of owner that is only a style is read on the line's own
-      // quarter-second tick (chat-wait.ts), so each reading waits for the line
-      // to stand aside or come back, and a line that never does fails by name.
       var owned = async function (lineStands, what) {
         var seen = await probe.until(ownership, function (frames) {
           var last = frames[frames.length - 1]
@@ -431,6 +428,13 @@
       }
       words.style.display = 'none'
       r.wait.takeover = await owned(false, 'the line standing aside for a visible replacement')
+      // Updating a Text node in place leaves every child count and element intact.
+      foreignLine.firstChild.data = ''
+      await probe.settle()
+      r.wait.emptyReplacement = ownership()
+      foreignLine.firstChild.data = 'Third-party status'
+      await probe.settle()
+      r.wait.editedReplacement = ownership()
       foreignLine.hidden = true
       r.wait.hiddenReplacement = await owned(true, 'the line coming back once the replacement hides')
       foreignLine.hidden = false
@@ -500,7 +504,15 @@
       var laterMessage = document.createElement('div')
       laterMessage.textContent = 'A later reader message'
       laterMessage.style.height = '80px'
+      row.before(laterMessage)
+      await probe.settle()
       row.after(laterMessage)
+      await probe.settle()
+      r.wait.pin.reordered = pinOf()
+      laterMessage.style.visibility = 'hidden'
+      await probe.settle()
+      r.wait.pin.hidden = pinOf()
+      laterMessage.style.visibility = 'visible'
       r.wait.pin.afterMessage = await unpinnedFor(laterMessage, 'the row standing down for a later reader message')
       // The question card travels into the column after the display-contents
       // flow slot, so the following-content walk has to cross that slot's edge.

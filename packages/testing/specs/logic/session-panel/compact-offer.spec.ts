@@ -8,7 +8,7 @@
  *   the session and teaches the reader to ignore it.
  */
 import { expect, test } from 'vitest'
-import { compactionThreshold } from '@dsh-claude-style/contracts/compaction'
+import { CURRENT_COMPACTION_POLICY, compactionThreshold } from '@dsh-claude-style/contracts/compaction'
 import { COMPACT_OFFER_SHARE, compactOffer } from '@dsh-claude-style/client/pure'
 import type { PanelContext } from '@dsh-claude-style/contracts/session-panel'
 
@@ -18,6 +18,27 @@ test('the threshold is the window ratio, or the room left after the reservation 
   // A 300k window at 80% would be 240k, but the reservation leaves only 201,696.
   expect(compactionThreshold({ contextWindow: 300_000, reservedOutput: 32_768, policy: { thresholdRatio: 0.8, headroomTokens: 65_536 } })).toBe(201_696)
   expect(compactionThreshold({ contextWindow: 100_000, reservedOutput: 4_096, policy: { thresholdRatio: 0.9, headroomTokens: 20_000 } })).toBe(75_904)
+})
+
+test('DSH 0.4.0-alpha.1+ pressure threshold uses 0.9 and 32768 headroom without deducting reserved output', () => {
+  expect(compactionThreshold({
+    contextWindow: 1_000_000,
+    reservedOutput: 32_768,
+    policy: CURRENT_COMPACTION_POLICY,
+    deductReservedOutput: false,
+  })).toBe(900_000)
+  expect(compactionThreshold({
+    contextWindow: 300_000,
+    reservedOutput: 32_768,
+    policy: CURRENT_COMPACTION_POLICY,
+    deductReservedOutput: false,
+  })).toBe(267_232)
+  expect(compactionThreshold({
+    contextWindow: 32_768,
+    reservedOutput: 4_096,
+    policy: CURRENT_COMPACTION_POLICY,
+    deductReservedOutput: false,
+  })).toBeNull()
 })
 
 test('no usable policy answers no threshold', () => {

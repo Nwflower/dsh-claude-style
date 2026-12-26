@@ -13,6 +13,17 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
+test('selection reads reuse the last draft until its text or reference definitions change', () => {
+  const lines = ['[site][ref]', '', '[ref]: https://one.example']
+  const first = splitComposerBlocks(lines)
+  expect(splitComposerBlocks([...lines], first)).toBe(first)
+  lines[2] = '[ref]: https://two.example'
+  const edited = splitComposerBlocks(lines, first)
+  expect(edited).not.toBe(first)
+  expect(renderComposerBlock(edited.blocks[0]!.token, edited.links)?.querySelector('a')?.href).toBe('https://two.example/')
+  expect(splitComposerBlocks([''], edited).blocks).toEqual([])
+})
+
 test('splitComposerBlocks always yields in-range non-overlapping line intervals', () => {
   const lineArb = fc.oneof(
     fc.constant(''),

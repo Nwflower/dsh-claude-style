@@ -525,3 +525,28 @@ test('CSSOM rule binding skips nested @keyframes inside @supports and tracks @co
   expect(patchStylesheetRules(bound!, [[0, '.nested-at-live']])).toBe(true)
   expect(getComputedStyle(target).order).toBe('3')
 })
+
+test('a discarded rule invalidates ordinals without losing dynamic updates or overwriting external edits', () => {
+  adoptPartClasses(VOCABULARY)
+  const id = 'test-discarded-rule'
+  const sheet = {
+    text: ['.ignored:unknown-pseudo{order:1}', '{order:2}'],
+    rules: [[['', [sidebar.part('title'), 1] as const, '']]],
+    ordinals: [1],
+    styleRuleCount: 2,
+  }
+  cleanups.push(mountTemplateStylesheet({ id, sheet, packageName: 'test-pkg', pluginCss: 'test.css' }))
+  const style = document.getElementById(id) as HTMLStyleElement
+  expect(style.sheet!.cssRules).toHaveLength(1)
+  const anchor = hostElement(SIDEBAR_SLOT_SELECTOR)
+  const title = box('title', 'ab')
+  anchor.append(title)
+  document.body.append(anchor)
+  meetClass('title', title.className)
+  announceClasses()
+  expect(getComputedStyle(title).order).toBe('2')
+  style.textContent = '.external{order:3}'
+  meetClass('title', box('title', 'cd').className)
+  announceClasses()
+  expect(style.textContent).toBe('.external{order:3}')
+})

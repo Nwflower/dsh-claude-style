@@ -72,36 +72,47 @@ export function fenceRefused(ctx: DshContext, req: DshRequest, res: DshResponse,
   return true
 }
 
+type BodyEnd = 'end' | 'overflow' | 'error'
+
+/** Wait for each write before reading more. Keep the socket open for the refusal (D75). */
+export async function streamRequestBody(
+  req: DshRequest, limit: number, consume: (bytes: Buffer) => void | Promise<void>,
+): Promise<BodyEnd> {
+  let size = 0
+  try {
+    if (Number(req.headers?.['content-length']) > limit) return 'overflow'
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += bytes.byteLength
+      if (size > limit) return 'overflow'
+      await consume(bytes)
+    }
+    return 'end'
+  } catch (error) {
+    if (req.errored || req.destroyed) return 'error'
+    throw error
+  } finally {
+    if (!req.readableEnded) req.resume()
+  }
+}
+
 type BodyRead = { ok: true, body: Buffer } | { ok: false, reason: 'overflow' | 'error' }
 
-/** Read a bounded body while distinguishing byte overflow from stream transport errors. */
-function readBoundedBody(req: DshRequest, limit: number): Promise<BodyRead> {
-  return new Promise<BodyRead>((settle) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let done = false
-    req.on('data', (chunk: Buffer | string) => {
-      if (done) return
-      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8')
-      size += bytes.byteLength
-      if (size > limit) {
-        done = true
-        settle({ ok: false, reason: 'overflow' })
-        return
-      }
-      chunks.push(bytes)
-    })
-    req.on('end', () => {
-      if (done) return
-      done = true
-      settle({ ok: true, body: Buffer.concat(chunks) })
-    })
-    req.on('error', () => {
-      if (done) return
-      done = true
-      settle({ ok: false, reason: 'error' })
-    })
-  })
+/** Read a bounded body whole. */
+async function readBoundedBody(req: DshRequest, limit: number): Promise<BodyRead> {
+  const chunks: Buffer[] = []
+  const end = await streamRequestBody(req, limit, bytes => { chunks.push(bytes) })
+  return end === 'end' ? { ok: true, body: Buffer.concat(chunks) } : { ok: false, reason: end }
+}
+
+/**
+ * Answer 413 to an oversized body. Its remainder stays unread, so the socket ends
+ * once the response has finished flushing, never before it.
+ */
+export function refuseOversized(req: DshRequest, res: DshResponse, error: string) {
+  res.shouldKeepAlive = false
+  res.once('finish', () => req.destroy())
+  sendJson(res, 413, { ok: false, error })
 }
 
 /**
@@ -122,10 +133,7 @@ export async function readJsonBody(
   const read = await readBoundedBody(req, limit)
   if (!read.ok) {
     if (read.reason === 'overflow') {
-      // An oversized body leaves its remainder unread: end the socket once the
-      // 413 response finishes flushing, never before it.
-      res.once('finish', () => req.destroy())
-      sendJson(res, 413, { ok: false, error: 'request body too large' })
+      refuseOversized(req, res, 'request body too large')
     } else if (!res.headersSent) {
       sendJson(res, 400, { ok: false, error: 'request body unreadable' })
     }

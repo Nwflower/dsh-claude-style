@@ -108,8 +108,8 @@ interface CardState {
   input: HTMLElement | null
   /** Per card: views by source and occurrence, replaced on every render of this card. */
   views: Map<string, BlockView>
-  /** Serialized reference-link definitions at the last render; a change invalidates cached views. */
-  links: string
+  /** Only lexing depends on text alone. Selection and DOM segments still determine placement (D115). */
+  draft?: DraftBlocks
   placed: PlacedBlock[]
   /** Whether the last read saw an active selection inside this card's input. */
   hadActive: boolean
@@ -303,7 +303,7 @@ export function install() {
     layer.className = LAYER_CLASS
     layer.setAttribute('aria-hidden', 'true')
     layer.setAttribute(QUIET_ATTR, '')
-    const state: CardState = { id: ++nextCard, layer, input: null, views: new Map(), links: '', placed: [], hadActive: false }
+    const state: CardState = { id: ++nextCard, layer, input: null, views: new Map(), placed: [], hadActive: false }
     states.set(card, state)
     card.setAttribute(COMPOSER_LIVE_ATTR, String(state.id))
     return state
@@ -322,6 +322,7 @@ export function install() {
     const existing = states.get(card)
     if (isEmptyDraft(read.lines) && (existing === undefined || (existing.placed.length === 0 && existing.views.size === 0))) {
       if (existing !== undefined) {
+        delete existing.draft
         existing.hadActive = read.active !== null
         if (existing.input !== read.input) {
           if (existing.input !== null) inputSizes.delete(existing.input)
@@ -342,10 +343,9 @@ export function install() {
     if (read.font !== null && state.layer.style.font !== read.font) state.layer.style.font = read.font
 
     const { lines } = read
-    const { blocks, links } = splitBlocks(lines.map(line => line.text))
-    const groups = groupBlocks(lines, blocks)
-    const linksKey = Object.keys(links).length === 0 ? '' : JSON.stringify(links)
-    const reuseViews = linksKey === state.links
+    const draft = splitBlocks(lines.map(line => line.text), state.draft)
+    const groups = groupBlocks(lines, draft.blocks)
+    const reuseViews = draft.linksKey === state.draft?.linksKey
     const views = new Map<string, BlockView>()
     const placed: PlacedBlock[] = []
     const seen = new Map<string, number>()
@@ -366,7 +366,7 @@ export function install() {
       if (view !== undefined) {
         state.views.delete(key)
       } else {
-        const content = renderGroup(group, links)
+        const content = renderGroup(group, draft.links)
         if (content === null) continue
         const element = document.createElement('div')
         element.className = BLOCK_CLASS
@@ -389,7 +389,7 @@ export function install() {
     const hadPlaced = state.placed.length > 0
     for (const view of state.views.values()) dropView(view)
     state.views = views
-    state.links = linksKey
+    state.draft = draft
     state.placed = placed
     const order = placed.map(block => block.view.element)
     if (order.some((element, index) => state.layer.children[index] !== element) || state.layer.children.length !== order.length) state.layer.replaceChildren(...order)

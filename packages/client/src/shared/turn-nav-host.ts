@@ -1,5 +1,5 @@
 import { requestFrame } from '@dsh-claude-style/engine/frame'
-import { closestConversationSession, conversationSessionId, findChatTarget, findConversationSession, sessionOutline } from '@dsh-claude-style/engine/host'
+import { closestConversationSession, conversationSession, findChatTarget, findConversationSession, observeSession, sessionOutline } from '@dsh-claude-style/engine/host'
 import { hostChatSeat } from '../core/i18n'
 import { CONVERSATION_SCROLL_SELECTOR, TURN_RAIL_CURRENT_SELECTOR, TURN_RAIL_INSET, TURN_RAIL_MARK_SELECTOR, TURN_RAIL_PITCH, TURN_RAIL_SCROLLER_SELECTOR, TURN_RAIL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { closestFrom } from '@dsh-claude-style/engine/dom'
@@ -56,10 +56,18 @@ export function createTurnNavHost(ctx: HostContext) {
   let items: TurnItem[] = []
   /** The mark count last read from a rail's content height, and the list length it agreed with. */
   let markCount: { found: Element, length: number, value: number } | null = null
-  /** The jump in flight: its generation and what cancels the frame it waits on. */
-  let jumpGeneration = 0
-  let cancelJumpFrame: (() => void) | null = null
+  /** A virtualised mark belongs to one session even if the host reuses its rail (D91). */
+  type Jump = { sessionId: string, cancelFrame?: () => void }
+  let activeJump: Jump | null = null
   let stopped = false
+
+  function cancelJump() {
+    activeJump?.cancelFrame?.()
+    activeJump = null
+  }
+  const stopSession = observeSession(id => {
+    if (activeJump?.sessionId !== id) cancelJump()
+  })
 
   /** The shown conversation's rail, or null below two turns or away from the chat view. */
   function findRail() {
@@ -222,20 +230,22 @@ export function createTurnNavHost(ctx: HostContext) {
    *
    * @param turn - the turn to jump to.
    * @param onPressed - called right after the mark is pressed, with the
-   *     conversation's scroller and its position just before the press.
+   *     conversation's scroller, its position just before the press and the originating session.
    */
-  function jumpToTurn(turn: number, onPressed: (scroller: HTMLElement | null, before: number | null) => void) {
-    const generation = ++jumpGeneration
-    if (cancelJumpFrame !== null) cancelJumpFrame()
-    cancelJumpFrame = null
+  function jumpToTurn(turn: number, onPressed: (scroller: HTMLElement | null, before: number | null, sessionId: string) => void) {
+    cancelJump()
+    const sessionId = conversationSession()
+    if (stopped || sessionId === null) return
+    const jump: Jump = { sessionId }
+    activeJump = jump
+    const current = () => activeJump === jump && conversationSession() === sessionId
     let frames = 0
     let scrolled = false
     const step = () => {
-      cancelJumpFrame = null
-      if (stopped || generation !== jumpGeneration) return
+      jump.cancelFrame = undefined
+      if (!current()) return
       const found = findRail()
-      const sessionId = conversationSessionId(findConversationSession())
-      if (found === null || sessionId === null) return
+      if (found === null) return
       const list = turnItems(sessionId)
       const index = list.findIndex(item => item.turn === turn)
       if (index < 0) return
@@ -244,7 +254,7 @@ export function createTurnNavHost(ctx: HostContext) {
         const scroller = closestFrom(found, CONVERSATION_SCROLL_SELECTOR)
         const before = scroller === null ? null : scroller.scrollTop
         mark.click()
-        onPressed(scroller, before)
+        if (current()) onPressed(scroller, before, sessionId)
         return
       }
       if (!scrolled) {
@@ -257,7 +267,7 @@ export function createTurnNavHost(ctx: HostContext) {
       if (++frames > MARK_WAIT_FRAMES) {
         throw new Error(`dsh-claude-style: the turn rail never offered a mark for turn ${turn} of ${list.length} (it holds ${railMarkCount(found, list.length)})`)
       }
-      cancelJumpFrame = requestFrame({ write: step })
+      jump.cancelFrame = requestFrame({ write: step })
     }
     step()
   }
@@ -274,8 +284,8 @@ export function createTurnNavHost(ctx: HostContext) {
     /** Drop the jump in flight. */
     stop() {
       stopped = true
-      if (cancelJumpFrame !== null) cancelJumpFrame()
-      cancelJumpFrame = null
+      stopSession()
+      cancelJump()
       rail = null
     },
   }

@@ -34,6 +34,19 @@ export async function hostBrand({ host, request, browser, home }) {
   check('a traversal reference is refused', refused.status === 400, 'HTTP ' + refused.status)
   const wrongType = await request(host, asset + '?id=company&slot=mark-light', 'PUT', light, { ...browser, 'content-type': 'image/gif' })
   check('preset upload keeps the legacy type checks', wrongType.status === 415, 'HTTP ' + wrongType.status)
+  const legacy = '/dsh-claude-style/brand/wordmark'
+  const oldUpload = await request(host, legacy, 'PUT', light, headers)
+  check('legacy writes keep the two-slot status answer', oldUpload.status === 200
+    && JSON.parse(oldUpload.body).wordmark.type === 'image/svg+xml' && 'mark' in JSON.parse(oldUpload.body), oldUpload.body)
+  for (const route of [legacy, lightAnswer.wordmark.url]) {
+    const invalid = await request(host, route, 'PUT', dark, { ...browser, 'content-type': 'image/png' })
+    const head = await request(host, route, 'HEAD', '', browser)
+    const kept = await request(host, route, 'GET', '', browser)
+    check('both image APIs preserve the previous image on signature mismatch and omit the HEAD body',
+      invalid.status === 400 && head.status === 200 && head.raw === null && kept.body === light, route)
+  }
+  const legacyDelete = await request(host, legacy, 'DELETE', '', browser)
+  check('legacy deletion returns its updated status', JSON.parse(legacyDelete.body).wordmark === null, legacyDelete.body)
   await request(host, asset + '?id=company&slot=wordmark-light', 'DELETE', '', browser)
   const removed = JSON.parse((await readStatus(preset, 'light')).body)
   check('deleting one managed variant leaves its YAML partner intact', removed.mark.url.includes('light.svg') && removed.wordmark === null && removed.problems.length === 1, JSON.stringify(removed))

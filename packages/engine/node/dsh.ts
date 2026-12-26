@@ -14,8 +14,12 @@ export interface DshContext {
   effect?(run: () => void): void
   /** Listen for one host event; the listener drops with this generation. */
   on?(name: string, listener: (...args: any[]) => void, options?: { prepend?: boolean }): unknown
-  /** The loader fiber, which carries the entry that mounted this half. */
-  fiber?: { entry?: { id?: unknown, options?: unknown } }
+  /** The loader fiber, which carries the entry that mounted this half and optional lifecycle primitives. */
+  fiber?: {
+    entry?: { id?: unknown, options?: unknown }
+    readonly signal?: AbortSignal
+    task?<T>(callback: () => Promise<T> | T): Promise<T>
+  }
 }
 
 export interface DshScope extends DshContext {
@@ -31,7 +35,10 @@ export interface DshScope extends DshContext {
  */
 export interface DshSessionObservation {
   readonly events: readonly unknown[]
-  dispose(): void
+  readonly header?: { cwd?: string }
+  readonly projections?: { values?: Record<string, unknown> }
+  dispose?(): void
+  [Symbol.dispose]?(): void
 }
 
 /** The host's settings domain, as the half configures it. */

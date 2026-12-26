@@ -10,17 +10,24 @@ diff --git a/packages/host/src/session-name.ts b/packages/host/src/session-name.
  
  export function sessionDirectoryName(id: string): string {
    if (id === '.') return '~002E'
-diff --git a/packages/host/src/routes.ts b/packages/host/src/routes.ts
---- a/packages/host/src/routes.ts
-+++ b/packages/host/src/routes.ts
-@@ -162,7 +162,9 @@ async function deleteSession(ctx: DshContext, req: DshRequest, res: DshResponse,
-     sendJson(res, 400, { ok: false, error: 'invalid session id' })
-     return
+diff --git a/packages/host/src/session-delete.ts b/packages/host/src/session-delete.ts
+--- a/packages/host/src/session-delete.ts
++++ b/packages/host/src/session-delete.ts
+@@ -17,7 +17,7 @@ import type { DshContext, DshPeerScope, DshRequest, DshResponse } from '@dsh-cla
+ import { harnessPath } from '@dsh-claude-style/engine/node/harness-home'
+ import { fenceRefused, readJsonBody, sendJson } from '@dsh-claude-style/engine/node/http'
+ import { insideRoot } from './paths.js'
+-import { SESSION_ID_RE } from './session-name.js'
++import { SESSION_ID_RE, sessionDirectoryName } from './session-name.js'
+ import { sessionIsArchived, sessionIsLive, type SessionWatch } from './session-disposal.js'
+ import type { HostSessionPersistence, HostWorkspaceRegistry, SessionDeletionReservationLike } from './host-services.js'
+ 
+@@ -171,7 +171,7 @@ export async function deleteSession(ctx: DshContext, req: DshRequest, res: DshRe
    }
+   // Legacy persistence without reserveDeletion: remove the escaped directory name inside the sessions root.
+   const root = resolve(harnessPath(ctx, 'sessions'))
 -  const storedName = sessionId
-+  // The id is looked up under the name the storage holds it under, never under
-+  // its own spelling: `:` and `@` in a plugin-generated id are escaped there.
 +  const storedName = sessionDirectoryName(sessionId)
-   if (sessionIsLive(ctx, sessionId)) {
-     sendJson(res, 409, { ok: false, error: 'session is open' })
-     return
+   const dir = findSessionDirectory(root, storedName)
+   if (dir === null) {
+     await unarchiveSession(ctx, sessionId)

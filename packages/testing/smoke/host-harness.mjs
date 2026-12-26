@@ -2,7 +2,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 
 function fakeHost(mod, options = {}) {
-  const { fenced, home, live = [], events, stored, reads, releases, lists, listCalls, registry, tails, queryShapes, broken, onRead, projections, observeCwds, sessionProjections, persistence: providedPersistence, jobs, agents, commands, directories = {}, filesystem, loader, listen = false, config, sessions: providedSessions } = options
+  const { fenced, home, live = [], events, stored, reads, releases, lists, listCalls, registry, tails, queryShapes, broken, onRead, projections, observeCwds, sessionProjections, persistence: providedPersistence, jobs, agents, commands, directories = {}, filesystem, loader, listen = false, config, sessions: providedSessions, sessionSearch, fiber } = options
   const shapes = queryShapes ?? ['observeSession', 'readTitleSnapshots']
   const routes = {}
   const listeners = {}
@@ -40,13 +40,14 @@ function fakeHost(mod, options = {}) {
     },
   }
   const ctx = {
-    fiber: { entry: { id: 'include:ui-skin-claude-style' } },
+    fiber: fiber ?? { entry: { id: 'include:ui-skin-claude-style' } },
     logger: { warn() {} },
     get: (name) => {
       if (name === 'connection' && fenced) return connection
       if (name === 'dshHomePath' && home !== undefined) return (...segments) => path.join(home, ...segments)
       if (name === 'sessions') return sessions
       if (name === 'jobs' && jobs !== undefined) return jobs
+      if (name === 'sessionSearch' && sessionSearch !== undefined) return sessionSearch
       // The agent registry and the command registry, as the rail's compact control
       // reads them: the press runs the host's own `/compact` (D118).
       if (name === 'agents' && agents !== undefined) return agents

@@ -88,7 +88,6 @@ const PROBE_PARTS = [
   'chat-wait.js',
   'sidebar-layout.js',
   'model-meter.js',
-  'model-account.js',
   'peer.js',
   'teardown.js',
 ]

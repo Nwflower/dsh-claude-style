@@ -91,8 +91,11 @@ function reach(patch) {
     if (feature !== null) features.add(feature[1])
     else if (/^packages\/client\/src\//.test(file)) wide = true
   }
+  const vitestNeeded = files.some((file) => file.startsWith('packages/client/') || file.startsWith('packages/engine/src/') || file.startsWith('packages/contracts/src/'))
   const browserHalf = files.some((file) => file.startsWith('packages/client/src/') || file.startsWith('packages/engine/src/') || file.startsWith('packages/contracts/src/'))
-  return { features: [...features], wide, browserHalf }
+  const hostHalf = files.some((file) => file.startsWith('packages/host/src/') || file.startsWith('packages/host/data/') || file.startsWith('packages/engine/node/') || file.startsWith('packages/contracts/src/'))
+  const hostData = files.some((file) => file.startsWith('packages/host/data/'))
+  return { features: [...features], wide, vitestNeeded, browserHalf, hostHalf, hostData }
 }
 
 function vitestRed(dir, file) {
@@ -142,21 +145,28 @@ function judge(dir, fault, cleanBehaviour) {
     fs.rmSync(report, { force: true })
     fs.rmSync(installation, { force: true })
     const red = []
-    run(dir, VITEST, ['run', '--reporter=json', `--outputFile=${json}`])
-    red.push(...vitestRed(dir, json))
-    const { features, wide, browserHalf } = reach(patch)
+    const { features, wide, vitestNeeded, browserHalf, hostHalf, hostData } = reach(patch)
+    if (vitestNeeded) {
+      run(dir, VITEST, ['run', '--reporter=json', `--outputFile=${json}`])
+      red.push(...vitestRed(dir, json))
+    }
     // The behaviour specs read the built page: the build is paid only where one of
     // them, or an installation case, covers what the patch touches.
     const selection = wide || features.length === 0 ? [] : ['--feature', features.join(',')]
     const hasCases = features.some((name) => (FEATURE_CASES[name] ?? []).length > 0)
     const listed = browserHalf ? run(dir, 'packages/testing/stand-in.mjs', ['--list', ...selection]) : null
     if (listed !== null && listed.code !== 0) console.log(`  ${fault.id}: the coverage list refused (exit ${listed.code}): ${listed.output.split('\n').slice(-3).join(' | ')}`)
-    if (listed !== null && listed.code === 0 && (listed.output.trim() !== '' || hasCases)) {
-      const build = run(dir, 'scripts/build/build.mjs', [])
+    const runBrowserLane = listed !== null && listed.code === 0 && (listed.output.trim() !== '' || hasCases)
+    // Patches touching packages/host/src/, packages/host/data/, packages/engine/node/, or
+    // contracts also need a host rebuild and hostHalf() run when the browser lane did not run.
+    if (runBrowserLane || hostHalf) {
+      const buildScript = runBrowserLane || hostData ? 'scripts/build/build.mjs' : 'scripts/build/build-host.mjs'
+      const build = run(dir, buildScript, [])
       if (build.code !== 0) {
         red.push(`build (${build.output.split('\n').find((line) => /error|refus/i.test(line)) ?? 'failed'})`)
       } else {
-        const lane = run(dir, 'packages/testing/stand-in.mjs', [...BEHAVIOUR_JOBS, ...selection])
+        const laneArgs = runBrowserLane ? [...BEHAVIOUR_JOBS, ...selection] : ['--host']
+        const lane = run(dir, 'packages/testing/stand-in.mjs', laneArgs)
         // A behaviour test that already fails on the untouched copy is red for
         // its own reason, and saying the fault was caught by it would credit the
         // corpus with a judgement nothing made.
@@ -203,17 +213,23 @@ function main() {
   const dir = path.join(OUT, `copy-new-${process.pid}`)
   // A clean run first: a lane already red on the untouched copy would count every fault as caught.
   scratchCopy(dir)
-  const clean = run(dir, VITEST, ['run', '--reporter=json', `--outputFile=${runsPath(dir, 'faults-vitest.json')}`])
-  const cleanRed = vitestRed(dir, runsPath(dir, 'faults-vitest.json'))
-  if (clean.code !== 0 || cleanRed.length > 0) bad(`the suite is red before any fault: ${cleanRed.slice(0, 5).join(' | ')}`)
+  const reaches = chosen.map((fault) => reach(fs.readFileSync(path.join(import.meta.dirname, 'faults', fault.patch), 'utf8')))
+  const needsVitest = reaches.some((item) => item.vitestNeeded)
+  const needsBrowser = reaches.some((item) => item.browserHalf)
+  const needsHost = reaches.some((item) => item.hostHalf)
+  if (needsVitest) {
+    const clean = run(dir, VITEST, ['run', '--reporter=json', `--outputFile=${runsPath(dir, 'faults-vitest.json')}`])
+    const cleanRed = vitestRed(dir, runsPath(dir, 'faults-vitest.json'))
+    if (clean.code !== 0 || cleanRed.length > 0) bad(`the suite is red before any fault: ${cleanRed.slice(0, 5).join(' | ')}`)
+  }
   // The stand-in lane gets the same clean reading where a fault reaches it: a
   // test red on the untouched copy is red for its own reason. Both halves run,
   // so installation checks and behaviour specs are baselined alike.
   const cleanBehaviour = new Set()
-  if (chosen.some((fault) => reach(fs.readFileSync(path.join(import.meta.dirname, 'faults', fault.patch), 'utf8')).browserHalf)) {
+  if (needsBrowser || needsHost) {
     const build = run(dir, 'scripts/build/build.mjs', [])
-    if (build.code !== 0) bad('the build is red before any fault; the behaviour lane cannot be read')
-    run(dir, 'packages/testing/stand-in.mjs', [...BEHAVIOUR_JOBS])
+    if (build.code !== 0) bad('the build is red before any fault; the stand-in lane cannot be read')
+    run(dir, 'packages/testing/stand-in.mjs', needsBrowser ? [...BEHAVIOUR_JOBS] : ['--host'])
     const report = runsPath(dir, 'behaviour', 'report.json')
     if (fs.existsSync(report)) {
       for (const result of JSON.parse(fs.readFileSync(report, 'utf8')).results) {

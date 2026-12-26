@@ -20,8 +20,10 @@ import { createHash } from 'node:crypto'
 import { readdirSync, statSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
-import { readEvents } from '@dsh-claude-style/engine/node/session-events'
-import type { HostLiveSession, HostSessionPersistence, HostSessionsService } from './host-services.js'
+import { combineSignals, fiberSignalOf, tryRunFiberTask } from '@dsh-claude-style/engine/node/fiber-lifecycle'
+import { liveTail, nextSequence, sequenceOf } from '@dsh-claude-style/engine/node/session-events'
+import { readSessionLog, remember } from './session-log.js'
+import type { HostLiveSession, HostSessionPersistence, HostSessionSearch, HostSessionSearchHighlight, HostSessionsService } from './host-services.js'
 import { cachePath, readJsonDocument, writeJsonDocument } from './paths.js'
 
 /** UTF-16 code units held as original message text; oversized sessions are read for one pass only. */
@@ -315,9 +317,6 @@ export function createSessionSearch(ctx: DshContext) {
     // write the cache file of a plugin that is no longer installed.
     if (disposed) return
     hold(sessionId, entry)
-    // The lowercased copy is built by the search that needs it: a session no
-    // query reaches never holds a second copy of its text.
-    forgetLower(sessionId)
     const now = Date.now()
     if (!force && now - (writtenAt.get(sessionId) ?? 0) < CACHE_WRITE_INTERVAL_MS) return
     // The disk document is what lets the next instance reconstruct an evicted
@@ -373,11 +372,7 @@ export function createSessionSearch(ctx: DshContext) {
    */
   function loweredFor(sessionId: string, entry: CachedSession) {
     const held = lower.get(sessionId)
-    if (held !== undefined) {
-      lower.delete(sessionId)
-      lower.set(sessionId, held)
-      return held
-    }
+    if (held !== undefined) return remember(lower, sessionId, held)
     // An oversized corpus is matched one message at a time without another full copy.
     if (!cache.has(sessionId) || (sizes.get(sessionId) ?? 0) > LOWER_CACHE_CHARS) return null
     const texts = entry.messages.map(message => message.text.toLowerCase())
@@ -410,8 +405,8 @@ export function createSessionSearch(ctx: DshContext) {
   }
 
   /** Fold one session's complete log into a corpus. */
-  async function rebuild(sessionId: string, revision: string) {
-    const events = await readEvents<LogEvent>(ctx, PACKAGE_NAME, sessionId, 'content search')
+  async function rebuild(sessionId: string, { revision, live }: SessionTarget) {
+    const events = await readSessionLog<LogEvent>(ctx, sessionId, sequenceOf(live), 'content search')
     if (disposed) return null
     // A null is a log the host would not hand back this pass: adopt nothing, so
     // the entry already held stands and the next pass retries, rather than an
@@ -419,8 +414,7 @@ export function createSessionSearch(ctx: DshContext) {
     if (events === null) return null
     // The next seq to read, off the log itself: a fold that stopped at the last
     // message would re-read the events after it on every live tail read.
-    const last = events[events.length - 1]
-    const lastSeq = typeof last?.seq === 'number' ? last.seq + 1 : 0
+    const lastSeq = nextSequence(events) ?? 0
     const entry = { revision, lastSeq, messages: messagesOf(events) }
     adopt(sessionId, entry, false)
     return entry
@@ -430,18 +424,17 @@ export function createSessionSearch(ctx: DshContext) {
   async function corpusFor(id: string, want: SessionTarget): Promise<CachedSession | null> {
     if (disposed) return null
     const entry = cache.get(id) ?? readCached(id)
-    if (entry === null || (want.live === null ? entry.revision !== want.revision : entry.lastSeq > want.live.seq)) {
-      return await rebuild(id, want.revision) ?? entry
+    if (entry === null || (want.live === null && entry.revision !== want.revision)) {
+      return await rebuild(id, want) ?? entry
     }
-    if (want.live !== null && entry.lastSeq < want.live.seq) {
-      entry.messages = entry.messages.concat(messagesOf(want.live.snapshotEvents(entry.lastSeq)))
-      entry.lastSeq = want.live.seq
+    const tail = liveTail(want.live, entry.lastSeq)
+    if (want.live && !tail) return await rebuild(id, want) ?? entry
+    if (tail && tail.next > entry.lastSeq) {
+      entry.messages = entry.messages.concat(messagesOf(tail.events))
+      entry.lastSeq = tail.next
       adopt(id, entry, false)
     } else if (!cache.has(id)) hold(id, entry)
-    else {
-      cache.delete(id)
-      cache.set(id, entry)
-    }
+    else remember(cache, id, entry)
     return entry
   }
 
@@ -494,11 +487,64 @@ export function createSessionSearch(ctx: DshContext) {
     return result
   }
 
+function hostSessionSearchOf(ctx: DshContext): { service: HostSessionSearch, maxLimit: number } | null {
+  const candidate = ctx.get('sessionSearch') as HostSessionSearch | null | undefined
+  if (candidate === null || candidate === undefined) return null
+  if (typeof candidate.capabilities !== 'function' || typeof candidate.search !== 'function') return null
+  const caps = candidate.capabilities()
+  if (caps?.enabled !== true) return null
+  if (Array.isArray(caps.indexedFields) && !caps.indexedFields.includes('prompt') && !caps.indexedFields.includes('response')) return null
+  const maxLimit = typeof caps.maxLimit === 'number' && Number.isFinite(caps.maxLimit) && caps.maxLimit > 0
+    ? Math.floor(caps.maxLimit)
+    : SESSION_LIMIT
+  return { service: candidate, maxLimit }
+}
+
+function firstHighlightSpan(highlights: readonly HostSessionSearchHighlight[], snippetLength: number): [number, number] {
+  for (const span of highlights) {
+    if (!Number.isInteger(span.start) || !Number.isInteger(span.end)) continue
+    if (span.start < 0 || span.end < span.start || span.end > snippetLength) continue
+    return [span.start, span.end]
+  }
+  return [0, 0]
+}
+
+async function searchWithHostService(
+  service: HostSessionSearch,
+  maxLimit: number,
+  text: string,
+  signal: AbortSignal | undefined,
+  isStopped: () => boolean,
+) {
+  const query = text.trim()
+  const answer = await service.search(
+    { query, fields: ['prompt', 'response'], origins: [null], limit: Math.min(SESSION_LIMIT, maxLimit) },
+    signal === undefined ? undefined : { signal },
+  )
+  if (isStopped()) return { sessions: [], scanned: 0 }
+  const items = Array.isArray(answer?.items) ? answer.items : []
+  const hits = items.map(item => ({
+    sessionId: item.sessionId,
+    seq: typeof item.match.seq === 'number' ? item.match.seq : 0,
+    time: item.match.time,
+    role: item.match.field === 'prompt' ? 'user' : 'assistant',
+    snippet: item.match.snippet,
+    match: firstHighlightSpan(item.match.highlights, item.match.snippet.length),
+  }))
+  hits.sort((a, b) => (Number.isFinite(b.time) ? b.time : -Infinity) - (Number.isFinite(a.time) ? a.time : -Infinity))
+  return { sessions: hits.slice(0, SESSION_LIMIT), scanned: items.length }
+}
+
   /**
    * Sessions whose messages hold the query, newest hit first, each with its
    * newest hit: `{ sessions: [{ sessionId, seq, time, role, snippet, match }], scanned }`.
    */
-  async function search(text: string) {
+  async function search(text: string, signal?: AbortSignal) {
+    const combined = combineSignals(signal, fiberSignalOf(ctx))
+    const hostSearch = hostSessionSearchOf(ctx)
+    if (hostSearch !== null) {
+      return await searchWithHostService(hostSearch.service, hostSearch.maxLimit, text, combined, () => disposed || combined?.aborted === true)
+    }
     // Nothing listed yet means no corpus at all: the first search reads the
     // store itself; later ones read the running sessions' new tails only.
     await refresh(stored === null)
@@ -510,7 +556,7 @@ export function createSessionSearch(ctx: DshContext) {
     const hits: { sessionId: string, seq: number, time: number, role: string, snippet: string, match: [number, number] }[] = []
     let scanned = 0
     for (const [sessionId, want] of catalog) {
-      if (disposed) break
+      if (disposed || combined?.aborted === true) break
       const entry = await corpusFor(sessionId, want)
       if (entry === null || disposed) continue
       scanned += 1
@@ -545,7 +591,8 @@ export function createSessionSearch(ctx: DshContext) {
       }
     }
     hits.sort((a, b) => (Number.isFinite(b.time) ? b.time : -Infinity) - (Number.isFinite(a.time) ? a.time : -Infinity))
-    return { sessions: disposed ? [] : hits.slice(0, SESSION_LIMIT), scanned: disposed ? 0 : scanned }
+    const stopped = disposed || combined?.aborted === true
+    return { sessions: stopped ? [] : hits.slice(0, SESSION_LIMIT), scanned: stopped ? 0 : scanned }
   }
 
   /**
@@ -567,20 +614,25 @@ export function createSessionSearch(ctx: DshContext) {
   }
 
   function warm() {
+    if (hostSessionSearchOf(ctx) !== null) return Promise.resolve()
     if (warming !== null) return warming
     const done = enqueue(async () => {
-      await refresh(true)
-      for (const [id, want] of catalog) {
-        if (disposed) break
-        await corpusFor(id, want)
-      }
+      await tryRunFiberTask(ctx, async () => {
+        await refresh(true)
+        const signal = fiberSignalOf(ctx)
+        for (const [id, want] of catalog) {
+          if (disposed || signal?.aborted === true) break
+          await corpusFor(id, want)
+        }
+      })
     }).finally(() => { if (warming === done) warming = null })
     warming = done
     return done
   }
 
   return {
-    search: (text: string) => enqueue(() => search(text)), warm, dispose,
+    search: (text: string, signal?: AbortSignal) => enqueue(() => search(text, signal)), warm, dispose,
+    evict: (sessionId: string) => { forget(sessionId) },
     /** Resident UTF-16 units only; directory metadata and transient log reads are separate. */
     memory: () => ({ corpusChars, lowerChars, sessions: cache.size, catalog: catalog.size }),
   }

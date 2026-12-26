@@ -1,11 +1,12 @@
 import * as React from 'react'
 import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
 import { MENU_ROLE_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { observeMatches } from '@dsh-claude-style/engine/bus'
+import { observeMarker } from '@dsh-claude-style/engine/bus'
 import { hostSidebarPins, registerSlotEntries, withSlots } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { HostPanelActionEntry, HostPanelActionsProps, HostSidebarPins, HostSlotsService } from '@dsh-claude-style/contracts/services'
-import { MORE_MENU_ATTR } from '../../constants'
+import { MORE_MENU_ATTR, PART_ATTR } from '../../constants'
+import { waitForDom } from '../../shared/wait-for-dom'
 import { prefsFromForm, readPrefs, savePrefs, subscribePrefs } from '../../core/prefs'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './sidebar-entries.manifest'
@@ -69,7 +70,7 @@ function sameIds(left: readonly string[], right: readonly string[]) {
 }
 
 export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
-  const rows = observeMatches<HTMLElement>(PANEL_ROW_SELECTOR)
+  const rows = observeMarker<HTMLElement>(PANEL_ROW_SELECTOR)
   /**
    * A copy of each panel row's icon, by the row's label. The host removes an
    * unpinned row, so the dialog and the skin's own More rows draw this copy.
@@ -108,9 +109,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let unfollow: (() => void) | null = null
   /** The stored ids the host has not been told about yet. */
   const toReplay = new Set<string>()
-  /** When each stored id was first seen registered while its icon was still missing. */
-  const waitingSince = new Map<string, number>()
-  let wake: ReturnType<typeof setTimeout> | null = null
+  const glyphDeadlines = new Map<string, number>()
+  let cancelGlyphWait: (() => void) | null = null
+
+  function stopGlyphWait() {
+    cancelGlyphWait?.()
+    cancelGlyphWait = null
+  }
+
   /**
    * The overlay holding `sidebarHidden` loads after the first pass on a cold
    * page, so the stored ids can change without the host's pin object changing.
@@ -169,7 +175,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       pins = served
       unfollow = served.unpinned.subscribe(storeHostList)
       toReplay.clear()
-      waitingSince.clear()
+      stopGlyphWait()
+      glyphDeadlines.clear()
       for (const id of readPrefs().sidebarHidden) toReplay.add(id)
     }
     return served
@@ -187,34 +194,51 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * the host removes the row as soon as it is unpinned. An id no panel has
    * registered yet waits for its registration.
    */
-  function replayStored(served: HostSidebarPins) {
+  function replayStored(served: HostSidebarPins, registering = false) {
     if (toReplay.size === 0) return
     const known = registeredPanels()
     const unpinned = served.unpinned.getSnapshot()
     const now = performance.now()
-    let waiting = false
     for (const id of [...toReplay]) {
-      if (unpinned.includes(id)) {
-        toReplay.delete(id)
+      const label = known.get(id)
+      const pinned = !unpinned.includes(id)
+      if (pinned && label === undefined) {
+        glyphDeadlines.delete(id)
         continue
       }
-      const label = known.get(id)
-      if (label === undefined) continue
-      if (!waitingSince.has(id)) waitingSince.set(id, now)
-      if (!glyphs.has(label) && now - (waitingSince.get(id) ?? now) < GLYPH_WAIT_MS) {
-        waiting = true
-        continue
+      if (pinned && !registering && label !== undefined && !glyphs.has(label)) {
+        const deadline = glyphDeadlines.get(id) ?? now + GLYPH_WAIT_MS
+        if (now < deadline) {
+          glyphDeadlines.set(id, deadline)
+          continue
+        }
       }
       toReplay.delete(id)
-      waitingSince.delete(id)
-      served.setPinned(id, false)
+      glyphDeadlines.delete(id)
+      if (pinned) served.setPinned(id, false)
     }
-    if (waiting && wake === null) {
-      wake = setTimeout(() => {
-        wake = null
-        ui.schedule?.()
-      }, GLYPH_WAIT_MS)
+    if (glyphDeadlines.size === 0) stopGlyphWait()
+    else if (cancelGlyphWait === null) watchGlyphs()
+  }
+
+  /** One bus reader for the whole replay. The deadline only releases panels
+   * whose host never draws an icon, and does not restart on unrelated writes. */
+  function watchGlyphs() {
+    function resume() {
+      cancelGlyphWait = null
+      followPins()
     }
+    cancelGlyphWait = waitForDom({
+      attributeFilter: [PART_ATTR, 'aria-label'],
+      timeoutMs: Math.max(0, Math.min(...glyphDeadlines.values()) - performance.now()),
+      read() {
+        const before = glyphs.size
+        keepGlyphs()
+        return glyphs.size > before ? true : null
+      },
+      ready: resume,
+      onTimeout: resume,
+    })
   }
 
   /**
@@ -228,22 +252,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function replayOnRegistration() {
     const served = bindPins()
     if (served === null || toReplay.size === 0) return
-    const known = registeredPanels()
-    const unpinned = served.unpinned.getSnapshot()
-    let hid = false
-    for (const id of [...toReplay]) {
-      if (!known.has(id)) continue
-      toReplay.delete(id)
-      waitingSince.delete(id)
-      if (unpinned.includes(id)) continue
-      served.setPinned(id, false)
-      hid = true
-    }
-    if (waitingSince.size === 0 && wake !== null) {
-      clearTimeout(wake)
-      wake = null
-    }
-    if (hid) ui.schedule?.()
+    replayStored(served, true)
+    ui.schedule?.()
   }
 
   function sync() {
@@ -446,7 +456,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (slotsFiber !== null) slotsFiber.dispose()
     if (unfollow !== null) unfollow()
     offPrefs()
-    if (wake !== null) clearTimeout(wake)
+    stopGlyphWait()
     toast.dispose()
     dialog.dispose()
     glyphs.clear()

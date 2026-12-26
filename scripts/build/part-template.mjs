@@ -11,6 +11,7 @@
 import postcss from 'postcss'
 import selectorParser from 'postcss-selector-parser'
 import { compare, selectorSpecificity } from '@csstools/selector-specificity'
+import { expandSelector, lastCompoundStart, selectorText } from './selector-buckets.mjs'
 
 /** Characters no stylesheet text holds, standing where a cut is made. */
 const RULE_CUT = '\u0001'
@@ -20,13 +21,6 @@ const ROLE_KEYING = 1
 const ROLE_OPTIONAL = 2
 const MAX_EXPANDED_BRANCHES = 256
 const parser = selectorParser()
-
-/** The index a selector's last compound starts at. */
-function lastCompoundStart(selector) {
-  let start = 0
-  selector.nodes.forEach((node, index) => { if (node.type === 'combinator') start = index + 1 })
-  return start
-}
 
 function isRequired(target, root) {
   for (let node = target.parent; node !== root; node = node.parent.parent) {
@@ -108,7 +102,7 @@ function selectorPieces(selector, partAttribute, where) {
     reads.push([attribute.value, role])
     attribute.replaceWith(selectorParser.string({ value: PART_CUT }))
   })
-  const text = selector.toString().trim().split(PART_CUT)
+  const text = selectorText(selector).split(PART_CUT)
   return text.flatMap((piece, at) => at < reads.length ? [piece, reads[at]] : [piece])
 }
 
@@ -128,15 +122,19 @@ export function sheetTemplate(text, partAttribute) {
   root.walkRules((rule) => {
     if (rule.parent.type === 'atrule' && /keyframes$/i.test(rule.parent.name)) return
     const ordinal = styleRuleCount++
-    if (!rule.selector.includes(partAttribute)) return
+    // D101: write out the last compound before classifying the parts that key it.
     const selectors = parser.astSync(rule.selector)
+    const expanded = selectors.nodes.flatMap(expandSelector)
     let readsPart = false
-    selectors.walkAttributes((attribute) => {
+    if (rule.selector.includes(partAttribute)) selectors.walkAttributes((attribute) => {
       if (attribute.attribute === partAttribute) readsPart = true
     })
-    if (!readsPart) return
+    if (!readsPart) {
+      if (expanded.length !== selectors.nodes.length) rule.selector = expanded.map(selectorText).join(',')
+      return
+    }
     const where = `"${rule.selector.slice(0, 90)}"`
-    rules.push(selectors.nodes
+    rules.push(expanded
       .flatMap((selector) => expandPartLists(selector, partAttribute))
       .map((selector) => selectorPieces(selector, partAttribute, where)))
     ordinals.push(ordinal)

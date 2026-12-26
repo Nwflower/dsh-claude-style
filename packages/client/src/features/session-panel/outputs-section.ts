@@ -43,7 +43,7 @@ export const OutputsSection = panelEntry(function OutputsBody({ sessionId, facto
       detail: parentPath(output.display),
       card: detailsCard(factories, { title: output.name, lines: [output.path] }),
       side: output.origin === 'presented' ? h(Chip, { text: copy('presented') }) : undefined,
-      onClick: () => openPanelFile(sessionId, directory, output.path),
+      onClick: () => openPanelFile(sessionId, directory, output.path, value.host?.id),
     })),
   })
 })

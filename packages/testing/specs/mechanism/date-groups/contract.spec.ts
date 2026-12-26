@@ -15,7 +15,7 @@ const MODE = surfaceAttribute('date-groups.mode')
 const HEADER = surfaceAttribute('date-groups.header')
 const RERANKING = surfaceAttribute('date-groups.reranking')
 
-test('losing the host grouping contract clears the date view before another arrangement', async () => {
+function fixture() {
   const selection: { groupBy: HostSessionGroupBy, archivedFilter: string } = { groupBy: 'workspace', archivedFilter: 'default' }
   const view = {
     getSnapshot: () => selection,
@@ -43,6 +43,39 @@ test('losing the host grouping contract clears the date view before another arra
   sessionList.append(box)
   document.body.append(sessionList)
   const ui = { schedule() {} } as Parameters<typeof installDateGroups>[1]
+  return { view, selection, sessionList, box, ctx, ui }
+}
+
+test('a host pick wins both during arrangement and when it races the return to workspace', () => {
+  const { ctx, ui, selection, sessionList } = fixture()
+  const stop = installDateGroups(ctx, ui)
+  try {
+    const toggle = () => document.dispatchEvent(new CustomEvent(DATE_VIEW_TOGGLE_EVENT))
+    const sync = ui.dateGroups!.sync!
+    toggle()
+    sync()
+    expect(selection.groupBy).toBe('flat')
+    selection.groupBy = 'workspace-tree'
+    sync()
+    expect(document.body.hasAttribute(MODE)).toBe(false)
+    expect(sessionList.querySelector(`[${HEADER}]`)).toBeNull()
+    expect(selection.groupBy).toBe('workspace-tree')
+
+    toggle()
+    sync()
+    expect(selection.groupBy).toBe('flat')
+    toggle()
+    selection.groupBy = 'workspace'
+    sync()
+    expect(selection.groupBy).toBe('workspace')
+  } finally {
+    stop()
+    sessionList.remove()
+  }
+})
+
+test('losing the host grouping contract clears the date view before another arrangement', async () => {
+  const { ctx, ui, selection, sessionList, box, view } = fixture()
   const stop = installDateGroups(ctx, ui)
   try {
     const dateGroups = ui.dateGroups
@@ -68,6 +101,7 @@ test('losing the host grouping contract clears the date view before another arra
     dateGroups.sync()
     expect(document.body.hasAttribute(MODE)).toBe(true)
 
+    const actions = view.actions
     view.actions = {}
     dateGroups.sync()
     expect(document.body.hasAttribute(MODE)).toBe(false)
@@ -75,6 +109,10 @@ test('losing the host grouping contract clears the date view before another arra
     expect(sessionList.querySelector(`[${HEADER}]`)).toBeNull()
     expect(box.style.display).not.toBe('none')
     expect(sessionList.firstElementChild).toBe(box)
+    expect(selection.groupBy).toBe('flat')
+    view.actions = actions
+    dateGroups.sync()
+    expect(selection.groupBy).toBe('workspace')
   } finally {
     stop()
     document.body.replaceChildren()

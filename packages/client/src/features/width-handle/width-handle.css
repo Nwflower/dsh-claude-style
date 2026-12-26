@@ -1,21 +1,16 @@
-/* The host states the bar — a 2px rule on the handle's own `::after`, drawn where
-   the pointer was last seen during a drag (ui-conversation's
-   ConversationRoot.module.css) — and reveals it on `:hover`, so a pointer crossing
-   the transcript's edge on its way anywhere else flashes it. The bar
-   is revealed from the mark width-handle.ts writes once the pointer has rested on
-   the handle, and from the host's own drag mark, which a press puts there at
-   once. The rule out-specifies the host's `:hover` one; it states the same
-   property and nothing else, so the host's gradient and its pointer's height
-   stay the host's. */
+/* Override the host's immediate hover without changing its gradient or pointer
+   position. Only hover waits (D9). A press cancels even a pending transition. */
 body[data-dsh-claude-style] [data-width-handle]::after {
   opacity: 0;
-  transition: opacity var(--dsh-claude-timing-feedback);
+  transition: none;
 }
-body[data-dsh-claude-style] [data-width-handle][data-dsh-claude-handle-rest]::after,
+body[data-dsh-claude-style] [data-width-handle]:hover::after {
+  opacity: 1;
+  transition: opacity var(--dsh-claude-timing-feedback);
+  transition-delay: var(--dsh-claude-duration-handle-delay);
+}
+body[data-dsh-claude-style] [data-width-handle]:active::after,
 body[data-dsh-claude-style] [data-width-handle][data-dragging]::after {
   opacity: 1;
-}
-/* A press is the reader's answer rather than a rest: nothing fades in under a drag. */
-body[data-dsh-claude-style] [data-width-handle][data-dragging]::after {
   transition: none;
 }

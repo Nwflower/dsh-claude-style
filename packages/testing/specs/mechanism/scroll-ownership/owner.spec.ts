@@ -1,5 +1,5 @@
 /**
- * Who may move the conversation (D40, D116): writes and eases are ranked by source,
+ * Who may move the conversation (D40, D116): a running jump takes priority,
  * and the reader's own wheel, key or scrollbar drag holds the conversation against
  * every following source until they come back to its end, marked on the container.
  *
@@ -56,23 +56,23 @@ function wheelAwayHolds(scroller: HTMLElement) {
   scroller.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -120 }))
   expect(readerHolds(scroller)).toBe(true)
   expect(scroller.hasAttribute(READER_HOLD_ATTR)).toBe(true)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(false)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(false)
 }
 
-test('a source ranked below the running ease is refused, an equal or higher one is carried out', () => {
+test('only another jump can interrupt a running jump', () => {
   setMotion(MOTION_FULL)
   const scroller = scrollBox(CONVERSATION_SCROLL_SELECTOR)
   expect(easeScrollFor(scroller, 'jump', () => 600, wanted)).toBe(true)
   expect(writeScroll(scroller, 0, 'fold')).toBe(false)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(false)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(false)
   expect(writeScroll(scroller, 300, 'jump')).toBe(true)
   expect(scroller.scrollTop).toBe(300)
 })
 
-test('a write ends a running ease that ranks below it', () => {
+test('a composer write ends a running process ease', () => {
   setMotion(MOTION_FULL)
   const scroller = scrollBox(CONVERSATION_SCROLL_SELECTOR)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(true)
   expect(writeScroll(scroller, 200, 'composer')).toBe(true)
   expect(scroller.scrollTop).toBe(200)
 })
@@ -89,7 +89,7 @@ test('the reader holds the conversation until they come back to its end; only fo
   ;(scroller.firstElementChild as HTMLElement).style.height = '3000px'
   await holdOutlastsHostWrite(scroller)
   expect(scroller.hasAttribute(READER_HOLD_ATTR)).toBe(false)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(true)
   expect(writeScroll(scroller, scroller.scrollHeight, 'composer')).toBe(true)
 })
 
@@ -113,7 +113,7 @@ test('a press or a wheel outside the conversation is no hold on it: the follow k
   beside.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -120 }))
   beside.firstElementChild!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
   expect(readerHolds(scroller)).toBe(false)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(true)
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageUp', bubbles: true }))
   expect(readerHolds(scroller)).toBe(true)
 })
@@ -125,7 +125,7 @@ test('a jump to a turn holds the follow off until the reader comes back to the e
   holdReader(scroller)
   expect(readerHolds(scroller)).toBe(true)
   expect(scroller.hasAttribute(READER_HOLD_ATTR)).toBe(true)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(false)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(false)
   await holdOutlastsHostWrite(scroller)
 })
 
@@ -195,7 +195,7 @@ test('the reader\'s own message arms the submission hold and leaves the follow a
   await nextFrame()
   await nextFrame()
   expect(submissionHolds()).toBe(true)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(true)
 })
 
 test('the reader\'s own message ends a hold on the history they were reading', async () => {
@@ -214,7 +214,7 @@ test('the reader\'s own message ends a hold on the history they were reading', a
   expect(readerHolds(scroller)).toBe(false)
   expect(readerScrollPosition(scroller)).toBeNull()
   expect(scroller.hasAttribute(READER_HOLD_ATTR)).toBe(false)
-  expect(easeScrollToEndFor(scroller, 'follow', wanted)).toBe(true)
+  expect(easeScrollToEndFor(scroller, 'process', wanted)).toBe(true)
 })
 
 test('a hold armed by one conversation does not follow the reader into the next', async () => {

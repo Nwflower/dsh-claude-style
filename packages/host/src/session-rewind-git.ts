@@ -25,10 +25,14 @@ export const DEFAULT_MAX_FILE_BYTES = 16 * 1024 * 1024
 const DEFAULT_MAX_DIRTY_FILES = 10_000
 export const DEFAULT_MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024
 
-export interface GitWorkspace {
+/** One repository as Git resolves it, independent of where the plugin stores its objects. */
+export interface GitRepository {
   root: string
   gitDir: string
   repositoryObjects: string
+}
+
+export interface GitWorkspace extends GitRepository {
   objects: string
   env: Record<string, string>
 }
@@ -92,36 +96,32 @@ function ensureExitHook(): void {
   })
 }
 
-function killTreeAsync(child: ChildProcess): Promise<void> {
+function killChild(child: ChildProcess): void {
+  try { child.kill('SIGKILL') } catch { /* already exited */ }
+}
+
+function killTreeAsync(child: ChildProcess): void {
   const pid = child.pid
-  if (typeof pid !== 'number' || pid <= 0) return Promise.resolve()
+  if (typeof pid !== 'number' || pid <= 0) return
   if (process.platform === 'win32') {
-    return new Promise((done) => {
+    try {
       const killer = spawn('taskkill', ['/PID', String(pid), '/T', '/F'], {
         windowsHide: true,
         stdio: 'ignore',
+        timeout: KILL_SETTLE_MS,
       })
-      const fallback = setTimeout(() => {
-        try { child.kill('SIGKILL') } catch { /* already exited */ }
-        done()
-      }, KILL_SETTLE_MS)
-      killer.once('error', () => {
-        clearTimeout(fallback)
-        try { child.kill('SIGKILL') } catch { /* already exited */ }
-        done()
-      })
-      killer.once('close', () => {
-        clearTimeout(fallback)
-        done()
-      })
-    })
+      killer.once('error', () => killChild(child))
+      killer.once('close', code => { if (code !== 0) killChild(child) })
+    } catch {
+      killChild(child)
+    }
+    return
   }
   try {
     process.kill(-pid, 'SIGKILL')
   } catch {
-    try { child.kill('SIGKILL') } catch { /* already exited */ }
+    killChild(child)
   }
-  return Promise.resolve()
 }
 
 function baseEnv(): NodeJS.ProcessEnv {
@@ -161,10 +161,11 @@ export function runGit(
     let errBytes = 0
     let settled = false
     let terminatedReason: string | undefined
-    let terminating = false
+    let guard: ReturnType<typeof setTimeout> | undefined
 
     const cleanup = () => {
       clearTimeout(timer)
+      clearTimeout(guard)
       if (signal !== undefined) signal.removeEventListener('abort', onAbort)
       activeChildren.delete(child)
     }
@@ -178,15 +179,18 @@ export function runGit(
     }
 
     const terminate = (reason: string) => {
-      if (terminating || settled) return
-      terminating = true
+      if (terminatedReason !== undefined || settled) return
       terminatedReason = reason
-      void killTreeAsync(child).then(() => {
-        const guard = setTimeout(() => {
-          finish(new GitExit('ETIMEDOUT', Buffer.concat(outChunks), Buffer.concat(errChunks), terminatedReason))
-        }, KILL_SETTLE_MS)
-        guard.unref?.()
-      })
+      // On timeout the reason is the diagnostic. Release partial output before waiting for taskkill.
+      outChunks.length = 0
+      errChunks.length = 0
+      // D111. The tree kill and the closing of inherited pipes share one grace period.
+      guard = setTimeout(() => {
+        killChild(child)
+        finish(new GitExit('ETIMEDOUT', Buffer.alloc(0), Buffer.alloc(0), reason))
+      }, KILL_SETTLE_MS)
+      guard.unref?.()
+      killTreeAsync(child)
     }
 
     const onAbort = () => terminate('aborted')
@@ -196,6 +200,7 @@ export function runGit(
     timer.unref?.()
 
     child.stdout?.on('data', (chunk: Buffer) => {
+      if (terminatedReason !== undefined) return
       outBytes += chunk.length
       if (outBytes > MAX_OUTPUT) {
         terminate('stdout exceeded buffer limit')
@@ -204,6 +209,7 @@ export function runGit(
       outChunks.push(chunk)
     })
     child.stderr?.on('data', (chunk: Buffer) => {
+      if (terminatedReason !== undefined) return
       errBytes += chunk.length
       if (errBytes > MAX_OUTPUT) {
         terminate('stderr exceeded buffer limit')
@@ -247,7 +253,7 @@ async function text(
 }
 
 /** Locate a repository, or answer null for a directory outside one or guarded ancestor roots. */
-export async function locateGit(cwd: string, storage: string, signal?: AbortSignal): Promise<GitWorkspace | null> {
+export async function locateRepository(cwd: string, signal?: AbortSignal): Promise<GitRepository | null> {
   let found: string
   try {
     found = await text(['rev-parse', '--show-toplevel', '--absolute-git-dir', '--git-path', 'objects'], cwd, {}, { signal })
@@ -264,6 +270,16 @@ export async function locateGit(cwd: string, storage: string, signal?: AbortSign
   if (!sameDir(root, cwd) && (sameDir(root, homedir()) || sameDir(dirname(root), root))) {
     return null
   }
+  return { root, gitDir, repositoryObjects }
+}
+
+export async function locateGit(cwd: string, storage: string, signal?: AbortSignal): Promise<GitWorkspace | null> {
+  const repository = await locateRepository(cwd, signal)
+  return repository && gitWorkspace(repository, storage)
+}
+
+/** Bind a repository to one storage directory: new objects land there, and the repository's own stay readable. */
+export function gitWorkspace({ root, gitDir, repositoryObjects }: GitRepository, storage: string): GitWorkspace {
   const objects = join(storage, 'objects')
   return {
     root,
@@ -330,11 +346,13 @@ export async function snapshotTree(
   const signal = options.signal
 
   const index = indexPath(storage)
-  await Promise.all([
+  const [, , ignoreFile] = await Promise.all([
     mkdir(dirname(index), { recursive: true, mode: 0o700 }),
     mkdir(workspace.objects, { recursive: true, mode: 0o700 }),
+    rewindIgnoreFile(workspace.root),
   ])
   try {
+    signal?.throwIfAborted()
     let indexPresent = false
     try {
       await copyFile(join(workspace.gitDir, 'index'), index)
@@ -345,7 +363,6 @@ export async function snapshotTree(
     const env = { ...workspace.env, GIT_INDEX_FILE: index }
     const storagePrefix = pathInWorkspace(workspace.root, storage)
     const lsArgs = ['ls-files', '-z', '--modified', '--others', '--deleted', '--exclude-standard']
-    const ignoreFile = await rewindIgnoreFile(workspace.root)
     if (ignoreFile !== null) lsArgs.push('--exclude-from=' + ignoreFile)
     if (storagePrefix !== null) lsArgs.push('--', '.', ':(exclude)' + storagePrefix)
 

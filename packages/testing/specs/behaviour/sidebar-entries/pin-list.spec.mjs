@@ -11,6 +11,7 @@
  * @risk An entry the reader took off the sidebar comes back after the host reloads, an unpin made with the host's own button is forgotten at the next start, or the host's reset list overwrites the stored choice.
  */
 import { spec } from '../../fixtures/behaviour.mjs'
+import { localClass } from '../../fixtures/parts.mjs'
 
 /** The stored list, as the appearance overlay holds it. */
 const stored = (page) => page.evaluate(() => window.__appearanceOverlay.sidebarHidden)
@@ -20,6 +21,33 @@ const hostList = (page) => page.evaluate(() => window.__sidebarPins.unpinned())
 const searchId = (page) => page.evaluate(() => window.__sidebarPins.searchId)
 
 export default spec({ page: 'search' }, ({ test }) => {
+  test('a delayed glyph releases its stored panel within the mount batch', async t => {
+    await t.page.waitForFunction(() => window.__sidebarPins.unpinned().length > 0)
+    await t.page.evaluate(([sidebar, listClass, rowClass, glyphClass]) => {
+      // D101: let the real part walk mark the row before its SVG arrives.
+      const list = document.createElement('nav')
+      list.className = listClass
+      const button = document.createElement('button')
+      button.className = rowClass
+      button.setAttribute('aria-label', window.__sidebarPins.searchId)
+      const glyph = document.createElement('span')
+      glyph.className = glyphClass
+      button.append(glyph)
+      list.append(button)
+      document.querySelector(sidebar).append(list)
+      window.__pendingGlyph = glyph
+      window.__sidebarPins.reload()
+    }, [t.host('shell.sidebar-slot'), localClass('panelList'), localClass('panelRow'), localClass('panelGlyph')])
+    await t.settle()
+    const state = await t.page.evaluate(async () => {
+      const before = window.__sidebarPins.unpinned()
+      window.__pendingGlyph.append(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+      await Promise.resolve()
+      return { before, after: window.__sidebarPins.unpinned() }
+    })
+    t.expectThat.equal(state, { before: [], after: [await searchId(t.page)] }, 'the icon is copied before the host drops the row')
+  })
+
   test('the stored entries are replayed into the host list once their panels are registered', async (t) => {
     await t.page.waitForFunction(() => window.__sidebarPins.unpinned().length > 0, undefined, { timeout: 5000 })
     const search = await searchId(t.page)

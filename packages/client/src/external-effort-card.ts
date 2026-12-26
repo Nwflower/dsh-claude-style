@@ -31,13 +31,7 @@ export interface EffortCardOptions {
   /** The caller's current ladder and level. */
   read: () => EffortCardSource | null
   onPick: (levelId: string | undefined) => void
-  /**
-   * Marks the control unavailable: a `data-disabled` attribute on the slider
-   * root and `aria-disabled="true"` on its track, which the caller's own
-   * stylesheet dims. The slider has no button to disable, so the skin cannot
-   * swallow the input for a caller that has not asked it to — the caller's
-   * pointer guard is the other half.
-   */
+  /** Disable input and expose the unavailable state to the caller's stylesheet. */
   disabled?: boolean
   /** Called once after insertion with the drive handles. */
   onReady?: (drive: EffortCardDrive) => void
@@ -58,9 +52,8 @@ declare module './core/external-controls' {
  */
 export function mountEffortCard(options: EffortCardOptions): () => void {
   const { card, read, onPick, disabled } = options
-  const control = createEffortControl({ read, onPick })
+  const control = createEffortControl({ read, onPick, disabled })
   control.el.setAttribute('data-dsh-claude-external-control', 'effort-card')
-  applyDisabled(control.el, disabled === true)
   card.appendChild(control.el)
   // Paint the knob and labels once, right after insertion: the caller opens a
   // card onto a level it already knows, and no scheduler pass reaches this node.
@@ -78,17 +71,5 @@ export function mountEffortCard(options: EffortCardOptions): () => void {
     // wait) outlive the node, so dispose before the caller drops the card.
     control.dispose()
     control.el.remove()
-  }
-}
-
-/** Write the disabled marks the caller's stylesheet and pointer guard read. */
-function applyDisabled(el: HTMLElement, disabled: boolean) {
-  const track = el.querySelector<HTMLElement>('[role="slider"]')
-  if (disabled) {
-    el.setAttribute('data-disabled', '')
-    if (track !== null) track.setAttribute('aria-disabled', 'true')
-  } else {
-    el.removeAttribute('data-disabled')
-    if (track !== null) track.removeAttribute('aria-disabled')
   }
 }

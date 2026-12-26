@@ -25,11 +25,13 @@ import type { HomeSessionScope } from '@dsh-claude-style/contracts/prefs'
 import { isNonPrimarySessionOrigin } from '@dsh-claude-style/contracts/services'
 import { join, resolve } from 'node:path'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
+import { fiberSignalOf, tryRunFiberTask } from '@dsh-claude-style/engine/node/fiber-lifecycle'
 import { harnessPath } from '@dsh-claude-style/engine/node/harness-home'
 import { liveSessionOf } from './host-services.js'
 import { readRecord, writeRecord } from './usage-record.js'
 import type { RecordSession } from './usage-record.js'
-import { readEvents } from '@dsh-claude-style/engine/node/session-events'
+import { liveTail, sequenceOf } from '@dsh-claude-style/engine/node/session-events'
+import { readSessionLog, remember } from './session-log.js'
 import { advanceSessionFold, cloneFoldedDays, createSessionFoldCursor, listSessionLogs } from './usage-fold.js'
 import type { SessionFoldCursor, SessionLog, UsageEvent } from './usage-fold.js'
 import { readLedger } from './usage-ledger.js'
@@ -152,11 +154,7 @@ export function createUsage(ctx: DshContext) {
   function slotFor(scope: HomeSessionScope, workspaceId: string) {
     const key = scope === HOME_SESSION_SCOPE_WORKSPACE ? `${scope}:${workspaceId}` : scope
     let slot = slots.get(key)
-    if (slot !== undefined) {
-      slots.delete(key)
-      slots.set(key, slot)
-      return slot
-    }
+    if (slot !== undefined) return remember(slots, key, slot)
     // Prefer an idle slot, but keep the map bounded even when every cached
     // scope is computing: an evicted pass still answers its own callers.
     while (slots.size >= MAX_SLOTS) {
@@ -181,9 +179,11 @@ export function createUsage(ctx: DshContext) {
     const sessions = new Map<string, RecordSession>()
     let read = 0
     let failed = 0
+    const fiberSignal = fiberSignalOf(ctx)
+    const fiberAborted = () => fiberSignal?.aborted === true
     let firstFailure: string | null = null
     for (const log of logs) {
-      if (disposed) break
+      if (disposed || fiberAborted()) break
       // The record is keyed by the stored name: it outlives the log, and the
       // name is what the disk still holds once the session is deleted.
       const stored = record.sessions.get(log.storedName)
@@ -196,29 +196,15 @@ export function createUsage(ctx: DshContext) {
       // A live session already folded in this process advances from its in-memory
       // tail instead of re-decompressing the entire multi-frame zstd log on disk.
       const live = liveSessionOf<UsageEvent>(ctx, log.id)
-      const liveSeq = typeof live?.seq === 'number' && Number.isFinite(live.seq) ? live.seq : null
+      const liveSeq = sequenceOf(live)
       const cached = liveCursors.get(log.id)
-      if (live !== null && liveSeq !== null && cached !== undefined && cached.storedName === log.storedName
-        && cached.cursor.nextSeq !== null && liveSeq >= cached.cursor.nextSeq
-        && typeof live.snapshotEvents === 'function') {
-        if (liveSeq > cached.cursor.nextSeq) {
-          advanceSessionFold(cached.cursor, live.snapshotEvents(cached.cursor.nextSeq))
-          cached.cursor.nextSeq = liveSeq
-        }
-        liveCursors.delete(log.id)
-        liveCursors.set(log.id, cached)
-        sessions.set(log.storedName, {
-          fingerprint: { size: log.size, mtimeMs: log.mtimeMs },
-          days: cloneFoldedDays(cached.cursor.days),
-        })
-        read += 1
-        continue
-      }
+      const tail = cached?.storedName === log.storedName && typeof live?.snapshotEvents === 'function'
+        ? liveTail(live, cached.cursor.nextSeq) : null
       // Each changed log is read by its logical id: the host resolves a session
       // through the listing-free observation, and the id is what it knows.
-      let events: UsageEvent[] | null
+      let events: readonly UsageEvent[] | null
       try {
-        events = await readEvents<UsageEvent>(ctx, PACKAGE_NAME, log.id, 'the usage roll-up')
+        events = tail?.events ?? await readSessionLog<UsageEvent>(ctx, log.id, liveSeq, 'the usage roll-up')
       } catch (error) {
         // One log the host cannot read must not void the pass: the fingerprints
         // landed for every other session make the next pass cheap, and an abort
@@ -236,16 +222,12 @@ export function createUsage(ctx: DshContext) {
         if (stored !== undefined) sessions.set(log.storedName, stored)
         continue
       }
-      const cursor = createSessionFoldCursor()
+      if (disposed || fiberAborted()) break
+      const cursor = tail && cached ? cached.cursor : createSessionFoldCursor()
       advanceSessionFold(cursor, events)
+      if (tail) cursor.nextSeq = tail.next
       if (live !== null && liveSeq !== null && cursor.nextSeq !== null) {
-        liveCursors.delete(log.id)
-        while (liveCursors.size >= MAX_LIVE_CURSORS) {
-          const oldest = liveCursors.keys().next().value
-          if (oldest === undefined) break
-          liveCursors.delete(oldest)
-        }
-        liveCursors.set(log.id, { storedName: log.storedName, cursor })
+        remember(liveCursors, log.id, { storedName: log.storedName, cursor }, MAX_LIVE_CURSORS)
       } else {
         liveCursors.delete(log.id)
       }
@@ -254,7 +236,7 @@ export function createUsage(ctx: DshContext) {
         days: cloneFoldedDays(cursor.days),
       })
       read += 1
-      await yieldTurn()
+      if (!tail) await yieldTurn()
     }
     for (const id of liveCursors.keys()) {
       if (liveSessionOf(ctx, id) === null) liveCursors.delete(id)
@@ -270,7 +252,7 @@ export function createUsage(ctx: DshContext) {
     }
     // A pass that outlives its routes writes nothing: the file would belong to
     // a plugin no longer installed.
-    const recorded = !disposed && record.writable && (record.mustWrite || recordChanged(record.sessions, sessions, read))
+    const recorded = !disposed && !fiberAborted() && record.writable && (record.mustWrite || recordChanged(record.sessions, sessions, read))
       ? writeRecord(ctx, sessions, new Set(logs.map((log) => log.storedName)))
       : sessions
     // Filtering happens after the full record has been updated, so switching
@@ -365,11 +347,12 @@ export function createUsage(ctx: DshContext) {
       const finishedAt = Date.now()
       slot.nextAt = finishedAt + recheckDelay(finishedAt - startedAt)
     }
-    slot.pending = compute((partial: UsageSummary) => {
+    slot.pending = tryRunFiberTask(ctx, () => compute((partial: UsageSummary) => {
       if (!disposed) slot.state = { value: partial, computing: true }
-    }, scope, workspaceId).then(
+    }, scope, workspaceId)).then(
       (value): UsageSummary | null => {
         finish()
+        if (value === undefined) return null
         if (disposed) return value
         slot.state = { value, computing: false }
         return value

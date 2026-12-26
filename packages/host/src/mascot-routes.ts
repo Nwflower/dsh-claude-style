@@ -1,26 +1,19 @@
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { editScene, normalizeOptions, packId } from '@dsh-claude-style/contracts/mascot-packs'
 import type { WorkshopEdit } from '@dsh-claude-style/contracts/mascot-packs'
 import { MASCOT_PACK_PATH } from '@dsh-claude-style/contracts/routes'
 import type { DshContext, DshRequest, DshResponse } from '@dsh-claude-style/engine/node/dsh'
-import { readJsonBody, readRequestBody, routeFailure, sendJson } from '@dsh-claude-style/engine/node/http'
+import { readJsonBody, refuseOversized, routeFailure, sendJson, streamRequestBody } from '@dsh-claude-style/engine/node/http'
+import { createMultipartParser, multipartBoundary } from '@dsh-claude-style/engine/node/multipart'
 import { writeAtomicFile } from '@dsh-claude-style/engine/node/cache-file'
 import { pluginPath } from './paths.js'
-import { PACK_HEADER, PACK_MEDIA, mediaFormat, readPack, safeFile, safePath } from './mascot-catalog.js'
+import { mediaFormat, readPack, safeFile, safePath } from './mascot-catalog.js'
+import { MAX_ENTRY, MAX_IMPORT, PackTooLarge, createPackStage } from './mascot-stage.js'
 
-const MAX_IMPORT = 448 * 1024 * 1024
-const MAX_ENTRY = 12 * 1024 * 1024
+/** What the boundaries and part headers of a full import may add to its files. */
+const FRAMING_BYTES = 1024 * 1024
 const MAX_PREFS = 2 * 1024 * 1024
-
-/** Remove only the files and directories this import created, never a recursive tree. */
-function clearStage(stage: string, files: string[], directories: string[]) {
-  for (const path of files.reverse()) rmSync(path, { force: true })
-  for (const path of directories.reverse()) {
-    if (lstatSync(path, { throwIfNoEntry: false })?.isDirectory()) rmdirSync(path)
-  }
-  if (lstatSync(stage, { throwIfNoEntry: false })?.isDirectory()) rmdirSync(stage)
-}
 
 /** Revision checks and renames run together; keep the previous files out of catalogue scans. */
 function archiveGemini(root: string, revision: string) {
@@ -39,50 +32,28 @@ function archiveGemini(root: string, revision: string) {
   return () => { renameSync(archived, current); rmdirSync(backup) }
 }
 
-/** The browser unpacks ZIPs. Directory and archive uploads share this bounded media boundary. */
+/** The browser unpacks ZIPs, so directory and archive uploads share this boundary. */
 async function importPack(root: string, req: DshRequest, replace: string | null) {
-  const type = req.headers['content-type'] ?? ''
-  if (!type.startsWith('multipart/form-data;')) throw new Error('Expected a mascot folder')
-  const body = await readRequestBody(req, MAX_IMPORT + 1024 * 1024)
-  if (!body) throw new Error('Pack exceeds 448 MiB')
-  const data = await new Response(new Uint8Array(body), { headers: { 'Content-Type': type } }).formData()
-  const stage = mkdtempSync(join(root, '.incoming-'))
-  const files: string[] = []
-  const directories: string[] = []
+  const boundary = multipartBoundary(req.headers['content-type'])
+  if (boundary === null) throw new Error('Expected a mascot folder')
+  const stage = createPackStage(root)
   let installed = false
   try {
-    let count = 0
-    let total = 0
-    const names = new Set<string>()
-    for (const [key, value] of data.entries()) {
-      total += typeof value === 'string' ? 0 : value.size
-      const canonical = key.normalize('NFC').toLowerCase()
-      if (typeof value === 'string' || ++count > 1100 || !value.size || value.size > MAX_ENTRY || total > MAX_IMPORT ||
-          /[\0-\x1f\\:]/.test(key) || key.split('/').some(part => part === '.' || part === '..' || !part) || names.has(canonical))
-        throw new Error('Invalid pack entry')
-      names.add(canonical)
-      if (!(PACK_HEADER.test(key) || PACK_MEDIA.test(key))) throw new Error('Unexpected pack path')
-      const bytes = Buffer.from(await value.arrayBuffer())
-      if (PACK_MEDIA.test(key) || key === 'avatar.webp') mediaFormat(bytes, key)
-      const file = join(stage, key)
-      const parent = dirname(file)
-      if (parent !== stage && !directories.includes(parent)) {
-        mkdirSync(parent, { mode: 0o700 })
-        directories.push(parent)
-      }
-      files.push(file)
-      writeFileSync(file, bytes, { flag: 'wx', mode: 0o600 })
-    }
-    const manifest = JSON.parse(readFileSync(safePath(stage, 'manifest.json'), 'utf8'))
+    const parser = createMultipartParser(boundary, stage.open)
+    const end = await streamRequestBody(req, MAX_IMPORT + FRAMING_BYTES, parser.write)
+    if (end === 'overflow') throw new PackTooLarge('Pack exceeds 448 MiB')
+    if (end === 'error') throw new Error('The upload was interrupted')
+    parser.end()
+    const manifest = JSON.parse(readFileSync(safePath(stage.path, 'manifest.json'), 'utf8'))
     const id = manifest.id
     if (!packId(id)) throw new Error('Invalid mascot id')
-    const { summary } = readPack(stage, id, true)
+    const { summary } = readPack(stage.path, id, true)
     const path = join(root, id)
     if (replace === null && lstatSync(path, { throwIfNoEntry: false })) throw new Error('This mascot id already exists')
     if (replace !== null && !summary.sourceVersion) throw new Error('Unknown Gemini version')
     const restore = replace === null ? undefined : archiveGemini(root, replace)
     try {
-      renameSync(stage, path)
+      renameSync(stage.path, path)
     } catch (error) {
       restore?.()
       throw error
@@ -90,7 +61,7 @@ async function importPack(root: string, req: DshRequest, replace: string | null)
     installed = true
     return id
   } finally {
-    if (!installed) clearStage(stage, files, directories)
+    if (!installed) await stage.clear()
   }
 }
 
@@ -162,6 +133,7 @@ export function mascotRoutes(ctx: DshContext) {
         const added = await importPack(root, req, query.get('replace'))
         catalogue(res, added)
       } catch (error) {
+        if (error instanceof PackTooLarge) return refuseOversized(req, res, error.message)
         sendJson(res, 400, {
           ok: false,
           error: error instanceof Error && !('code' in error) ? error.message : 'Invalid mascot folder',

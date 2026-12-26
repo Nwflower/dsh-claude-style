@@ -66,41 +66,15 @@ function draftIsEmpty(card: HTMLElement): boolean {
  * @returns whether the words were written.
  */
 function writeHintText(node: HTMLElement, text: string) {
-  const target = findHintText(node)
+  const walker = node.ownerDocument.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+  const target = walker.nextNode()
   if (target === null) return false
   if (target.textContent !== text) target.textContent = text
-  // The rest of the hint's text is the host's own copy of the same sentence
-  // (a repeated chain slot); cleared so the reader sees one line, not two.
-  for (const other of hintTextNodes(node)) {
-    if (other !== target && other.textContent !== '') other.textContent = ''
+  // Repeated slots can carry the same sentence. Keep their anchors and clear only the words.
+  for (let other = walker.nextNode(); other !== null; other = walker.nextNode()) {
+    if (other.textContent !== '') other.textContent = ''
   }
   return true
-}
-
-/** The first text node under a hint, depth first, or null while it holds none. */
-function findHintText(node: Node): Text | null {
-  const children = node.childNodes
-  for (let i = 0; i < children.length; i++) {
-    const child = children[i]
-    if (child === null) continue
-    if (child.nodeType === 3) return child as Text
-    if (child.nodeType !== 1) continue
-    const found = findHintText(child)
-    if (found !== null) return found
-  }
-  return null
-}
-
-/** Every text node under a hint, in document order. */
-function hintTextNodes(node: Node, out: Text[] = []): Text[] {
-  const children = node.childNodes
-  for (let i = 0; i < children.length; i++) {
-    const child = children[i]
-    if (child === null) continue
-    if (child.nodeType === 3) out.push(child as Text)
-    else if (child.nodeType === 1) hintTextNodes(child, out)
-  }
-  return out
 }
 
 /**

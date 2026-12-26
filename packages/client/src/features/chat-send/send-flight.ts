@@ -7,7 +7,7 @@ import { currentRow, lastUserRow, takeFreshEcho, touchesUserRow } from './send-r
 import { watchGrowEnter } from './send-grow'
 import { CHAT_FLIGHT_MS, CHAT_LANDING_MS } from './send-shape'
 import { snapshotComposer } from './send-snapshot'
-import { CHAT_FLOW_SELECTOR, COMPOSER_CARD_SELECTOR, CONVERSATION_SCROLL_SELECTOR, SUBMISSION_ECHO_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CHAT_FLOW_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_INPUT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, SUBMISSION_ECHO_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { conversationColumn, userBubble } from '@dsh-claude-style/engine/chat-dom'
 import { findComposerInput } from '@dsh-claude-style/engine/host'
 import { motionEase } from '../../shared/motion'
@@ -394,8 +394,10 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     startFlight(echo, draft)
   }
 
-  /** Capture an origin once. Not capturing it counts as "this was not a submission", and doing nothing is always safe. */
-  const captureOrigin = () => {
+  /** Capture the submitting card before React clears it, even with several composers mounted. */
+  const captureOrigin = (target: Element) => {
+    const card = target.closest(COMPOSER_CARD_SELECTOR)
+    if (!(card instanceof HTMLElement)) return
     // The reader's animation choice, resolved and read here rather than once
     // at install (D40): a still page is a decision the reader can change
     // without a reload, and the resolved answer is what the rest of the skin
@@ -404,10 +406,8 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     // Growing into place needs no origin: the echo alone says a message was
     // sent, and snapshotting the card would only cost a clone (send-grow.ts).
     if (readPrefs().messageEnter === MESSAGE_ENTER_GROW) return
-    const input = findComposerInput()
+    const input = findComposerInput(card)
     if (input === null) return
-    const card = input.closest(COMPOSER_CARD_SELECTOR)
-    if (!(card instanceof HTMLElement)) return
     // An empty draft submits no message, and measuring it would only waste a clone.
     if ((input.textContent ?? '').trim() === '') return
     const snapshot = snapshotComposer(input, card)
@@ -416,21 +416,20 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (stopEchoWatch === null) stopEchoWatch = subscribeMutations(document.body, { childList: true, subtree: true, skipQuiet: true }, onEchoRecords)
   }
 
-  /**
-   * The two manual submission paths: Enter, and pressing a button inside the
-   * composer card. Both run before React clears the draft, so the origin can be
-   * measured. Pressing without submitting costs nothing — no echo, no flight.
-   */
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
-    if (event.isComposing) return
-    captureOrigin()
+    if (event.isComposing || !(event.target instanceof Element)) return
+    const input = event.target.closest(COMPOSER_INPUT_SELECTOR)
+    if (input !== null) captureOrigin(input)
   }
 
   const onClick = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) return
-    if (event.target.closest(COMPOSER_CARD_SELECTOR) === null) return
-    captureOrigin()
+    // With composer restyling off, the host primary still carries its part (D101).
+    const button = event.target.closest('button:enabled')
+    if (button === null) return
+    const control = button.getAttribute('data-dsh-claude-control')
+    if (control === 'send' || (control === null && button.matches('[data-dsh-claude-part~="composer-primary"]'))) captureOrigin(button)
   }
 
   document.addEventListener('keydown', onKeyDown, true)
@@ -503,10 +502,8 @@ export function measureFlight(value: Flight): FlightMeasure {
   // Skip arrival-only layout reads (shell box and scrollTop) while the morph is still in flight.
   const checkingArrival = !value.landing && (value.endedAt !== null || value.morph.progress() >= 1)
   const shell = checkingArrival && value.morph.shell !== null ? value.morph.shell.getBoundingClientRect() : null
-  const scroller = value.scroller !== null && value.scroller.isConnected
-    ? value.scroller
-    : (value.scroller = value.hidden === null ? null : value.hidden.closest<HTMLElement>(CONVERSATION_SCROLL_SELECTOR))
-  const scrollTop = checkingArrival && scroller !== null ? scroller.scrollTop : 0
+  if (!value.scroller?.isConnected) value.scroller = value.hidden?.closest<HTMLElement>(CONVERSATION_SCROLL_SELECTOR) ?? null
+  const scrollTop = checkingArrival ? value.scroller?.scrollTop ?? 0 : 0
   return {
     shell,
     bubble,

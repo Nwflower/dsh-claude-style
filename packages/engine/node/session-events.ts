@@ -39,23 +39,74 @@ export function releaseObservation(observation: { dispose?: () => void, [Symbol.
   if (typeof symbol === 'function') symbol.call(observation)
 }
 
-export async function readEvents<T>(ctx: DshContext, packageName: string, sessionId: string, label: string): Promise<T[] | null> {
+/** Undefined means this host has no query reader. Each caller decides how to surface that absence. */
+export function withSessionObservation<T>(
+  ctx: DshContext, sessionId: string, projectionMode: 'none' | 'all', read: (observation: DshSessionObservation) => T,
+): Promise<T> | undefined {
   const query = ctx.get('sessionQuery') as QueryReader | null | undefined
-  if (query === null || query === undefined) return null
-  try {
-    if (typeof query.observeSession !== 'function') return null
-    // `projectionMode: 'none'` keeps the host's own projection computation off
-    // a read that only wants the events; the lease is released as soon as they
-    // are in hand.
-    const observation = await query.observeSession(sessionId, { projectionMode: 'none' })
+  if (typeof query?.observeSession !== 'function') return undefined
+  return Promise.resolve(query.observeSession(sessionId, { projectionMode })).then(observation => {
     try {
-      return eventsOf<T>(observation.events)
+      return read(observation)
     } finally {
       releaseObservation(observation)
     }
+  })
+}
+
+export async function readEvents<T>(ctx: DshContext, packageName: string, sessionId: string, label: string): Promise<T[] | null> {
+  try {
+    return await withSessionObservation(ctx, sessionId, 'none', observation => eventsOf<T>(observation.events)) ?? null
   } catch (error) {
     if (unreadableLog(error) === null) throw error
     reportUnreadable(ctx, packageName, error, sessionId, label)
     return null
   }
+}
+
+/** Generation-owned listeners may have no explicit disposer. Silence them on teardown too. */
+export function sessionEventWatch<T>(ctx: DshContext, observe: (id: string, event: T) => void) {
+  let off: (() => void) | undefined
+  let active = false
+  return {
+    ensure() {
+      if (active || typeof ctx.on !== 'function') return
+      const stop = ctx.on('session/event', (session: { id?: unknown } | null, event: T) => {
+        if (active && typeof session?.id === 'string' && session.id !== '') observe(session.id, event)
+      })
+      if (typeof stop === 'function') off = stop as () => void
+      active = true
+    },
+    get active() { return active },
+    get detachable() { return off !== undefined },
+    dispose() {
+      active = false
+      const stop = off
+      off = undefined
+      stop?.()
+    },
+  }
+}
+
+export function sequenceOf(value: { seq?: unknown } | null | undefined): number | null {
+  const seq = value?.seq
+  return typeof seq === 'number' && Number.isFinite(seq) ? seq : null
+}
+
+/** Empty logs start at zero. Missing sequence numbers cannot support incremental reads. */
+export function nextSequence(events: readonly { seq?: unknown }[]): number | null {
+  if (!events.length) return 0
+  const last = sequenceOf(events.at(-1))
+  return last === null ? null : last + 1
+}
+
+/** A null result requires a new observation. Never read an unchanged tail. */
+export function liveTail<T>(
+  session: { seq?: number, snapshotEvents?(from: number): readonly T[] } | null, from: number | null,
+) {
+  const next = sequenceOf(session)
+  if (!session || next === null || from === null || next < from) return null
+  if (next === from) return { next, events: [] as readonly T[] }
+  if (typeof session.snapshotEvents !== 'function') return null
+  return { next, events: session.snapshotEvents(from) }
 }

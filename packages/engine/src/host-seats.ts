@@ -8,10 +8,10 @@
  */
 
 import { CHAT_TURN_ATTRIBUTE, COMPOSER_CARD_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_PLACEHOLDER_SELECTOR, COMPOSER_SELECTOR, COMPOSER_STACK_SELECTOR, COMPOSER_STAT_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_HEADER_SELECTOR, CONVERSATION_MAIN_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, CONVERSATION_SESSION_ATTRIBUTE, CONVERSATION_SESSION_SELECTOR, DIALOG_TRIGGER_SELECTOR, FOOT_AREA_SELECTOR, FOREGROUND_SELECTOR, HEADER_CORNER_SELECTOR, HEADER_MORE_TRIGGER_SELECTOR, HEADER_TITLE_SELECTOR, HEADER_UTILITIES_SELECTOR, MENU_ANCHOR_NAME_PROPERTY, MENU_POPUP_SELECTOR, MENU_POSITION_ANCHOR_PROPERTY, MENU_ROLE_SELECTOR, MODAL_DIALOG_SELECTOR, MODEL_SLOT_SELECTOR, PERMISSION_TRIGGER_SELECTOR, PHASE_ATTRIBUTE, PROCESS_GROUP_SELECTOR, RIGHTBAR_TOGGLE_SELECTOR, SIDEBAR_BRAND_SELECTOR, SIDEBAR_CHAT_SELECTOR, SIDEBAR_ROOT_SELECTOR, SIDEBAR_TOGGLE_SELECTOR, TURN_PROCESS_ANSWER_SELECTOR, WINDOWS_MENU_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { batchAdditions, hasAddedMatch, observeMatches, subscribeDynamicMutations, subscribeMutations, takePendingMutations } from './bus'
-import type { BatchAdditions } from './bus'
+import { batchAdditions, hasAddedMatch, observeMatches, subscribeDynamicMutations, subscribeMutations } from './bus'
 import { closestFrom, inlineStyleAbove, shown } from './dom'
 import { skin } from './skin'
+import { selectorFeatures } from './selector-features'
 
 /** A batch-scoped flow index: one group query and one answer query per container (D3, D40).
  * The caller drops this reader when its mutation batch or frame ends.
@@ -62,23 +62,7 @@ function sameEarlierSiblings(element: Element, verified: readonly Element[]): bo
     && index === verified.length
 }
 
-type SeatSelectorMeta = { attrs: string[], complex: boolean }
-
-function parseSeatSelector(query: string): SeatSelectorMeta {
-  const unquoted = query.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '')
-  const attrSet = new Set<string>()
-  for (const match of unquoted.matchAll(/\[\s*([a-zA-Z_][\w:-]*)/g)) {
-    const name = match[1]
-    attrSet.add(name)
-    const lower = name.toLowerCase()
-    if (lower !== name) attrSet.add(lower)
-  }
-  const bare = unquoted.replace(/\[[^\]]*\]/g, '')
-  if (/\.[a-zA-Z_-]/.test(bare)) attrSet.add('class')
-  if (/#[a-zA-Z_-]/.test(bare)) attrSet.add('id')
-  const complex = /[+~]|:(?:first|last|nth|only|empty|checked|disabled|enabled|focus|hover|open|target)/i.test(bare)
-  return { attrs: [...attrSet], complex }
-}
+type SeatSelectorMeta = ReturnType<typeof selectorFeatures>
 
 /** The batch count the one shared body watch has seen: `cachePerBatch` retries once per batch. */
 let matchEpoch = 0
@@ -89,18 +73,14 @@ const attrEpochs = new Map<string, number>()
 /** Active `cacheFirstMatch` selectors in the current generation; cleared on `closeHostSeats`. */
 const activeSeatMeta = new Map<string, SeatSelectorMeta>()
 let combinedSeatSelector = ''
-const seenSeatBatches = new WeakSet<BatchAdditions>()
 /** Generation counter bumped on closeHostSeats so cached seats drop prior-generation nodes and re-arm on next read. */
 let seatGeneration = 0
 /** Stops or updates the shared body watch; teardown drops it with the generation that opened it. */
-let seatWatch: { updateFilter(filter: string[]): void, stop(): void } | null = null
+let seatWatch: ReturnType<typeof subscribeDynamicMutations> | null = null
 
 const bumpAttrEpoch = (name: string) => attrEpochs.set(name, (attrEpochs.get(name) ?? 0) + 1)
 
 function recordSeatMutations(records: MutationRecord[]) {
-  const summary = batchAdditions(records)
-  if (seenSeatBatches.has(summary)) return
-  seenSeatBatches.add(summary)
   let hasChildList = false
   let hasWatchedAttr = false
   for (const record of records) {
@@ -116,13 +96,8 @@ function recordSeatMutations(records: MutationRecord[]) {
   if (hasChildList || hasWatchedAttr) matchEpoch += 1
   if (hasChildList) {
     anyChildEpoch += 1
-    if (combinedSeatSelector !== '' && hasAddedMatch(summary, combinedSeatSelector)) childSeatEpoch += 1
+    if (combinedSeatSelector !== '' && hasAddedMatch(batchAdditions(records), combinedSeatSelector)) childSeatEpoch += 1
   }
-}
-
-function syncPendingSeatMutations() {
-  const pending = takePendingMutations()
-  if (pending !== null) recordSeatMutations(pending)
 }
 
 function seatEpochOf(meta: SeatSelectorMeta): number {
@@ -134,23 +109,20 @@ function seatEpochOf(meta: SeatSelectorMeta): number {
 function registerSeatSelector(query: string): SeatSelectorMeta {
   const existing = activeSeatMeta.get(query)
   if (existing !== undefined) return existing
-  const meta = parseSeatSelector(query)
+  const meta = selectorFeatures(query, 'seat')
   activeSeatMeta.set(query, meta)
   combinedSeatSelector = combinedSeatSelector === '' ? query : `${combinedSeatSelector}, ${query}`
   let grew = false
   for (const attr of meta.attrs) {
     if (!watchedSeatAttrs.has(attr)) { watchedSeatAttrs.add(attr); grew = true }
   }
-  if (grew && seatWatch !== null) {
-    syncPendingSeatMutations()
-    seatWatch.updateFilter([...watchedSeatAttrs])
-  }
+  if (grew) seatWatch?.updateFilter([...watchedSeatAttrs])
   return meta
 }
 
 /** Open the one body watch the cached seats read: the first seat lookup opens it lazily. */
 function openMatchEpochWatch() {
-  if (seatWatch !== null) return
+  if (seatWatch !== null) return seatWatch
   // The bump runs inside the batch's own callback, so a `beforePaint` reader
   // (D40) sees the batch's nodes and phase/session attribute transitions rather
   // than the previous batch's answer.
@@ -159,6 +131,7 @@ function openMatchEpochWatch() {
     { subtree: true, childList: true, attributes: true, attributeFilter: [...watchedSeatAttrs], beforePaint: true },
     recordSeatMutations,
   )
+  return seatWatch
 }
 
 /** Shared listeners for the page's active session id (D91). */
@@ -252,8 +225,8 @@ export function cacheFirstMatch<T extends Element>(selector: string | (() => str
   return () => {
     const query = typeof selector === 'function' ? selector() : selector
     const meta = registerSeatSelector(query)
-    openMatchEpochWatch()
-    syncPendingSeatMutations()
+    // An earlier match may have arrived in this task, before the observer callback (D40).
+    openMatchEpochWatch().syncPending()
     const epoch = seatEpochOf(meta)
     if (state.seenGeneration !== seatGeneration || state.seenQuery !== query) {
       state.kept = null

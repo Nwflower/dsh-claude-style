@@ -6,23 +6,20 @@ import { getCatalogue, getPack, packChange, publish, saveEdit, saveOptions } fro
 import type { Catalogue } from './pack-store'
 import { PackEditor } from './pack-editor'
 import { Studio } from './studio'
-import type { StudioTab } from './studio'
+import { WORKSHOP_LAUNCH_EVENT } from './workshop-channel'
+import type { StudioTab } from './workshop-channel'
 import { createEditSync } from './edit-sync'
 import type { EditSync } from './edit-sync'
 
-const launch = 'dsh-claude-style:open-workshop'
 let initial: StudioTab = 'discover'
-export function openWorkshop(tab: StudioTab) {
-  return !window.dispatchEvent(new CustomEvent(launch, { cancelable: true, detail: tab }))
-}
 
 export function connectWorkshop(open: () => boolean) {
   function handle(e: Event) {
     initial = (e as CustomEvent<StudioTab>).detail
     if (open()) e.preventDefault()
   }
-  window.addEventListener(launch, handle)
-  return () => window.removeEventListener(launch, handle)
+  window.addEventListener(WORKSHOP_LAUNCH_EVENT, handle)
+  return () => window.removeEventListener(WORKSHOP_LAUNCH_EVENT, handle)
 }
 
 const h = React.createElement
@@ -30,8 +27,8 @@ export function Workshop({ start }: { start?: StudioTab }) {
   const [tab, setTab] = React.useState(start ?? initial)
   React.useEffect(() => {
     function move(event: Event) { setTab((event as CustomEvent<StudioTab>).detail) }
-    window.addEventListener(launch, move)
-    return () => window.removeEventListener(launch, move)
+    window.addEventListener(WORKSHOP_LAUNCH_EVENT, move)
+    return () => window.removeEventListener(WORKSHOP_LAUNCH_EVENT, move)
   }, [])
   return h(Studio, { tab, setTab, editor: h(ActionWorkshop) })
 }

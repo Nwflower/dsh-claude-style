@@ -172,7 +172,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
       kind: DshRoute['kind'],
       path: string,
       methods: string[],
-      handle: (req: DshRequest, res: DshResponse) => void | Promise<void>,
+      handle: (req: DshRequest, res: DshResponse, peer?: DshPeerScope) => void | Promise<void>,
     ) => {
       register(label, {
         kind,
@@ -180,7 +180,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         handler: (req: DshRequest, res: DshResponse, peer?: DshPeerScope) => {
           if (methodRefused(req, res, methods)) return
           if (fenceRefused(ctx, req, res, peer)) return
-          return handle(req, res)
+          return handle(req, res, peer)
         },
       })
     }
@@ -331,11 +331,11 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     // Read-only, behind the same fence as the usage route: the answer quotes
     // the user's own conversations. Without `?q=` it only brings the message
     // cache up to date, which the palette asks for as it opens.
-    registerGuarded('session search', 'exact', SESSION_SEARCH_PATH, ['GET'], (req, res) => {
+    registerGuarded('session search', 'exact', SESSION_SEARCH_PATH, ['GET'], (req, res, peer) => {
       const query = (new URL(req.url ?? '/', 'http://local').searchParams.get('q') ?? '').trim().slice(0, QUERY_MAX)
       const answer = query === ''
         ? sessionSearch.warm().then(() => ({ sessions: [] }))
-        : sessionSearch.search(query)
+        : sessionSearch.search(query, peer?.signal)
       sendPayload(res, answer)
     })
 
@@ -412,6 +412,25 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     const mascots = mascotRoutes(ctx)
     registerGuarded('mascot packs', 'exact', MASCOT_PACK_PATH, ['GET', 'PUT', 'POST', 'PATCH', 'DELETE'], mascots.handler)
     register(appearanceOverlays.label, appearanceOverlays.route)
+
+    if (typeof ctx.on === 'function') {
+      try {
+        const offDeleted = ctx.on('workspace/session-deleted', (payload: unknown) => {
+          if (payload === null || typeof payload !== 'object') return
+          const ids = (payload as { sessionIds?: unknown }).sessionIds
+          if (!Array.isArray(ids)) return
+          for (const id of ids) {
+            if (typeof id !== 'string' || id === '') continue
+            sessionCost.evict(id)
+            sessionPanel.evict(id)
+            sessionSearch.evict(id)
+          }
+        })
+        if (typeof offDeleted === 'function') disposers.push(offDeleted as () => void)
+      } catch (error) {
+        report('session deletion cache listener unavailable', error)
+      }
+    }
 
     return () => {
       const services: [string, () => void][] = [

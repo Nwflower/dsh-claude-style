@@ -10,6 +10,7 @@ import { featureSheet } from './feature-sheets.mjs'
 import { sheetTemplate } from './part-template.mjs'
 import { bucketSelectors, recordKey } from './selector-buckets.mjs'
 import { minifyCss } from '../shared/minify-css.mjs'
+import { tableCell, writeRegion } from '../shared/markdown-table.mjs'
 import { loadModule } from '../shared/ts-module.mjs'
 import { ruleKey } from '../shared/rule-key.mjs'
 import { TOKEN_SHEET, tokenSheet } from './theme-tokens.mjs'
@@ -250,8 +251,10 @@ function processSheet(sheet, text, gates, names, read, parts, relations, keyfram
       if (scopes.length === 0 && roots.length === 0) throw new Error(`build: ${where} selector "${selector.toString().trim()}" is not under ${SCOPE_TAG}[${scopeAttribute}] or ${DOCUMENT_TAG}[${scopeAttribute}]`)
       checkHasPlacement(where, selector)
       checkHasMarks(where, selector)
-      const written = recordKey(selector.toString())
-      if (!unkeyed.has(written) && bucketSelectors(written).some((item) => !item.keyed)) unkeyed.set(written, where)
+      if (bucketSelectors(selector).some((item) => !item.keyed)) {
+        const written = recordKey(selector.toString())
+        if (!unkeyed.has(written)) unkeyed.set(written, where)
+      }
       if (!stamp) continue
       for (const { attribute } of scopes) attribute.parent.insertAfter(attribute, selectorParser.attribute({ attribute: gates.composer }))
     }
@@ -265,30 +268,6 @@ function processSheet(sheet, text, gates, names, read, parts, relations, keyfram
   collectKeyframes(label, root, keyframes)
   if (markerEnd !== null && stamped === 0) throw new Error(`build: ${label} has no rules below /* ${COMPOSER_GATE_MARKER} */`)
   return root.toString()
-}
-
-/**
- * A token value as a Markdown table cell: a code span, with the backslash
- * escaped before the pipe, since a value's own `\` would otherwise escape the
- * `\|` that keeps the cell from ending at a pipe inside the value.
- */
-function tableCell(value) {
-  return '`' + value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|') + '`'
-}
-
-/**
- * Write `table` into the region of docs/STYLE.md between `begin` and `end`.
- * @returns whether the file changed.
- */
-function writeRegion(stylePath, begin, end, table) {
-  const text = fs.readFileSync(stylePath, 'utf8')
-  const from = text.indexOf(begin)
-  const to = text.indexOf(end)
-  if (from === -1 || to < from) throw new Error(`build: ${path.basename(stylePath)} lacks the ${begin} … ${end} region`)
-  const next = text.slice(0, from + begin.length) + '\n' + table + '\n' + text.slice(to)
-  if (next === text) return false
-  fs.writeFileSync(stylePath, next)
-  return true
 }
 
 /** A group of one-value tokens as a Markdown table: the value and the role it plays. */
@@ -424,9 +403,10 @@ const CSS_CACHE_CODE = ['css.mjs', 'selector-buckets.mjs', 'part-template.mjs'].
 )
 
 function cachedCompileSheet(cache, text) {
-  if (cache === undefined) return sheetTemplate(bucketSheet(text), PART_ATTRIBUTE)
+  const compile = () => sheetTemplate(text, PART_ATTRIBUTE)
+  if (cache === undefined) return compile()
   const raw = cache.get('css-template', [...CSS_CACHE_CODE, PART_ATTRIBUTE, text], () =>
-    Buffer.from(JSON.stringify(sheetTemplate(bucketSheet(text), PART_ATTRIBUTE)), 'utf8'),
+    Buffer.from(JSON.stringify(compile()), 'utf8'),
   )
   return JSON.parse(raw.toString('utf8'))
 }
@@ -507,21 +487,6 @@ function checkBuckets(unkeyed, srcDir) {
   }
   const stale = [...recorded].filter((selector) => !unkeyed.has(selector))
   if (stale.length > 0) throw new Error(`build: ${file} records ${stale.length} selector(s) no sheet writes unkeyed any more — strike them: ${stale.slice(0, 5).join('；')}`)
-}
-
-/**
- * Write every selector of a joined sheet out by its bucket keys (D101). The
- * checks above and the importance record read the selectors as the sources
- * write them, so this runs after them; the part template is cut from its result.
- */
-function bucketSheet(text) {
-  const root = postcss.parse(text)
-  root.walkRules((rule) => {
-    if (rule.parent.type === 'atrule' && /keyframes$/i.test(rule.parent.name)) return
-    const written = bucketSelectors(rule.selector).map((item) => item.selector).join(',')
-    if (written !== rule.selector) rule.selector = written
-  })
-  return root.toString()
 }
 
 /**

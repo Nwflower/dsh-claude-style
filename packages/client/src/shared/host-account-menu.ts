@@ -1,10 +1,10 @@
 import { SETTINGS_BUTTON_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { findFootArea, findHostMenuOf } from '@dsh-claude-style/engine/host'
 import { hasSkinClass } from '@dsh-claude-style/engine/dom'
+import { requestFrame } from '@dsh-claude-style/engine/frame'
+import { waitForDom } from './wait-for-dom'
 
-/** Rhythm and give-up point of the poll for the host's account menu after the trigger's own click. */
-const MENU_LOOK_INTERVAL_MS = 40
-const MENU_LOOK_TRIES = 20
+const SETTINGS_WAIT_MS = 800
 
 /**
  * The host's account trigger, its settings entry, and its open account menu.
@@ -14,13 +14,12 @@ const MENU_LOOK_TRIES = 20
  * has one and the "is there an account area?" probe.
  */
 export function createHostAccountMenu(options: { close(): void }) {
-  /** The wait between two looks for the host's menu, while one is in flight. */
-  let lookTimer: ReturnType<typeof setTimeout> | null = null
+  let cancelDrive: (() => void) | null = null
+  let hiddenMenu: HTMLElement | null = null
+  let previousVisibility = ''
 
   /** A click the host's React handlers actually see (pointerdown + click). */
-  function realClick(el: HTMLElement | null | undefined) {
-    if (el === null || el === undefined) return
-    const rect = el.getBoundingClientRect()
+  function realClick(el: HTMLElement, rect = el.getBoundingClientRect()) {
     const init = {
       bubbles: true, cancelable: true, composed: true, button: 0, buttons: 1,
       clientX: Math.round(rect.left + rect.width / 2),
@@ -81,8 +80,7 @@ export function createHostAccountMenu(options: { close(): void }) {
    * in the document is not the account menu; the hover keep-alive, the row
    * injection and the Escape that closes the menu all act on this card.
    */
-  function findAccountMenu() {
-    const trigger = hostAccountTrigger()
+  function findAccountMenu(trigger = hostAccountTrigger()) {
     if (trigger === null || trigger.getAttribute('aria-expanded') !== 'true') return null
     return findHostMenuOf(trigger)
   }
@@ -114,6 +112,7 @@ export function createHostAccountMenu(options: { close(): void }) {
    * dialog, never the answer.
    */
   function openHostSettings() {
+    if (cancelDrive !== null) return
     options.close()
     const trigger = hostSettingsTrigger()
     if (trigger !== null) {
@@ -122,38 +121,55 @@ export function createHostAccountMenu(options: { close(): void }) {
     }
     const account = hostAccountTrigger()
     if (account === null) return
-    realClick(account)
-    let tries = 0
-    function look() {
-      lookTimer = null
-      const menu = findAccountMenu()
-      if (menu !== null) {
-        const row = settingsRowOf(menu)
-        if (row === null) {
-          // No settings row in this menu: fold it back, the drive is over.
-          realClick(account)
-          return
+    cancelDrive = waitForDom({
+      timeoutMs: SETTINGS_WAIT_MS,
+      attributeFilter: ['aria-expanded', 'aria-keyshortcuts', 'role', 'style'],
+      beforePaint: true,
+      read() {
+        const menu = findAccountMenu(account)
+        if (menu !== hiddenMenu) {
+          restoreMenu()
+          if (menu !== null) {
+            hiddenMenu = menu
+            previousVisibility = menu.style.visibility
+            menu.style.visibility = 'hidden'
+          }
         }
-        const previous = menu.style.visibility
-        menu.style.visibility = 'hidden'
-        realClick(row)
-        menu.style.visibility = previous
-        return
-      }
-      if (tries++ > MENU_LOOK_TRIES) return
-      lookTimer = setTimeout(look, MENU_LOOK_INTERVAL_MS)
-    }
-    lookTimer = setTimeout(look, MENU_LOOK_INTERVAL_MS)
+        return menu === null ? null : settingsRowOf(menu)
+      },
+      ready(row) {
+        // D40: hide even a partial portal before paint. Read pointer coordinates
+        // only in the frame pipeline, once the shortcut row has mounted.
+        let rect: DOMRect | undefined
+        cancelDrive = requestFrame({
+          read() { rect = row.getBoundingClientRect() },
+          write() {
+            try {
+              if (row.isConnected && rect !== undefined) realClick(row, rect)
+            } finally {
+              stopSettingsDrive()
+            }
+          },
+        })
+      },
+      onTimeout() {
+        stopSettingsDrive()
+        // A pointerdown outside the card could dismiss it before click toggles it.
+        if (findAccountMenu(account) !== null) account.click()
+      },
+    })
+    realClick(account)
   }
 
-  /**
-   * Drop the poll for the host's menu. The poll presses the host's own row
-   * after it starts, and the rows it drives are handed back when the footer
-   * is, so the footer's teardown stops it here.
-   */
+  function restoreMenu() {
+    if (hiddenMenu !== null) hiddenMenu.style.visibility = previousVisibility
+    hiddenMenu = null
+  }
+
   function stopSettingsDrive() {
-    if (lookTimer !== null) clearTimeout(lookTimer)
-    lookTimer = null
+    cancelDrive?.()
+    cancelDrive = null
+    restoreMenu()
   }
 
   /**

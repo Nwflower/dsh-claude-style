@@ -2,7 +2,6 @@ import { STREAMING_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { appendRevealSnapshot, revealEntryAt, revealTextSlice } from './reveal-text'
 import {
   CHAT_REVEAL_ACTIVE_LIMIT,
-  CHAT_REVEAL_BURST_LIMIT,
   CHAT_REVEAL_FIRST_SIGHT_LIMIT,
   CHAT_REVEAL_LOCAL_REWRITE_LIMIT,
   CHAT_REVEAL_MAX_STAGGER_MS,
@@ -259,7 +258,7 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
       const newMiddleLength = length - prefix - suffix
       if (newMiddleLength === 0) continue
       const available = Math.max(0, CHAT_REVEAL_ACTIVE_LIMIT - state.liveRuns.length)
-      if (oldMiddleLength === 0 && newMiddleLength > Math.min(CHAT_REVEAL_BURST_LIMIT, available)) continue
+      if (oldMiddleLength === 0 && newMiddleLength > available) continue
       if (oldMiddleLength > 0 && oldMiddleLength * newMiddleLength > CHAT_REVEAL_REWRITE_DIFF_BUDGET) continue
       // The middles are materialised only now, and only as far as the budget
       // above lets them be: the common batch (an append) leaves the old middle
@@ -332,7 +331,7 @@ export function createRevealScanner(state: RevealState, hooks: RevealScanHooks) 
       // every frame (one Range per segment).
       let addedLength = 0
       for (const range of addedRanges) addedLength += range.end - range.start
-      if (addedLength > Math.min(CHAT_REVEAL_BURST_LIMIT, available)) continue
+      if (addedLength > available) continue
 
       // The walk goes node by node rather than over the joined string: every
       // segment has to carry the element it renders in (that is where the step

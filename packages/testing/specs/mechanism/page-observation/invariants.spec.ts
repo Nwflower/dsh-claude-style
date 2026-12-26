@@ -7,7 +7,7 @@
  * @risk Large/small batches invert delivery order, detached additions leak into unrelated registries, mixed-case attribute filters silently drop HTML mutations, or compound marker selectors fail to track class changes.
  */
 import { afterEach, expect, test } from 'vitest'
-import { observeMarker, observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { observeMarker, observeMatches, subscribeDynamicMutations, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { applyRewrite, planRewrite, restoreRewrite } from '@dsh-claude-style/engine/sheet-rewrite'
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 20))
@@ -74,6 +74,46 @@ test('subscribeMutations matches attributeFilter case-insensitively on HTML attr
   el.setAttribute('data-test-mixedcase', 'yes')
   await settle()
   expect(seen).toEqual(['data-test-mixedcase'])
+})
+
+test('changing a target filter preserves the native batch across widening and narrowing', async () => {
+  const element = document.createElement('div')
+  const batches: (string | null)[][] = []
+  const watch = subscribeDynamicMutations(element, { attributeFilter: ['title'] }, records => {
+    batches.push(records.map(record => record.attributeName))
+  })
+  cleanups.push(watch.stop)
+  element.title = 'first'
+  watch.updateFilter(['title', 'lang'])
+  element.lang = 'en'
+  await Promise.resolve()
+  element.title = 'second'
+  watch.updateFilter(['title'])
+  element.lang = 'fr'
+  element.title = 'third'
+  await Promise.resolve()
+  expect(batches).toEqual([['title', 'lang'], ['title', 'title']])
+})
+
+test('a late reader skips old records and removing another target preserves delivery order', async () => {
+  const root = document.createElement('div')
+  const other = document.createElement('div')
+  const first: Node[] = []
+  const late: Node[] = []
+  const listen = (seen: Node[]) => subscribeMutations(root, { childList: true }, records => {
+    for (const record of records) seen.push(...record.addedNodes)
+  })
+  cleanups.push(listen(first))
+  const stopOther = subscribeMutations(other, { childList: true }, () => {})
+  const nodes = ['a', 'b', 'c'].map(tag => document.createElement(tag))
+  root.append(nodes[0])
+  cleanups.push(listen(late))
+  root.append(nodes[1])
+  stopOther()
+  root.append(nodes[2])
+  await Promise.resolve()
+  expect(first).toEqual(nodes)
+  expect(late).toEqual(nodes.slice(1))
 })
 
 test('detached additions in one batch inherit only their own MutationRecord target', async () => {

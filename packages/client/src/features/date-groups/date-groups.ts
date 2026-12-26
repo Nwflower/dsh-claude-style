@@ -7,7 +7,8 @@ import { watchSidebar } from '../../shared/sidebar-watch'
 import { hostSessions, hostWorkspaces, hostWorkspaceView } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
-import type { HostSessionGroupBy, HostSessionsService, HostWorkspacesService } from '@dsh-claude-style/contracts/services'
+import type { HostSessionsService, HostWorkspacesService } from '@dsh-claude-style/contracts/services'
+import { createDateGrouping } from '../../shared/view-store'
 import { copy } from './copy'
 import type { CopyKey } from './copy'
 import type manifest from './date-groups.manifest'
@@ -44,11 +45,6 @@ const MODE_ATTRIBUTE = 'data-dsh-claude-date-groups'
 const RERANK_ATTRIBUTE = 'data-dsh-claude-date-reranking'
 /** 读者正在翻已归档：那一档不按日期分，样式表靠这个标记把日期视图的样式让开。 */
 const ARCHIVED_ATTRIBUTE = 'data-dsh-claude-date-archived'
-/**
- * 切到扁平之前的分组记在这里。宿主的视图 store 会把这档写进它自己的存储，
- * 所以只在内存里记不够：读者在日期视图里退出应用，下次开机列表就是扁平的。
- */
-const GROUP_BACKUP_KEY = 'dsh-claude-group-before-date-view'
 /** 一周以内的日子用星期几当标题，再早的收进一段。 */
 const WEEKDAY_LIMIT = 7
 /**
@@ -91,34 +87,6 @@ function daysBetween(earlier: number, later: number) {
   return index(later) - index(earlier)
 }
 
-/** 记下读者原来的分组（localStorage 不可用时就算了，退化成只记在内存里）。 */
-function rememberGroup(group: HostSessionGroupBy) {
-  try {
-    globalThis.localStorage?.setItem(GROUP_BACKUP_KEY, group)
-  } catch {
-    // 隐私模式或存储被禁：内存里的 previousGroup 仍然管这一趟。
-  }
-}
-
-/** 读回上次记下的分组；没有或不是合法值时返回 null。 */
-function rememberedGroup(): HostSessionGroupBy | null {
-  try {
-    const value = globalThis.localStorage?.getItem(GROUP_BACKUP_KEY)
-    return value === 'workspace' || value === 'workspace-tree' || value === 'flat' ? value : null
-  } catch {
-    return null
-  }
-}
-
-/** 还完就删：这份备份只该存在读者待在日期视图里的那段时间。 */
-function forgetGroup() {
-  try {
-    globalThis.localStorage?.removeItem(GROUP_BACKUP_KEY)
-  } catch {
-    // 同上，删不掉也不影响本次会话。
-  }
-}
-
 /** 一个座位所属段落的标题：今天、昨天、星期几；一周以前一律「更早」。 */
 function labelOf(seat: Seat) {
   if (seat.day <= 0) return copy('today')
@@ -143,15 +111,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    */
   const sessionsNow = () => hostSessions(ctx)
   const workspacesNow = () => hostWorkspaces(ctx)
-  const viewNow = () => hostWorkspaceView(ctx)
+  const grouping = createDateGrouping(() => hostWorkspaceView(ctx))
 
   /** 我们自己插进页面的节点，卸载时按这份清单收走（不去 document 里回查）。 */
   const mine = new Set<HTMLElement>()
-  /** 我们把宿主的视图 store 切成扁平之前的分组，卸载时还回去。 */
-  let previousGroup: HostSessionGroupBy | null = null
-  /** 扁平这一档是我们写进去的：store 里再读到别的值，就是读者的选择。 */
-  let flattening = false
-  /** 日期视图开着吗：默认开着，读者按下铃铛才换回宿主的分组。 */
   let dateMode = false
   let disposed = false
   let rerankTarget: 'date' | 'workspace' | null = null
@@ -248,44 +211,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     return times
   }
 
-  /**
-   * 把宿主的列表切成扁平一条。
-   *
-   * 工作区分组里每一段各是一张列表，日期要跨工作区，只能落在一张列表上；铃铛
-   * 换回宿主视图时把这档还回去。分组记在 previousGroup 里，应用被意外关掉时由
-   * localStorage 里那份接着记。
-   *
-   * 扁平是我们的写入。压平之后再读到的分组只要是别人的，就说明读者在宿主的视图
-   * 菜单里改了分组：日期视图让开，把他选的这一档留在 store 里（#267）。
-   * @returns 日期视图让开了没有：让开的那一遍不能接着排版，否则 disable() 收走的
-   * 段落标题与行内标签会被这一遍重新插回一个已经没有模式标记的页面。
-   */
-  function flatten(): boolean {
-    const store = viewNow()
-    if (store === null || store === undefined || typeof store.getSnapshot !== 'function' || typeof store.actions?.setGroupBy !== 'function') {
-      // The enhancement cannot preserve or restore the host grouping without
-      // this contract. Return the whole view instead of arranging under a mode
-      // whose owner has disappeared (D43).
-      disable()
-      return true
-    }
-    const group = store.getSnapshot().groupBy
-    if (group === 'flat') {
-      flattening = true
-      return false
-    }
-    if (flattening) {
-      // disable 拿到这一档：让开的时候不能拿 previousGroup 那份盖掉读者刚选的。
-      disable(group)
-      return true
-    }
-    previousGroup = group
-    rememberGroup(group)
-    flattening = true
-    store.actions.setGroupBy('flat')
-    return false
-  }
-
   /** 工作区标签：插在行内按钮前面，太长由样式表省略。 */
   function dress(seat: Seat, title: string) {
     const row = seat.row
@@ -367,11 +292,11 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const node of mine) if (!node.isConnected) mine.delete(node)
     // 还原必须排在压平之前：应用上次在日期视图里被关掉时，宿主记下的是扁平，
     // 读者自己的分组只剩这份备份。反过来做会把刚压平的列表又展开。
-    healLeftover()
+    grouping.heal()
     if (rerankTarget === 'workspace') {
       if (!rerankArranged) {
         rerankArranged = true
-        disable(undefined, true)
+        disable(true)
         schedule()
       } else {
         rerankTarget = null
@@ -380,15 +305,17 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       return
     }
     if (!dateMode) return
-    // 已归档的会话不按日期分：那是读者回头翻旧账的地方，日期段落只属于进行中。
-    if (archivedView()) {
+    // D88：让开时同一遍就停止排版，防止标题和标签重新插回页面。
+    const state = grouping.borrowFlat()
+    if (state === 'unavailable') {
+      disable()
+      return
+    }
+    if (state === 'archived') {
       calm()
       return
     }
     document.body.removeAttribute(ARCHIVED_ATTRIBUTE)
-    // 让开的那一遍到此为止：disable() 已经收走标题与标签，接着排下去会把它们
-    // 插回一个没有模式标记的页面，而这些节点只有日期视图的样式表认。
-    if (flatten()) return
     const { titles, ready } = workspacesById()
     const times = timesById()
     const today = startOfDay(Date.now())
@@ -440,14 +367,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
   }
 
-  /** 读者现在翻的是已归档吗：宿主的筛选是「只看已归档」或「混着显示」都算。 */
-  function archivedView() {
-    const store = viewNow()
-    if (store === null || store === undefined || typeof store.getSnapshot !== 'function') return false
-    const snapshot = store.getSnapshot()
-    return snapshot.archivedFilter === 'only' || snapshot.archivedFilter === 'show'
-  }
-
   /**
    * 把日期视图写过的东西收走，列表交回宿主原来的排法。
    * 用在读者切到已归档的时候：那一档不分日期，也不该留着日期视图的痕迹。
@@ -480,17 +399,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function enable() {
     if (dateMode || disposed) return
     dateMode = true
-    flattening = false
     document.body.setAttribute(MODE_ATTRIBUTE, '')
     followLists()
     requestRerank('date')
   }
 
-  /**
-   * 关掉日期视图：还回宿主的分组，收走我们写过的每一个像素。
-   * 读出 keep 时它已经在 store 里：还的是读者刚选的那一档，不是压平之前记下的（#267）。
-   */
-  function disable(keep?: HostSessionGroupBy, preserveRerank = false) {
+  function disable(preserveRerank = false) {
     if (!dateMode) return
     if (!preserveRerank) cancelRerank()
     document.body.removeAttribute(ARCHIVED_ATTRIBUTE)
@@ -500,13 +414,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const node of mine) node.remove()
     mine.clear()
     restoreSeats()
-    // 分组还成读者原来的那一档（工作区 / 工作区树 / 扁平都照原样）。
-    const store = viewNow()
-    const restore = keep ?? previousGroup ?? rememberedGroup()
-    if (restore !== null && typeof store?.actions?.setGroupBy === 'function') store.actions.setGroupBy(restore)
-    previousGroup = null
-    flattening = false
-    forgetGroup()
+    grouping.release()
   }
 
   /** 页面要走了：还在日期视图里就把分组还回去，宿主的存储里不留我们的痕迹。 */
@@ -559,26 +467,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** 行被换掉、列表被重画、段落被宿主挤掉：都只算侧栏里的变化，跟着重排一遍。 */
   const stopWatch = watchSidebar(schedule)
 
-  /**
-   * 自愈：上次若是在日期视图里关掉应用的，宿主记下的是扁平，这里还成读者原来的分组，
-   * 铃铛换回宿主视图时才有正确的目标可还。视图 store 晚于安装出现，所以在每一遍里等
-   * 它出现后做一次，并且排在压平之前。
-   */
-  let healed = false
-  function healLeftover() {
-    if (healed) return
-    const store = viewNow()
-    if (store === null) return
-    healed = true
-    const leftover = rememberedGroup()
-    if (leftover === null) return
-    const group = typeof store.getSnapshot === 'function' ? store.getSnapshot().groupBy : null
-    if (group === 'flat' && typeof store.actions?.setGroupBy === 'function') store.actions.setGroupBy(leftover)
-    forgetGroup()
-  }
-
   followLists()
-  healLeftover()
+  grouping.heal()
 
   /** 关掉视图再拆：分组还回去，我们插的节点收走。两处调用（调度器摘掉本特性、页面卸载）共用这一份。 */
   function teardown() {
@@ -595,10 +485,6 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     document.body.removeAttribute(MODE_ATTRIBUTE)
     for (const node of mine) if (node.isConnected) node.remove()
     mine.clear()
-    const store = viewNow()
-    if (previousGroup !== null && store !== null && store !== undefined && typeof store.actions?.setGroupBy === 'function') {
-      store.actions.setGroupBy(previousGroup)
-    }
   }
 
   ui.dateGroups = { measure, sync: arrange, skipOnContentOnly: true, onCopyChange: syncMotion, teardown }

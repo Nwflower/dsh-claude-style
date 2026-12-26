@@ -17,17 +17,20 @@ import { hostPanel } from './host-half-panel.mjs'
 import { hostSearch, said } from './host-half-search.mjs'
 import { hostBrand } from './host-half-brand.mjs'
 import { hostMascotPacks } from './host-half-mascot-packs.mjs'
+import { hostMascotUpload } from './host-half-mascot-upload.mjs'
 import { hostCache } from './host-half-cache.mjs'
 import { hostStaticFiles } from './host-half-static.mjs'
 
 import { fakeHost, request } from './host-harness.mjs'
 import { hostRewind } from './host-half-rewind.mjs'
+import { hostRewindStorage } from './host-half-rewind-storage.mjs'
 import { hostProperties } from './host-half-properties.mjs'
 import { hostSessionDisposal } from './host-half-session-disposal.mjs'
 import { hostSessionDisposalSharing } from './host-half-session-disposal-sharing.mjs'
 import { hostSessionDisposalDomain } from './host-half-session-disposal-domain.mjs'
 import { hostSessionDeleteReservations } from './host-half-session-delete.mjs'
 import { hostWorkingDirectory } from './host-half-working-directory.mjs'
+import { hostFiberLifecycle } from './host-half-fiber.mjs'
 
 /**
  * lib/host/index.js applied to a fake cordis context.
@@ -111,6 +114,7 @@ async function hostHalf() {
       check('the Config accepts structured scheme and logo records', JSON.stringify(schemes) === JSON.stringify(structured.paletteSchemes) && JSON.stringify(logos) === JSON.stringify(structured.brandingPresets), 'nested YAML records stay intact')
       await hostBrand({ host, request, browser, home: scratchHome })
       await hostMascotPacks({ host, request, browser, crossSite, home: scratchHome })
+      await hostMascotUpload({ host, browser, home: scratchHome })
     }
     await hostSound({ host, request, browser, crossSite })
 
@@ -193,6 +197,7 @@ async function hostHalf() {
   await hostSessionDisposalSharing({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSessionDisposalDomain({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSessionDeleteReservations({ mod, fakeHost, request, browser, crossSite })
+  await hostFiberLifecycle()
   await hostWorkingDirectory({ mod, fakeHost, request, browser })
   await hostUsage({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSearch({ mod, fakeHost, request, browser, crossSite, scratchHome })
@@ -314,19 +319,15 @@ async function hostHalf() {
   check('independent appearance edits from two pages both persist', saves.every(save => save.status === 200)
     && overlayRead?.paletteColorsOverride === 'brand' && overlayRead.brandingPresetOverride === 'deepseek', JSON.stringify(overlayRead))
   await hostRewind({ mod, fakeHost, request, browser, crossSite })
+  await hostRewindStorage()
   await hostProperties({ mod, fakeHost, request, browser })
 
-  // The routed assets, on the public prefix route: the manifest the
-  // build wrote decides what exists, a text asset is stored brotli-compressed,
-  // and nothing else answers however the name is spelled.
+  // Exercise both encodings through the public route with real build outputs.
   console.log('\nhost half — public assets')
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib', 'assets', 'manifest.json'), 'utf8')).assets
   const entries = Object.entries(manifest)
-  // A text asset is the one stored brotli-compressed; a mascot sheet is stored
-  // as its own bytes. The compression checks below read a text asset, and the
-  // binary one is read beside them.
-  const [assetName, asset] = entries.find(([, entry]) => entry.encoding === 'br') ?? entries[0] ?? []
-  if (assetName === undefined) throw new Error('no routed assets in lib/assets/manifest.json; run npm run build')
+  const [assetName, asset] = entries.find(([, entry]) => entry.encoding === 'br' && entry.type === 'image/webp') ?? []
+  if (assetName === undefined) throw new Error('no Brotli-compressed WebP sheet in lib/assets/manifest.json')
   // Every name the manifest carries has its file: the manifest is what the
   // route answers from, so an entry an earlier build's cleanup removed (D76)
   // would have the route refuse a name the manifest promises.
@@ -334,7 +335,7 @@ async function hostHalf() {
     .filter(([name, entry]) => !fs.existsSync(path.join(ROOT, 'lib', 'assets', entry.encoding === 'br' ? `${name}.br` : name)))
     .map(([name]) => name)
   check('every asset the manifest names is on disk', dangling.length === 0, dangling.join(', '))
-  const storedPath = path.join(ROOT, 'lib', 'assets', asset.encoding === 'br' ? `${assetName}.br` : assetName)
+  const storedPath = path.join(ROOT, 'lib', 'assets', `${assetName}.br`)
   const assets = fakeHost(mod, {})
   const compressed = await requestAsset(assets, `/dsh-claude-style/assets/${assetName}`, { 'accept-encoding': 'gzip, br' })
   check('a routed asset is served as it is stored, under its content hash and its own type, cached for good',
@@ -345,10 +346,9 @@ async function hostHalf() {
   const plain = await requestAsset(assets, `/dsh-claude-style/assets/${assetName}`)
   check('a client that does not take brotli gets the same asset decompressed, so nothing is missing',
     plain.status === 200 && plain.headers['content-encoding'] === undefined &&
-      plain.raw !== null && plain.raw.toString('utf8') === brotliDecompressSync(fs.readFileSync(storedPath)).toString('utf8'),
+      plain.raw !== null && plain.raw.length === asset.bytes && plain.raw.equals(brotliDecompressSync(fs.readFileSync(storedPath))),
     `HTTP ${plain.status} ${JSON.stringify(plain.headers)}`)
-  // A mascot sheet is routed as the PNG the build wrote: binary, so it is stored
-  // as its bytes and served with no content encoding.
+  // The PNG strips retain their own encoding.
   const binary = entries.find(([, entry]) => entry.encoding === null && entry.type === 'image/png')
   if (binary !== undefined) {
     const [binaryName] = binary

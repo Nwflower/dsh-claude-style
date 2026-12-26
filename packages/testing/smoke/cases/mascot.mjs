@@ -1,10 +1,15 @@
 import { check, basicChecks, commonChecks } from './_shared.mjs'
 
+const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true && state.painted === true
+
+function served(value, extension) {
+  return /^url\("https?:\/\/[^"]*\/dsh-claude-style\/assets\/[0-9a-f]{12}\.(webp|png)"\)$/.exec(value || '')?.[1] === extension
+}
+
 export default {
   'crab-states'(r) {
     basicChecks(r)
     const crab = r.states || {}
-    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true && state.painted === true
     check('picked under the Claude brand, the crab stands on the home card idling, from its inlined sheet',
       is(crab.home, 'idle', 'card') && /^url\("data:image\/png/.test(crab.home.sheet), JSON.stringify(crab.home))
     check('its frames change on its own node without waking a pass',
@@ -48,7 +53,6 @@ export default {
   deepy(r) {
     basicChecks(r)
     const deepy = r.states || {}
-    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true && state.painted === true
     check('the DeepSeek brand paints the light canvas pale blue-white',
       deepy.brand === 'deepseek' && deepy.canvas === 'rgb(251, 252, 255)', JSON.stringify({ brand: deepy.brand, canvas: deepy.canvas }))
     check('the DeepSeek brand turns blue: DeepSeek\'s brand blue for the accent, a blue link, a blue-black dark canvas',
@@ -58,17 +62,14 @@ export default {
     check('the conversation bubble takes the DeepSeek card\'s light blue rather than the host\'s grey, and its dark plate in the dark scheme',
       deepy.bubble === '#ecf0ff' && deepy.dark.bubble === '#262b36',
       JSON.stringify({ light: deepy.bubble, dark: deepy.dark.bubble }))
-    // The sheet is the vector the build produced, served from the assets route
-    // under the name its own content gives it
-    const served = (value) => /^url\("https?:\/\/[^"]*\/dsh-claude-style\/assets\/[0-9a-f]{12}\.svg"\)$/.test(value || '')
-    check('the whale takes the crab\'s place on the home card, idling, playing the vector the build rebuilt from its sheet',
-      is(deepy.home, 'idle', 'card') && deepy.crab === false && served(deepy.home.sheet),
+    check('the whale takes the crab\'s place on the home card, idling, playing the host\'s lossless WebP sheet',
+      is(deepy.home, 'idle', 'card') && deepy.crab === false && served(deepy.home.sheet, 'webp'),
       JSON.stringify({ home: deepy.home, crab: deepy.crab }))
     check('its frames change on its own node without waking a pass',
       !!deepy.idle && deepy.idle.before !== deepy.idle.after && deepy.idle.passes === 0, JSON.stringify(deepy.idle))
     check('a click on its face pokes it', is(deepy.poke, 'poke-left', 'card'), JSON.stringify(deepy.poke))
     check('the state change switches the node to another served sheet',
-      !!deepy.home && !!deepy.poke && deepy.poke.sheet !== deepy.home.sheet && served(deepy.poke.sheet),
+      !!deepy.home && !!deepy.poke && deepy.poke.sheet !== deepy.home.sheet && served(deepy.poke.sheet, 'webp'),
       JSON.stringify({ home: deepy.home.sheet, poke: deepy.poke.sheet }))
     check('the animation choice resolves onto the document: reduced holds the still frame, always plays',
       deepy.stillAttr === 'reduced' && deepy.alwaysAttr === 'full' &&
@@ -84,16 +85,14 @@ export default {
   whalegirl(r) {
     basicChecks(r)
     const girl = r.states || {}
-    const is = (state, animation, place) => !!state && state.animation === animation && state.place === place && state.ready === true && state.painted === true
-    const served = (value) => /^url\("https?:\/\/[^"]*\/dsh-claude-style\/assets\/[0-9a-f]{12}\.png"\)$/.test(value || '')
     check('picked as Whalegirl, she stands on the home card idling, playing the PNG the host half serves',
-      is(girl.home, 'idle', 'card') && girl.crab === false && served(girl.home.sheet),
+      is(girl.home, 'idle', 'card') && girl.crab === false && served(girl.home.sheet, 'png'),
       JSON.stringify({ home: girl.home, crab: girl.crab }))
     check('her frames change on her own node without waking a pass',
       !!girl.idle && girl.idle.before !== girl.idle.after && girl.idle.passes === 0, JSON.stringify(girl.idle))
     check('a click on her face pokes her', is(girl.poke, 'poke-left', 'card'), JSON.stringify(girl.poke))
     check('the state change switches the node to another served sheet',
-      !!girl.home && !!girl.poke && girl.poke.sheet !== girl.home.sheet && served(girl.poke.sheet),
+      !!girl.home && !!girl.poke && girl.poke.sheet !== girl.home.sheet && served(girl.poke.sheet, 'png'),
       JSON.stringify({ home: girl.home.sheet, poke: girl.poke.sheet }))
     check('the animation choice holds her still frame while the frame time keeps to the set\'s pacing',
       girl.stillAttr === 'reduced' && girl.alwaysAttr === 'full' && !!girl.still && girl.still.before === girl.still.after,

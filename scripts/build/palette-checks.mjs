@@ -1,13 +1,12 @@
 /** palette-checks.mjs — the colour cards against the preset and brand vocabulary, the contrast every preset owes its canvas, and the page's derived-link resolution against the build's own (D97). */
 import { parse, wcagContrast } from 'culori'
 import { loadModule } from '../shared/ts-module.mjs'
-import { cardLink } from './theme-tokens.mjs'
+import { cardLink, SCHEMES } from './theme-tokens.mjs'
 
 // The editor's contrast read-out answers the same question with the same least values.
 const { PALETTE_TEXT_CONTRAST: TEXT_CONTRAST, PALETTE_ACCENT_CONTRAST: ACCENT_CONTRAST } = loadModule('packages/contracts/src/palette-schemes.ts')
 // The page resolves a derived link with its own oklch arithmetic; the build holds it to culori's resolution of the same step.
 const { linkFromAccent } = loadModule('packages/client/src/shared/oklch.ts')
-const SCHEMES = ['light', 'dark']
 
 /**
  * The cards and the vocabulary that names them agree: one card per preset id
@@ -76,10 +75,11 @@ export function checkLinkResolution(doc) {
   const accents = [...doc.palette.cards.map((card) => card.accent), '#1e88e5', '#e53935', '#161616', '#fdfdfd', '#000000', '#ffffff']
   for (const accent of accents) {
     for (const scheme of SCHEMES) {
-      const page = channels(linkFromAccent(accent, scheme))
-      const build = channels(cardLink({ accent }, scheme))
-      if (page.some((channel, at) => Math.abs(channel - build[at]) > 1)) {
-        problems.push(`the ${scheme} link of ${accent} resolves to ${linkFromAccent(accent, scheme)} in the page but ${cardLink({ accent }, scheme)} in the build`)
+      const page = linkFromAccent(accent, scheme)
+      const build = cardLink({ accent }, scheme)
+      const expected = channels(build)
+      if (channels(page).some((channel, at) => Math.abs(channel - expected[at]) > 1)) {
+        problems.push(`the ${scheme} link of ${accent} resolves to ${page} in the page but ${build} in the build`)
       }
     }
   }

@@ -5,30 +5,95 @@ export type WorkspaceView = 'active' | 'archived' | 'all'
 
 /** The reader's grouping in 工作区 and 全部, outliving a reload spent in 已归档. */
 const GROUP_BY_STORAGE = 'dsh-claude-style.workspaceGroupBy'
+const DATE_BACKUP = 'dsh-claude-group-before-date-view'
 
-/**
- * The grouping the reader last had in 工作区 or 全部: the store's default until this browser records one.
- *
- * 三档都记：宿主的视图菜单本来就提供「单列表」（扁平），读者选过它之后，下一次打开
- * 还是这张单列表。
- */
-export function storedGroupBy(): HostSessionGroupBy {
-  const stored = localStorage.getItem(GROUP_BY_STORAGE)
-  if (stored === 'workspace-tree' || stored === 'flat') return stored
-  return 'workspace'
+// D88: the date view survives a workspace menu reinstall. Only the store
+// actually borrowed by this generation can have a borrowed flat grouping.
+const borrowed = new WeakMap<HostWorkspaceViewStore, HostSessionGroupBy>()
+
+/** A reader can choose flat explicitly, so a missing backup is distinct from flat. */
+function storedGroup(key: string): HostSessionGroupBy | null {
+  try {
+    const stored = localStorage.getItem(key)
+    if (stored === 'workspace' || stored === 'workspace-tree' || stored === 'flat') return stored
+  } catch {
+    // Storage may be disabled. In-memory restoration still works until reload.
+  }
+  return null
 }
 
-function storeGroupBy(group: HostSessionGroupBy) {
-  localStorage.setItem(GROUP_BY_STORAGE, group)
+function storeGroup(key: string, group: HostSessionGroupBy | null) {
+  try {
+    if (group === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, group)
+  } catch {
+    // A private browser can refuse persistence without invalidating this lease.
+  }
 }
 
 /** The store's filter, with a snapshot older than the filter read as the host reads it. */
-export function filterOf(snapshot: HostWorkspaceViewSnapshot): HostArchivedFilter {
+function filterOf(snapshot: HostWorkspaceViewSnapshot): HostArchivedFilter {
   return snapshot.archivedFilter === 'show' || snapshot.archivedFilter === 'only' ? snapshot.archivedFilter : 'default'
 }
 
-export function groupOf(snapshot: HostWorkspaceViewSnapshot): HostSessionGroupBy {
+function groupOf(snapshot: HostWorkspaceViewSnapshot): HostSessionGroupBy {
   return snapshot.groupBy === 'workspace-tree' || snapshot.groupBy === 'flat' ? snapshot.groupBy : 'workspace'
+}
+
+/** D88: only restore our own write, even if a host pick races the bell or teardown. */
+function restoreFlat(store: HostWorkspaceViewStore, previous: HostSessionGroupBy) {
+  if (previous !== 'flat' && groupOf(store.getSnapshot()) === 'flat') store.actions.setGroupBy(previous)
+  storeGroup(DATE_BACKUP, null)
+}
+
+/** The host registers late and persists groupBy even across an unclean exit. */
+export function createDateGrouping(read: () => HostWorkspaceViewStore | null) {
+  let held: HostWorkspaceViewStore | null = null
+  let healed = false
+
+  function current() {
+    const store = read()
+    if (typeof store?.getSnapshot !== 'function' || typeof store.actions?.setGroupBy !== 'function') return null
+    return store
+  }
+
+  function heal() {
+    if (healed) return
+    const store = current()
+    if (store === null) return
+    const previous = storedGroup(DATE_BACKUP)
+    if (previous !== null && !borrowed.has(store)) restoreFlat(store, previous)
+    healed = true
+  }
+
+  function borrowFlat() {
+    const store = current()
+    if (store === null || (held !== null && store !== held)) return 'unavailable'
+    const snapshot = store.getSnapshot()
+    if (filterOf(snapshot) !== 'default') return 'archived'
+    const group = groupOf(snapshot)
+    if (held !== null) return group === 'flat' ? 'flat' : 'unavailable'
+    held = store
+    borrowed.set(store, group)
+    if (group !== 'flat') {
+      storeGroup(DATE_BACKUP, group)
+      store.actions.setGroupBy('flat')
+    }
+    return 'flat'
+  }
+
+  function release() {
+    if (held === null) return
+    const store = held
+    held = null
+    const previous = borrowed.get(store)
+    borrowed.delete(store)
+    // Keep the recovery record if the registration vanished mid-lease (D43).
+    if (current() !== store) healed = false
+    else if (previous !== undefined) restoreFlat(store, previous)
+  }
+
+  return { heal, borrowFlat, release }
 }
 
 /**
@@ -55,8 +120,8 @@ export function createViewStoreFollower() {
    * is what tells a return from a pick.
    */
   let seenFilter: HostArchivedFilter | null = null
-  /** The grouping the reader's own views (工作区 / 全部) run in; see storedGroupBy for the reload case. */
-  let activeGroupBy: HostSessionGroupBy = storedGroupBy()
+  /** The reader's own grouping across visits to 已归档 and reloads. */
+  let activeGroupBy: HostSessionGroupBy = storedGroup(GROUP_BY_STORAGE) ?? 'workspace'
   const listeners: (() => void)[] = []
   let disposed = false
 
@@ -95,7 +160,7 @@ export function createViewStoreFollower() {
   /** The reader's grouping, kept for the way out of 已归档 and across a reload inside it. */
   function rememberGroup(group: HostSessionGroupBy) {
     activeGroupBy = group
-    storeGroupBy(group)
+    storeGroup(GROUP_BY_STORAGE, group)
   }
 
   /**
@@ -113,11 +178,7 @@ export function createViewStoreFollower() {
     const snapshot = followed.getSnapshot()
     const filter = filterOf(snapshot)
     const group = groupOf(snapshot)
-    // 日期视图开着的时候，分组由 date-groups 那一半管（它把宿主切成扁平再按日期排）；
-    // 这里若照常跟随，就会把那个扁平当成读者自己的分组记下来 —— 铃铛一按，
-    // 读者原本的工作区分组就被抹掉了。过滤档仍要跟随：已归档那一页与它的菜单由这里
-    // 说，重新装上也得以宿主的过滤为准。
-    const dated = document.body.hasAttribute('data-dsh-claude-date-groups')
+    const dated = borrowed.has(followed)
     const previous = seenFilter
     seenFilter = filter
     if (filter === 'only') {
@@ -125,7 +186,7 @@ export function createViewStoreFollower() {
       // The flat list 已归档 runs in is the skin's arrangement, not the reader's
       // grouping: only a filter that was not already the archived one tells the
       // two apart.
-      if (dated === false) {
+      if (!dated) {
         if (previous === 'default' || previous === 'show') rememberGroup(group)
         else if (previous === null && group !== 'flat') rememberGroup(group)
       }
@@ -136,11 +197,9 @@ export function createViewStoreFollower() {
     if (previous === 'only') {
       // Leaving 已归档 puts the reader's grouping back; the flat the page forced
       // is not his.
-      if (dated === false && group !== activeGroupBy) followed.actions.setGroupBy(activeGroupBy)
-    } else if (group !== activeGroupBy && (dated === false || group !== 'flat')) {
-      // 读者在宿主视图菜单里选的任意一档（按工作区、按工作区树、单列表）都是他的分组。
-      // 日期视图开着时扁平是 date-groups 那一半写进去的，不记；别的一档照记 —— 那正是
-      // 日期视图让开之后留在宿主 store 里的那一个（#267）。
+      if (!dated && group !== activeGroupBy) followed.actions.setGroupBy(activeGroupBy)
+    } else if (group !== activeGroupBy && (!dated || group !== 'flat')) {
+      // D88: a non-flat pick belongs to the reader even before the date view yields.
       rememberGroup(group)
     }
   }
@@ -154,7 +213,7 @@ export function createViewStoreFollower() {
   function drive(next: WorkspaceView) {
     const followed = store
     if (followed === null) return
-    const dated = document.body.hasAttribute('data-dsh-claude-date-groups')
+    const dated = borrowed.has(followed)
     if (next === 'archived') {
       const snapshot = followed.getSnapshot()
       if (filterOf(snapshot) !== 'only' && !dated) rememberGroup(groupOf(snapshot))

@@ -8,9 +8,10 @@
  * @risk A long conversation slows to a crawl because every frame walks the whole page for a seat the skin already holds, or a seat the host mounts late is never found.
  */
 import { afterEach, expect, test } from 'vitest'
-import { cacheFirstMatch, closeHostSeats, findFootArea, findHostModal } from '@dsh-claude-style/engine/host'
+import { subscribeMutations } from '@dsh-claude-style/engine/bus'
+import { cacheFirstMatch, closeHostSeats, findFootArea, findHeroRoot, findHostModal } from '@dsh-claude-style/engine/host'
 import { installParts } from '@dsh-claude-style/engine/parts'
-import { FOOT_AREA_SELECTOR, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { FOOT_AREA_SELECTOR, PHASE_ATTRIBUTE, SIDEBAR_SLOT_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { hostElement } from '../../fixtures/host-markup'
 import { partRegion } from '../../fixtures/part-region'
 import { QUIET_ATTR, TEST_PARTS } from '../../fixtures/vocabulary'
@@ -195,6 +196,35 @@ test('a seat mounted inside a quiet container is found', async () => {
   const target = seat('data-test-in-quiet')
   quiet.append(target)
   await settle()
+  expect(find()).toBe(target)
+})
+
+test('a batch-scoped seat keeps its answer until delivery and resets across generations', async () => {
+  const root = document.createElement('div')
+  document.body.append(root)
+  expect(findHeroRoot()).toBeNull()
+  root.setAttribute(PHASE_ATTRIBUTE, 'hero')
+  expect(findHeroRoot()).toBeNull()
+  await Promise.resolve()
+  expect(findHeroRoot()).toBe(root)
+  root.remove()
+  closeHostSeats()
+  expect(findHeroRoot()).toBeNull()
+})
+
+test('a synchronous seat read sees queued changes without advancing other subscribers', async () => {
+  const target = document.createElement('div')
+  document.body.append(target)
+  const find = cacheFirstMatch('[data-test-queued]')
+  expect(find()).toBeNull()
+  const calls: string[] = []
+  cleanups.push(subscribeMutations(target, { attributes: true }, () => calls.push('early')))
+  target.setAttribute('data-test-queued', '')
+  cleanups.push(subscribeMutations(target, { attributes: true }, () => calls.push('late')))
+  expect(find()).toBe(target)
+  expect(calls).toEqual([])
+  await Promise.resolve()
+  expect(calls).toEqual(['early'])
   expect(find()).toBe(target)
 })
 

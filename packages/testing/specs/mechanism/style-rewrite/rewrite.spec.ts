@@ -138,6 +138,12 @@ test('a rewritten rule keeps its place, and writing it back restores the sheet a
   expect([...sheet.cssRules].map(rule => rule.cssText)).toEqual(before)
 })
 
+test('rewrite planning visits nested selectors in source order and skips keyframes', () => {
+  const sheet = sheetOf('@keyframes k{to{opacity:1}} .parent { & > .child { color: red } } .after { color: blue }')
+  const planned = planRewrite(sheet, { rewrite: selector => ({ selector, captured: {} }) })
+  expect(planned.map(entry => entry.original)).toEqual(['.parent', '& > .child', '.after'])
+})
+
 test('a selector the sheet refuses is an error, and the rules written before it go back', () => {
   const sheet = sheetOf('.a { color: red } .b { color: blue }')
   const before = [...sheet.cssRules].map(rule => rule.cssText)
