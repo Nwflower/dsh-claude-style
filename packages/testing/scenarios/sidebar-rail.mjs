@@ -41,6 +41,7 @@ const RAIL = {
   panelList: `nav${part('panel-list')}`,
   panelRow: part('panel-row'),
   panelEntry: part('panel-entry'),
+  moreAnchor: part('more-anchor'),
   glyph: part('panel-glyph'),
   newSession: `button${part('new-session')}`,
   seat: part('new-session-mask'),
@@ -174,6 +175,7 @@ const readWide = (page) => page.evaluate((rail) => {
     if (rect.width === 0 || rect.height === 0 || glyph === null) continue
     const entry = row.closest(rail.panelEntry)
     rows.push({ top: rect.top, height: rect.height, width: rect.width, glyphLeft: glyph.getBoundingClientRect().left,
+      more: row.closest(rail.moreAnchor) !== null,
       entryHeight: entry === null ? null : entry.getBoundingClientRect().height })
   }
   return { plateWidth: plateRect.width, plateBottom: plateRect.bottom, chipLeft, rows }
@@ -299,9 +301,10 @@ function sidebarRailScenario({ check }) {
         check('展开时每一行的图标盒都落在新建会话圆片那一列',
           rhythm !== null && rhythm.worstOffColumn <= LINE_TOLERANCE_PX,
           JSON.stringify(rhythm === null ? null : { worstOffColumn: rhythm.worstOffColumn, chip: wide === null ? null : wide.chipLeft })),
-        check('展开时每一行的底板与新建会话的底板等宽',
-          wide !== null && wide.rows.every((row) => Math.abs(row.width - wide.plateWidth) <= LINE_TOLERANCE_PX),
-          JSON.stringify(wide === null ? null : { plateWidth: wide.plateWidth, widths: wide.rows.map((row) => row.width) })),
+        check('展开时更多与各固定入口的底板都与新建会话等宽',
+          wide !== null && wide.rows.some((row) => row.more) &&
+            wide.rows.every((row) => Math.abs(row.width - wide.plateWidth) <= LINE_TOLERANCE_PX),
+          JSON.stringify(wide === null ? null : { plateWidth: wide.plateWidth, rows: wide.rows })),
         check('面板行随宿主收成 36 像素的图标按钮，圆角是 12 像素',
           rows.length > 0 && rows.every((row) => row.width === 36 && row.height === 36 && row.radius === 12),
           JSON.stringify({ rows })),
