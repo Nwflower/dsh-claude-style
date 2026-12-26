@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import Ajv2020 from 'ajv/dist/2020.js'
 import { parse, converter, formatHex, formatRgb } from 'culori'
+import { tableCell, writeRegion } from '../shared/markdown-table.mjs'
 import { loadModule } from '../shared/ts-module.mjs'
 
 const { PALETTE_LINK_SHIFT } = loadModule('packages/contracts/src/palette-schemes.ts')
@@ -329,11 +330,6 @@ export function tokenSheet(doc, gates, images) {
   ].filter((block) => block !== '').join('\n')
 }
 
-/** A token value as a Markdown table cell: a code span, with the backslash escaped before the pipe. */
-function tableCell(value) {
-  return '`' + value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|') + '`'
-}
-
 /** One tone step as a cell: the lightness step, its chroma, hue shift and alpha. */
 function toneCell(step) {
   if (step === undefined) return '—'
@@ -417,12 +413,5 @@ function tokenTable(doc) {
  * @returns whether the file changed.
  */
 export function writeTokenTable(stylePath, doc) {
-  const text = fs.readFileSync(stylePath, 'utf8')
-  const from = text.indexOf(TABLE_BEGIN)
-  const to = text.indexOf(TABLE_END)
-  if (from === -1 || to < from) throw new Error(`build: ${path.basename(stylePath)} lacks the ${TABLE_BEGIN} … ${TABLE_END} region`)
-  const next = text.slice(0, from + TABLE_BEGIN.length) + '\n' + tokenTable(doc) + '\n' + text.slice(to)
-  if (next === text) return false
-  fs.writeFileSync(stylePath, next)
-  return true
+  return writeRegion(stylePath, TABLE_BEGIN, TABLE_END, tokenTable(doc))
 }

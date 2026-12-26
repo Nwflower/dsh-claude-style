@@ -10,6 +10,7 @@ import { featureSheet } from './feature-sheets.mjs'
 import { sheetTemplate } from './part-template.mjs'
 import { bucketSelectors, recordKey } from './selector-buckets.mjs'
 import { minifyCss } from '../shared/minify-css.mjs'
+import { tableCell, writeRegion } from '../shared/markdown-table.mjs'
 import { loadModule } from '../shared/ts-module.mjs'
 import { ruleKey } from '../shared/rule-key.mjs'
 import { TOKEN_SHEET, tokenSheet } from './theme-tokens.mjs'
@@ -265,30 +266,6 @@ function processSheet(sheet, text, gates, names, read, parts, relations, keyfram
   collectKeyframes(label, root, keyframes)
   if (markerEnd !== null && stamped === 0) throw new Error(`build: ${label} has no rules below /* ${COMPOSER_GATE_MARKER} */`)
   return root.toString()
-}
-
-/**
- * A token value as a Markdown table cell: a code span, with the backslash
- * escaped before the pipe, since a value's own `\` would otherwise escape the
- * `\|` that keeps the cell from ending at a pipe inside the value.
- */
-function tableCell(value) {
-  return '`' + value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|') + '`'
-}
-
-/**
- * Write `table` into the region of docs/STYLE.md between `begin` and `end`.
- * @returns whether the file changed.
- */
-function writeRegion(stylePath, begin, end, table) {
-  const text = fs.readFileSync(stylePath, 'utf8')
-  const from = text.indexOf(begin)
-  const to = text.indexOf(end)
-  if (from === -1 || to < from) throw new Error(`build: ${path.basename(stylePath)} lacks the ${begin} … ${end} region`)
-  const next = text.slice(0, from + begin.length) + '\n' + table + '\n' + text.slice(to)
-  if (next === text) return false
-  fs.writeFileSync(stylePath, next)
-  return true
 }
 
 /** A group of one-value tokens as a Markdown table: the value and the role it plays. */
