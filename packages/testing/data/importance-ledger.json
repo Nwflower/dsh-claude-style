@@ -27,7 +27,6 @@
     "body[data-dsh-claude-style] pre code|font-size": {"verdict":"unmatched"},
     "body[data-dsh-claude-style] pre code|font-weight": {"verdict":"unmatched"},
     "body[data-dsh-claude-style] code:not(pre code)|font-size": {"verdict":"unmatched"},
-    "body[data-dsh-claude-style][data-dsh-claude-page-under-768] :is(textarea,input,select,[contenteditable=true],[contenteditable=\"\"])|font-size": {"verdict":"needed","state":"page under 768","opponents":[]},
     "body[data-dsh-claude-style][data-ds-dark-theme] :is([data-dsh-claude-account-menu],[data-dsh-claude-hero-menu],[data-dsh-claude-more-menu])|background": {"verdict":"unmatched"},
     "body[data-dsh-claude-style][data-ds-dark-theme] :is([data-dsh-claude-account-menu],[data-dsh-claude-hero-menu],[data-dsh-claude-more-menu])|border-color": {"verdict":"unmatched"},
     "body[data-dsh-claude-style][data-ds-dark-theme] :is([data-dsh-claude-account-menu],[data-dsh-claude-hero-menu],[data-dsh-claude-more-menu])|box-shadow": {"verdict":"unmatched"},

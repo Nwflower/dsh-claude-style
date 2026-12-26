@@ -41,6 +41,10 @@ body[data-dsh-claude-style] .dsh-claude-workshop :is(button, select, input[type=
   box-sizing: border-box;
 }
 
+body[data-dsh-claude-style][data-dsh-claude-page-under-768] .dsh-claude-workshop :is(input, select) {
+  font-size: var(--dsh-claude-mobile-editable-size);
+}
+
 body[data-dsh-claude-style] .dsh-claude-workshop :is(button,select) {
   cursor: pointer;
   transition: border-color var(--dsh-claude-timing-feedback);
