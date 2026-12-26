@@ -3,7 +3,7 @@
  * frame is cropped to, the frame shown under reduced motion, and — for a set
  * that paces itself — each frame's duration and the frames per sheet row.
  * `scripts/build/build.mjs` reads them to cut and serve each character's sheets (the
- * crab's inlined, Deepy's rebuilt as vectors, Whalegirl's routed as PNG), so a
+ * crab's inlined, Deepy's routed as lossless WebP, Whalegirl's as PNG), so a
  * face and its animation cannot drift apart.
  */
 
@@ -20,20 +20,11 @@
  * reader asks for reduced motion.
  */
 export const DEEPY_FRAME_MS = 50
-/** Deepy's sheets' resolution: device pixels to a logical pixel (packages/assets/assets.mjs rebuilds them). */
+/** Source pixels per logical pixel, shared by the sprite and settings preview. */
 export const DEEPY_SCALE = 5
 /**
- * The transparent margin, in logical pixels, that every frame keeps on all
- * four sides in the vector the build produces (packages/assets/assets.mjs).
- *
- * The sheets stack their frames edge to edge, and the browser draws the
- * rebuilt vector scaled down — from five pixels a logical pixel in the
- * sheet to two on the sprite. That downscale samples a little way past a
- * frame's edge, and the pixel it finds there is the bottom row of the
- * frame above: the soft tail of the whale's shadow. On the page it reads
- * as a one-device-pixel grey line across the top of the frame. A margin
- * wide enough for that reach leaves the sampling nothing but transparency,
- * and a whole logical pixel keeps every strip offset a whole CSS pixel.
+ * A transparent logical pixel around each frame keeps the neighbouring
+ * frame's shadow out of the crop at fractional page scales (D81).
  */
 export const DEEPY_GUTTER = 1
 export const DEEPY_SHEETS: Record<string, { frames: number, box: number[], still: number }> = {
@@ -75,7 +66,7 @@ export const DEEPY_SHEETS: Record<string, { frames: number, box: number[], still
 export const CRAB_FRAME_MS = 80
 /**
  * The transparent margin, in cells, the build lays around every frame of the
- * crab's sheets (gutterCrabSheets in scripts/build/build.mjs). The art is drawn
+ * crab's sheets (mascotSheets in scripts/build/build.mjs). The art is drawn
  * edge to edge, and at a fractional device scale the window around a frame
  * takes in a sliver of the cell beside it: the neighbouring frame's claw, read
  * on the page as a one-device-pixel line down the crab's left side.

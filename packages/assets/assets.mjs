@@ -6,6 +6,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { brotliCompressSync } from 'node:zlib'
+import webpEncoder from '@jsquash/webp/codec/enc/webp_enc.js'
+import webpDecoder from '@jsquash/webp/codec/dec/webp_dec.js'
+import { defaultOptions } from '@jsquash/webp/meta.js'
 
 export const INLINE_LIMIT_BYTES = 16 * 1024
 export const ASSETS_ROUTE = '/dsh-claude-style/assets/'
@@ -89,17 +92,6 @@ export function checkSheetPixels(table, name, image, sheet, scale) {
   return { columns, rows }
 }
 
-/** One run's color: an opaque pixel keeps its hex, a translucent one its alpha. */
-function colorAt(data, at) {
-  const r = data[at]
-  const g = data[at + 1]
-  const b = data[at + 2]
-  const a = data[at + 3]
-  return a === 255
-    ? `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`
-    : `rgba(${r},${g},${b},${(a / 255).toFixed(3)})`
-}
-
 /** Preserve transparent gutters so fractional-scale drawing cannot sample adjacent frames. */
 export function layoutCells(image, box, scale, gutter) {
   const innerWidth = box[2] * scale
@@ -125,46 +117,22 @@ export function layoutCells(image, box, scale, gutter) {
   return { data, width, height }
 }
 
-/** Merge matching vertical runs into SVG rectangles; omit transparent pixels. */
-export function vectorizeSheet(image, box, scale, gutter) {
-  const { data, width, height } = layoutCells(image, box, scale, gutter)
-  /** Color string → the rectangles of that color, in drawing order. */
-  const paths = new Map()
-  const push = (color, chunk) => {
-    const known = paths.get(color)
-    if (known === undefined) paths.set(color, [chunk])
-    else known.push(chunk)
-  }
-  /** The rectangles still open, keyed by their column span; the row each began on. */
-  let open = new Map()
-  for (let y = 0; y <= height; y++) {
-    const next = new Map()
-    if (y < height) {
-      let x = 0
-      while (x < width) {
-        const at = (y * width + x) * 4
-        const color = colorAt(data, at)
-        let end = x + 1
-        while (end < width && colorAt(data, (y * width + end) * 4) === color) end++
-        if (data[at + 3] !== 0) {
-          const span = `${x}:${end - x}`
-          const running = open.get(span)
-          next.set(span, running !== undefined && running.color === color ? running : { color, from: y })
-        }
-        x = end
-      }
+/** Use the same local WebAssembly codec on every build platform (D36). */
+export async function createSheetEncoder() {
+  const load = (file) => fs.readFileSync(new URL(import.meta.resolve(`@jsquash/webp/codec/${file}.wasm`)))
+  const encoder = await webpEncoder({ wasmBinary: load('enc/webp_enc') })
+  const decoder = await webpDecoder({ wasmBinary: load('dec/webp_dec') })
+  // exact preserves the colour channels of fully transparent pixels as well.
+  const options = { ...defaultOptions, lossless: 1, exact: 1, method: 6 }
+  return ({ data, width, height }, name) => {
+    const bytes = encoder.encode(data, width, height, options)
+    if (!bytes) throw new Error(`build: cannot encode ${name} as WebP`)
+    const decoded = decoder.decode(bytes)
+    if (!decoded || decoded.width !== width || decoded.height !== height || !data.equals(Buffer.from(decoded.data))) {
+      throw new Error(`build: WebP changed the dimensions or pixels of ${name}`)
     }
-    for (const [span, rect] of open) {
-      if (next.get(span) === rect) continue
-      const [x, run] = span.split(':').map(Number)
-      push(rect.color, `M${x} ${rect.from}h${run}v${y - rect.from}h${-run}z`)
-    }
-    open = next
+    return Buffer.from(bytes)
   }
-  const parts = [`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`]
-  for (const [color, chunks] of paths) parts.push(`<path fill="${color}" d="${chunks.join('')}"/>`)
-  parts.push('</svg>')
-  return { svg: parts.join(''), width, height }
 }
 
 /** Plan inline and content-hashed routes; generated assets replace their source inputs. */
@@ -242,8 +210,10 @@ export function writeAssets(libDir, plan, { retain = false, compress = brotliCom
   const storedFiles = new Set()
   let bytes = 0
   for (const entry of plan.routed) {
-    const compressed = entry.text !== undefined
-    const payload = compressed ? compress(entry.bytes) : entry.bytes
+    // Repeated regions in lossless WebP sheets can still benefit from Brotli.
+    const encoded = entry.text !== undefined || entry.type === 'image/webp' ? compress(entry.bytes) : null
+    const compressed = entry.text !== undefined || (encoded !== null && encoded.length < entry.bytes.length)
+    const payload = compressed ? encoded : entry.bytes
     const storedName = entry.name + (compressed ? '.br' : '')
     const storedPath = path.join(dir, storedName)
     if (!fs.existsSync(storedPath) || !fs.readFileSync(storedPath).equals(payload)) {

@@ -184,9 +184,7 @@
       r.states.compacting = whaleNow()
       await sleep(100)
       driver.emit({ type: 'compaction/end', seq: 2, time: Date.now(), data: { compactionId: 'c1', turn: null } })
-      // The celebration's sheet converts on its first use (one of the biggest
-      // sheets); the switch holds the current animation until the vector is
-      // ready, so wait it out instead of landing on a fixed delay.
+      // The player holds the current animation until the celebration sheet decodes.
       for (var ci = 0; ci < 60 && (whaleNow() || {}).animation !== 'happy'; ci++) await sleep(50)
       r.states.celebrating = whaleNow()
       driver.emit({ type: 'tool/result', seq: 3, time: Date.now(), data: { turn: 2, step: 1, message: { isError: true } } })
