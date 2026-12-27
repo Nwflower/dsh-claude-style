@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-25T11:48:23Z",
+  "updatedAt": "2026-12-26T09:23:13Z",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -2614,13 +2614,13 @@
       "id": "volcengine-ark-deepseek-v4-1-flash",
       "slug": "volcengine",
       "provider": "Volcengine Ark",
-      "model": "DeepSeek V4.1 Flash (regular / economy)",
+      "model": "DeepSeek V4.1 Flash 1214 (regular / economy)",
       "product": "CN API · regular online inference",
       "shortName": "VE",
       "title": "Volcengine Ark Flash pricing clock",
       "subtitle": "Request-completion pricing in your local time",
       "kicker": "Weekday peak token rates are 2× off-peak",
-      "policyNote": "Applies to the regular online inference catalog rows deepseek-v4-1-flash and its economy variant (经济版), not other DeepSeek models, low-priority inference or Batch. Actual billing uses request completion time, not submission. This clock shows the rate if completed now. Cached-input token prices change with the clock; cache storage stays CNY 0.017 per million tokens per hour. No Chinese-public-holiday exception, effective instant or end date is published.",
+      "policyNote": "Applies to the regular online inference 1214 catalog rows deepseek-v4-1-flash-261214 and economy deepseek-v4-1-flash-economy-261214, not other DeepSeek models, low-priority inference or Batch. The 1214 versions launched 2026-12-15; prices align with the previous version. Actual billing uses request completion time, not submission. This clock shows the rate if completed now. Cached-input token prices change with the clock; cache storage stays CNY 0.017 per million tokens per hour. No Chinese-public-holiday exception, schedule effective date or end date is published.",
       "schedule": {
         "timeZone": "Asia/Shanghai",
         "peakDays": [1, 2, 3, 4, 5],
@@ -2632,7 +2632,7 @@
         "offDayName": "Weekend",
         "sourceTitle": "Peak hours (Beijing):",
         "sourceWindows": "09:00–12:00 · 14:00–18:00",
-        "sourceNote": "Monday–Friday; all other hours and weekends off-peak · billed at request completion · CNY per 1M input/cache-hit/output: regular off-peak 1/0.02/4 vs peak 2/0.04/8; economy off-peak 0.8/0.016/3.2 vs peak 1.6/0.032/6.4 · storage fees are not discounted · no published effective date or end date"
+        "sourceNote": "Monday–Friday; all other hours and weekends off-peak · 1214 model IDs deepseek-v4-1-flash-261214 and deepseek-v4-1-flash-economy-261214 · billed at request completion · CNY per 1M input/cache-hit/output: regular off-peak 1/0.02/4 vs peak 2/0.04/8; economy off-peak 0.8/0.016/3.2 vs peak 1.6/0.032/6.4 · storage fees are not discounted · no published effective date or end date"
       },
       "periods": {
         "peak": {
@@ -2649,7 +2649,7 @@
         }
       },
       "source": "https://ark.volcengine.com/region:cn-beijing/docs/model-pricing.md",
-      "verifiedAt": "2026-11-10"
+      "verifiedAt": "2026-12-26"
     },
         {
       "id": "qiniu-enterprise-token-plan",
@@ -4121,6 +4121,245 @@
       },
       "source": "https://aihubmix.com/model/deepseek-v4.1-flash-1214",
       "verifiedAt": "2026-12-25"
+    },
+    {
+      "id": "tencent-enterprise-professional",
+      "slug": "tencent-enterprise-professional",
+      "provider": "Tencent Cloud",
+      "model": "DeepSeek V4.1 Flash 1214 / 1017 / undated / Pro 0813 · vendor-direct included",
+      "product": "Token Plan 企业版专业套餐 · credits",
+      "shortName": "TC",
+      "title": "Tencent Enterprise Professional DeepSeek clock",
+      "subtitle": "Subscription credit pricing in your local time",
+      "kicker": "Enterprise Professional credits · weekday peaks are 2× off-peak for eligible DeepSeek models",
+      "policyNote": "Token Plan 企业版专业套餐 (Enterprise Professional) only — not General Token Plan Personal, ADP or TokenHub API. Peak/off-peak rows: DeepSeek-V4.1-Flash-1214 (deepseek-v4.1-flash-1214), Flash-1017 (deepseek-v4.1-flash-1017), Flash (deepseek-v4.1-flash), Pro 0813 (deepseek-v4-pro-0813), vendor-direct Flash 1214 (deepseek/deepseek-flash), vendor-direct Flash 0731 (deepseek-v4-flash-202605, deepseek/deepseek-v4-flash-0731, deepseek/deepseek-v4-flash), vendor-direct Pro 0813 (deepseek-v4-pro-202606, deepseek/deepseek-v4-pro-0813, deepseek/deepseek-v4-pro) and vendor-direct Vision Exp (deepseek/deepseek-v4-flash-vision-exp). Flash family: peak 200 uncached-input / 4 cache-hit / 800 output credits per million; off-peak 100 / 2 / 400. Pro 0813: peak 900 / 30 / 2700; off-peak 450 / 15 / 1350. Billing uses platform server request reception time, not completion. Peak is Mon–Fri Beijing 09:00–12:00 and 14:00–18:00; weekends fully off-peak. Vendor-direct effective 2026-08-29 00:00 Beijing; other qualifying DeepSeek models (except flat deepseek-v4-flash and deepseek-v4-pro) effective 2026-09-26 00:00 Beijing. No Chinese-public-holiday exception or schedule end date is stated. The Nov 4–Dec 31 2026 23:59:59 Beijing promotion lists only Hy4 in both Guangzhou and Singapore, not these DeepSeek rates. Plain DeepSeek-V4-Pro is flat-priced and outside this clock. Flash 0731 and Vision Exp are marked for retirement Dec 10, 2026 on the page.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "windowName": "peak",
+        "offDayName": "Weekend",
+        "sourceTitle": "Peak hours (Beijing):",
+        "sourceWindows": "09:00–12:00 · 14:00–18:00",
+        "sourceNote": "Token Plan 企业版专业套餐 DeepSeek rows only · weekday peak; weekends fully off-peak · billed by platform server request reception time (Beijing), not completion · vendor-direct effective 2026-08-29 00:00 Beijing; other qualifying DeepSeek models effective 2026-09-26 00:00 Beijing · no Chinese-public-holiday exception or schedule end date published"
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak list credit rate",
+          "status": "Peak list credit rate is active now",
+          "badge": "1× peak",
+          "detail": "Flash: 200 uncached input / 4 cache hit / 800 output credits per million; Pro 0813: 900 / 30 / 2700."
+        },
+        "offPeak": {
+          "name": "Off-peak list credit rate",
+          "status": "Off-peak list credit rate is active now",
+          "badge": "0.5× peak",
+          "detail": "Flash: 100 uncached input / 2 cache hit / 400 output credits per million; Pro 0813: 450 / 15 / 1350."
+        }
+      },
+      "source": "https://cloud.tencent.cn/document/product/1823/130659",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "siliconflow-v41-flash",
+      "slug": "siliconflow-v41-flash",
+      "provider": "SiliconFlow",
+      "model": "DeepSeek V4.1 Flash 1214",
+      "product": "CN API",
+      "shortName": "SF",
+      "title": "SiliconFlow V4.1 Flash pricing clock",
+      "subtitle": "CN API token pricing in your local time",
+      "kicker": "V4.1 Flash 1214 · half-price tokens from 02:00 to 08:00 Beijing time",
+      "policyNote": "SiliconFlow CN API only, model deepseek-ai/DeepSeek-V4.1-Flash (currently 1214; the Dec 18 notice says the 1017→1214 update keeps API calls unchanged). The CN pricing page lists daily 00:00–02:00 and 08:00–24:00 at standard rates, and 02:00–08:00 at half price. The page does not repeat the timezone; SiliconFlow's CN V4-Flash time-band notice uses Beijing time, so this clock uses Asia/Shanghai. CNY per 1M uncached-input/cache-hit/output: standard 2.00/0.04/8.00; off-peak 1.00/0.02/4.00. Weekends and holidays included. No published effective date or end date. Not the older DeepSeek-V4-Flash entry or V4 Pro.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "peakWindows": [
+          {
+            "start": "08:00",
+            "end": "02:00"
+          }
+        ],
+        "windowName": "standard-rate",
+        "offDayName": "Off-peak",
+        "sourceTitle": "Half-price hours (Beijing time):",
+        "sourceWindows": "02:00–08:00",
+        "sourceNote": "Daily, including weekends and holidays · CN API deepseek-ai/DeepSeek-V4.1-Flash (currently 1214) · 02:00–08:00 Beijing half-price · CNY per 1M uncached-input/cache-hit/output: off-peak 1.00/0.02/4.00 vs standard 2.00/0.04/8.00 · pricing page prints 0–2/8–24 and 2–8 without timezone; its CN V4-Flash notice says Beijing time · no published effective date or end date"
+      },
+      "periods": {
+        "peak": {
+          "name": "Standard token rate",
+          "status": "Standard token rate is active now",
+          "badge": "1×",
+          "detail": "Standard: CNY 2.00 uncached input / 0.04 cache hit / 8.00 output per million tokens."
+        },
+        "offPeak": {
+          "name": "Half-price token rate",
+          "status": "Half-price token rate is active now",
+          "badge": "0.5×",
+          "detail": "50% of the standard input, cached-input and output prices."
+        }
+      },
+      "source": "https://www.siliconflow.cn/pricing",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "iflytek-deepseek-v41-flash",
+      "slug": "iflytek-deepseek-v41-flash",
+      "provider": "iFlytek Spark",
+      "model": "DeepSeek V4.1 Flash 1214 / 1017",
+      "product": "Spark MaaS · pay-as-you-go API",
+      "shortName": "XF",
+      "temporary": true,
+      "title": "iFlytek Spark DeepSeek V4.1 Flash 5折 clock",
+      "subtitle": "Limited-time API discount in your local time",
+      "kicker": "DeepSeek V4.1 Flash 1214 / 1017 · 5折 until 2026-12-31 10:00 Beijing",
+      "policyNote": "iFlytek Spark MaaS (讯飞星辰) pay-as-you-go API only. DeepSeek-V4.1-Flash-1214 (model ID xopdeepseek41flash1214) and DeepSeek-V4.1-Flash-1017 (xopdeepseek41flash1017) both carry a 限时5折 price: uncached input CNY 1, cache-hit 0.02, output 4 per million; list is 2 / 0.04 / 8. Official cutoff is 2026-12-31 10:00 Beijing. No recurring peak/off-peak schedule is published. The page gives no promotion start date, so this clock applies the discount from 2026-12-26 00:00 Beijing (audit date) and reverts to list after the cutoff. Other iFlytek DeepSeek models are not covered.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "peakWindows": [
+          {
+            "start": "00:00",
+            "end": "00:00",
+            "allDay": true
+          }
+        ],
+        "windowName": "list-rate",
+        "sourceTitle": "Published promotion cutoff (Beijing):",
+        "sourceWindows": "until 2026-12-31 10:00",
+        "sourceNote": "No recurring peak/off-peak schedule published; standard list all day outside the limited-time 5折 campaign. 5折 cutoff 2026-12-31 10:00 Beijing. No promotion start date is published; this clock applies the discount from 2026-12-26 00:00 Beijing (audit date).",
+        "overrides": [
+          {
+            "period": "campaign",
+            "startAt": "2026-12-26T00:00:00+08:00",
+            "endAt": "2026-12-31T10:00:00+08:00",
+            "days": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "windows": [
+              {
+                "start": "00:00",
+                "end": "00:00",
+                "allDay": true
+              }
+            ]
+          }
+        ]
+      },
+      "periods": {
+        "peak": {
+          "name": "Standard list rate",
+          "status": "Standard list rate is active now",
+          "badge": "1× list",
+          "detail": "DeepSeek-V4.1-Flash-1214/1017 list: CNY 2 uncached input / 0.04 cache hit / 8 output per million."
+        },
+        "offPeak": {
+          "name": "Standard list rate",
+          "status": "Standard list rate is active now",
+          "badge": "1× list",
+          "detail": "DeepSeek-V4.1-Flash-1214/1017 list: CNY 2 uncached input / 0.04 cache hit / 8 output per million."
+        },
+        "campaign": {
+          "name": "Limited-time 5折",
+          "status": "Limited-time 5折 is active now",
+          "badge": "0.5× list",
+          "detail": "50% off list: CNY 1 uncached input / 0.02 cache hit / 4 output per million; ends 2026-12-31 10:00 Beijing.",
+          "tone": "special"
+        }
+      },
+      "source": "https://maas.xfyun.cn/modelSquare",
+      "verifiedAt": "2026-12-26"
+    },
+    {
+      "id": "tokendance-v41-flash-1214",
+      "slug": "tokendance-v41-flash-1214",
+      "provider": "TokenDance",
+      "model": "DeepSeek V4.1 Flash 1214",
+      "product": "Pay-as-you-go API · all three listed routes",
+      "shortName": "TD",
+      "title": "TokenDance DeepSeek V4.1 Flash 1214 pricing clock",
+      "subtitle": "Gateway token pricing in your local time",
+      "kicker": "V4.1 Flash 1214 · weekday peak 09:00–12:00 & 14:00–18:00 Beijing time",
+      "policyNote": "TokenDance pay-as-you-go gateway only, explicit model ID deepseek-v4.1-flash-1214. Its model page lists three routes — agentuniverse (特工宇宙), ark (火山方舟) and deepseek (DeepSeek) — all showing the same weekday peak: Beijing Monday–Friday 09:00–12:00 and 14:00–18:00; all other times and the weekend are off-peak. Peak CNY per 1M uncached-input/cache-hit/output: 2 / 0.04 / 8; off-peak 1 / 0.02 / 4. The page offers 工作日 / 休息日 date filters; the official changelog names Beijing time and Monday–Friday but states no Chinese-public-holiday exception, so this clock applies no holiday calendar. No billing-timestamp rule, effective date or end date is stated. Other TokenDance IDs, including deepseek-v4.1-flash-1017 and deepseek-v4.1-flash, are not covered.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "windowName": "peak",
+        "offDayName": "Weekend",
+        "sourceTitle": "Peak hours (Beijing):",
+        "sourceWindows": "09:00–12:00 · 14:00–18:00",
+        "sourceNote": "TokenDance model deepseek-v4.1-flash-1214 · all three listed routes: agentuniverse, ark, deepseek · weekday peak, weekends off-peak · page/changelog uses Beijing time (UTC+8) · CNY per 1M uncached-input/cache-hit/output: peak 2/0.04/8, off-peak 1/0.02/4 · no Chinese-public-holiday exception or effective/end date published"
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak token rate",
+          "status": "Peak token rate is active now",
+          "badge": "2× off-peak",
+          "detail": "CNY 2 uncached input / 0.04 cache hit / 8 output per million tokens."
+        },
+        "offPeak": {
+          "name": "Off-peak token rate",
+          "status": "Off-peak token rate is active now",
+          "badge": "1× off-peak",
+          "detail": "Half the peak token rates: CNY 1 uncached input / 0.02 cache hit / 4 output per million tokens."
+        }
+      },
+      "source": "https://tokendance.space/models/deepseek-v4.1-flash-1214",
+      "verifiedAt": "2026-12-26"
     }
   ]
 }
