@@ -14,6 +14,21 @@ const BLOCK = surface('composer-markdown.block')
 /** The draft, line by line; each line is typed and the lines are joined by Shift+Enter, the host's soft break. */
 const DRAFT = ['# Heading', '', '能量 $E=mc^2$ and **bold**', '$$', '\\frac{1}{3}', '$$']
 
+/**
+ * Type a draft, letting the page go idle after each line. The host's Menu
+ * queues a follow-up render after every keystroke's commit, and React counts
+ * commits that leave one pending as nested updates until the page catches up:
+ * more than 50 keystrokes with no idle moment between them, which no reader
+ * types, throw its update-depth error in the host's store.
+ */
+async function typeDraft(page, lines) {
+  for (const [index, line] of lines.entries()) {
+    if (index > 0) await page.keyboard.press('Shift+Enter')
+    if (line !== '') await page.keyboard.type(line)
+    await page.evaluate(() => new Promise((resolve) => { requestIdleCallback(() => resolve()) }))
+  }
+}
+
 async function read(page) {
   return page.evaluate(({ card: cardSelector, input: inputSelector, line, block, math }) => {
     const input = [...document.querySelectorAll(inputSelector)].find((element) => element.getClientRects().length > 0)
@@ -66,10 +81,7 @@ function composerLiveScenario() {
     async assert({ page, session, out }) {
       const input = page.locator(COMPOSER_INPUT_SELECTOR).filter({ visible: true }).last()
       await input.focus()
-      for (const [index, line] of DRAFT.entries()) {
-        if (index > 0) await page.keyboard.press('Shift+Enter')
-        if (line !== '') await page.keyboard.type(line)
-      }
+      await typeDraft(page, DRAFT)
       await waitForBlocks(page, 2, false)
       const typing = await read(page)
       await input.evaluate((element) => element.blur())
@@ -92,10 +104,7 @@ function composerLiveScenario() {
       await input.focus()
       await page.keyboard.press('Control+A')
       await page.keyboard.press('Backspace')
-      for (const [index, line] of ['1', '2', ''].entries()) {
-        if (index > 0) await page.keyboard.press('Shift+Enter')
-        if (line !== '') await page.keyboard.type(line)
-      }
+      await typeDraft(page, ['1', '2', ''])
       await waitForBlocks(page, 1, false)
       await page.keyboard.press('ArrowUp')
       await waitForBlocks(page, 0, false)
