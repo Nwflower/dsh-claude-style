@@ -1,7 +1,7 @@
-/** palette-checks.mjs — the colour cards against the preset and brand vocabulary, the contrast every preset owes its canvas, and the page's derived-link resolution against the build's own (D97). */
+/** palette-checks.mjs — the colour cards against the preset and brand vocabulary, the contrast every preset owes its canvas, the hue its content surfaces keep, and the page's derived-link resolution against the build's own (D97). */
 import { parse, wcagContrast } from 'culori'
 import { loadModule } from '../shared/ts-module.mjs'
-import { cardLink, SCHEMES } from './theme-tokens.mjs'
+import { cardLink, resolvePalette, SCHEMES } from './theme-tokens.mjs'
 
 // The editor's contrast read-out answers the same question with the same least values.
 const { PALETTE_TEXT_CONTRAST: TEXT_CONTRAST, PALETTE_ACCENT_CONTRAST: ACCENT_CONTRAST } = loadModule('packages/contracts/src/palette-schemes.ts')
@@ -58,6 +58,38 @@ export function checkPaletteContrast(doc) {
     }
   }
   if (problems.length > 0) throw new Error(`build: a palette card is hard to read on its own canvas:\n  ${problems.join('\n  ')}`)
+}
+
+/** The surfaces that lie directly on the canvas in a conversation. */
+const CONTENT_SURFACES = [
+  '--dsw-specific-input-major',
+  '--dsw-alias-markdown-code-block',
+  '--dsw-alias-markdown-code-block-banner',
+  '--dsw-alias-card-fill',
+  '--dsw-alias-card-fill-hover',
+  '--dsw-alias-card-tile-fill',
+]
+
+function isGrey(colour) {
+  const { r, g, b } = parse(colour)
+  return r === g && g === b
+}
+
+/** A tinted canvas carries no neutral grey content surface, in either appearance (D97). */
+export function checkSurfaceTint(doc) {
+  const problems = []
+  const values = resolvePalette(doc)
+  for (const card of doc.palette.cards) {
+    for (const scheme of SCHEMES) {
+      const canvas = card.canvas[scheme]
+      if (isGrey(canvas)) continue
+      for (const token of CONTENT_SURFACES) {
+        const colour = values.get(card.id).get(scheme).get(token)
+        if (isGrey(colour)) problems.push(`the "${card.id}" card's ${token} is the neutral ${colour} on its ${scheme} canvas ${canvas}`)
+      }
+    }
+  }
+  if (problems.length > 0) throw new Error(`build: a content surface drops its canvas' hue:\n  ${problems.join('\n  ')}`)
 }
 
 /** One `#rrggbb` as its three channels. */

@@ -43,8 +43,11 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 | `surface-2` | `canvas` | `Δl 0` | `Δl +0.065` |
 | `surface-3` | `canvas` | `Δl +0.002` | `Δl +0.104` |
 | `overlay` | `canvas` | `Δl +0.01 · C 0` | `Δl +0.065` |
-| `code-block` | `canvas` | `Δl +0.01 · C 0` | `Δl +0.036` |
-| `inset` | `canvas` | `Δl +0.01 · C 0` | `Δl -0.024` |
+| `code-block` | `canvas` | `Δl -0.036` | `Δl +0.036` |
+| `code-banner` | `canvas` | `Δl -0.036` | `Δl +0.065` |
+| `inset` | `canvas` | `Δl +0.01 · C ×0.75` | `Δl -0.024` |
+| `card-fill` | `canvas` | `Δl -0.028` | `Δl +0.036` |
+| `card-fill-hover` | `canvas` | `Δl -0.069 · C ×0.95` | `Δl +0.068` |
 | `card` | `canvas` | `Δl 0` | `Δl +0.044` |
 | `table-head` | `canvas` | `Δl -0.034` | `Δl +0.065` |
 | `hover-plate` | `canvas` | `Δl -0.034` | `Δl +0.104` |
@@ -71,6 +74,7 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 | `inverse-ink` | `canvas` | `Δl +0.011` | `Δl -0.011` |
 | `hover-wash` | `canvas-ink` | `Δl -0.081 · α 0.08` | `Δl +0.026 · α 0.08` |
 | `code-wash` | `canvas-ink` | `Δl -0.081 · α 0.05` | `Δl +0.026 · α 0.05` |
+| `card-tile` | `canvas` / `canvas-ink` | `Δl +0.01 · C ×0.75` | `Δl +0.026 · α 0.05` |
 | `shimmer` | `ink` | `Δl 0` | `Δl 0` |
 | `accent` | `accent` | `Δl 0 · C ×1` | `Δl 0 · C ×1` |
 | `accent-hover` | `accent` | `Δl -0.063 · C ×1.01` | `Δl +0.071 · C ×0.91 · h +2` |
@@ -112,8 +116,11 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 | `--dsh-claude-inline-code-fg` | card `code` | `#161616` | `#fdfdfd` | `#0f1115` | `#eef1f8` | `#2a241c` | `#f3ecdf` | `#14201a` | `#e9f2ec` | `#17132a` | `#efecfa` | `#24141a` | `#f8ecef` | `var(--dsw-alias-label-primary)` | inline code ink |
 | `--dsh-claude-link` | `link` | `#184f95` | `#8ab4f8` | `#3b56d9` | `#8fa4ff` | `#8f4a1c` | `#e3a676` | `#256b50` | `#7fcfae` | `#5b3fc4` | `#b3a1ff` | `#a8325a` | `#f29bb4` | `var(--dsw-alias-link)` | markdown links |
 | `--dsh-claude-link-underline` | `link-underline` | `rgba(24, 79, 149, 0.6)` | `rgba(138, 180, 248, 0.6)` | `rgba(59, 86, 217, 0.6)` | `rgba(143, 164, 255, 0.6)` | `rgba(143, 74, 28, 0.6)` | `rgba(227, 166, 118, 0.6)` | `rgba(37, 107, 80, 0.6)` | `rgba(127, 207, 174, 0.6)` | `rgba(91, 63, 196, 0.6)` | `rgba(179, 161, 255, 0.6)` | `rgba(168, 50, 90, 0.6)` | `rgba(242, 155, 180, 0.6)` | `color-mix(in srgb, var(--dsw-alias-link) 60%, transparent)` | markdown link underline |
-| `--dsw-alias-markdown-code-block` | `code-block` | `#ffffff` | `#212121` | `#ffffff` | `#1b1e26` | `#f5f5f5` | `#26221e` | `#fdfdfd` | `#1d221f` | `#fdfdfd` | `#201e28` | `#f8f8f8` | `#261e20` | host's own |  |
-| `--dsw-alias-markdown-code-block-banner` | `overlay` | `#ffffff` | `#282828` | `#ffffff` | `#22252d` | `#f5f5f5` | `#2d2925` | `#fdfdfd` | `#242926` | `#fdfdfd` | `#27252f` | `#f8f8f8` | `#2d2527` | host's own |  |
+| `--dsw-alias-markdown-code-block` | `code-block` | `#f3f3f3` | `#212121` | `#eff0f3` | `#1b1e26` | `#ebe5d7` | `#26221e` | `#ebefeb` | `#1d221f` | `#eeecf3` | `#201e28` | `#f1e5e6` | `#261e20` | host's own |  |
+| `--dsw-alias-markdown-code-block-banner` | `code-banner` | `#f3f3f3` | `#282828` | `#eff0f3` | `#22252d` | `#ebe5d7` | `#2d2925` | `#ebefeb` | `#242926` | `#eeecf3` | `#27252f` | `#f1e5e6` | `#2d2527` | host's own |  |
+| `--dsw-alias-card-fill` | `card-fill` | `#f6f6f6` | `#212121` | `#f2f3f6` | `#1b1e26` | `#eee8da` | `#26221e` | `#eef2ee` | `#1d221f` | `#f1eff6` | `#201e28` | `#f4e8e9` | `#261e20` | host's own | the header of the host's changed-files, deliverable, plan and schedule cards |
+| `--dsw-alias-card-fill-hover` | `card-fill-hover` | `#e8e8e8` | `#292929` | `#e4e5e8` | `#23262d` | `#e0dacd` | `#2d2a26` | `#e0e4e0` | `#252a27` | `#e3e1e8` | `#282630` | `#e6dadb` | `#2d2628` | host's own | the same header under the pointer |
+| `--dsw-alias-card-tile-fill` | `card-tile` | `#ffffff` | `rgba(255, 255, 255, 0.05)` | `#feffff` | `rgba(251, 255, 255, 0.05)` | `#f9f4ea` | `rgba(255, 255, 250, 0.05)` | `#fbfefb` | `rgba(249, 255, 252, 0.05)` | `#fdfcff` | `rgba(255, 254, 255, 0.05)` | `#fef5f6` | `rgba(255, 253, 255, 0.05)` | host's own | the icon tile inside that header |
 | `--dsw-alias-interactive-bg-hover` | `--dsh-claude-hover-bg` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | `var(--dsh-claude-hover-bg)` | host's own |  |
 | `--dsw-alias-interactive-bg-hover-solid` | `hover-plate` | `#f4f4f4` | `#323232` | `#f0f1f4` | `#2b2f37` | `#ece6d8` | `#36332f` | `#ecf0ec` | `#2e3330` | `#efedf4` | `#312f39` | `#f2e6e7` | `#372f31` | host's own | the host's solid hover chip |
 | `--dsw-alias-label-primary` | `ink` | `#161616` | `#fdfdfd` | `#131416` | `#f4f9ff` | `#100c04` | `#fffef9` | `#101310` | `#f7fffa` | `#121116` | `#fcf9ff` | `#140c0d` | `#fff9fc` | host's own |  |
@@ -121,7 +128,7 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 | `--dsw-alias-label-secondary` | `ink-2` | `#70696b` | `#beb6b8` | `#646871` | `#acb5c0` | `#665e4c` | `#bcbaae` | `#606960` | `#aebcb4` | `#666370` | `#b9b3bf` | `#6e5c5e` | `#bfb3b9` | host's own |  |
 | `--dsw-alias-label-tertiary` | `ink-3` | `#91888b` | `#9c9395` | `#848892` | `#88929f` | `#867d6a` | `#99978a` | `#7f897f` | `#8a9a90` | `#868391` | `#97909d` | `#8f7b7d` | `#9d8f96` | host's own |  |
 | `--dsw-alias-label-caption` | `ink-4` | `#b2acae` | `#776f71` | `#a7abb3` | `#656e79` | `#a7a08e` | `#747267` | `#a3aba3` | `#67756c` | `#a8a6b2` | `#726c77` | `#b09ea0` | `#776b72` | host's own |  |
-| `--dsh-claude-input-surface` | `inset` | `#ffffff` | `#141414` | `#ffffff` | `#0e1117` | `#f5f5f5` | `#171511` | `#fdfdfd` | `#101512` | `#fdfdfd` | `#131119` | `#f8f8f8` | `#171113` | `var(--dsw-specific-input-major)` | composer input surface, paired with its own ink |
+| `--dsh-claude-input-surface` | `inset` | `#ffffff` | `#141414` | `#feffff` | `#0e1117` | `#f9f4ea` | `#171511` | `#fbfefb` | `#101512` | `#fdfcff` | `#131119` | `#fef5f6` | `#171113` | `var(--dsw-specific-input-major)` | composer input surface, paired with its own ink |
 | `--dsh-claude-input-ink-primary` | `ink` | `#161616` | `#fdfdfd` | `#131416` | `#f4f9ff` | `#100c04` | `#fffef9` | `#101310` | `#f7fffa` | `#121116` | `#fcf9ff` | `#140c0d` | `#fff9fc` | `var(--dsw-alias-label-primary)` | primary composer ink on the skin's input surface |
 | `--dsh-claude-input-ink-primary-bluish` | `ink` | `#161616` | `#fdfdfd` | `#131416` | `#f4f9ff` | `#100c04` | `#fffef9` | `#101310` | `#f7fffa` | `#121116` | `#fcf9ff` | `#140c0d` | `#fff9fc` | `var(--dsw-alias-label-primary-bluish)` | bluish primary composer ink on the skin's input surface |
 | `--dsh-claude-input-ink-secondary` | `ink-2` | `#70696b` | `#beb6b8` | `#646871` | `#acb5c0` | `#665e4c` | `#bcbaae` | `#606960` | `#aebcb4` | `#666370` | `#b9b3bf` | `#6e5c5e` | `#bfb3b9` | `var(--dsw-alias-label-secondary)` | secondary composer ink on the skin's input surface |
@@ -135,7 +142,7 @@ Six built-in colour presets (`claude`, `deepseek`, `parchment`, `forest`, `dusk`
 | `--dsw-alias-appearance-selected-border` | `accent` | `#d97757` | `#d97757` | `#4d6bfe` | `#4d6bfe` | `#b5673a` | `#b5673a` | `#3f8f6f` | `#3f8f6f` | `#8a6ae6` | `#8a6ae6` | `#d4577c` | `#d4577c` | host's own | selected appearance card border in the host General settings |
 | `--dsw-alias-link` | `ui-link` | `#bf6446` | `#eaa088` | `#3e57e0` | `#7594fd` | `#9c542a` | `#c78d6e` | `#2d795c` | `#74a991` | `#7657ca` | `#a593ed` | `#b94569` | `#e3879e` | host's own | text link at rest |
 | `--dsw-alias-shadow-lv2` | literal | `0 4px 18px rgba(20, 20, 19, 0.10), 0 1px 3px rgba(20, 20, 19, 0.05)` | `0 4px 16px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.14)` | `0 4px 18px rgba(20, 20, 19, 0.10), 0 1px 3px rgba(20, 20, 19, 0.05)` | `0 4px 16px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.14)` | `0 4px 18px rgba(20, 20, 19, 0.10), 0 1px 3px rgba(20, 20, 19, 0.05)` | `0 4px 16px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.14)` | `0 4px 18px rgba(20, 20, 19, 0.10), 0 1px 3px rgba(20, 20, 19, 0.05)` | `0 4px 16px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.14)` | `0 4px 18px rgba(20, 20, 19, 0.10), 0 1px 3px rgba(20, 20, 19, 0.05)` | `0 4px 16px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.14)` | `0 4px 18px rgba(20, 20, 19, 0.10), 0 1px 3px rgba(20, 20, 19, 0.05)` | `0 4px 16px rgba(0, 0, 0, 0.30), 0 1px 3px rgba(0, 0, 0, 0.14)` | host's own |  |
-| `--dsw-specific-input-major` | `inset` | `#ffffff` | `#141414` | `#ffffff` | `#0e1117` | `#f5f5f5` | `#171511` | `#fdfdfd` | `#101512` | `#fdfdfd` | `#131119` | `#f8f8f8` | `#171113` | host's own |  |
+| `--dsw-specific-input-major` | `inset` | `#ffffff` | `#141414` | `#feffff` | `#0e1117` | `#f9f4ea` | `#171511` | `#fbfefb` | `#101512` | `#fdfcff` | `#131119` | `#fef5f6` | `#171113` | host's own |  |
 | `--dsw-specific-selector` | `selector` | `#fefefe` | `#323232` | `#fafbfe` | `#2b2f37` | `#f6f0e2` | `#36332f` | `#f6faf6` | `#2e3330` | `#f9f7fe` | `#312f39` | `#fcf0f1` | `#372f31` | host's own |  |
 | `--dsw-specific-sidebar-fill` | card `sidebar` | `#fafafa` | `#1f1f1f` | `#f7f9ff` | `#13161d` | `#f7f0e1` | `#1d1a16` | `#f6fbf6` | `#151a17` | `#faf7ff` | `#18161f` | `#fef0f1` | `#1d1618` | host's own |  |
 | `--dsw-alias-brand-primary-new-colorprimary-new-color` | `accent` | `#d97757` | `#d97757` | `#4d6bfe` | `#4d6bfe` | `#b5673a` | `#b5673a` | `#3f8f6f` | `#3f8f6f` | `#8a6ae6` | `#8a6ae6` | `#d4577c` | `#d4577c` | host's own |  |
