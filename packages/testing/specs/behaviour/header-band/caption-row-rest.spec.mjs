@@ -54,6 +54,7 @@ const read = (t) => t.page.evaluate(([id, rowSelector, titleSelector, trailSelec
     inset: header.style.getPropertyValue(top),
     titleLine: line(title),
     titleMax: parseFloat(getComputedStyle(title).maxWidth) || null,
+    titleInRow: Math.round(box(title).top) >= Math.round(box(row).top) - 1,
     trailInRow: Math.round(box(trail).top) >= Math.round(box(row).top) - 1,
     rowTop: Math.round(box(row).top),
   }
@@ -77,16 +78,23 @@ export default spec({ page: 'desktop', bands: ['wide', 'compact'] }, ({ test }) 
       t.expectThat.equal(samePlacement(await read(t), lifted), true, 'pass ' + (pass + 1) + ' leaves the caption row where it stood')
     }
 
-    // The cluster beside the title grows past what its own place can hold: it
-    // returns to the row, and the title keeps the caption row.
+    // The cluster beside the title grows past what the group can hold: the
+    // title returns with it, so the preset badge never stands alone below.
     await place(t, { trail: lifted.titleMax })
     const crowded = await read(t)
-    t.expectThat.equal((crowded.tokens ?? '').includes('title'), true, 'the title keeps the caption row')
+    t.expectThat.equal((crowded.tokens ?? '').includes('title'), false, 'the title returns to the row with its cluster')
+    t.expectThat.equal(crowded.stamped, false, 'the row is not raised without the title')
+    t.expectThat.equal(crowded.lift, '', 'the rise is taken off the row with the title')
+    t.expectThat.equal(crowded.titleInRow, true, 'the title stands back in the row')
     t.expectThat.equal(crowded.trailInRow, true, 'the cluster that no longer fits stands in the row')
     await t.page.evaluate(() => window.__dshClaudePass())
     await t.settle()
     t.expectThat.equal(samePlacement(await read(t), crowded), true, 'the crowded caption row stands still as passes run')
     await place(t, { trail: 60 })
+    const restored = await read(t)
+    t.expectThat.equal((restored.tokens ?? '').includes('title'), true, 'the title returns to the caption row with its cluster')
+    t.expectThat.equal(restored.titleInRow, false, 'the title leaves the row again')
+    t.expectThat.equal(restored.trailInRow, false, 'the cluster leaves the row with the title')
 
     // The row moves out past the room the title needs: the title returns to it,
     // and the rise the row carried goes with the title.
