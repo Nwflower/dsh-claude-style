@@ -21,12 +21,23 @@ function output(commandLine) {
   return execSync(commandLine, { encoding: 'utf8' }).trim()
 }
 
-/** The version published most recently, across every dist-tag: the registry's publish times decide. */
+/** Whether a published manifest supplies the host CLI the end-to-end lane invokes. */
+function providesHostCli(version) {
+  const manifest = output(`npm view ${HOST_PACKAGE}@${version} bin --json`)
+  if (manifest === '') return false
+  const bin = JSON.parse(manifest)
+  return bin !== null && typeof bin === 'object' && typeof bin.dsh === 'string'
+}
+
+/** The newest published version that provides the host CLI, across every dist-tag: the registry's publish times decide. */
 function newestHostVersion() {
   const times = JSON.parse(output(`npm view ${HOST_PACKAGE} time --json`))
   const published = Object.entries(times).filter(([key]) => key !== 'created' && key !== 'modified')
   published.sort(([, left], [, right]) => Date.parse(right) - Date.parse(left))
-  return published[0][0]
+  for (const [version] of published) {
+    if (providesHostCli(version)) return version
+  }
+  throw new Error(`${HOST_PACKAGE} has no published version with a dsh executable`)
 }
 
 /** The version of the `dsh` on this machine's PATH. */
