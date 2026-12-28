@@ -13,6 +13,9 @@
  * need the pass measured while nothing capped it (D9), the title's as the
  * width its words take, not the width the last pass handed it, and the
  * trigger's as its own fixed square, which no placement caps.
+ *
+ * The title and the visible cluster beside it take one place together: lifting
+ * the title alone would strand the preset badge on the header row below it.
  */
 
 /** The default air between items in the caption. */
@@ -202,13 +205,15 @@ export function placeCaptionRow(inputs: CaptionInputs): CaptionPlacement {
   for (let at = 0; titlePlace === null && at < runs.length && (tabsAt === -1 || at <= tabsAt); at += 1) {
     const room = (at === tabsAt ? runs[at].right - tabsWidth - GAP : runs[at].right) - runs[at].left
     if (!title.present || !takesPlace(room - menuWidth, MIN_TITLE, held?.title === true)) continue
-    // The cluster takes the caption row's next place after the trigger, and its
-    // own need comes off the title's room. A capped cluster would measure at the
-    // cap, so the number read here is the need the pass keeps (D9).
+    // The title and the visible cluster beside it take the caption row's next
+    // place together, after the trigger; a title lifted without its cluster
+    // would leave the preset badge alone in the header row. A capped cluster
+    // would measure at the cap, so its need is the number the pass keeps (D9).
     const titleBase = room - (menu.present ? menuWidth : 0)
-    const titleRoom = titleBase - trail.need - GAP
-    const liftTrail = trail.present && takesPlace(titleRoom, MIN_TITLE, held?.trail === true)
-    const titleMax = liftTrail ? titleRoom : titleBase
+    const hasTrail = trail.present && trail.need > 0
+    const titleRoom = titleBase - (hasTrail ? trail.need + GAP : 0)
+    if (hasTrail && !takesPlace(titleRoom, MIN_TITLE, held?.trail === true)) continue
+    const titleMax = hasTrail ? titleRoom : titleBase
     // A limit this element still carries from an earlier placement would be
     // measured as its width and squeeze the chips it holds.
     const titleWidth = Math.min(titleRun(title), titleMax)
@@ -216,8 +221,8 @@ export function placeCaptionRow(inputs: CaptionInputs): CaptionPlacement {
       left: runs[at].left,
       max: titleMax,
       menuLeft: menu.present ? runs[at].left + titleWidth : null,
-      trailLeft: liftTrail ? runs[at].left + titleWidth + GAP + (menu.present ? menuWidth : 0) : null,
-      trail: liftTrail,
+      trailLeft: hasTrail ? runs[at].left + titleWidth + GAP + (menu.present ? menuWidth : 0) : null,
+      trail: hasTrail,
     }
   }
   const liftTitle = titlePlace !== null
@@ -244,4 +249,3 @@ export function placeCaptionRow(inputs: CaptionInputs): CaptionPlacement {
     tabsRight: tabsRight === null ? null : Math.round(tabsRight),
   }
 }
-

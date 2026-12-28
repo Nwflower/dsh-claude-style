@@ -172,9 +172,9 @@ export default {
       JSON.stringify({ tight: tight, off: off.row }))
     const crowded = b.crowded || {}
     const relaxed = b.relaxed || {}
-    check('a cluster too wide for the place beside the title keeps the header\'s row, and the title is handed that row\'s whole run',
-      crowded.marks.band === 'title actions tabs' && crowded.marks.title === true && crowded.marks.trail === false &&
-        (crowded.preset.right - crowded.preset.x) > 120 && parseFloat(crowded.titleMax) > crowded.preset.right - crowded.preset.x,
+    check('a cluster too wide for the place beside the title keeps the title and cluster together in the header row',
+      crowded.marks.band === 'actions tabs' && crowded.marks.title === false && crowded.marks.trail === false &&
+        crowded.title.y === crowded.preset.y && crowded.title.right < crowded.preset.x,
       JSON.stringify(crowded))
     check('a step of room buys the cluster its place beside the title again, one air gap off the trigger\'s own end',
       relaxed.marks.trail === true && relaxed.preset.x === relaxed.title.right + moreAir,

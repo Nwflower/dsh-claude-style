@@ -47,6 +47,8 @@ body[data-dsh-claude-style] .dsh-claude-rightbar-close:focus-visible {
 /* The pieces the caption row holds — the session title, the more-actions
    trigger beside it, and the cluster the host keeps beside the title (the
    preset picker and the chips the session mounts there) — take one place each.
+   The title and the cluster beside it are one group: the pass lifts both or
+   neither, so the preset badge never stands alone on the row the title left.
    The pass stamps a piece it lifted and writes its numbers on it; a piece left
    in the row carries no stamp, so these rules miss it and the row keeps the
    height it takes there. The trigger's menu anchors from its own box, so the

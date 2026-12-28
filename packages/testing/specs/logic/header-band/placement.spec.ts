@@ -64,13 +64,14 @@ test('the row stands on the lower edge of the title box it no longer holds', () 
   expect(60 + placed.headerInset - placed.rowLift).toBe(placed.rowTop)
 })
 
-test('a title that just fits the room is lifted, and one a pixel short stays in the row', () => {
-  const fits = placeCaptionRow(inputs({ rowLeft: 854 }))
+test('the title and its cluster lift together when the group just fits, and both stay a pixel short', () => {
+  const fits = placeCaptionRow(inputs({ rowLeft: 786 }))
   expect(fits.lift.title).toBe(true)
+  expect(fits.lift.trail).toBe(true)
   expect(fits.title?.max).toBe(120)
-  expect(fits.lift.trail).toBe(false)
-  const short = placeCaptionRow(inputs({ rowLeft: 855 }))
+  const short = placeCaptionRow(inputs({ rowLeft: 787 }))
   expect(short.lift.title).toBe(false)
+  expect(short.lift.trail).toBe(false)
   expect(short.title).toBeNull()
   expect(short.rowLift).toBe(0)
 })
@@ -78,8 +79,19 @@ test('a title that just fits the room is lifted, and one a pixel short stays in 
 test('the cluster is judged by the width it needs, not by the box a limit left it with', () => {
   const needed = placeCaptionRow(inputs({ trail: { present: true, width: 60, need: 701 } }))
   expect(needed.lift.trail).toBe(false)
-  expect(needed.title?.max).toBe(774)
+  expect(needed.lift.title).toBe(false)
+  expect(needed.title).toBeNull()
   expect(placeCaptionRow(inputs({ trail: { present: true, width: 60, need: 60 } })).lift.trail).toBe(true)
+})
+
+test('a title with no visible cluster can take the caption row alone', () => {
+  const absent = placeCaptionRow(inputs({ trail: { present: false, width: 0, need: 0 }, rowLeft: 854 }))
+  expect(absent.lift.title).toBe(true)
+  expect(absent.lift.trail).toBe(false)
+  expect(absent.title?.max).toBe(120)
+  const empty = placeCaptionRow(inputs({ trail: { present: true, width: 0, need: 0 }, rowLeft: 854 }))
+  expect(empty.lift.title).toBe(true)
+  expect(empty.lift.trail).toBe(false)
 })
 
 test('a name that grew back past its old limit places the cluster against the width the words take', () => {
@@ -98,20 +110,20 @@ test('a window the cluster and the controls cannot both stand in keeps both in t
 })
 
 test('a place taken stands across the pixels a placement moves, and is given up past them', () => {
-  // The room is 120 at a row left of 854, and one pixel less for every pixel the
+  // The group's room is 120 at a row left of 786, and one pixel less for every pixel the
   // row moves right; the pass keeps a place down to 4px below the threshold.
-  const held = { title: true, trail: false, actions: false }
-  expect(placeCaptionRow(inputs({ rowLeft: 858 })).lift.title).toBe(false)
-  expect(placeCaptionRow(inputs({ rowLeft: 858, previous: held })).lift.title).toBe(true)
-  expect(placeCaptionRow(inputs({ rowLeft: 858, previous: { ...held, title: false } })).lift.title).toBe(false)
-  expect(placeCaptionRow(inputs({ rowLeft: 857, previous: held })).lift.title).toBe(true)
-  expect(placeCaptionRow(inputs({ rowLeft: 859, previous: held })).lift.title).toBe(false)
+  const held = { title: true, trail: true, actions: false }
+  expect(placeCaptionRow(inputs({ rowLeft: 790 })).lift.title).toBe(false)
+  expect(placeCaptionRow(inputs({ rowLeft: 790, previous: held })).lift.title).toBe(true)
+  expect(placeCaptionRow(inputs({ rowLeft: 790, previous: { ...held, trail: false } })).lift.title).toBe(false)
+  expect(placeCaptionRow(inputs({ rowLeft: 789, previous: held })).lift.title).toBe(true)
+  expect(placeCaptionRow(inputs({ rowLeft: 791, previous: held })).lift.title).toBe(false)
 })
 
 test('a boundary the placement itself moves comes to rest', () => {
   // A lifted title closes the header, and the pass after it reads a row three
   // pixels further right: the same window answers both ways, one pass apart.
-  const read = (lifted: boolean) => inputs({ rowLeft: 854 + (lifted ? 3 : 0) })
+  const read = (lifted: boolean) => inputs({ rowLeft: 786 + (lifted ? 3 : 0) })
   const walked: boolean[] = []
   let previous: CaptionInputs['previous']
   for (let pass = 0; pass < 6; pass++) {
@@ -165,17 +177,17 @@ test('the more-actions trigger starts at the title end and keeps the normal gap 
   expect(held.menuLeft).toBe(placed.menuLeft)
 })
 
-test('the title lifts only with room for itself and the trigger beside it', () => {
+test('the title lifts only with room for its cluster and trigger beside it', () => {
   const menu = { present: true, width: 28 }
-  const fits = placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 826 }))
+  const fits = placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 758 }))
   expect(fits.lift.title).toBe(true)
   expect(fits.title?.max).toBe(120)
-  const short = placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 827 }))
+  const short = placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 759 }))
   expect(short.lift.title).toBe(false)
   expect(short.menuLeft).toBeNull()
-  const held = { title: true, trail: false, actions: false }
-  expect(placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 830, previous: held })).lift.title).toBe(true)
-  expect(placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 831, previous: held })).lift.title).toBe(false)
+  const held = { title: true, trail: true, actions: false }
+  expect(placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 762, previous: held })).lift.title).toBe(true)
+  expect(placeCaptionRow(inputs({ menu, menuRight: 146, rowLeft: 763, previous: held })).lift.title).toBe(false)
 })
 
 test('a shell seat too wide for the row keeps both sides in the header, trigger included', () => {

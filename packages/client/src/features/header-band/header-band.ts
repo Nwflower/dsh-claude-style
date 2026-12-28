@@ -29,6 +29,8 @@ import type { CaptionInterval } from './placement'
  * stamped and placed with `position: fixed`, never moved between parents. A
  * side whose measured room is too small writes nothing and stays in the row,
  * which is the stylesheet's base rule, so a failed placement needs no undoing.
+ * The title and the visible cluster beside it take one place together; a title
+ * lifted alone would leave the preset badge on the header row below it.
  *
  * The session's more-actions trigger rides beside the lifted title, the way
  * Claude's app keeps the session's own menu at the name: the trigger is
@@ -74,8 +76,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const TITLE_TOP = '--dsh-header-band-title-top'
   /**
    * The cluster the host keeps beside the title — the preset picker and the
-   * chips the session mounts there. Left in the row it carries no stamp and the
-   * row keeps the height it takes there.
+   * chips the session mounts there. It lifts and returns with the title, never
+   * staying behind in the row while the title is lifted.
    */
   const TRAIL_ATTR = 'data-dsh-header-trail'
   /** The more-actions trigger's stamp; lifted out of the utilities cluster beside the title. */
