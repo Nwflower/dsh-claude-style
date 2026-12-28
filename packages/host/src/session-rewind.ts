@@ -446,6 +446,35 @@ export class SessionRewind {
     return structuredClone(this.document.conversations)
   }
 
+  async activate(sessionId: string): Promise<LogicalConversation> {
+    const run = this.commitChain.then(() => this.maintenance.use(() => this.activateNow(sessionId)))
+    this.commitChain = run.then(() => undefined, () => undefined)
+    return run
+  }
+
+  private async activateNow(sessionId: string): Promise<LogicalConversation> {
+    const conversation = this.conversationFor(sessionId)
+    if (conversation === undefined) throw new Error('session rewind: session is not in a logical conversation')
+    const revision = conversation.revisions.find(row => row.sessionId === sessionId)
+    if (revision === undefined || revision.status === 'failed' || revision.missing === true) {
+      throw new Error('session rewind: revision cannot be activated')
+    }
+    if (conversation.activeSessionId === sessionId) return structuredClone(conversation)
+    const registry = this.workspaceRegistry()
+    if (registry === null || typeof registry.unarchiveSession !== 'function') {
+      throw new Error('session rewind: the host archive service is unavailable')
+    }
+    const previousActive = conversation.activeSessionId
+    const inheritPin = registry.pinnedSessionIds?.includes(previousActive) === true
+    await registry.unarchiveSession(sessionId)
+    for (const row of conversation.revisions) if (row.status === 'active') row.status = 'superseded'
+    revision.status = 'active'
+    conversation.activeSessionId = sessionId
+    await this.save()
+    await this.reconcileArchiveState(inheritPin && typeof registry.pinSession === 'function' ? sessionId : null)
+    return structuredClone(conversation)
+  }
+
   async plan(sessionId: string, messageSeq: number, turn: number): Promise<RewindPlan> {
     await this.commitChain
     await this.recorders.get(sessionId)?.saved()

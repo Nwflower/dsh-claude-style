@@ -1,6 +1,7 @@
 /** Private routes for logical-conversation reads, rewind plans and fork commits (D75, D111). */
 import {
   SESSION_REVISIONS_PATH,
+  SESSION_REWIND_ACTIVATE_PATH,
   SESSION_REWIND_COMMIT_PATH,
   SESSION_REWIND_PLAN_PATH,
 } from '@dsh-claude-style/contracts/routes'
@@ -47,6 +48,15 @@ function operation(res: DshResponse, run: () => Promise<unknown>): void {
   })
 }
 
+function sessionIdOf(request: Record<string, unknown>, res: DshResponse): string | null {
+  const sessionId = request.sessionId
+  if (typeof sessionId !== 'string' || !SESSION_ID_RE.test(sessionId)) {
+    sendJson(res, 400, { ok: false, error: 'invalid session id' })
+    return null
+  }
+  return sessionId
+}
+
 export function sessionRewindRoutes(ctx: DshContext, rewind: SessionRewind): { label: string, route: DshRoute }[] {
   const fence = (req: DshRequest, res: DshResponse, peer: DshPeerScope | undefined, method: string): boolean => {
     if (req.method !== method) {
@@ -55,6 +65,13 @@ export function sessionRewindRoutes(ctx: DshContext, rewind: SessionRewind): { l
       return false
     }
     return !fenceRefused(ctx, req, res, peer)
+  }
+  const withBody = (req: DshRequest, res: DshResponse, peer: DshPeerScope | undefined, handle: (request: Record<string, unknown>) => void): void => {
+    if (!fence(req, res, peer, 'POST')) return
+    void body(req, res).then(request => {
+      if (request === null) return
+      handle(request)
+    })
   }
   return [
     {
@@ -74,15 +91,24 @@ export function sessionRewindRoutes(ctx: DshContext, rewind: SessionRewind): { l
         kind: 'exact',
         path: SESSION_REWIND_PLAN_PATH,
         handler: (req, res, peer) => {
-          if (!fence(req, res, peer, 'POST')) return
-          void body(req, res).then(request => {
-            if (request === null) return
-            const sessionId = request.sessionId
-            if (typeof sessionId !== 'string' || !SESSION_ID_RE.test(sessionId)) {
-              sendJson(res, 400, { ok: false, error: 'invalid session id' })
-              return
-            }
+          withBody(req, res, peer, request => {
+            const sessionId = sessionIdOf(request, res)
+            if (sessionId === null) return
             operation(res, () => rewind.plan(sessionId, Number(request.messageSeq), Number(request.turn)))
+          })
+        },
+      },
+    },
+    {
+      label: 'session rewind activate',
+      route: {
+        kind: 'exact',
+        path: SESSION_REWIND_ACTIVATE_PATH,
+        handler: (req, res, peer) => {
+          withBody(req, res, peer, request => {
+            const sessionId = sessionIdOf(request, res)
+            if (sessionId === null) return
+            operation(res, () => rewind.activate(sessionId))
           })
         },
       },
@@ -93,9 +119,7 @@ export function sessionRewindRoutes(ctx: DshContext, rewind: SessionRewind): { l
         kind: 'exact',
         path: SESSION_REWIND_COMMIT_PATH,
         handler: (req, res, peer) => {
-          if (!fence(req, res, peer, 'POST')) return
-          void body(req, res).then(request => {
-            if (request === null) return
+          withBody(req, res, peer, request => {
             if (typeof request.planId !== 'string' || typeof request.childSessionId !== 'string'
               || typeof request.action !== 'string' || !ACTIONS.has(request.action as RewindAction)
               || typeof request.restore !== 'boolean') {

@@ -13,6 +13,7 @@ import { ROOT, check } from './shared.mjs'
 const PLAN = '/dsh-claude-style/session-rewind-plan'
 const COMMIT = '/dsh-claude-style/session-rewind-commit'
 const REVISIONS = '/dsh-claude-style/session-revisions'
+const ACTIVATE = '/dsh-claude-style/session-rewind-activate'
 
 function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
@@ -171,6 +172,28 @@ async function hostRewind({ mod, fakeHost, request, browser, crossSite }) {
       && conversation.revisions.some(revision => revision.sessionId === 'session-source' && revision.status === 'superseded' && revision.archived === true)
       && conversation.revisions.some(revision => revision.sessionId === 'session-child' && revision.status === 'active' && revision.archived === false),
     JSON.stringify(listedBody))
+
+  const activated = await request(host, ACTIVATE, 'POST', JSON.stringify({ sessionId: 'session-source' }), browser)
+  const activatedConversation = activated.status === 200 ? JSON.parse(activated.body).value : undefined
+  check('opening an archived source revision restores it as the active version and returns its pin',
+    activated.status === 200
+      && registry.archivedSessionIds.includes('session-child') && !registry.archivedSessionIds.includes('session-source')
+      && registry.pinnedSessionIds.includes('session-source') && !registry.pinnedSessionIds.includes('session-child')
+      && activatedConversation?.activeSessionId === 'session-source'
+      && activatedConversation.revisions.some(revision => revision.sessionId === 'session-source' && revision.status === 'active' && revision.archived === false)
+      && activatedConversation.revisions.some(revision => revision.sessionId === 'session-child' && revision.status === 'superseded' && revision.archived === true),
+    activated.body)
+  const reactivated = await request(host, ACTIVATE, 'POST', JSON.stringify({ sessionId: 'session-child' }), browser)
+  const reactivatedConversation = reactivated.status === 200 ? JSON.parse(reactivated.body).value : undefined
+  check('activating a superseded revision restores the fork as active',
+    reactivated.status === 200
+      && registry.archivedSessionIds.includes('session-source') && !registry.archivedSessionIds.includes('session-child')
+      && reactivatedConversation?.activeSessionId === 'session-child'
+      && reactivatedConversation.revisions.some(revision => revision.sessionId === 'session-child' && revision.status === 'active' && revision.archived === false)
+      && reactivatedConversation.revisions.some(revision => revision.sessionId === 'session-source' && revision.status === 'superseded' && revision.archived === true),
+    reactivated.body)
+  const unknownActivation = await request(host, ACTIVATE, 'POST', JSON.stringify({ sessionId: 'session-00000000-0000-4000-8000-000000000000' }), browser)
+  check('activating a session outside every logical conversation is refused', unknownActivation.status === 409, unknownActivation.body)
 
   const stale = listedBody.value?.find(item => item.id === 'session-stale')
   check('a deleted physical session is marked missing without being archived',

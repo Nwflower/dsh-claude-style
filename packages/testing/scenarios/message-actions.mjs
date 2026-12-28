@@ -239,6 +239,22 @@ function messageActionsScenario({ check }) {
       await page.getByRole('button', { name: /^(取消归档并打开|Unarchive and open)$/ }).last().click()
       await page.waitForFunction(before => document.querySelector('[data-conversation-session]')?.getAttribute('data-conversation-session') === before, resting.sessionId, { timeout: 15000 }).catch(() => {})
       const openedOriginal = (await read()).sessionId === resting.sessionId
+      await page.waitForFunction(before => {
+        const row = document.querySelector(`[data-row-key="session:${CSS.escape(before)}"]`)
+        return row !== null && getComputedStyle(row).display !== 'none'
+      }, resting.sessionId, { timeout: 10000 }).catch(() => {})
+      const openedState = await page.evaluate(async (before) => {
+        const response = await fetch('/dsh-claude-style/session-revisions')
+        const answer = await response.json()
+        const conversation = Array.isArray(answer.value) ? answer.value.find(item => item.revisions.some(revision => revision.sessionId === before)) : undefined
+        const revision = conversation?.revisions.find(row => row.sessionId === before)
+        const row = document.querySelector(`[data-row-key="session:${CSS.escape(before)}"]`)
+        return {
+          activeSessionId: conversation?.activeSessionId,
+          archived: revision?.archived,
+          rowVisible: row !== null && getComputedStyle(row).display !== 'none',
+        }
+      }, resting.sessionId)
       return [
         check('回答行提供重跑与删除此轮', answerButtons.rerun === 1 && answerButtons.delete === 1, `${JSON.stringify(answerButtons)} rows=${JSON.stringify(answerState)} clocks=${JSON.stringify(clockState)}`),
         check('控件行末尾长出撤回与编辑两个按钮', resting.buttons === 3, `${resting.buttons} 个按钮（宿主的时间与复制之外）`),
@@ -259,6 +275,7 @@ function messageActionsScenario({ check }) {
         check('dsh-rewind 离开后撤回与编辑回到控件行，编辑照常打开', peerGone.retract > 0 && peerGone.edit > 0 && peerGone.history > 0 && editorAfterPeer, `${JSON.stringify(peerGone)} editor=${editorAfterPeer}`),
         check('版本历史保留原会话、撤回版本与编辑版本', historyCount === 3, `revisions=${historyCount}`),
         check('历史弹窗可以取消归档并打开最初会话', openedOriginal, `session=${(await read()).sessionId} expected=${resting.sessionId}`),
+        check('打开旧版本后它成为活动版本并回到侧边栏', openedState.activeSessionId === resting.sessionId && openedState.archived === false && openedState.rowVisible, JSON.stringify(openedState)),
         check('控制台没有异常', session.problems.length === 0, session.problems.slice(0, 3).join(' | ')),
       ]
     },
