@@ -181,4 +181,7 @@ test('every reasoning rung resolves to a distinct effort animation tier', () => 
   const unrankedLast = effortSteps(ladder([['max', 'Max'], ['custom', 'Custom']], 'Default'), 'Default').steps
   expect(unrankedLast.at(-1)?.id).toBe('custom')
   expect(effortTier(unrankedLast, unrankedLast.length - 1)).toBe('surge')
+
+  const rankedBelowTop = sliderEffortSteps(ladder([['low', 'Low'], ['max', 'Max'], ['custom', 'Custom']], 'max'))
+  expect(effortTier(rankedBelowTop.steps, rankedBelowTop.index)).toBe('apex')
 })

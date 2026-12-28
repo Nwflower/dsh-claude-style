@@ -362,7 +362,8 @@ body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="pulse"] .dsh-cl
   background: linear-gradient(90deg, color-mix(in srgb, var(--dsh-claude-effort-low, var(--dsw-alias-brand-primary)) 34%, transparent), color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 46%, transparent));
   animation: dsh-claude-effort-pulse var(--dsh-claude-period-breathe) var(--dsh-claude-ease-in-out) infinite var(--dsh-claude-loop-play-state, running);
 }
-body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="surge"] .dsh-claude-effort-fill {
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="surge"] .dsh-claude-effort-fill,
+body[data-dsh-claude-style] .dsh-claude-effort[data-effort-tier="apex"]:not([data-apex]) .dsh-claude-effort-fill {
   background: linear-gradient(110deg, color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 44%, transparent) 0%, color-mix(in srgb, var(--dsh-claude-apex, #8b7ad0) 62%, transparent) 50%, color-mix(in srgb, var(--dsh-claude-effort-high, var(--dsw-alias-brand-primary)) 44%, transparent) 100%);
   background-size: 200% 100%;
   animation: dsh-claude-effort-surge var(--dsh-claude-period-flow) var(--dsh-claude-ease-standard) infinite var(--dsh-claude-loop-play-state, running);

@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-28",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复推理等级弹层中 Max 之上仍有未排名档位时，Max 的滑轨填充落回灰色的问题，保留最高档的点阵并让 Max 显示档位强调色",
+  "en": "Fix the reasoning-effort popover painting Max with the neutral fill when an unranked level stands above it, keeping the top rung's dot matrix while Max keeps the accent tier fill"
+}
