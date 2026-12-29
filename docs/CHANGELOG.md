@@ -9,7 +9,7 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 <h3 id="cn-0.25.0">体验优化</h3>
 
 - 兼容并利用 DeepSeek Harness 0.4.0-rc.1 的布局宽度隔离、输入栏包装层、侧栏滚动条静默淡出与单控件指针焦点环标记，保持编辑器、提问卡片、底部统计栏与窄屏模型按钮排版正常，并减少样式重排范围
-- 将最低支持的 DeepSeek Harness 版本升至 0.4.0-rc.2，适配 0.4.0-rc.2 与 0.4.1-alpha.1 的文件地址远程宿主参数、新版生命周期结束状态、折叠行右侧热区、引文单竖线、圆角缩放与正圆形状以及冒号服务名，接入权限模式注册表、首页标志槽位、首页背景框架槽位与消息动作槽位，并移除首页问候文案覆盖、自建搜索扫描兜底、旧版会话删除兜底以及已修复的对话流与通用设置规则改写，保留菜单与会话面板的缺席暂停优化
+- 将最低支持的 DeepSeek Harness 版本升至 0.4.0-rc.2，适配 0.4.0-rc.2 与 0.4.1-alpha.1 的文件地址远程宿主参数、新版生命周期结束状态、折叠行右侧热区、引文单竖线、圆角缩放与正圆形状、冒号服务名以及默认智能体模式下嵌套文件写入在会话面板输出列表中的展示，接入权限模式注册表、首页标志槽位、首页背景框架槽位与消息动作槽位，并移除首页问候文案覆盖、自建搜索扫描兜底、旧版会话删除兜底以及已修复的对话流与通用设置规则改写，保留菜单与会话面板的缺席暂停优化
 
 ### 问题修复
 
@@ -21,7 +21,7 @@ All notable changes to `dsh-claude-style` are documented here, newest first.
 <h3 id="en-0.25.0">Improvements</h3>
 
 - Support and adopt DeepSeek Harness 0.4.0-rc.1 width variable scoping, input bar wrappers, quiet sidebar list scrollbar fading and per-control pointer focus ring suppression, keeping inline editors, question cards, footer stats and narrow toolbar model buttons aligned while reducing restyle scope
-- Raise the minimum supported DeepSeek Harness version to 0.4.0-rc.2, support 0.4.0-rc.2 and 0.4.1-alpha.1 remote host parameters in file addresses, updated lifecycle termination states, disclosure header hit area, single blockquote bar, corner radius scaling with round shapes and colon-form service names, adopt the permission mode registry, hero brand mark slot, hero frame slot and message action slots, and remove the home greeting copy override, local search scan fallback, legacy session delete fallback and repaired chat-flow and general-settings rule rewrites while keeping dormant suspension for menu and session-panel rules
+- Raise the minimum supported DeepSeek Harness version to 0.4.0-rc.2, support 0.4.0-rc.2 and 0.4.1-alpha.1 remote host parameters in file addresses, updated lifecycle termination states, disclosure header hit area, single blockquote bar, corner radius scaling with round shapes, colon-form service names and nested file writes under the default agent mode in the session panel outputs list, adopt the permission mode registry, hero brand mark slot, hero frame slot and message action slots, and remove the home greeting copy override, local search scan fallback, legacy session delete fallback and repaired chat-flow and general-settings rule rewrites while keeping dormant suspension for menu and session-panel rules
 
 ### Bug Fixes
 

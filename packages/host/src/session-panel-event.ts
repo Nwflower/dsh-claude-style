@@ -22,15 +22,18 @@ export interface PanelEvent {
     }
     files?: readonly { path?: unknown }[]
     callId?: unknown
+    rootCallId?: unknown
     name?: unknown
     arguments?: unknown
     message?: PanelMessage
+    isError?: boolean
     error?: unknown
   }
 }
 
 /** Invalid recorded arguments belong to a failed call and carry no usable fields. */
 export function panelArguments(value: unknown): Record<string, unknown> | null {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value as Record<string, unknown>
   if (typeof value !== 'string' || value === '') return null
   let parsed: unknown
   try {

@@ -10,7 +10,7 @@
 import { COMPOSER_CARD_SELECTOR, COMPOSER_SELECTOR, SESSION_PANEL_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { surfaceAttribute } from '../surface.mjs'
 import { sanitizePage } from '../../../scripts/shared/privacy.mjs'
-import { section, showPanel } from './session-panel-read.mjs'
+import { section, showPanel, writeFileTool } from './session-panel-read.mjs'
 
 const CLEAR = surfaceAttribute('session-panel.composer-clear')
 if (CLEAR === undefined) throw new Error('session-panel-clearance: session-panel.composer-clear names no attribute')
@@ -55,7 +55,7 @@ export function sessionPanelClearanceScenario({ check }) {
       conversation: [
         ...FILES.map((name, index) => ({
           thinking: [index === 0 ? 'Fill the panel with outputs.' : `File ${index + 1}.`],
-          tool: { name: 'write', input: { file_path: `{{workspace}}/${name}`, content: `# ${name}\n` } },
+          tool: writeFileTool(name),
         })),
         { thinking: ['The files are written.'], text: ['Wrote the clearance files.\n'] },
       ],

@@ -171,7 +171,16 @@ const readOutputFold = (page) => page.evaluate(({ outputs, row }) => {
 /** The hover card's details while the pointer rests on a row. */
 const readDetailsCard = (page) => page.evaluate((selector) => document.querySelector(selector)?.textContent ?? null, DETAILS)
 
+/** A scripted `run_code` write call for DSH's default agent mode (PTC). */
+const writeFileTool = (name, content = `# ${name}\\n`) => ({
+  name: 'run_code',
+  input: {
+    description: `Write ${name}`,
+    code: `await tools.write({ file_path: '{{workspaceCode}}/${name}', content: '${content}' })`,
+  },
+})
+
 export {
   PART, ROW, SKIN_SECTIONS, FOLDED, FOLD_HEAD, section, capturePanel, words, anyOf, panelShown, showPanel, pressToggle, readPanel,
-  readContextBar, readPreset, presetLabelDrawn, readHeaderActions, readOutputFold, readDetailsCard,
+  readContextBar, readPreset, presetLabelDrawn, readHeaderActions, readOutputFold, readDetailsCard, writeFileTool,
 }

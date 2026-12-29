@@ -56,6 +56,13 @@ function rememberOutput(state: PanelRoundState, path: string, origin: PanelOutpu
   state.outputs.push(output)
 }
 
+function writtenPathOf(name: unknown, rawArgs: unknown): string | null {
+  if (!WRITE_TOOLS.has(String(name))) return null
+  const args = panelArguments(rawArgs)
+  if (args === null) return null
+  return text(args.path) ?? text(args.file_path) ?? text(args.target_file) ?? text(args.filePath)
+}
+
 /** Fold round boundaries before attributing each event's own work (D113). */
 export function foldPanelRound(state: PanelRoundState, events: readonly PanelEvent[], directory: string | null) {
   for (const event of events) {
@@ -71,15 +78,22 @@ export function foldPanelRound(state: PanelRoundState, events: readonly PanelEve
     if (event.type === 'tool/call') {
       const id = text(data.callId)
       if (id === null) continue
-      const args = panelArguments(data.arguments)
-      const written = WRITE_TOOLS.has(String(data.name)) && args !== null
-        ? text(args.path) ?? text(args.file_path) ?? text(args.target_file) ?? text(args.filePath) : null
+      const written = writtenPathOf(data.name, data.arguments)
       state.calls.delete(id)
       if (state.calls.size >= MAX_TRACKED_CALLS) {
         const oldest = state.calls.keys().next().value
         if (oldest !== undefined) state.calls.delete(oldest)
       }
       state.calls.set(id, { round: state.round, written })
+      continue
+    }
+    if (event.type === 'tool/ptc-dispatch') {
+      if (data.error !== undefined || data.isError === true) continue
+      const rootId = text(data.rootCallId)
+      const round = rootId === null ? state.round : state.calls.get(rootId)?.round ?? state.round
+      if (round !== state.round) continue
+      const written = writtenPathOf(data.name, data.arguments)
+      if (written !== null) rememberOutput(state, written, 'written', directory)
       continue
     }
     if (event.type === 'deliverables/presented') {

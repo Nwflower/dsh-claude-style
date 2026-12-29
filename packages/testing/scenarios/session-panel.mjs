@@ -29,7 +29,7 @@ import { sanitizePage } from '../../../scripts/shared/privacy.mjs'
 import { openSkinSettings, SETTINGS_PAGE } from './settings-route.mjs'
 import {
   PART, ROW, SKIN_SECTIONS, FOLDED, FOLD_HEAD, section, capturePanel, words, anyOf, panelShown, showPanel, pressToggle, readPanel,
-  readContextBar, readPreset, presetLabelDrawn, readHeaderActions, readOutputFold, readDetailsCard,
+  readContextBar, readPreset, presetLabelDrawn, readHeaderActions, readOutputFold, readDetailsCard, writeFileTool,
 } from './session-panel-read.mjs'
 
 /** The files the first turn writes: seven, so the outputs list folds past the host's five rows. */
@@ -130,11 +130,11 @@ export function sessionPanelScenario({ check }) {
       conversation: [
         ...FIRST_FILES.map((name, index) => ({
           thinking: [index === 0 ? 'Leave the panel seven files of the turn.' : `File ${index + 1}.`],
-          tool: { name: 'write', input: { file_path: `{{workspace}}/${name}`, content: `# ${name}\n` } },
+          tool: writeFileTool(name),
         })),
         { thinking: ['The files are written.'], text: ['Wrote seven files.\n'] },
         // A new human prompt replaces the outputs.
-        { thinking: ['Latest output.'], tool: { name: 'write', input: { file_path: '{{workspace}}/panel-latest.md', content: '# Latest round\n' } } },
+        { thinking: ['Latest output.'], tool: writeFileTool('panel-latest.md', '# Latest round\\n') },
         { thinking: ['Latest round is ready.'], text: ['The latest file is ready.\n'] },
       ],
       auxiliary: { text: ['Scripted panel turn'] },

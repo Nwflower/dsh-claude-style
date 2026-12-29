@@ -17,8 +17,26 @@ function messageRewindFilesScenario({ check }) {
   return {
     script: {
       conversation: [
-        { thinking: ['Change the existing file through the real write tool.'], tool: { name: 'write', input: { file_path: '{{workspace}}/app.js', content: 'const value = 2\n' } } },
-        { thinking: ['Create a second file.'], tool: { name: 'write', input: { file_path: '{{workspace}}/notes.md', content: '# Added by the turn\n' } } },
+        {
+          thinking: ['Change the existing file through the real write tool.'],
+          tool: {
+            name: 'run_code',
+            input: {
+              description: 'Update app.js',
+              code: "await tools.write({ file_path: '{{workspaceCode}}/app.js', content: 'const value = 2\\n' })",
+            },
+          },
+        },
+        {
+          thinking: ['Create a second file.'],
+          tool: {
+            name: 'run_code',
+            input: {
+              description: 'Create notes.md',
+              code: "await tools.write({ file_path: '{{workspaceCode}}/notes.md', content: '# Added by the turn\\n' })",
+            },
+          },
+        },
         { thinking: ['The files changed.'], text: ['Changed app.js and added notes.md.\n'] },
       ],
       auxiliary: { text: ['Scripted rewind file edits'] },

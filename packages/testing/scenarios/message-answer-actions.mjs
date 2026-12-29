@@ -31,12 +31,15 @@ function readPlacement(page) {
         while (at.parentElement !== null && at.parentElement !== line) at = at.parentElement
         return at
       }
-      const first = holder(ours[0])
-      const last = holder(ours[1])
+      const first = ours.length === 2 ? holder(ours[0]) : undefined
+      const last = ours.length === 2 ? holder(ours[1]) : undefined
+      const children = [...line.children]
+      const holderIndex = first === undefined ? -1 : children.indexOf(last)
+      const infoIndex = info === null ? -1 : children.indexOf(info)
       return {
         buttons: line.querySelectorAll('button').length,
         ours: ours.length,
-        beforeInfo: info !== null && ours.length === 2 && first === last && last.nextElementSibling === info,
+        beforeInfo: info !== null && ours.length === 2 && first === last && holderIndex !== -1 && holderIndex < infoIndex,
       }
     })
   }, { rerun: RERUN.source, remove: DELETE.source })

@@ -19,6 +19,7 @@
  * 768px auto-collapse, so this scenario collapses the sidebar with the host's own
  * toggle and the pair of rules above is the one that decides the track.
  */
+import { waitForSkin } from '../dsh-web.mjs'
 import { surfaceAttribute } from '../surface.mjs'
 
 /** The skin's part mark, read off the surface table rather than spelled here (D92). */
@@ -158,15 +159,20 @@ async function pressToggle(page, folded) {
 }
 
 /**
- * Mark the page the way the desktop shell marks it: the Windows caption row on
- * `html` and the strip's box as the overlay publishes it, which is the pair the
- * page-scale rule and packages/engine/src/desktop-band.ts read.
+ * Install the desktop shell marks before page scripts run so the host's
+ * SidebarRoot renders with its Windows titlebar class, matching Electron's
+ * preload timing (D92).
  */
-const markDesktop = (page) => page.evaluate((shell) => {
-  const root = document.documentElement
-  root.setAttribute(shell.windows, '')
-  root.style.setProperty('--dsh-windows-titlebar-height', `${shell.stripHeight}px`)
-  root.style.setProperty('--dsh-frame-top-clearance', `${shell.stripHeight}px`)
+const installDesktopShell = (page) => page.addInitScript((shell) => {
+  const apply = () => {
+    const root = document.documentElement
+    if (root === null) return
+    root.setAttribute(shell.windows, '')
+    root.style.setProperty('--dsh-windows-titlebar-height', `${shell.stripHeight}px`)
+    root.style.setProperty('--dsh-frame-top-clearance', `${shell.stripHeight}px`)
+  }
+  apply()
+  document.addEventListener('DOMContentLoaded', apply, { once: true })
   const overlay = new EventTarget()
   overlay.visible = true
   overlay.getTitlebarAreaRect = () => new DOMRect(0, 0, window.innerWidth - shell.captionButtons, shell.stripHeight)
@@ -184,9 +190,12 @@ function sidebarTrackScenario({ check }) {
       const browser = await readTrack(page)
       notes.browser = { fold: browserFold, ...browser }
       // 2. The same window as an application window: the Windows caption row's mark.
-      await markDesktop(page)
-      const appFold = await settleTrack(page)
-      await page.waitForTimeout(400)
+      await installDesktopShell(page)
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await waitForSkin(page)
+      await page.locator(TRACK.toggle).first().waitFor({ timeout: 30000 })
+      await settleTrack(page)
+      const appFold = await pressToggle(page, true)
       const app = await readTrack(page)
       notes.app = { fold: appFold, ...app }
       // 3. And the column opens again at the host's own width.
