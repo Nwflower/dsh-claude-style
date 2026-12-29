@@ -103,6 +103,14 @@ export const COMPOSER_SELECTOR = '[data-composer-seat]'
 /** The composer's editable surface (contenteditable); the caret motion is drawn for it. */
 export const COMPOSER_INPUT_SELECTOR = '[data-composer-input]'
 /**
+ * The phase the host records on its draft input. `sending` holds from the
+ * submission gesture until the Host accepts or refuses it; the editor is
+ * read-only meanwhile, which removes focus without the reader leaving (D115).
+ */
+export const COMPOSER_PHASE_ATTRIBUTE = 'data-phase'
+export const COMPOSER_PHASE_SELECTOR = `${COMPOSER_INPUT_SELECTOR}[${COMPOSER_PHASE_ATTRIBUTE}]`
+export const COMPOSER_SENDING_PHASE = 'sending'
+/**
  * One line of draft text in the host's Lexical plain-text editor. Each child
  * of the input is a paragraph; a paragraph holds one such span per line with a
  * `<br>` between lines, plus one more `<br>` Lexical keeps after a final line
