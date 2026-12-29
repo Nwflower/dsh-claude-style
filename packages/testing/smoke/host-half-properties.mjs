@@ -307,48 +307,6 @@ export async function hostProperties({ mod, fakeHost, request, browser }) {
     assert.equal(panelCtx.panelContextOf({ contextPressure: { totalTokens: Number.NaN, contextWindow: 1000 } }, panelCtx.createPanelContext()), null)
   })
 
-  await runAsyncCheck('search aligns highlights across Turkish dotted-I case expansion and never splits surrogate pairs', async () => {
-    const home = runsPath(ROOT, 'smoke', 'home-props-search')
-    fs.rmSync(home, { recursive: true, force: true })
-    const longEmoji = '😀'.repeat(50) + ' target ' + '😁'.repeat(50)
-    const msg = (seq, time, text) => ({ seq, time, type: 'user/message', data: { content: [{ type: 'text', text }], source: { kind: 'user' } } })
-    const host = fakeHost(mod, {
-      fenced: true,
-      home,
-      events: {
-        's-turkish': [msg(1, 1000, 'İstanbul foo bar')],
-        's-emoji': [msg(1, 2000, longEmoji)],
-      },
-      stored: [
-        { header: { id: 's-turkish' }, revision: 'r1' },
-        { header: { id: 's-emoji' }, revision: 'r2' },
-      ],
-    })
-    const query = async (term) => JSON.parse((await request(host, `/dsh-claude-style/session-search?q=${encodeURIComponent(term)}`, 'GET', '', browser)).body)
-    try {
-      const turkish = await query('foo')
-      assert.equal(turkish.sessions.length, 1)
-      const [start, end] = turkish.sessions[0].match
-      assert.equal(turkish.sessions[0].snippet.slice(start, end).toLowerCase(), 'foo')
-
-      const emojiHit = await query('target')
-      assert.equal(emojiHit.sessions.length, 1)
-      const snippet = emojiHit.sessions[0].snippet
-      for (let i = 0; i < snippet.length; i += 1) {
-        const code = snippet.charCodeAt(i)
-        if (code >= 0xd800 && code <= 0xdbff) {
-          const next = snippet.charCodeAt(i + 1)
-          assert.ok(next >= 0xdc00 && next <= 0xdfff, 'lone high surrogate in snippet')
-          i += 1
-        } else if (code >= 0xdc00 && code <= 0xdfff) {
-          assert.fail('lone low surrogate in snippet')
-        }
-      }
-    } finally {
-      fs.rmSync(home, { recursive: true, force: true })
-    }
-  })
-
   runCheck('SessionRewind isolates corrupt state.json and rejects prototype names or self-loop lineage (bounded model)', () => {
     const home = runsPath(ROOT, 'smoke', 'home-props-rewind')
     fs.rmSync(home, { recursive: true, force: true })

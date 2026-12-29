@@ -183,6 +183,7 @@ body[data-dsh-claude-style] .dsh-claude-account-photo {
   height: 100%;
   object-fit: cover;
   border-radius: inherit;
+  corner-shape: inherit;
   pointer-events: none;
 }
 body[data-dsh-claude-style] .dsh-claude-account-photo[hidden] {
@@ -238,6 +239,7 @@ body[data-dsh-claude-style] [data-dsh-claude-account-host-row] img {
   height: 18px;
   flex: none;
   border-radius: 50%;
+  corner-shape: round;
   object-fit: cover;
 }
 /* The chevron is the skin's own: the host row does not draw one. */

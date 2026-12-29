@@ -111,6 +111,7 @@ body[data-dsh-claude-style] .dsh-claude-chat-wait-dot {
   top: 0;
   left: 0;
   border-radius: 50%;
+  corner-shape: round;
   background: currentColor;
   opacity: 0;
   will-change: translate, scale, opacity;

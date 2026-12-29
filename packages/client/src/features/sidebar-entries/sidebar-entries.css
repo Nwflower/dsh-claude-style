@@ -41,7 +41,7 @@ body[data-dsh-claude-style] .dsh-claude-sidebar-entries-separator {
 
 /* The card is the host's Modal (its title, close button, mask, focus return
    and Esc); the body is one row per panel: checkbox, the row's icon, its name.
-   The host rounds the card to --dsw-radius-panel (28px), so the skin states the
+   The host rounds the card to --dsw-radius-panel (scaled by --dsw-corner-radius-scale), so the skin states the
    popover card's own rung (docs/STYLE.md, Shapes). */
 body[data-dsh-claude-style] .dsh-claude-sidebar-entries-dialog {
   width: min(420px, 100%);

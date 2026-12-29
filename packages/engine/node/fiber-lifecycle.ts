@@ -24,7 +24,8 @@ export function combineSignals(a: AbortSignal | undefined, b: AbortSignal | unde
 
 function isInactiveEffectError(error: unknown): boolean {
   if (error === null || typeof error !== 'object') return false
-  return (error as { code?: unknown }).code === 'INACTIVE_EFFECT'
+  const code = (error as { code?: unknown }).code
+  return code === 'INACTIVE_EFFECT' || code === 'NOT_LIVE' || code === 'DISPOSED'
 }
 
 /** Run an async job as a tracked fiber task when supported, otherwise invoke directly. */
@@ -36,10 +37,12 @@ export function runFiberTask<T>(ctx: DshContext, work: () => Promise<T>): Promis
 
 /**
  * Start a tracked background fiber task, returning undefined only when the fiber
- * has already started unloading (`INACTIVE_EFFECT` or aborted signal).
+ * has already started unloading (`INACTIVE_EFFECT`, `NOT_LIVE`, `DISPOSED`,
+ * non-live state, or aborted signal).
  */
 export async function tryRunFiberTask<T>(ctx: DshContext, work: () => Promise<T>): Promise<T | undefined> {
   if (fiberSignalOf(ctx)?.aborted === true) return undefined
+  if (ctx.fiber?.isLive === false || ctx.fiber?.isDisposed === true) return undefined
   const task = ctx.fiber?.task
   if (typeof task !== 'function') return await work()
   try {

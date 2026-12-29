@@ -85,6 +85,7 @@ body[data-dsh-claude-style] .dsh-claude-settings-zoom-range {
 body[data-dsh-claude-style] .dsh-claude-settings-zoom-range::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
+  corner-shape: round;
   background: linear-gradient(
     to right,
     var(--dsw-alias-brand-primary) 0 var(--dsh-claude-zoom-share, 50%),
@@ -99,6 +100,7 @@ body[data-dsh-claude-style] .dsh-claude-settings-zoom-range::-webkit-slider-thum
   appearance: none;
   border: none;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsw-alias-brand-primary);
   box-shadow: 0 1px 3px rgba(20, 20, 19, 0.3);
   transition: box-shadow var(--dsh-claude-timing-feedback);

@@ -1,4 +1,4 @@
-/** Match the build's depth-first PostCSS ordinals, including nested selectors but excluding keyframes (D101, D114). */
+/** Match the build's depth-first PostCSS ordinals, including nested selectors but excluding keyframes (D101, D117). */
 export function* styleRules(list: CSSRuleList): Generator<CSSStyleRule> {
   for (const rule of list) {
     if (rule instanceof CSSStyleRule) yield rule

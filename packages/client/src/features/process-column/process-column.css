@@ -86,9 +86,12 @@ body[data-dsh-claude-style] .dsh-claude-process-sample[data-layout="column"] .ds
   display: none;
 }
 
-body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] [data-disclosure-row][data-expandable="true"]::after,
-body[data-dsh-claude-style] .dsh-claude-process-sample[data-layout="column"] .dsh-claude-process-sample-row::after {
+/* Use ::before ordered at the end so the host's ::after blank-row hit-area
+   overlay (DSH 0.4.1-alpha.1 DisclosureRow) keeps covering the full header. */
+body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] [data-disclosure-row][data-expandable="true"]::before,
+body[data-dsh-claude-style] .dsh-claude-process-sample[data-layout="column"] .dsh-claude-process-sample-row::before {
   content: "";
+  order: 99;
   flex: none;
   width: 12px;
   height: 12px;
@@ -99,8 +102,20 @@ body[data-dsh-claude-style] .dsh-claude-process-sample[data-layout="column"] .ds
   transition: transform var(--dsh-claude-timing-feedback);
 }
 
-body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] [data-disclosure-row][data-expandable="true"][aria-expanded="true"]::after {
+body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] [data-disclosure-row][data-expandable="true"][aria-expanded="true"]::before {
   transform: rotate(90deg);
+}
+
+body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] [data-disclosure-header][data-has-accessory] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+body[data-dsh-claude-style][data-dsh-claude-process-column] [data-step-process-content] [data-disclosure-accessory] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
 }
 
 /* A process group in miniature inside a conversation-canvas stage: the counted
@@ -229,6 +244,7 @@ body[data-dsh-claude-style] .dsh-claude-process-sample-sep {
   height: 2px;
   margin-inline: 5px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsw-alias-label-caption);
 }
 

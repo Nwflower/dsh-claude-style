@@ -12,7 +12,7 @@ body:
     id: dsh-version
     attributes:
       label: DSH 版本 / DSH version
-      placeholder: 0.2.2-rc.3
+      placeholder: 0.4.0-rc.2
     validations:
       required: true
   - type: input

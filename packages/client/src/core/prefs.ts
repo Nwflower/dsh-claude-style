@@ -111,7 +111,7 @@ export function readPrefs() {
 
 /**
  * Whether the preferences came from the reader's form: a decision taken on the
- * reader's behalf (the sodium probe, D114) waits for this, since a startup hint
+ * reader's behalf (the sodium probe, D117) waits for this, since a startup hint
  * or the defaults that hold until then say nothing about what the reader chose.
  */
 export function prefsFromForm() {

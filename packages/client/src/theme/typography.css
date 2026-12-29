@@ -254,6 +254,11 @@ body[data-dsh-claude-style] blockquote {
   padding: 0.6em 1em;
 }
 
+/* Hide the host's pseudo-element quote bar (DSH 0.4.1-alpha.1) so quotes keep one bar. */
+body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] blockquote::before {
+  display: none;
+}
+
 /* The fill rides the host's --dsw-alias-markdown-code-block token, because the host
    pins `pre.shiki` with !important and a `background` here would never apply. The
    frame lives on the wrapper, so the banner and the code share one rounded outline. */
@@ -294,7 +299,7 @@ body[data-dsh-claude-style] code:not(pre code) {
   color: var(--dsh-claude-inline-code-fg);
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 4px;
-  padding: 1px;
+  padding: 1px 4px;
   font-size: calc(1em - 1px) !important;
   line-height: 1.2;
 }
@@ -312,7 +317,8 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="link-icon"] {
    `text-decoration` shorthand would reset the thickness to `auto` mid-hover. */
 body[data-dsh-claude-style] :is(code:not(pre code) > [data-dsh-claude-part~="file-mention"], code:not(pre code) > a),
 body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] :is(a, a:focus),
-body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-link"] {
+body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-link"],
+body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-mention"] {
   color: var(--dsh-claude-link);
   text-decoration: underline;
   text-decoration-color: var(--dsh-claude-link-underline);
@@ -337,7 +343,9 @@ body[data-dsh-claude-style] :is(code:not(pre code) > [data-dsh-claude-part~="fil
 body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] a:not([data-dsh-claude-part~="link-button"]):hover,
 body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] a:not([data-dsh-claude-part~="link-button"]):focus-visible,
 body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-link"]:hover,
-body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-link"]:focus-visible {
+body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-link"]:focus-visible,
+body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-mention"]:hover,
+body[data-dsh-claude-style] [data-dsh-claude-part~="markdown"] [data-dsh-claude-part~="file-mention"]:focus-visible {
   color: var(--dsh-claude-link);
   text-decoration-color: var(--dsh-claude-link);
 }

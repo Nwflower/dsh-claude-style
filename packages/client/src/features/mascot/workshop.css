@@ -115,6 +115,7 @@ body[data-dsh-claude-style] .dsh-claude-pack-interval > span::after {
   width: 12px;
   height: 12px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsh-claude-pack-ink);
 }
 body[data-dsh-claude-style] .dsh-claude-workshop input[type="range"].dsh-claude-pack-edge {

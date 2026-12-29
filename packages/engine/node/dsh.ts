@@ -18,6 +18,8 @@ export interface DshContext {
   fiber?: {
     entry?: { id?: unknown, options?: unknown }
     readonly signal?: AbortSignal
+    readonly isLive?: boolean
+    readonly isDisposed?: boolean
     task?<T>(callback: () => Promise<T> | T): Promise<T>
   }
 }

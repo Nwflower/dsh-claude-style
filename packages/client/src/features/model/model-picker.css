@@ -617,7 +617,7 @@ body[data-dsh-claude-style] .dsh-claude-model-plugin-option {
    corner and a switch's on colour read as the Agent Teams row beside them. */
 body[data-dsh-claude-style][data-dsh-claude-palette="claude"] .dsh-claude-model-plugin-option {
   --dsw-alias-interactive-bg-hover: var(--dsh-claude-hover-bg, rgba(0, 0, 0, 0.08));
-  --dsw-radius-md: 6px;
+  --dsw-radius-md: calc(6px * var(--dsw-corner-radius-scale, 1));
   --dsw-alias-button-info-fill: var(--dsw-alias-brand-primary, #d97757);
 }
 /* A row whose component draws nothing (its data is still loading) takes no room. */

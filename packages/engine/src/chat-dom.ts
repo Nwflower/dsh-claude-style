@@ -1,4 +1,4 @@
-import { CHAT_FLOW_SELECTOR, FLOW_KIND_ATTRIBUTE, MESSAGE_BUBBLE_SELECTOR, PENDING_STEERING_SELECTOR, STEERING_ROW_KIND, SUBMISSION_ECHO_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
+import { CHAT_FLOW_SELECTOR, FLOW_KIND_ATTRIBUTE, INBOX_ADMITTING_SELECTOR, MESSAGE_BUBBLE_SELECTOR, PENDING_STEERING_SELECTOR, STEERING_ROW_KIND, SUBMISSION_ECHO_SELECTOR, USER_ROW_KIND } from '@dsh-claude-style/contracts/dom'
 import { resolveColour } from './colour'
 import { findConversationScroller, registerSeatReset } from './host-seats'
 
@@ -54,8 +54,10 @@ export const CHAT_ROW_SELECTOR = `${CHAT_USER_ROW_SELECTOR}, ${SUBMISSION_ECHO_S
 const CHAT_READER_ROW_SELECTOR = `${CHAT_USER_ROW_SELECTOR}, ${CHAT_FLOW_SELECTOR} ${flowKind(STEERING_ROW_KIND)}`
 /** The bubble a steering message stands as until the turn takes it in; it carries no flow kind of its own. */
 const CHAT_PENDING_STEERING_SELECTOR = `${CHAT_FLOW_SELECTOR} ${PENDING_STEERING_SELECTOR}`
-/** Every row the message fold reads: the reader's own messages, in both shapes the host mounts a steering message, and the submission echo. */
-export const CHAT_READER_MESSAGE_ROW_SELECTOR = `${CHAT_READER_ROW_SELECTOR}, ${CHAT_PENDING_STEERING_SELECTOR}, ${SUBMISSION_ECHO_SELECTOR}`
+/** The bubble an admitting inbox message stands as while the turn takes it in (DSH 0.4.1-alpha.1). */
+const CHAT_INBOX_ADMITTING_SELECTOR = `${CHAT_FLOW_SELECTOR} ${INBOX_ADMITTING_SELECTOR}`
+/** Every row the message fold reads: the reader's own messages, in both shapes the host mounts a steering message, admitting inbox messages, and the submission echo. */
+export const CHAT_READER_MESSAGE_ROW_SELECTOR = `${CHAT_READER_ROW_SELECTOR}, ${CHAT_PENDING_STEERING_SELECTOR}, ${CHAT_INBOX_ADMITTING_SELECTOR}, ${SUBMISSION_ECHO_SELECTOR}`
 
 /** Parse ordinary `rgb()` directly; resolve other CSS colour forms through a painted pixel (D97). */
 export function colorParts(color: string) {

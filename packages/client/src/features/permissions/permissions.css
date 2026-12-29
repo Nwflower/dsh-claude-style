@@ -62,4 +62,31 @@ body[data-dsh-claude-style] .dsh-claude-perm-popover {
   gap: 6px;
   transform-origin: bottom left;
 }
+body[data-dsh-claude-style] .dsh-claude-perm-badge {
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsh-claude-hover-bg);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+body[data-dsh-claude-style] .dsh-claude-perm-confirm-modal {
+  width: min(460px, calc(100vw - 48px));
+  max-width: calc(100vw - 48px);
+}
+body[data-dsh-claude-style] .dsh-claude-perm-confirm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--dsw-alias-label-primary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  cursor: pointer;
+}
+body[data-dsh-claude-style] .dsh-claude-perm-confirm-check input {
+  accent-color: var(--dsw-alias-brand-primary);
+}
 

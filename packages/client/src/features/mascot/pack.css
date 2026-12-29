@@ -84,6 +84,7 @@ body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"] {
 body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
+  corner-shape: round;
   background-image: linear-gradient(to right, var(--dsw-alias-brand-primary) 0 var(--dsh-claude-pack-share, 0%), color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent) var(--dsh-claude-pack-share, 0%) 100%);
 }
 body[data-dsh-claude-style] .dsh-claude-pack-size input[type="range"]::-webkit-slider-thumb {

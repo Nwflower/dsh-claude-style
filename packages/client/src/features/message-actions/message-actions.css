@@ -122,6 +122,7 @@ body[data-dsh-claude-style] :is(.dsh-claude-message-editor-cancel, .dsh-claude-m
   height: 28px;
   padding: 0 14px;
   border-radius: 999px;
+  corner-shape: round;
   border: 1px solid var(--dsw-alias-border-l2);
   background: none;
   color: var(--dsw-alias-label-secondary);
@@ -230,27 +231,6 @@ body[data-dsh-claude-style] .dsh-claude-rewind-file-path {
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--dsh-claude-mono-font);
-}
-
-body[data-dsh-claude-style] .dsh-claude-rewind-button {
-  min-height: 30px;
-  padding: 0 14px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  cursor: pointer;
-}
-
-body[data-dsh-claude-style] .dsh-claude-rewind-primary {
-  border-color: transparent;
-  background: var(--dsw-alias-button-primary-fill);
-  color: var(--dsw-alias-label-primary-foreground);
-}
-
-body[data-dsh-claude-style] .dsh-claude-rewind-button:hover:not(:disabled) {
-  background: var(--dsw-alias-button-primary-hover);
 }
 
 body[data-dsh-claude-style] .dsh-claude-rewind-button:disabled {

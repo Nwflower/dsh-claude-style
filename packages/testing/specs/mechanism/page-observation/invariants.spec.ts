@@ -1,6 +1,6 @@
 /**
  * Regression invariants for observation bus batch ordering, detached targets, case-insensitive
- * attribute filters, marker attribute extraction and sheet-rewrite serialization equivalence (D40, D114).
+ * attribute filters, marker attribute extraction and sheet-rewrite serialization equivalence (D40, D117).
  *
  * @capability page-observation
  * @features engine

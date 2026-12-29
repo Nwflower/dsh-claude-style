@@ -12,6 +12,7 @@ import type manifest from './permissions.manifest'
 import { copy } from './copy'
 import { createStrayScan } from './stray-nodes'
 import { createPermissionCatalog } from './permission-catalog'
+import { closePermissionConfirmations, confirmPermissionMode } from './permission-confirm'
 import { createPermissionCard, PERMISSION_OWNER_ATTR } from './permission-tier-card'
 
 /**
@@ -143,7 +144,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function pick(preset: string | null, session: HostSession | null) {
     if (session === null || preset === null) return
     if (preset === currentPreset(session)) return
-    submitPreset(preset, session)
+    const confirmation = catalog.presetConfirmation?.(preset)
+    if (confirmation === undefined) {
+      submitPreset(preset, session)
+      return
+    }
+    void confirmPermissionMode(preset, confirmation).then((accepted) => {
+      if (accepted) submitPreset(preset, session)
+    })
   }
 
   const strayScan = createStrayScan()
@@ -429,6 +437,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   catalog.start()
 
   return () => {
+    closePermissionConfirmations()
     for (const slot of slots.values()) dropSlot(slot)
     slots.clear()
     usedKeys.clear()

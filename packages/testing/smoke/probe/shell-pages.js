@@ -46,11 +46,9 @@
       await probe.nextPass('the brand palette to be applied')
     })
     await probe.onlyFor(['hero'], async function () {
-      // The classic hero's welcome is drawn on arrival and holds between
-      // passes: the draw pinned to either end of its pool gives two different
-      // lines, and a further pass leaves the drawn one alone.
-      // The classic hero's welcome sits in the host's conversation anchor, the
-      // subtree the skin reads its hero parts inside (D3).
+      // The classic hero's permission control, crab mascot, and glyph field
+      // live under the host's conversation hero anchor (D3); greeting text is
+      // owned by the native conversation.hero.headline layer.
       var greetHolder = document.createElement('div')
       greetHolder.setAttribute('data-conversation-scroll', '')
       var greetRoot = document.createElement('div')
@@ -63,24 +61,8 @@
       greetGroup.appendChild(greetSpan)
       greetRoot.appendChild(greetGroup)
       greetHolder.appendChild(greetRoot)
-      var greetRandom = Math.random
-      var arrive = async function (draw) {
-        Math.random = function () { return draw }
-        var written = greetSpan.textContent
-        document.body.appendChild(greetHolder)
-        // The welcome is written by the pass after the root arrives, and the
-        // span still carries the host's line until that pass; waiting for the
-        // line itself leaves the draw's random in place for it (D92).
-        var lines
-        try {
-          lines = await probe.until(function () { return greetSpan.textContent },
-            function (read) { return read[read.length - 1] !== written }, 'the classic hero welcome to be drawn')
-        } finally {
-          Math.random = greetRandom
-        }
-        return lines[lines.length - 1]
-      }
-      r.greeting = { low: await arrive(0) }
+      document.body.appendChild(greetHolder)
+      await probe.nextPass('the classic hero root to mount')
       // The classic hero's permission control is the segment group; the studio
       // hero's is the conversation's trigger
       // (packages/client/src/features/permissions/permissions.ts). The strip is
@@ -119,16 +101,9 @@
       await probe.until(function () { return greetRoot.querySelector(':scope > .dsh-claude-ripple-canvas') },
         function (read) { return read[read.length - 1] !== null }, 'the glyph field to mount on the hero root again')
       r.ripple.back = greetRoot.hasAttribute('data-dsh-claude-ripple') && greetRoot.querySelector(':scope > .dsh-claude-ripple-canvas') !== null
-      // A further pass leaves the drawn welcome alone; the pass count is the
-      // page's own record of one having run.
-      document.body.appendChild(document.createElement('i'))
-      await probe.nextPass('the classic hero to hold its welcome between passes')
-      r.greeting.held = greetSpan.textContent
+      r.greetingUntouched = greetSpan.textContent === 'Host greeting'
       greetHolder.remove()
       await probe.nextPass('the classic hero to leave the page')
-      r.greeting.high = await arrive(0.999)
-      greetHolder.remove()
-      await probe.nextPass('the classic hero to leave the page again')
     })
     await probe.onlyFor(['view-tabs'], async function () {
       var conversation = document.createElement('div')

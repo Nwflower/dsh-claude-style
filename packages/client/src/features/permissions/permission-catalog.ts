@@ -1,7 +1,8 @@
 import { PERMISSION_ACCESS_NAMESPACE, PERMISSION_CHINESE_LABELS, PERMISSION_CURRENT_LABELS, PERMISSION_HOST_LABEL_KEYS, PERMISSION_HOST_LABEL_LOCALE, PERMISSION_ORDER, PERMISSION_PRESETS, PERMISSION_SEGMENTS, PERMISSION_SHIPPED_PRESETS } from './permission-copy'
-import { hostLocale, hostRemote, hostRemotePermissionPresets } from '@dsh-claude-style/engine/host'
+import { hostLocale, hostPermissionModes, hostRemote, hostRemotePermissionPresets, injectAssociatedService } from '@dsh-claude-style/engine/host'
 import { activeLocale, localized } from '../../core/i18n'
 import type { HostContext, HostFiber } from '@dsh-claude-style/engine/host'
+import type { HostPermissionModeConfirmation, HostPermissionModeMap, HostPermissionModePresentation } from '@dsh-claude-style/contracts/permission-modes'
 import type { HostPermissionCatalogAnswer, HostPermissionOption } from '@dsh-claude-style/contracts/services'
 
 /**
@@ -27,6 +28,12 @@ export interface PermissionCatalog {
   hasCatalog(): boolean
   /** The name a preset reads as: the host's own Chinese name first, then the skin's table, then the host's catalog. */
   presetLabel(preset: string): string
+  /** Optional badge text announced by the host `permissionModes` registry. */
+  presetBadge?(preset: string): string | undefined
+  /** Risk confirmation copy announced by the host `permissionModes` registry for live session switching. */
+  presetConfirmation?(preset: string): HostPermissionModeConfirmation | undefined
+  /** Whether a preset may be selected on a live session. */
+  isSelectable?(preset: string): boolean
   /** The one line under that name, from the same two sources. */
   presetDesc(preset: string): string
   /** The name the control reads before a session's preset is known. */
@@ -61,6 +68,34 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
   let autoPresetError: Error | null = null
   let catalogFiber: HostFiber | null = null
   let catalogChangedDisposer: (() => void) | null = null
+  let modeFiber: HostFiber | null = null
+  let modeUnsubscribe: (() => void) | null = null
+  let modeMap: HostPermissionModeMap | null = null
+
+  function modePresentation(preset: string): Partial<HostPermissionModePresentation> | null {
+    const option = catalogOption(preset)
+    if (option === null || modeMap === null) return null
+    const resolver = modeMap.get(preset)
+    if (typeof resolver !== 'function') return null
+    const resolved = resolver({ ...option, name: option.name ?? option.value })
+    return resolved !== null && typeof resolved === 'object' ? resolved : null
+  }
+
+  function presetBadge(preset: string): string | undefined {
+    const badge = modePresentation(preset)?.badge
+    return typeof badge === 'string' && badge !== '' ? badge : undefined
+  }
+
+  function presetConfirmation(preset: string): HostPermissionModeConfirmation | undefined {
+    return modePresentation(preset)?.confirmation
+  }
+
+  function isSelectable(preset: string): boolean {
+    const option = catalogOption(preset) as (HostPermissionOption & { requiresConfirmation?: boolean }) | null
+    if (option === null) return true
+    if (option.requiresConfirmation !== true || modeMap === null) return true
+    return presetConfirmation(preset) !== undefined
+  }
 
   /** The catalog's entry for one preset, or null. */
   function catalogOption(preset: string): HostPermissionOption | null {
@@ -152,6 +187,7 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
       const option = catalogOptions[i]
       if (option === null || typeof option !== 'object') continue
       if (typeof option.value !== 'string' || option.value === '') continue
+      if (!isSelectable(option.value)) continue
       if (!offered.includes(option.value)) offered.push(option.value)
     }
     // The skin's order for the presets it knows; anything else the host
@@ -251,16 +287,36 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
    * read now. The catalog-changed event re-reads when the auto-review
    * integration is registered or dropped while the page stays open.
    */
+  function attachPermissionModes(lookup: HostContext) {
+    const modes = hostPermissionModes(lookup)
+    if (modes === null) return () => {}
+    modeMap = modes.store.getSnapshot()
+    schedule()
+    const stop = typeof modes.store.subscribe === 'function'
+      ? modes.store.subscribe(() => {
+        modeMap = modes.store.getSnapshot()
+        schedule()
+      })
+      : () => {}
+    modeUnsubscribe = () => {
+      stop()
+      modeMap = null
+      modeUnsubscribe = null
+    }
+    return modeUnsubscribe
+  }
+
   function startAutoPresetProbe() {
     if (typeof ctx.inject === 'function') {
-      catalogFiber = ctx.inject(['remote.permissionPresets'], scope => {
-        scope.effect(() => {
-          probeAutoPreset()
-          return () => {}
-        }, 'dsh-claude-style: permission catalog')
+      catalogFiber = injectAssociatedService(ctx, 'remote.permissionPresets', 'dsh-claude-style: permission catalog', () => {
+        probeAutoPreset()
       })
+      modeFiber = ctx.inject(['permissionModes'], scope => {
+        scope.effect(() => attachPermissionModes(scope), 'dsh-claude-style: permission modes')
+      }) ?? null
     } else {
       probeAutoPreset()
+      attachPermissionModes(ctx)
     }
     const remoteRoot = hostRemote(ctx)
     if (typeof remoteRoot?.$on === 'function') {
@@ -279,6 +335,11 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
         catalogFiber.dispose()
         catalogFiber = null
       }
+      if (modeFiber !== null && typeof modeFiber.dispose === 'function') {
+        modeFiber.dispose()
+        modeFiber = null
+      }
+      if (modeUnsubscribe !== null) modeUnsubscribe()
       if (catalogChangedDisposer !== null) {
         catalogChangedDisposer()
         catalogChangedDisposer = null
@@ -288,6 +349,9 @@ export function createPermissionCatalog(ctx: HostContext, schedule: () => void):
     coldStartPreset: () => defaultPreset,
     hasCatalog: () => catalogOptions !== null,
     presetLabel,
+    presetBadge,
+    presetConfirmation,
+    isSelectable,
     presetDesc,
     restingLabel,
     offeredPresets,

@@ -75,7 +75,6 @@
     "packages/testing/scenarios/sidebar-rail.mjs": 2,
     "packages/testing/scenarios/stats-overlay.mjs": 1,
     "packages/testing/smoke/host-half-properties.mjs": 3,
-    "packages/testing/smoke/host-half-session-disposal-domain.mjs": 1,
     "packages/testing/smoke/host-harness.mjs": 3,
     "packages/testing/smoke/probe/chat-wait.js": 2,
     "packages/testing/smoke/probe/model-meter.js": 2,

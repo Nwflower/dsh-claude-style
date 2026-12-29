@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-29",
+  "group": "improvements",
+  "order": 0,
+  "external": true,
+  "zh": "将最低支持的 DeepSeek Harness 版本升至 0.4.0-rc.2，适配 0.4.0-rc.2 与 0.4.1-alpha.1 的文件地址远程宿主参数、新版生命周期结束状态、折叠行右侧热区、引文单竖线、圆角缩放与正圆形状以及冒号服务名，接入权限模式注册表、首页标志槽位、首页背景框架槽位与消息动作槽位，并移除首页问候文案覆盖、自建搜索扫描兜底、旧版会话删除兜底以及已修复的对话流与通用设置规则改写，保留菜单与会话面板的缺席暂停优化",
+  "en": "Raise the minimum supported DeepSeek Harness version to 0.4.0-rc.2, support 0.4.0-rc.2 and 0.4.1-alpha.1 remote host parameters in file addresses, updated lifecycle termination states, disclosure header hit area, single blockquote bar, corner radius scaling with round shapes and colon-form service names, adopt the permission mode registry, hero brand mark slot, hero frame slot and message action slots, and remove the home greeting copy override, local search scan fallback, legacy session delete fallback and repaired chat-flow and general-settings rule rewrites while keeping dormant suspension for menu and session-panel rules"
+}

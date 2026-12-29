@@ -4,8 +4,8 @@ import { subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { createSodiumEngine } from './sodium-engine'
 
 /**
- * The sodium rewrite (D114): the host's costly style rules, rewritten in place
- * to read attributes this skin keeps, while the reader has the switch on.
+ * The sodium rewrite (D117): the host's costly style rules, rewritten in place
+ * to sleep while their components are absent, while the reader has the switch on.
  *
  * The feature is installed whatever the switch says, because the switch starts
  * undecided: while it is, every look at the page is a probe, and the first one

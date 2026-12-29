@@ -155,7 +155,7 @@ body[data-dsh-claude-style] :is(.dsh-claude-ws-archived-unarchive, .dsh-claude-w
   height: 16px;
   padding: 0;
   border: none;
-  border-radius: var(--dsw-radius-xs, 4px);
+  border-radius: var(--dsw-radius-xs, 3px);
   background: transparent;
   color: var(--dsw-alias-label-tertiary, #b2acad);
   cursor: pointer;

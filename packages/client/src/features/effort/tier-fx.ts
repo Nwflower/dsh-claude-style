@@ -72,6 +72,7 @@ const TIER_FX_CSS = `
   margin-left: -15px;
   margin-top: -15px;
   border-radius: 50%;
+  corner-shape: round;
   box-sizing: border-box;
   opacity: 0;
   transform: scale(0.35);

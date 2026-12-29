@@ -179,6 +179,7 @@ body[data-dsh-claude-style] .dsh-claude-scheme-specimen-button {
   margin-top: 6px;
   padding: 4px 14px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsh-claude-specimen-accent);
   color: var(--dsh-claude-specimen-accent-ink);
   font-size: 12px;
@@ -272,6 +273,7 @@ body[data-dsh-claude-style] .dsh-claude-scheme-contrast {
   flex: none;
   padding: 1px 7px;
   border-radius: 999px;
+  corner-shape: round;
   color: var(--dsw-alias-label-tertiary);
   font-size: calc(11px * var(--dsh-claude-interface-font-scale, 1));
   line-height: 16px;

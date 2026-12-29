@@ -154,7 +154,7 @@ body[data-dsh-claude-style] [data-dsh-claude-question-surface] [role="radiogroup
   flex: 0 0 20px;
   margin-top: 0;
   padding: 0;
-  corner-shape: initial;
+  corner-shape: round;
   border: 1px solid var(--dsw-alias-border-l3);
   border-radius: 50%;
   background: transparent;

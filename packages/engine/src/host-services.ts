@@ -4,10 +4,11 @@
  * is answered here. The ones the contract does not type come back as HostValue.
  */
 
+import type { HostPermissionModesService } from '@dsh-claude-style/contracts/permission-modes'
 import type { HostAccountService } from '@dsh-claude-style/contracts/account'
 import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostPluginPackagesSnapshot, HostPluginSectionGroup, HostPluginSectionNavigation, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
-// The engine's only runtime import from a host npm package: the host process
-// provides it at runtime and the plugin ships no copy (D36).
+// Bundled into the client artifact by esbuild (`HOST_PACKAGES` does not externalize it),
+// so devDependencies must stay aligned with the supported host API (>=0.4.0-alpha.2).
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
 import type { HostContext, HostFiber, HostValue } from './host-types'
 
@@ -54,6 +55,51 @@ export function hostSnapshot<Snapshot>(source: HostSnapshotSource<Snapshot> | un
 function associatedService(lookup: HostServiceLookup | null | undefined, name: string): HostValue {
   if (lookup === null || lookup === undefined) return undefined
   return lookup.get(name.replaceAll('.', ':')) ?? lookup.get(name)
+}
+
+/** Wait for an associated service under either its colon (Cordis >=4.2.2) or dotted spelling, firing once. */
+export function injectAssociatedService(
+  ctx: HostContext,
+  dottedName: string,
+  label: string,
+  onReady: (scope: HostContext) => (() => void) | void,
+): HostFiber | null {
+  if (typeof ctx.inject !== 'function') return null
+  const colonName = dottedName.replaceAll('.', ':')
+  const names = colonName === dottedName ? [dottedName] : [colonName, dottedName]
+  let active = false
+  let disposed = false
+  const fibers: HostFiber[] = []
+  const start = (scope: HostContext) => {
+    if (active || disposed) return
+    active = true
+    scope.effect(() => {
+      const cleanup = onReady(scope)
+      return () => {
+        active = false
+        if (typeof cleanup === 'function') cleanup()
+      }
+    }, label)
+  }
+  for (const name of names) {
+    const fiber = ctx.inject([name], start)
+    if (fiber !== undefined && fiber !== null) fibers.push(fiber)
+  }
+  return {
+    dispose() {
+      if (disposed) return
+      disposed = true
+      for (const fiber of fibers) {
+        if (typeof fiber.dispose === 'function') fiber.dispose()
+      }
+    },
+  }
+}
+
+export function hostPermissionModes(lookup: HostServiceLookup | null | undefined): HostPermissionModesService | null {
+  const service = lookup?.get('permissionModes') as Partial<HostPermissionModesService> | undefined
+  if (service === undefined || service === null || typeof service.store?.getSnapshot !== 'function') return null
+  return service as HostPermissionModesService
 }
 
 export function hostSessions(lookup: HostServiceLookup | null | undefined): HostSessionsService | null {
@@ -276,8 +322,6 @@ export function registerRightPage(ctx: HostContext, id: string, title: () => str
   })
 }
 
-type FileAddressForWithHost = (sessionId: string, cwd: string | undefined, path: string, hostId?: string) => string
-
 /** Open a file in the host's preview through its canonical resource address (D3, D113). */
 export function openHostFile(
   lookup: HostServiceLookup,
@@ -285,7 +329,7 @@ export function openHostFile(
   directory: string | undefined,
   path: string,
   hostId?: string,
-  addressFor: FileAddressForWithHost = fileAddressFor as FileAddressForWithHost,
+  addressFor: (sessionId: string, cwd: string | undefined, path: string, hostId?: string) => string = fileAddressFor,
 ): void {
   const sidebar = hostRightPane(lookup)
   if (typeof sidebar?.openResource !== 'function') throw new Error('the host has no file preview controller')

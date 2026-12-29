@@ -486,11 +486,6 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
     openNotify = onLoaded
     sectionController.start()
     const settle = () => { if (owner === generation) onLoaded() }
-    // The host half reads every stored session once before its first
-    // answer; starting that as the palette opens keeps the first query quick.
-    searchContent('', undefined).then(() => {}, reason => {
-      console.warn('dsh-claude-style: session content search could not prepare:', reason)
-    })
     loadPlugins(owner).then(settle, reason => {
       console.warn('dsh-claude-style: search could not list plugins:', reason)
       if (owner === generation) plugins = []

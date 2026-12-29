@@ -1,13 +1,12 @@
 /**
- * The home headline's `conversation.hero.headline` hoc layer on hosts that
- * declare it (DSH 0.4.0-alpha). A layer that omits `children` replaces the
- * default headline text while inheriting the title group's type, leaving the
- * preview badge and fish mark to the host (ui-conversation contract). `order: -10`
- * sorts before official `order: 0` layers such as `account-greeting` because the
- * host orders hoc layers ascending with the lowest outermost (`scoped-slots.tsx`),
- * so this layer always wraps and replaces them regardless of registration order.
- * Where the slot is undeclared or later withdrawn, `home-layout.ts` keeps its
- * legacy DOM greeting pass, and `homeLayout: 'off'` renders `children` unchanged.
+ * The home headline's `conversation.hero.headline` hoc layer (DSH 0.4.0-rc.2+).
+ * A layer that omits `children` replaces the default headline text while
+ * inheriting the title group's type, leaving the preview badge and fish mark
+ * to the host (ui-conversation contract). `order: -10` sorts before official
+ * `order: 0` layers such as `account-greeting` because the host orders hoc
+ * layers ascending with the lowest outermost (`scoped-slots.tsx`), so this
+ * layer always wraps and replaces them regardless of registration order.
+ * `homeLayout: 'off'` renders `children` unchanged.
  */
 import * as React from 'react'
 import { withSlots } from '@dsh-claude-style/engine/host'
@@ -46,9 +45,8 @@ export function HeroHeadlineLayer(props: { children?: React.ReactNode }): React.
 
 /**
  * Probe and register the headline layer through `slots.inject` so its lifetime
- * follows the host's declaration. `onNativeChange` fires on each transition so
- * the owner can restore or resume its legacy DOM greeting. Teardown is
- * idempotent and never fires `onNativeChange` after disposal.
+ * follows the host's declaration. `onNativeChange` fires on each transition.
+ * Teardown is idempotent and never fires `onNativeChange` after disposal.
  */
 export function createHeroHeadline(ctx: HostContext, onNativeChange: (active: boolean) => void): { native(): boolean, dispose(): void } {
   let active = false

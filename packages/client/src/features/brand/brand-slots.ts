@@ -23,7 +23,7 @@ const WORD_SEAT = '[data-dsh-claude-part~="brand-identity"] > [data-dsh-claude-p
 const HERO_SEAT = '[data-dsh-claude-part~="hero-mark"]'
 const DISPLAY = 'display'
 
-export function installBrandSlots() {
+export function installBrandSlots(isHeroSlotActive: () => boolean = () => false) {
   const body = document.body
   const writes = heldWrites()
   /** The seats heard right now, so a seat the host replaced takes its subscription with it. */
@@ -36,7 +36,7 @@ export function installBrandSlots() {
     // brand paints the hitbox's mark and keeps nothing of the host's there.
     {
       seats: observeMatches<HTMLElement>(HERO_SEAT, rederive),
-      givesWay: () => body.hasAttribute(CUSTOM_MARK_ATTR) || body.getAttribute(BRAND_ATTR) === BRAND_CLAUDE,
+      givesWay: () => !isHeroSlotActive() && (body.hasAttribute(CUSTOM_MARK_ATTR) || body.getAttribute(BRAND_ATTR) === BRAND_CLAUDE),
     },
   ]
 

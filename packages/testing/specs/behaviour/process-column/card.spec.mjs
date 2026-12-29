@@ -101,7 +101,7 @@ async function readGroup(t) {
           // The separator is a box of its own, so the words are read without the breaks around it.
           words: disclosure.lastElementChild.innerText.replace(/\s+/g, ''),
           leads: leading.checkVisibility(),
-          trails: getComputedStyle(disclosure, '::after').content !== 'none',
+          trails: getComputedStyle(disclosure, '::before').content !== 'none',
         }
       }),
     }

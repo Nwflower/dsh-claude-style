@@ -67,16 +67,12 @@ export default {
       Array.isArray(r.leftBrandProperties) && r.leftBrandProperties.length === 0, JSON.stringify(r.leftBrandProperties))
     commonChecks(r)
   },
-  // The classic hero: the welcome is drawn on arrival and held between passes,
-  // and the crab stands on that page's card too.
+  // The classic hero leaves greeting text to the native headline slot while
+  // keeping its permission segments, crab mascot, and glyph field.
   hero(r) {
     basicChecks(r)
-    const greeting = r.greeting || {}
-    check('the classic hero draws its welcome on arrival and keeps it between passes',
-      typeof greeting.low === 'string' && greeting.low !== 'Host greeting' && greeting.low !== '' &&
-        greeting.held === greeting.low && typeof greeting.high === 'string' && greeting.high !== 'Host greeting' &&
-        greeting.high !== greeting.low,
-      JSON.stringify(greeting))
+    check('the classic hero leaves host greeting text untouched without the native slot',
+      r.greetingUntouched === true, JSON.stringify(r.greetingUntouched))
     check('the classic hero draws the permission segments in the card\'s mode strip',
       JSON.stringify(r.classicSegments) === JSON.stringify(['Read', 'Edit', 'Auto', 'Yolo']) && r.classicPermTrigger === false,
       JSON.stringify({ segments: r.classicSegments, trigger: r.classicPermTrigger }))

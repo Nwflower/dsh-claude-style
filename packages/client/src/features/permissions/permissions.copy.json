@@ -1,4 +1,8 @@
 {
   "permissionGroupLabel": { "zh": "权限", "en": "Permission" },
-  "permissionsTitle": { "zh": "重绘权限控件", "en": "Redraw the permission control" }
+  "permissionsTitle": { "zh": "重绘权限控件", "en": "Redraw the permission control" },
+  "confirmAcknowledge": { "zh": "我已了解上述风险", "en": "I understand the risks above" },
+  "confirmDontRemind": { "zh": "不再提醒此模式", "en": "Don't remind me for this mode" },
+  "confirmCancel": { "zh": "取消", "en": "Cancel" },
+  "confirmClose": { "zh": "关闭", "en": "Close" }
 }

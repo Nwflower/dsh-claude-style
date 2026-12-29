@@ -30,6 +30,7 @@ body[data-dsh-claude-style] .dsh-claude-panel-bar {
   margin: 0 0 12px;
   overflow: hidden;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsw-alias-border-l1);
 }
 
@@ -228,11 +229,13 @@ body[data-dsh-claude-style] .dsh-claude-panel-context-mini {
   padding: 2px;
   overflow: hidden;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsw-alias-border-l1);
 }
 
 body[data-dsh-claude-style] .dsh-claude-panel-context-mini > span {
   height: 100%;
   border-radius: inherit;
+  corner-shape: inherit;
   background: var(--dsh-claude-context-messages);
 }

@@ -218,6 +218,7 @@ body[data-dsh-claude-style] button[data-dsh-claude-part~="brand-button"] {
 body[data-dsh-claude-style] button[data-dsh-claude-part~="composer-primary"],
 body[data-dsh-claude-style] [data-slot="sidebar.settings"] > :is(button, [role="button"]) {
   border-radius: 9999px;
+  corner-shape: round;
   background: var(--dsw-alias-button-primary-fill);
   /* The label rides the fill's own foreground token, the pair the host's own
      primary button states: a literal here would survive a palette that turns
@@ -291,6 +292,7 @@ body[data-dsh-claude-style] ::-webkit-scrollbar-track {
 body[data-dsh-claude-style] ::-webkit-scrollbar-thumb {
   background: var(--dsh-scrollbar-thumb, var(--dsh-claude-scrollbar));
   border-radius: 9999px;
+  corner-shape: round;
 }
 
 body[data-dsh-claude-style] ::-webkit-scrollbar-thumb:hover {

@@ -49,6 +49,18 @@ export async function hostFiberLifecycle() {
     { fiber: { task: () => Promise.reject(Object.assign(new Error('inactive'), { code: 'INACTIVE_EFFECT' })) } },
     async () => 1,
   )
+  const notLiveResult = await tryRunFiberTask(
+    { fiber: { task: () => Promise.reject(Object.assign(new Error('not live'), { code: 'NOT_LIVE' })) } },
+    async () => 1,
+  )
+  const disposedResult = await tryRunFiberTask(
+    { fiber: { task: () => Promise.reject(Object.assign(new Error('disposed'), { code: 'DISPOSED' })) } },
+    async () => 1,
+  )
+  const isLiveFalseResult = await tryRunFiberTask(
+    { fiber: { isLive: false, task: (cb) => Promise.resolve(cb()) } },
+    async () => 1,
+  )
   let rethrown = ''
   try {
     await tryRunFiberTask(
@@ -59,6 +71,9 @@ export async function hostFiberLifecycle() {
     rethrown = error instanceof Error ? error.message : String(error)
   }
   check('tryRunFiberTask skips aborted or inactive fibers and rethrows business errors',
-    abortedResult === undefined && ranWhenAborted === false && inactiveResult === undefined && rethrown === 'disk full',
-    JSON.stringify({ abortedResult, ranWhenAborted, inactiveResult, rethrown }))
+    abortedResult === undefined && ranWhenAborted === false
+      && inactiveResult === undefined && notLiveResult === undefined
+      && disposedResult === undefined && isLiveFalseResult === undefined
+      && rethrown === 'disk full',
+    JSON.stringify({ abortedResult, ranWhenAborted, inactiveResult, notLiveResult, disposedResult, isLiveFalseResult, rethrown }))
 }

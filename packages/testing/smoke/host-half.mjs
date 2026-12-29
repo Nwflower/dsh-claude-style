@@ -25,9 +25,6 @@ import { fakeHost, request } from './host-harness.mjs'
 import { hostRewind } from './host-half-rewind.mjs'
 import { hostRewindStorage } from './host-half-rewind-storage.mjs'
 import { hostProperties } from './host-half-properties.mjs'
-import { hostSessionDisposal } from './host-half-session-disposal.mjs'
-import { hostSessionDisposalSharing } from './host-half-session-disposal-sharing.mjs'
-import { hostSessionDisposalDomain } from './host-half-session-disposal-domain.mjs'
 import { hostSessionDeleteReservations } from './host-half-session-delete.mjs'
 import { hostWorkingDirectory } from './host-half-working-directory.mjs'
 import { hostFiberLifecycle } from './host-half-fiber.mjs'
@@ -129,73 +126,39 @@ async function hostHalf() {
     check('session delete answers 405 to a read', read.status === 405, `HTTP ${read.status}`)
     const traversal = await request(host, DELETE, 'POST', JSON.stringify({ sessionId: '../escape' }), browser)
     check('a path-shaped id is refused', traversal.status === 400, `HTTP ${traversal.status}`)
-    // A plugin-generated id carries `:` and `@`, which the harness escapes into
-    // the directory name it stores the session under; the delete has to reach
-    // that name (issue #85).
-    const namespacedId = 'im:feishu:dm:ou_9f2:token-7@open.feishu.cn'
-    const namespacedDir = path.join(scratchCwd, 'im~003Afeishu~003Adm~003Aou_9f2~003Atoken-7~0040open.feishu.cn')
-    fs.mkdirSync(namespacedDir, { recursive: true })
-    fs.writeFileSync(path.join(namespacedDir, 'session.v4.jsonl.zstd'), 'x')
-    const namespaced = await request(host, DELETE, 'POST', JSON.stringify({ sessionId: namespacedId }), browser)
-    check('a namespaced id is deleted under the name the harness stored it under',
-      namespaced.status === 200 && JSON.parse(namespaced.body).ghost === false && fs.existsSync(namespacedDir) === false,
-      `HTTP ${namespaced.status} ${namespaced.body}`)
-    // An id carrying the escape itself names no session: the storage writes `~`
-    // as `~007E`, so resolving this one through its own spelling would delete
-    // whichever session owns the name it spells out.
-    const escapedId = 'im:feishu~002Edm'
-    const escapedDir = path.join(scratchCwd, 'im~003Afeishu~002E~002Edm')
-    fs.mkdirSync(escapedDir, { recursive: true })
-    const escaped = await request(host, DELETE, 'POST', JSON.stringify({ sessionId: escapedId }), browser)
-    check('an id carrying the escape is refused',
-      escaped.status === 400 && fs.existsSync(escapedDir) === true, `HTTP ${escaped.status}`)
-    fs.rmSync(escapedDir, { recursive: true, force: true })
     const absent = await request(host, DELETE, 'POST', JSON.stringify({ sessionId: 'session-smoke-absent' }), browser)
-    check('a stored-directory miss answers as a deleted ghost',
-      absent.status === 200 && JSON.parse(absent.body).ok === true && JSON.parse(absent.body).ghost === true, `HTTP ${absent.status}`)
-    const liveHost = fakeHost(mod, { fenced, home: scratchHome, live: [scratchId] })
-    const live = await request(liveHost, DELETE, 'POST', JSON.stringify({ sessionId: scratchId }), browser)
-    check('a live session is refused', live.status === 409, `HTTP ${live.status}`)
-    check('the refused session is still on disk', fs.existsSync(path.join(scratchCwd, scratchId)) === true)
-    const done = await request(host, DELETE, 'POST', JSON.stringify({ sessionId: scratchId }), browser)
-    check('a stored session is deleted', done.status === 200 && JSON.parse(done.body).ok === true, `HTTP ${done.status}`)
-    check('the session directory is gone', fs.existsSync(path.join(scratchCwd, scratchId)) === false)
-    // With a workspace registry the delete also forgets the id: a ghost — an
-    // archive entry whose stored directory is already gone — leaves the set
-    // through the miss branch, and the stored session's entry goes once the
-    // directory itself is gone.
-    const trackRegistry = () => ({
-      archived: [],
+    check('a host without workspaceRegistry.deleteSession refuses deletion with 501',
+      absent.status === 501 && JSON.parse(absent.body).code === 'SESSION_DELETE_UNSUPPORTED', `HTTP ${absent.status}`)
+    const okRegistry = {
+      archivedSessionIds: [scratchId],
+      deleted: [],
       unarchived: [],
-      unarchiveSession(id) {
-        this.unarchived.push({ id, dirGone: fs.existsSync(path.join(scratchCwd, id)) === false })
-        this.archived = this.archived.filter((known) => known !== id)
-        return Promise.resolve()
+      async deleteSession(id) { this.deleted.push(id); return [id] },
+      async unarchiveSession(id) {
+        this.unarchived.push(id)
+        this.archivedSessionIds = this.archivedSessionIds.filter((known) => known !== id)
       },
-    })
-    const ghostRegistry = trackRegistry()
-    ghostRegistry.archived = ['session-smoke-ghost-0001']
-    const ghostHost = fakeHost(mod, { fenced, home: scratchHome, registry: ghostRegistry })
-    const ghost = await request(ghostHost, DELETE, 'POST', JSON.stringify({ sessionId: 'session-smoke-ghost-0001' }), browser)
-    check('a ghost archive entry is deleted and leaves the archive set',
-      ghost.status === 200 && JSON.parse(ghost.body).ghost === true && ghostRegistry.archived.length === 0 &&
-        same(ghostRegistry.unarchived, [{ id: 'session-smoke-ghost-0001', dirGone: true }]),
-      JSON.stringify({ status: ghost.status, body: ghost.body, registry: ghostRegistry }))
-    fs.mkdirSync(path.join(scratchCwd, scratchId), { recursive: true })
-    fs.writeFileSync(path.join(scratchCwd, scratchId, 'session.v4.jsonl.zstd'), 'x')
-    const realRegistry = trackRegistry()
-    realRegistry.archived = [scratchId]
-    const registryHost = fakeHost(mod, { fenced, home: scratchHome, registry: realRegistry })
-    const settled = await request(registryHost, DELETE, 'POST', JSON.stringify({ sessionId: scratchId }), browser)
-    check('a stored delete unarchives the id after the directory is gone',
-      settled.status === 200 && JSON.parse(settled.body).ghost === false && realRegistry.archived.length === 0 &&
-        same(realRegistry.unarchived, [{ id: scratchId, dirGone: true }]),
-      JSON.stringify({ status: settled.status, body: settled.body, registry: realRegistry }))
+    }
+    const registryHost = fakeHost(mod, { fenced, home: scratchHome, registry: okRegistry })
+    const done = await request(registryHost, DELETE, 'POST', JSON.stringify({ sessionId: scratchId }), browser)
+    check('a stored session deletion delegates to workspaceRegistry.deleteSession',
+      done.status === 200 && JSON.parse(done.body).ok === true && same(okRegistry.deleted, [scratchId]),
+      `HTTP ${done.status} ${done.body}`)
+    const liveHost = fakeHost(mod, { fenced, home: scratchHome, live: [scratchId], registry: {
+      archivedSessionIds: [],
+      async deleteSession() { throw new Error('must not delete live unarchived session') },
+    } })
+    const live = await request(liveHost, DELETE, 'POST', JSON.stringify({ sessionId: scratchId }), browser)
+    check('a live unarchived session is refused with 409', live.status === 409, `HTTP ${live.status}`)
+    const namespacedId = 'im:feishu:dm:ou_9f2:token-7@open.feishu.cn'
+    const namespaced = await request(registryHost, DELETE, 'POST', JSON.stringify({ sessionId: namespacedId }), browser)
+    check('a namespaced session id is accepted and forwarded to workspaceRegistry.deleteSession',
+      namespaced.status === 200 && okRegistry.deleted.includes(namespacedId),
+      `HTTP ${namespaced.status} ${namespaced.body}`)
+    const escaped = await request(registryHost, DELETE, 'POST', JSON.stringify({ sessionId: 'im:feishu~002Edm' }), browser)
+    check('an id carrying the escape is refused', escaped.status === 400, `HTTP ${escaped.status}`)
   }
 
-  await hostSessionDisposal({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
-  await hostSessionDisposalSharing({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
-  await hostSessionDisposalDomain({ mod, fakeHost, request, browser, scratchHome, scratchCwd })
   await hostSessionDeleteReservations({ mod, fakeHost, request, browser, crossSite })
   await hostFiberLifecycle()
   await hostWorkingDirectory({ mod, fakeHost, request, browser })
@@ -455,13 +418,15 @@ async function hostHalf() {
     home: scratchHome,
     events: { 'session-priced': [said(1, Date.parse('2026-10-17T02:00:00Z'), 'peer scope')] },
     stored: [{ header: { id: 'session-priced' }, revision: 'p1' }],
+    registry: {
+      archivedSessionIds: [scratchId],
+      async deleteSession(id) { return [id] },
+    },
   })
   const remoteHeaders = { host: '192.168.1.23:43120', origin: 'https://remote.example', 'sec-fetch-site': 'cross-site' }
   const ownerPeer = { principal: { kind: 'owner' }, signal: new AbortController().signal }
   const viewerPeer = { principal: { kind: 'viewer' }, signal: new AbortController().signal }
   const abortedPeer = { principal: { kind: 'owner' }, signal: AbortSignal.abort() }
-  fs.mkdirSync(path.join(scratchCwd, scratchId), { recursive: true })
-  fs.writeFileSync(path.join(scratchCwd, scratchId, 'session.v4.jsonl.zstd'), 'x')
   check('authenticated owner peer passes non-loopback username read',
     (await request(scopedHost, USER, 'GET', '', remoteHeaders, '192.168.1.23', ownerPeer)).status === 200)
   check('authenticated owner peer passes session delete',

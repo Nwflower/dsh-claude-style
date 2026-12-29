@@ -12,6 +12,7 @@ import type { FeatureUi } from '../../core/feature'
 import { createHostToast } from '../../shared/host-toast'
 import { peerPresent, subscribePeerPresence } from '../../shared/peer-plugin'
 import { ACTION_BUTTON_ATTRIBUTE, BUTTONS_SEAT_ATTRIBUTE, BUTTONS_SEAT_CLASS, MessageActionButtons } from './message-action-buttons'
+import { installMessageActionSlots } from './action-slots'
 import { copy } from './message-actions-copy'
 import type manifest from './message-actions.manifest'
 import { answerPromptOf, answerRowOf, readerMessageOf } from './message-cut'
@@ -83,6 +84,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let rewindYielded = peerPresent('dsh-rewind')
   /** The answer the seats were last drawn under; sync redraws them all when it moves. */
   let drawnYielded = rewindYielded
+  let actionSlotsActive = false
+  const slotListeners = new Set<() => void>()
+  const notifySlotListeners = () => {
+    for (const listener of slotListeners) listener()
+  }
+  const currentLabels = () => ({ retract: copy('retract'), edit: copy('edit'), rerun: copy('rerun'), delete: copy('delete'), history: copy('history') })
 
   /** 一次写入等下一帧：宿主一批挂进来的是一整棵子树，逐条写会把那批拆碎。 */
   function queue() {
@@ -291,13 +298,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function draw(seat: Seat, row: HTMLElement, line: HTMLElement) {
     const handlers = handlersFor(row, line)
     seat.root.render(React.createElement(MessageActionButtons, {
-      labels: { retract: copy('retract'), edit: copy('edit'), rerun: copy('rerun'), delete: copy('delete'), history: copy('history') },
+      labels: currentLabels(),
       handlers,
     }))
   }
 
   /** 给一个控件行补上动作按钮；已经有就不再写第二遍。 */
   function decorate(line: HTMLElement) {
+    if (actionSlotsActive) return
     if (line.querySelector(`[${BUTTONS_SEAT_ATTRIBUTE}]`) !== null) return
     const answer = answerRowOf(line)
     const row = line.closest<HTMLElement>(USER_ROW_SELECTOR) ?? answer
@@ -327,6 +335,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       if (!seat.row.isConnected) continue
       draw(seat, seat.row, line)
     }
+    notifySlotListeners()
     if (editing !== null) {
       editing.input.setAttribute('aria-label', copy('edit'))
       editing.cancel.textContent = copy('cancel')
@@ -398,6 +407,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (seatsDirty) {
       seatsDirty = false
       redrawSeats()
+      notifySlotListeners()
     }
     applyRevisionVisibility(sessionRows.all())
     const tails = turnTailRows.all()
@@ -460,11 +470,30 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   // Background metadata loading is isolated from installation; a failure is reported without uninstalling the row controls.
   void refreshConversations().catch(report)
 
+  const stopActionSlots = installMessageActionSlots(ctx, {
+    getLabels: currentLabels,
+    getHandlers: handlersFor,
+    subscribe(listener) {
+      slotListeners.add(listener)
+      return () => { slotListeners.delete(listener) }
+    },
+    onActiveChange(active) {
+      actionSlotsActive = active
+      if (active) {
+        for (const line of [...seats.keys()]) dropSeat(line)
+      } else {
+        queue()
+      }
+    },
+  })
+
   ui.messageActions = { onCopyChange: relabel }
   queue()
 
   return () => {
     released = true
+    stopActionSlots()
+    slotListeners.clear()
     delete ui.messageActions
     stopRemovals()
     stopPeerWatch()

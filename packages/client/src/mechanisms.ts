@@ -24,7 +24,6 @@ export { createProcessSummary, PROCESS_SUMMARY_ATTR, PROCESS_SUMMARY_CLASS, PROC
 export { HEAT_CELL_SELECTOR, HEAT_HINT_CLASS, HEAT_HINT_SHOWN_ATTR, HEAT_HINT_SIDE_ATTR, HEAT_HINT_TEXT_CLASS, HEAT_TIP_GAP, hideHeatTip, placeHeatTip, showHeatTip } from './features/home/heat-tip'
 export { default as HOME_OVERVIEW_SHEET } from './features/home/home-overview.css?raw'
 export { createHomeOverview } from './features/home/overview'
-export { keepFlowChildMark } from './features/sodium/flow-items'
 export { SODIUM_MEMBERS } from './features/sodium/members'
 export { createSodiumEngine, matchesAdapterSheet } from './features/sodium/sodium-engine'
 export { createPanelPoller } from './features/session-panel/panel-poller'

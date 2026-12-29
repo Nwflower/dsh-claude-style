@@ -80,3 +80,30 @@ body[data-dsh-claude-style] .dsh-claude-scheme-close {
   height: 28px;
   border-radius: 8px;
 }
+
+body[data-dsh-claude-style] :is(.dsh-claude-rewind-button, .dsh-claude-perm-confirm-btn) {
+  min-height: 30px;
+  padding: 0 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  corner-shape: round;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+body[data-dsh-claude-style] :is(.dsh-claude-rewind-primary, .dsh-claude-perm-confirm-primary) {
+  border-color: transparent;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+
+body[data-dsh-claude-style] :is(.dsh-claude-rewind-button, .dsh-claude-perm-confirm-btn):hover:not(:disabled) {
+  background: var(--dsw-alias-button-primary-hover);
+}
+
+body[data-dsh-claude-style] :is(.dsh-claude-rewind-button, .dsh-claude-perm-confirm-btn):disabled {
+  opacity: 0.5;
+  cursor: default;
+}

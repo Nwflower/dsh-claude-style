@@ -74,6 +74,7 @@ body[data-dsh-claude-style] [data-dsh-header-band~="title"] [data-dsh-header-tra
    their controls subtract only themselves, so a press on the title's padding or
    the empty run beside it moves the window. */
 body[data-dsh-claude-style] [data-dsh-header-band~="title"] [data-dsh-header-more],
+body[data-dsh-claude-style] [data-dsh-header-band~="title"] [data-dsh-header-trail] [data-slot="conversation.header.agentPreset"],
 body[data-dsh-claude-style] [data-dsh-header-band~="title"] :is([data-dsh-header-title], [data-dsh-header-trail], [data-dsh-header-row], [data-dsh-claude-part~="title-cluster"]) :is(
   button, a, input, select, textarea, summary, [contenteditable='true'], [tabindex],
   [role='button'], [role='link'], [role='tab'], [role='menuitem'], [role='option'],

@@ -13,6 +13,7 @@ import type { FieldPalette, GlyphField, Rgb } from './ripple-field'
 import { RIPPLE } from './ripple-params'
 import { createWaveField } from './ripple-wave'
 import type { WaveField } from './ripple-wave'
+import { installHeroFrameSlot } from './hero-frame-slot'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { FeatureUi } from '../../core/feature'
 import type manifest from './home-ripple.manifest'
@@ -78,8 +79,10 @@ function colour(style: CSSStyleDeclaration, token: string): Rgb | null {
  * characters; frames run only while a wave or its afterglow is on the canvas.
  * The colours are read when a frame draws, and the size when the root resizes.
  */
-export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
+export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let mounted: Mounted | null = null
+  let frameSlotDeclared = false
+  let slotHeroRoot: HTMLElement | null = null
 
   function readPalette(canvas: HTMLCanvasElement): FieldPalette | null {
     const style = getComputedStyle(canvas)
@@ -260,10 +263,22 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
    * leaves the host's page without it.
    */
   function sync() {
-    const root = readPrefs().homeLayout === HOME_LAYOUT_OFF ? null : findHeroRoot()
+    const candidate = frameSlotDeclared ? slotHeroRoot : findHeroRoot()
+    const root = readPrefs().homeLayout === HOME_LAYOUT_OFF ? null : candidate
     if (mounted !== null && (mounted.root !== root || !mounted.canvas.isConnected)) unmount()
     if (mounted === null && root !== null) mounted = mount(root)
   }
+
+  const stopFrameSlot = installHeroFrameSlot(ctx, {
+    onDeclaredChange(declared) {
+      frameSlotDeclared = declared
+      sync()
+    },
+    onHeroRootChange(root) {
+      slotHeroRoot = root
+      sync()
+    },
+  })
 
   ui.homeRipple = {
     sync,
@@ -277,6 +292,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   }
 
   return () => {
+    stopFrameSlot()
     unmount()
     delete ui.homeRipple
   }

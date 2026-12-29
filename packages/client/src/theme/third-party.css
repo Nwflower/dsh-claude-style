@@ -24,6 +24,7 @@ body[data-dsh-claude-style] .agy-tv-badge {
   line-height: 16px;
   padding: 0 6px;
   border-radius: 9999px;
+  corner-shape: round;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-tertiary);
 }

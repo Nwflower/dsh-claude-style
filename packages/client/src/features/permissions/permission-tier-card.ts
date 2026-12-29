@@ -14,7 +14,7 @@ export const PERMISSION_OWNER_ATTR = 'data-dsh-claude-perm-owner'
  * (stray-nodes.ts); the words and rows come from the catalog
  * (permission-catalog.ts), and a pick is handed to the caller's path.
  */
-export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLabel' | 'presetLabel' | 'presetDesc' | 'offeredPresets'>, popoverKey: string) {
+export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLabel' | 'presetLabel' | 'presetDesc' | 'offeredPresets' | 'presetBadge'>, popoverKey: string) {
   let permContainer: HTMLElement | null = null
   let permBtn: HTMLButtonElement | null = null
   let permLabel: HTMLElement | null = null
@@ -63,7 +63,11 @@ export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLa
     const built = buildPopoverItem({ role: 'menuitemradio', lines: 2, check: true })
     const item = built.row
     item.setAttribute('data-preset', preset)
+    const badge = catalog.presetBadge?.(preset)
     built.text.textContent = catalog.presetLabel(preset)
+    if (badge !== undefined) {
+      built.text.appendChild(buildElement('span', 'dsh-claude-perm-badge', badge))
+    }
     // Two lines and a check were asked for, so both slots are there.
     built.desc!.textContent = catalog.presetDesc(preset)
     built.check!.textContent = '✓'
@@ -94,7 +98,7 @@ export function createPermissionCard(catalog: Pick<PermissionCatalog, 'restingLa
   function syncPermRows() {
     if (permPopover === null) return
     const wanted = catalog.offeredPresets()
-    const signature = wanted.map(preset => `${preset}=${catalog.presetLabel(preset)}=${catalog.presetDesc(preset)}`).join('|')
+    const signature = wanted.map(preset => `${preset}=${catalog.presetLabel(preset)}=${catalog.presetBadge?.(preset) ?? ''}=${catalog.presetDesc(preset)}`).join('|')
     if (signature === renderedRows && renderedRowsFor === permPopover) return
     renderedRows = signature
     renderedRowsFor = permPopover

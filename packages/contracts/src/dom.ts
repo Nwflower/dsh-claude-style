@@ -7,15 +7,8 @@ import { REWIND_PEER_PACKAGE } from '@dsh-claude-style/contracts/session-rewind'
 
 /** One per flow block: a new block means this piece of the stream moved on. */
 export const FLOW_BLOCK_SELECTOR = '[data-chat-flow-key]'
-export const CHAT_GROUP_KEY_SELECTOR = '[data-chat-group-key]'
 export const CHAT_FLOW_SELECTOR = '[data-chat-flow]'
-/**
- * The node a flow item renders its one message into. The host's flow rules
- * collapse an item whose node is empty, and the sodium rewrite keeps that
- * verdict as an attribute (D114).
- */
-export const CHAT_NODE_SELECTOR = '[data-slot="conversation.chat.node"]'
-/** The slot the chat column renders its flow into; its children and the column's are what the host's flow rules space (D114). */
+/** The slot the chat column renders its flow into. */
 export const CHAT_FLOW_SLOT_SELECTOR = '[data-slot="conversation.chat.flow"]'
 /**
  * On every row of a turn's process: all of a running turn's rows, and once the
@@ -151,6 +144,8 @@ export const COMPOSER_SCROLL_SELECTOR = '[data-input-scroll]'
 export const SUBMISSION_ECHO_SELECTOR = '[data-submission-echo]'
 /** The bubble the host mounts for a steering message until the turn takes it in. */
 export const PENDING_STEERING_SELECTOR = '[data-pending-steering]'
+/** The bubble the host mounts for an admitting inbox message (DSH 0.4.1-alpha.1). */
+export const INBOX_ADMITTING_SELECTOR = '[data-inbox-admitting]'
 /**
  * The bubble the host draws around a reader's message, marked on the bubble
  * itself: the reader's own message is told from the answer's without its text.
@@ -217,7 +212,7 @@ export const FLOW_KIND_ATTRIBUTE = 'data-chat-flow-kind'
 /** The kind of an assistant step's row: its thinking or its output. */
 export const ASSISTANT_STEP_KIND = 'assistant-step'
 export const TOOL_CALL_KIND = 'tool-call'
-/** The kind of a turn's process group, which the host's widest flow gap follows (D114). */
+/** The kind of a turn's process group. */
 export const TURN_PROCESS_ROW_KIND = 'turn-process'
 /** A settled turn's tail row, which carries the answer's own action controls. */
 const TURN_TAIL_KIND = 'turn-tail'
@@ -229,11 +224,6 @@ export const INHERITED_HISTORY_ROW_SELECTOR = `[${FLOW_KIND_ATTRIBUTE}="inherite
  * as a process member too, so this matches the process-closing answer only after the turn ends.
  */
 export const TURN_PROCESS_ANSWER_SELECTOR = `[${FLOW_KIND_ATTRIBUTE}="${ASSISTANT_STEP_KIND}"]:not([${TURN_PROCESS_MEMBER_ATTRIBUTE}])`
-/**
- * The batch of steering messages a turn's steering group holds, admitted under
- * one claim and spaced from the rest of the flow by the host's own flow rules.
- */
-export const CHAT_STEERING_BATCH_SELECTOR = '[data-chat-steering-batch]'
 /**
  * Which part of an assistant step a row holds: the host splits a step into its
  * thinking and its output and writes the part on the row.
@@ -268,6 +258,10 @@ export const PROCESS_ACTIVITY_SELECTOR = 'button[data-process-activity]'
 export const DISCLOSURE_ROW_SELECTOR = '[data-disclosure-row]'
 /** Optional DisclosureRow wrapper; when present, the body is its sibling rather than the row's. */
 export const DISCLOSURE_HEADER_SELECTOR = '[data-disclosure-header]'
+/** Marks a DisclosureRow header carrying a trailing accessory (DSH 0.4.1-alpha.1). */
+export const DISCLOSURE_HAS_ACCESSORY_ATTRIBUTE = 'data-has-accessory'
+/** The trailing accessory wrapper inside a DisclosureRow header (DSH 0.4.1-alpha.1). */
+export const DISCLOSURE_ACCESSORY_SELECTOR = '[data-disclosure-accessory]'
 /** A DisclosureRow that has a body to open; a row without one draws no chevron. */
 export const DISCLOSURE_EXPANDABLE_SELECTOR = '[data-expandable="true"]'
 /** Separator exists only for a nonempty description; shimmer copies omit it. */
@@ -402,7 +396,6 @@ export const SLOT_ITEM_ATTRIBUTE = 'data-slot-item'
 export const SLOT_ITEM_SELECTOR = `[${SLOT_ITEM_ATTRIBUTE}]`
 /** Error boundary wrapper rendered when a slot registrant throws. */
 export const SLOT_ERROR_ATTRIBUTE = 'data-slot-error'
-export const GENERAL_GROUP_SLOT_SELECTOR = '[data-slot="settings.general.group"]'
 export const PANEL_ACTIVITIES_SELECTOR = '[data-session-panel-activities]'
 /** `dsh-client-ui-subagent` embedded conversation column, including its composer. */
 export const SIDEBAR_CHAT_SELECTOR = '[data-sidebar-chat]'
@@ -473,6 +466,8 @@ export const HEADER_TITLE_ROW_SELECTOR = '[data-dsh-claude-part~="title-row"]'
 export const HEADER_TITLE_SELECTOR = '[data-dsh-claude-part~="header-title"]'
 /** Preset/chip seat beside the title; the band moves it into the caption row after the title. */
 export const HEADER_ACTIONS_SELECTOR = '[data-dsh-claude-part~="header-actions"]'
+/** Preset selector slot inside the conversation header (DSH 0.4.1-alpha.1). */
+export const HEADER_AGENT_PRESET_SLOT_SELECTOR = '[data-slot="conversation.header.agentPreset"]'
 /** The host's public list slot for header contributions; the DOM wrapper is a separate contract. */
 export const HEADER_UTILITIES_SLOT = 'conversation.session.header.utilities'
 export const HEADER_UTILITIES_OUTLET_SELECTOR = `[data-slot="${HEADER_UTILITIES_SLOT}"]`
@@ -524,7 +519,7 @@ export const DARK_THEME_ATTRIBUTE = 'data-ds-dark-theme'
 export const PEER_SHEET_SELECTOR = 'style[data-plugin-css="dsh-plugin-msg-nav/style.css"], style[data-plugin="dsh-plugin-msg-nav"][data-path="style.css"], style[data-plugin="dsh-plugin-msg-nav"][data-path$="/style.css"]'
 /** Every untagged stylesheet in `<head>`: the host's claim sweep would otherwise take a sibling's. */
 export const UNTAGGED_SHEET_SELECTOR = 'style:not([data-plugin])'
-/** Loader tags identify package and sheet path; sodium lookup depends on both (D114). */
+/** Loader tags identify package and sheet path; sodium lookup depends on both (D117). */
 export const PLUGIN_SHEET_SELECTOR = 'style[data-plugin]'
 export const PLUGIN_SHEET_OWNER_ATTRIBUTE = 'data-plugin'
 export const PLUGIN_SHEET_PATH_ATTRIBUTE = 'data-plugin-css'

@@ -142,13 +142,6 @@
       "defect": "undoes: 设置页导航的 Claude Style 一格重新画出星芒"
     },
     {
-      "id": "host-3882030f",
-      "from": "history 3882030f",
-      "apply": "reverse",
-      "patch": "patches/host-3882030f.patch",
-      "defect": "undoes: 归档会话的删除接受插件生成的会话 id"
-    },
-    {
       "id": "home-59db7ea1",
       "from": "history 59db7ea1",
       "apply": "reverse",

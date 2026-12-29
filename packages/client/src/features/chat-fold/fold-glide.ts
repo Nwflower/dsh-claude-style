@@ -233,7 +233,7 @@ export function installChatFoldGlide() {
     const watch = foldWatchReader(atBottomFor(control))
     const collapsed = groupBody !== null
       ? () => groupBody.hasAttribute('hidden')
-      : () => !body.isConnected
+      : () => !body.isConnected || body.hasAttribute('hidden')
     rollShut({
       target: groupRoot !== null ? groupRoot : body,
       // A group root stops at the header's own stretch: once the body is

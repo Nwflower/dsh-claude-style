@@ -10,6 +10,7 @@ body[data-dsh-claude-style] .dsh-claude-peakrate {
   gap: 3px;
   padding: 1px 6px 1px 5px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsh-claude-hover-bg);
   color: var(--dsw-alias-label-secondary, #70686a);
   font-size: 11px;

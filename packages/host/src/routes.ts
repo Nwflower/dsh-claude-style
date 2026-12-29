@@ -32,7 +32,6 @@ import { billingRowsOf, createSessionCost } from './session-cost.js'
 import { createSessionPanel } from './session-panel.js'
 import { compactSession } from './session-compact.js'
 import { SESSION_ID_RE } from './session-name.js'
-import { watchSessionHandles } from './session-disposal.js'
 import { deleteSession } from './session-delete.js'
 import { createUsage, type UsageService } from './usage.js'
 import type { HostConfigSource } from './session-rewind-config.js'
@@ -145,8 +144,6 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     const sessionCost = createSessionCost(ctx, prices)
     const sessionPanel = createSessionPanel(ctx)
     const sessionRewind = new SessionRewind(ctx, config)
-    const sessionWatch = watchSessionHandles(ctx)
-    scope.effect(() => () => sessionWatch.stop())
     // The listener is what makes a total O(1) after the first read; the
     // snapshot loads on the first ask, so a reader who never opens the figures
     // never reaches the repository.
@@ -300,7 +297,7 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
         // reach storage deletion.
         if (methodRefused(req, res, ['POST'])) return
         // A fault anywhere in the deletion answers 500 with its message.
-        void deleteSession(ctx, req, res, sessionWatch, peer).catch((error: unknown) => routeFailure(res, error))
+        void deleteSession(ctx, req, res, peer).catch((error: unknown) => routeFailure(res, error))
       },
     })
 
@@ -329,12 +326,11 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
     })
 
     // Read-only, behind the same fence as the usage route: the answer quotes
-    // the user's own conversations. Without `?q=` it only brings the message
-    // cache up to date, which the palette asks for as it opens.
+    // the user's own conversations via the host's native `sessionSearch` service.
     registerGuarded('session search', 'exact', SESSION_SEARCH_PATH, ['GET'], (req, res, peer) => {
       const query = (new URL(req.url ?? '/', 'http://local').searchParams.get('q') ?? '').trim().slice(0, QUERY_MAX)
       const answer = query === ''
-        ? sessionSearch.warm().then(() => ({ sessions: [] }))
+        ? Promise.resolve({ sessions: [] })
         : sessionSearch.search(query, peer?.signal)
       sendPayload(res, answer)
     })
@@ -423,7 +419,6 @@ export function registerRoutes(ctx: DshContext, scope: DshScope, config?: HostCo
             if (typeof id !== 'string' || id === '') continue
             sessionCost.evict(id)
             sessionPanel.evict(id)
-            sessionSearch.evict(id)
           }
         })
         if (typeof offDeleted === 'function') disposers.push(offDeleted as () => void)

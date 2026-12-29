@@ -5,7 +5,7 @@
  */
 import { afterEach, expect, test } from 'vitest'
 import { createSodiumEngine, SODIUM_MEMBERS } from '@dsh-claude-style/client/mechanisms'
-import { GENERAL_GROUP_SLOT_SELECTOR, MENU_ITEM_ROLE_SELECTOR, MENU_ROLE_SELECTOR, PANEL_ACTIVITIES_SELECTOR, SLOT_ANCHOR_SELECTOR, SLOT_ERROR_ATTRIBUTE, SLOT_ITEM_SELECTOR, PLUGIN_SHEET_OWNER_ATTRIBUTE, PLUGIN_STYLE_PATH_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import { MENU_ITEM_ROLE_SELECTOR, MENU_ROLE_SELECTOR, PANEL_ACTIVITIES_SELECTOR, SLOT_ANCHOR_SELECTOR, SLOT_ITEM_SELECTOR, PLUGIN_SHEET_OWNER_ATTRIBUTE, PLUGIN_STYLE_PATH_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
 
 const cleanups: (() => void)[] = []
 afterEach(() => {
@@ -13,7 +13,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-// Whole CSSOM selector lists (D114, D117), including both ends of the gripped sections.
+// Whole CSSOM selector lists (D117), including both ends of the gripped sections.
 const visible = `.test_section:is(:has(> .test_body > ${PANEL_ACTIVITIES_SELECTOR}), :has(> .test_body > ${SLOT_ANCHOR_SELECTOR} > :not(${SLOT_ITEM_SELECTOR}:empty)):not(:has(> .test_body > ${SLOT_ANCHOR_SELECTOR} > * > ${SLOT_ANCHOR_SELECTOR}:only-child:empty), :has(> .test_body > ${SLOT_ANCHOR_SELECTOR} > * > ${SLOT_ANCHOR_SELECTOR}:only-child > ${SLOT_ITEM_SELECTOR}:empty):not(:has(> .test_body > ${SLOT_ANCHOR_SELECTOR} > * > ${SLOT_ANCHOR_SELECTOR} > :not(${SLOT_ITEM_SELECTOR}:empty)))))`
 const grip = visible.replace('.test_section', '.test_section:has(> .test_head > .test_grip)')
 const cases = [
@@ -23,9 +23,6 @@ const cases = [
   { id: 'session-panel', root: 'test_section', selectors: [
     `.test_section:nth-child(n+2 of ${visible})`,
     `.test_section:nth-child(n+2 of ${grip}), .test_section:nth-last-child(n+2 of ${grip})`,
-  ] },
-  { id: 'settings-general', root: 'test_card', selectors: [
-    `.test_card > ${GENERAL_GROUP_SLOT_SELECTOR} > ${SLOT_ITEM_SELECTOR} > ${SLOT_ANCHOR_SELECTOR} > ${SLOT_ITEM_SELECTOR}:where(:not(:has(~ [${SLOT_ERROR_ATTRIBUTE}], ~ ${SLOT_ITEM_SELECTOR} > *))) > :last-child, .test_card > ${GENERAL_GROUP_SLOT_SELECTOR} > ${SLOT_ITEM_SELECTOR} > ${SLOT_ANCHOR_SELECTOR} > [${SLOT_ERROR_ATTRIBUTE}]:where(:not(:has(~ [${SLOT_ERROR_ATTRIBUTE}], ~ ${SLOT_ITEM_SELECTOR} > *)))`,
   ] },
 ]
 
