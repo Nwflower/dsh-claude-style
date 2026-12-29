@@ -5,7 +5,7 @@
  * generated sheet hides and sizes the source lines by position, and each
  * rendered block follows the first line of its source through a CSS anchor.
  */
-import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_SCROLL_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_PHASE_ATTRIBUTE, COMPOSER_SCROLL_SELECTOR, COMPOSER_SENDING_PHASE } from '@dsh-claude-style/contracts/dom'
 import { observeSizeGroup, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { findComposerInput, observeComposerCards } from '@dsh-claude-style/engine/host'
@@ -120,6 +120,8 @@ interface DraftRead {
   input: HTMLElement
   lines: DraftLine[]
   composing: boolean
+  /** The host is holding the draft while it accepts a submission; keep the blocks that were showing. */
+  sending: boolean
   /** The selected line range while the input has focus, or null. */
   active: [number, number] | null
   /** The input's own font, or null when an empty draft with no rendered blocks skipped the style read. */
@@ -165,6 +167,7 @@ function readDraft(input: HTMLElement, hasPlaced: boolean): DraftRead {
     input,
     lines,
     composing: input.hasAttribute(COMPOSER_COMPOSING_ATTRIBUTE),
+    sending: input.getAttribute(COMPOSER_PHASE_ATTRIBUTE) === COMPOSER_SENDING_PHASE,
     active,
     font: empty && !hasPlaced ? null : getComputedStyle(input).font,
   }
@@ -319,6 +322,10 @@ export function install() {
     // A composition in flight keeps every block as it stands: moving the
     // input's layout under it would drop the letters not yet committed.
     if (read.composing) return false
+    // Submitting makes the host editor read-only and takes its focus before
+    // the accepted draft is cleared. Rendering every block on that blur would
+    // put the rendered draft on screen for the gap before the flight starts.
+    if (read.sending) return false
     const existing = states.get(card)
     if (isEmptyDraft(read.lines) && (existing === undefined || (existing.placed.length === 0 && existing.views.size === 0))) {
       if (existing !== undefined) {
@@ -463,7 +470,7 @@ export function install() {
     }
     for (const card of current) {
       if (cardWatchStops.has(card)) continue
-      const stop = subscribeMutations(card, { childList: true, subtree: true, characterData: true, skipQuiet: true }, records => {
+      const stop = subscribeMutations(card, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [COMPOSER_PHASE_ATTRIBUTE], skipQuiet: true }, records => {
         for (const record of records) {
           const target = record.target instanceof Element ? record.target : record.target.parentElement
           if (target === null || target.closest(LAYER_SELECTOR) !== null) continue

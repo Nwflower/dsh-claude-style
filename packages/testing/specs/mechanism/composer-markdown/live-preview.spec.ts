@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { COMPOSER_MARKDOWN_SHEET, composerLineAt, installComposerMarkdown, readComposerLines, renderComposerBlock, splitComposerBlocks } from '@dsh-claude-style/client/mechanisms'
-import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_LINE_TEXT_SELECTOR, COMPOSER_SCROLL_SELECTOR, COMPOSER_TEXT_REF_ATTRIBUTE, HOST_MATH_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_COMPOSING_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_LINE_TEXT_SELECTOR, COMPOSER_PHASE_ATTRIBUTE, COMPOSER_SCROLL_SELECTOR, COMPOSER_SENDING_PHASE, COMPOSER_TEXT_REF_ATTRIBUTE, HOST_MATH_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { adoptSkin } from '@dsh-claude-style/engine/skin'
 import { hostElement } from '../../fixtures/host-markup'
 import { surfaceAttribute, surfaceSelector } from '../../fixtures/surface'
@@ -213,6 +213,34 @@ test('the block under the caret shows its source and the others stay rendered', 
   expect(card.querySelector(BLOCK)?.querySelector('strong')).not.toBeNull()
   input.blur()
   await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(2))
+})
+
+test('a submission awaiting the host keeps its blocks in place until the host clears or restores the draft', async () => {
+  const { card, input } = composer(['Lead **text**', '', '| A | B |', '| - | - |', '| 1 | 2 |'])
+  input.setAttribute(COMPOSER_PHASE_ATTRIBUTE, 'plain')
+  stop = installComposerMarkdown()
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(2))
+  const submitFromTable = async () => {
+    input.focus()
+    caretInto(lineSpan(input, 2).firstChild!, 2)
+    await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(1))
+    input.setAttribute(COMPOSER_PHASE_ATTRIBUTE, COMPOSER_SENDING_PHASE)
+    input.contentEditable = 'false'
+    input.blur()
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    expect(card.querySelectorAll(BLOCK)).toHaveLength(1)
+  }
+  await submitFromTable()
+
+  input.setAttribute(COMPOSER_PHASE_ATTRIBUTE, 'plain')
+  input.contentEditable = 'true'
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(2))
+
+  await submitFromTable()
+
+  input.replaceChildren(paragraph(['']))
+  input.setAttribute(COMPOSER_PHASE_ATTRIBUTE, 'plain')
+  await vi.waitFor(() => expect(card.querySelectorAll(BLOCK)).toHaveLength(0))
 })
 
 test('a composition in flight freezes the blocks, and a widget keeps its block in source', async () => {
