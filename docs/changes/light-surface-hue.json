@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-27",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复羊皮纸等带色相配色下输入卡片、代码块与宿主改动卡片标题行显示为中性灰白的问题，并让浅色代码块比页面略深",
-  "en": "Fix the input card, code blocks and the host's changed-files card header showing neutral grey under tinted palettes such as Parchment, and set light code blocks slightly darker than the page"
-}

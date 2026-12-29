@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-28",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复发送 Markdown 草稿时输入框因接受提交期间的只读失焦而闪现整份渲染结果的问题，保持提交前的显示直到宿主清空或恢复草稿",
-  "en": "Fix the composer flashing its whole rendered draft when submitting Markdown while the read-only submission state removes focus, holding the current view until the host clears or restores the draft"
-}

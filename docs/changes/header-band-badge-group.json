@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-28",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复窗口收窄时标题进入顶栏而预设徽章单独留在第二行并被截断的问题，让标题与旁边的预设控件簇始终一起抬起或留在会话标题行",
-  "en": "Fix the session preset badge being stranded on a second row and truncated when a narrow window lifts the title without it, keeping the title and its preset cluster on the same row"
-}

@@ -2,6 +2,34 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.25.0] - 2026-12-29
+
+[中文](#cn-0.25.0) | [English](#en-0.25.0)
+
+<h3 id="cn-0.25.0">体验优化</h3>
+
+- 兼容并利用 DeepSeek Harness 0.4.0-rc.1 的布局宽度隔离、输入栏包装层、侧栏滚动条静默淡出与单控件指针焦点环标记，保持编辑器、提问卡片、底部统计栏与窄屏模型按钮排版正常，并减少样式重排范围
+- 将最低支持的 DeepSeek Harness 版本升至 0.4.0-rc.2，适配 0.4.0-rc.2 与 0.4.1-alpha.1 的文件地址远程宿主参数、新版生命周期结束状态、折叠行右侧热区、引文单竖线、圆角缩放与正圆形状以及冒号服务名，接入权限模式注册表、首页标志槽位、首页背景框架槽位与消息动作槽位，并移除首页问候文案覆盖、自建搜索扫描兜底、旧版会话删除兜底以及已修复的对话流与通用设置规则改写，保留菜单与会话面板的缺席暂停优化
+
+### 问题修复
+
+- 修复发送 Markdown 草稿时输入框因接受提交期间的只读失焦而闪现整份渲染结果的问题，保持提交前的显示直到宿主清空或恢复草稿
+- 修复推理等级弹层中 Max 之上仍有未排名档位时，Max 的滑轨填充落回灰色的问题，保留最高档的点阵并让 Max 显示档位强调色
+- 修复窗口收窄时标题进入顶栏而预设徽章单独留在第二行并被截断的问题，让标题与旁边的预设控件簇始终一起抬起或留在会话标题行
+- 修复羊皮纸等带色相配色下输入卡片、代码块与宿主改动卡片标题行显示为中性灰白的问题，并让浅色代码块比页面略深
+
+<h3 id="en-0.25.0">Improvements</h3>
+
+- Support and adopt DeepSeek Harness 0.4.0-rc.1 width variable scoping, input bar wrappers, quiet sidebar list scrollbar fading and per-control pointer focus ring suppression, keeping inline editors, question cards, footer stats and narrow toolbar model buttons aligned while reducing restyle scope
+- Raise the minimum supported DeepSeek Harness version to 0.4.0-rc.2, support 0.4.0-rc.2 and 0.4.1-alpha.1 remote host parameters in file addresses, updated lifecycle termination states, disclosure header hit area, single blockquote bar, corner radius scaling with round shapes and colon-form service names, adopt the permission mode registry, hero brand mark slot, hero frame slot and message action slots, and remove the home greeting copy override, local search scan fallback, legacy session delete fallback and repaired chat-flow and general-settings rule rewrites while keeping dormant suspension for menu and session-panel rules
+
+### Bug Fixes
+
+- Fix the composer flashing its whole rendered draft when submitting Markdown while the read-only submission state removes focus, holding the current view until the host clears or restores the draft
+- Fix the reasoning-effort popover painting Max with the neutral fill when an unranked level stands above it, keeping the top rung's dot matrix while Max keeps the accent tier fill
+- Fix the session preset badge being stranded on a second row and truncated when a narrow window lifts the title without it, keeping the title and its preset cluster on the same row
+- Fix the input card, code blocks and the host's changed-files card header showing neutral grey under tinted palettes such as Parchment, and set light code blocks slightly darker than the page
+
 ## [0.24.0] - 2026-12-26
 
 [中文](#cn-0.24.0) | [English](#en-0.24.0)
