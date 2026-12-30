@@ -47,7 +47,10 @@ export function installHeroFrameSlot(
   const fiber: HostFiber | null = withSlots(ctx, (slots, scope) => {
     scope.effect(() => slots.inject(HERO_FRAME_SLOT, () => {
       callbacks.onDeclaredChange(true)
-      const unregister = slots.register({ name: HERO_FRAME_SLOT }, HeroFrameWrapper)
+      const unregister = slots.register({
+        name: HERO_FRAME_SLOT,
+        id: 'claude-style-home-ripple',
+      }, HeroFrameWrapper)
       return () => {
         unregister()
         callbacks.onHeroRootChange(null)

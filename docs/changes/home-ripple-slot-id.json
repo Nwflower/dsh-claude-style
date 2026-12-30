@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-30",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复新会话页水波纹背景在 DeepSeek Harness 0.4.0-rc.2 上不显示的问题",
+  "en": "Restore the home ripple background on new sessions under DeepSeek Harness 0.4.0-rc.2"
+}
