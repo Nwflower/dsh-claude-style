@@ -1,8 +1,9 @@
-/* The table frame is the host's scroll container. `@container scroll-state(scrollable: x)`
-   gates overflow activation so widened tables clear stale edge cues immediately, while a
-   named inline scroll-timeline drives a custom property on sticky grid-overlaid pseudo-elements,
-   keeping non-table siblings stacked vertically and avoiding Chromium's RTL subpixel
-   `scrollable: inline-start` rounding bug and composited opacity drift. */
+/* The table frame is the host's scroll container. In LTR each sticky edge
+   pseudo-element switches opacity directly from the physical `scrollable: left/right`
+   container state, without a scroll-timeline animation on the main thread. In
+   RTL Chromium mis-reports those direction queries at fractional table widths,
+   so RTL keeps the named inline scroll-timeline driving the custom property;
+   `:dir` selects which palette and animation path applies at each physical edge. */
 @supports (container-type: scroll-state) and (animation-timeline: scroll()) {
   @keyframes dsh-table-shadow-start {
     from { --dsh-table-shadow-opacity: 0; }
@@ -20,6 +21,9 @@
     grid-template-columns: minmax(max-content, 1fr);
     /* Scope the sticky z-index: 3 edge pseudo-elements to the table frame's own stacking context. */
     isolation: isolate;
+  }
+
+  body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]:dir(rtl) {
     scroll-timeline: --dsh-table-scroll inline;
   }
 
@@ -38,7 +42,6 @@
     z-index: 3;
     pointer-events: none;
     opacity: var(--dsh-table-shadow-opacity, 0);
-    transition: opacity var(--dsh-claude-timing-feedback);
   }
 
   body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::before {
@@ -61,14 +64,26 @@
     background: linear-gradient(to right, color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent), transparent);
   }
 
+  @container scroll-state(scrollable: left) {
+    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]:dir(ltr)::before {
+      opacity: 1;
+    }
+  }
+
+  @container scroll-state(scrollable: right) {
+    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]:dir(ltr)::after {
+      opacity: 1;
+    }
+  }
+
   @container scroll-state(scrollable: x) {
-    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::before {
+    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]:dir(rtl)::before {
       animation: dsh-table-shadow-start linear both;
       animation-timeline: --dsh-table-scroll;
       animation-range: 0px 1px;
     }
 
-    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]::after {
+    body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"]:dir(rtl)::after {
       animation: dsh-table-shadow-end linear both;
       animation-timeline: --dsh-table-scroll;
       animation-range: calc(100% - 2px) calc(100% - 1px);
