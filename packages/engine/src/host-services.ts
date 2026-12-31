@@ -8,7 +8,7 @@ import type { HostPermissionModesService } from '@dsh-claude-style/contracts/per
 import type { HostSessionListSnapshot } from '@dsh-claude-style/contracts/services'
 import type { CatalogChild, CatalogSessions, ChildProjection } from '@dsh-claude-style/contracts/subagents'
 import type { HostAccountService } from '@dsh-claude-style/contracts/account'
-import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostPluginPackagesSnapshot, HostPluginSectionGroup, HostPluginSectionNavigation, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
+import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigForm, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostPluginPackagesSnapshot, HostPluginSectionGroup, HostPluginSectionNavigation, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
 // Bundled into the client artifact by esbuild (`HOST_PACKAGES` does not externalize it),
 // so devDependencies must stay aligned with the supported host API (>=0.4.0-alpha.2).
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
@@ -478,4 +478,9 @@ export function hostRemoteSkills(lookup: HostServiceLookup | null | undefined): 
 export function hostConfigForms(lookup: HostServiceLookup | null | undefined): HostConfigFormsService | null {
   const forms = lookup?.get('configForms') as HostConfigFormsService | undefined
   return typeof forms?.get === 'function' ? forms : null
+}
+
+/** The Agent Teams settings form; null where the host does not serve it. */
+export function hostAgentTeamForm(lookup: HostServiceLookup | null | undefined): HostConfigForm | null {
+  return hostConfigForms(lookup)?.get('agent-team') ?? null
 }

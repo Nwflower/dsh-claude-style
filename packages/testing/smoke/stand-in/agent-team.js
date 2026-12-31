@@ -1,8 +1,9 @@
 /**
  * The Agent Teams seats the model picker's switch reads on the effort page: the
  * shown session's `agentTeam` and `modelSelection` projections, as key-addressed
- * faces, and the `remote.agentTeams` call that saves the selection. A spec
- * drives them through `window.__agentTeam`.
+ * faces, the `remote.agentTeams` call that saves the session, and the settings
+ * form that saves the same choice for new roots. A spec drives them through
+ * `window.__agentTeam`.
  */
 (function () {
   var host = window.__dshSmokeHost
@@ -15,12 +16,27 @@
     calls: [],
     /** The message the next save answers with as a failure; null answers with success. */
     failNext: null,
+    /** Every default-setting write, as `[field, value]`. */
+    defaultCalls: [],
+    /** How the next default-setting write fails: null, `refused`, or `rejected`. */
+    defaultFail: null,
+    /** Remove the default-setting form for the next press. */
+    disableDefault: function () { host.agentTeam.defaultForm = null },
     /** Whether the session has recorded a model request (`modelSelection.lastUsed`). */
     start: function (started) {
       state.modelSelection = { lastUsed: started ? { provider: 'smoke', model: 'smoke' } : null }
       notify('modelSelection')
     },
     enabled: function () { return state.agentTeam.enabled },
+  }
+  var defaultForm = {
+    getSnapshot: function () { return { status: 'ready', value: {} } },
+    set: function (field, value) {
+      control.defaultCalls.push([field, value])
+      if (control.defaultFail === 'refused') return Promise.resolve(false)
+      if (control.defaultFail === 'rejected') return Promise.reject(new Error('settings refused'))
+      return Promise.resolve(true)
+    },
   }
   function notify(key) {
     for (var i = 0; i < listeners[key].length; i++) listeners[key][i]()
@@ -52,5 +68,6 @@
         return Promise.resolve({ ok: true })
       },
     },
+    defaultForm: defaultForm,
   }
 })()

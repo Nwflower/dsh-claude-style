@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-31",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "重绘模型选择器保存团队协作时同步保存新会话默认值，并在默认值未能保存时提示（#682）",
+  "en": "Save the new-session default from the restyled model picker and warn when that default cannot be saved (#682)"
+}

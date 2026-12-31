@@ -2,10 +2,10 @@
  * The host's model menu carries an Agent Teams switch (the session's saved
  * team selection). The skin's picker replaces that menu, so it draws the
  * switch itself: under the model rows, reading the session's `agentTeam`
- * projection, saving through `remote.agentTeams`, and asking before it turns
- * the team off in a session that has already sent a model request. The host's
- * dialog and toast are the host's own primitives, which the stand-in page does
- * not render.
+ * projection, saving through `remote.agentTeams`, saving the same choice as the
+ * default for new roots, and asking before it turns the team off in a session
+ * that has already sent a model request. The host's dialog and toast primitives
+ * are inert; the specs read the warning handed to the Toast root.
  *
  * @capability model-picker
  * @features model
@@ -16,16 +16,48 @@ import { MODEL_SEAT_NAME } from '../../fixtures/model-seat.mjs'
 
 const modelButton = (page) => page.getByRole('button', { name: MODEL_SEAT_NAME })
 const teamSwitch = (page) => page.getByRole('switch', { name: 'Enable agent teamwork' })
+const DEFAULT_WARNING = 'Team mode changed for this session. Could not confirm the default was saved for new sessions.'
+
+const lastToast = (page) => page.evaluate(() => {
+  for (let index = window.__roots.length - 1; index >= 0; index -= 1) {
+    const text = window.__roots[index].tree?.props?.text
+    if (typeof text === 'string') return text
+  }
+  return null
+})
 
 export default spec({ page: 'effort' }, ({ test }) => {
-  test('the switch stands under the model rows and saves the selection', async (t) => {
+  test('the switch stands under the model rows and saves the session and new-session default', async (t) => {
     await modelButton(t.page).click()
     await t.settle()
     t.expectThat.equal(await teamSwitch(t.page).getAttribute('aria-checked'), 'false', 'a session with no saved selection reads off')
     await teamSwitch(t.page).click()
     await t.settle()
     t.expectThat.equal(await t.page.evaluate(() => window.__agentTeam.calls), [['smoke-session', true]], 'the press saves the selection for the shown session')
+    t.expectThat.equal(await t.page.evaluate(() => window.__agentTeam.defaultCalls), [['defaultEnabled', true]], 'the same choice becomes the default for new sessions')
     t.expectThat.equal(await teamSwitch(t.page).getAttribute('aria-checked'), 'true', 'the saved projection turns the switch on')
+  })
+
+  for (const failure of ['refused', 'rejected']) {
+    test(`a ${failure} default write keeps the session on and warns`, async (t) => {
+      await modelButton(t.page).click()
+      await t.settle()
+      await t.page.evaluate(kind => { window.__agentTeam.defaultFail = kind }, failure)
+      await teamSwitch(t.page).click()
+      await t.settle()
+      t.expectThat.equal(await t.page.evaluate(() => window.__agentTeam.enabled()), true, 'the shown session keeps its saved selection')
+      t.expectThat.equal(await lastToast(t.page), DEFAULT_WARNING, 'the reader learns that new sessions did not receive the default')
+    })
+  }
+
+  test('an unavailable default form keeps the session on and warns', async (t) => {
+    await modelButton(t.page).click()
+    await t.settle()
+    await t.page.evaluate(() => { window.__agentTeam.disableDefault() })
+    await teamSwitch(t.page).click()
+    await t.settle()
+    t.expectThat.equal(await t.page.evaluate(() => window.__agentTeam.enabled()), true, 'the shown session keeps its saved selection')
+    t.expectThat.equal(await lastToast(t.page), DEFAULT_WARNING, 'the reader learns that the default could not be saved')
   })
 
   test('a press anywhere on the row toggles it', async (t) => {
@@ -44,6 +76,7 @@ export default spec({ page: 'effort' }, ({ test }) => {
     await teamSwitch(t.page).click()
     await t.settle()
     t.expectThat.equal(await t.page.evaluate(() => window.__agentTeam.calls.length), 2, 'both presses saved')
+    t.expectThat.equal(await t.page.evaluate(() => window.__agentTeam.defaultCalls), [['defaultEnabled', true], ['defaultEnabled', false]], 'both choices become the new-session default')
     t.expectThat.equal(await t.page.getByRole('dialog').count(), 0, 'no dialog stands')
   })
 

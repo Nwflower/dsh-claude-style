@@ -1,7 +1,7 @@
 import * as React from 'react'
 import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
 import { buildElement, setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
-import { currentSessionId, hostRemoteAgentTeams, hostSessions } from '@dsh-claude-style/engine/host'
+import { currentSessionId, hostAgentTeamForm, hostRemoteAgentTeams, hostSessions } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { HostAgentTeamProjection, HostModelSelectionProjection, HostSnapshotSource } from '@dsh-claude-style/contracts/services'
 import { createHostToast } from '../../shared/host-toast'
@@ -93,10 +93,21 @@ export function createTeamMode(options: {
     }
   }
 
-  function save(sessionId: string, enabled: boolean): Promise<string | null> {
+  /** Save the session, then the default for new roots, as the host's own menu does. */
+  async function save(sessionId: string, enabled: boolean): Promise<string | null> {
     const teams = hostRemoteAgentTeams(ctx)
-    if (teams === null) return Promise.resolve(copy('teamUnavailable'))
-    return teams.setEnabled(sessionId, enabled).then(answer => answer.ok ? null : answer.error.message)
+    if (teams === null) throw new Error(copy('teamUnavailable'))
+    const answer = await teams.setEnabled(sessionId, enabled)
+    if (!answer.ok) throw new Error(answer.error.message)
+    const form = hostAgentTeamForm(ctx)
+    if (form === null) return copy('teamDefaultFailed')
+    try {
+      const saved = await form.set('defaultEnabled', enabled)
+      return saved === false ? copy('teamDefaultFailed') : null
+    } catch {
+      // The host reports an unconfirmed default after the shown session has changed.
+      return copy('teamDefaultFailed')
+    }
   }
 
   function change(sessionId: string, enabled: boolean, started: boolean) {
@@ -107,8 +118,8 @@ export function createTeamMode(options: {
     }
     pending = true
     refresh()
-    save(sessionId, enabled).then(failure => {
-      if (failure !== null) toast.show({ text: copy('teamFailed', { message: failure }) })
+    save(sessionId, enabled).then(warning => {
+      if (warning !== null) toast.show({ text: warning })
     }, (error: unknown) => {
       toast.show({ text: copy('teamFailed', { message: error instanceof Error ? error.message : String(error) }) })
     }).finally(() => {
@@ -127,9 +138,9 @@ export function createTeamMode(options: {
     function confirm() {
       if (saving) return
       setState({ kind: 'saving' })
-      save(props.sessionId, false).then(failure => {
-        if (failure === null) closeDisableDialog()
-        else setState({ kind: 'failed', message: failure })
+      save(props.sessionId, false).then(warning => {
+        closeDisableDialog()
+        if (warning !== null) toast.show({ text: warning })
       }, (error: unknown) => {
         setState({ kind: 'failed', message: error instanceof Error ? error.message : String(error) })
       })

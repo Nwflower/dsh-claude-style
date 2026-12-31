@@ -11,7 +11,10 @@
   var formsView = { namespaces: CASE === 'late-forms' ? [] : [{ ns: 'ui-skin-claude-style' }] }
   var formsListeners = []
   var forms = {
-    get: function () { return form },
+    get: function (namespace) {
+      if (namespace === 'agent-team' && host.agentTeam !== undefined) return host.agentTeam.defaultForm
+      return form
+    },
     describe: function () {
       return {
         getSnapshot: function () { return { view: formsView } },

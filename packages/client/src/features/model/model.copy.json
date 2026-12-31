@@ -18,6 +18,7 @@
   "teamDescription": { "zh": "通过共享任务板协调多个智能体的分工与进度，适合复杂任务，Token 消耗也会相应增加。", "en": "Coordinates multiple agents on a shared task board for complex work, using more tokens." },
   "teamUnavailable": { "zh": "智能体团队协作服务未就绪", "en": "Agent teamwork service is unavailable" },
   "teamFailed": { "zh": "无法确认智能体团队协作设置已保存，请重试：{message}", "en": "Could not confirm the agent teamwork setting was saved. Try again: {message}" },
+  "teamDefaultFailed": { "zh": "本次会话已切换，无法确认新会话的默认值是否已保存", "en": "Team mode changed for this session. Could not confirm the default was saved for new sessions." },
   "teamDisableTitle": { "zh": "确认停用智能体团队协作？", "en": "Disable agent teamwork?" },
   "teamDisableDescription": { "zh": "对话过程中停用智能体团队协作，将停止共享任务工具和团队协调指令。", "en": "Disabling agent teamwork during a conversation stops shared task tools and team coordination instructions." },
   "teamDisableWarning": { "zh": "停用后可能影响缓存复用、增加后续 Token 用量与开销，并影响当前任务的协作效果。", "en": "Disabling it may reduce cache hits, increase subsequent token usage and affect collaboration on the current task." },
