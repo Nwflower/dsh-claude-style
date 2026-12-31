@@ -270,6 +270,19 @@ export async function hostProperties({ mod, fakeHost, request, browser }) {
     ], doc)
     assert.equal(upgraded.usd, 400)
     assert.equal(upgraded.model, 'demo-model')
+
+    const header = provider => ({ type: 'request/header', data: { header: { config: { provider } } } })
+    const message = (step, outputTokens) => ({ type: 'assistant/message', time: t0, data: {
+      turn: 1, step, message: { source: { model: 'demo-model' } }, usage: { outputTokens },
+    } })
+    const fork = sessionCost.foldSessionCost([
+      header('deepseek-official'), message(1, 100), { type: 'session/end-seed', data: { inherited: true } },
+      message(1, 20), message(1, 30), header('gateway'), message(2, 70), header('deepseek-account'), message(3, 10),
+    ], doc)
+    assert.deepEqual(fork.inherited, { cny: 2000, usd: 400 })
+    assert.deepEqual(fork.platform, { cny: 800, usd: 160 })
+    assert.equal(fork.cny - fork.inherited.cny, 2200)
+    assert.equal(fork.usd - fork.inherited.usd, 440)
   })
 
   runCheck('session-panel-context batch folding equals one-by-one folding and conserves category sums', () => {

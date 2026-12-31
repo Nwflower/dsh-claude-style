@@ -13,15 +13,15 @@
  * the memory and refolds on the next ask. A replaced price table clears every
  * total, so the next ask re-prices the log against the table in force.
  */
-import { costMicro, isPeak, priceFor } from '@dsh-claude-style/contracts/prices'
+import { costMicro, isPeak, platformBilledProvider, priceFor, priceModelId } from '@dsh-claude-style/contracts/prices'
 import { overlayBilling, parseBillingTable } from '@dsh-claude-style/contracts/billing-table'
 import type { BillingRow } from '@dsh-claude-style/contracts/billing-table'
-import type { PriceDocument, PriceUsage, SessionCostAnswer } from '@dsh-claude-style/contracts/prices'
+import type { CostAmounts, PriceDocument, PriceUsage, SessionCostAnswer } from '@dsh-claude-style/contracts/prices'
 import type { DshContext } from '@dsh-claude-style/engine/node/dsh'
 import { liveTail, nextSequence, sequenceOf, sessionEventWatch } from '@dsh-claude-style/engine/node/session-events'
 import { CLOSED_SESSION_TTL_MS, readSessionLog, remember } from './session-log.js'
 import { liveSessionOf } from './host-services.js'
-import { modelOf, usageOf } from './usage-fold.js'
+import { inheritedCut, modelOf, usageOf } from './usage-fold.js'
 import type { UsageEvent } from './usage-fold.js'
 import type { PriceStore } from './prices.js'
 
@@ -59,16 +59,14 @@ interface Settlement {
   cacheWrite: number
   cny: number
   usd: number
+  platform: boolean
 }
 
-interface CostState {
-  cny: number
-  usd: number
-  partial: boolean
+interface CostState extends SessionCostAnswer {
+  provider: string | null
+  platform: CostAmounts
   /** The settlement a re-report on the same turn/step replaces. */
   last: Settlement | null
-  /** The route the session last named, for a settlement that names none. */
-  model: string | null
 }
 
 function count(value: unknown) {
@@ -99,6 +97,14 @@ function sameUsage(settlement: Settlement, usage: PriceUsage) {
  */
 function applyCostEvent(state: CostState, event: UsageEvent, document: PriceDocument, billing: BillingRows = NO_BILLING): CostState {
   const type = event?.type
+  if (inheritedCut(event)) {
+    // Keep the transcript total for the composer. The wallet and the child contribution both start here (D80).
+    return { ...state, inherited: { cny: state.cny, usd: state.usd }, platform: { cny: 0, usd: 0 }, last: null }
+  }
+  if (type === 'request/header') {
+    const provider = event.data?.header?.config?.provider ?? null
+    return provider === state.provider ? state : { ...state, provider }
+  }
   if (type === 'llm/retry-started') {
     const turn = event.data?.turn
     const step = event.data?.step
@@ -148,25 +154,30 @@ function applyCostEvent(state: CostState, event: UsageEvent, document: PriceDocu
   const previous = state.last
   const hasPosition = turn !== undefined && step !== undefined
   const replacing = hasPosition && previous !== null && previous.turn === turn && previous.step === step
-  const nextModel = modelOf(event) ?? state.model
-  if (replacing && previous !== null && sameUsage(previous, usage) && previous.cny === cny && previous.usd === usd && nextModel === state.model) {
+  const platform = model !== null && platformBilledProvider(state.provider) && priceModelId(document, model) !== null
+  if (replacing && previous !== null && sameUsage(previous, usage) && previous.cny === cny && previous.usd === usd && platform === previous.platform && model === state.model) {
     return state
   }
   const takeBack = replacing && previous !== null ? previous : null
   return {
+    ...state,
     cny: Math.max(0, state.cny - (takeBack?.cny ?? 0) + cny),
     usd: Math.max(0, state.usd - (takeBack?.usd ?? 0) + usd),
+    platform: {
+      cny: state.platform.cny - (takeBack?.platform ? takeBack.cny : 0) + (platform ? cny : 0),
+      usd: state.platform.usd - (takeBack?.platform ? takeBack.usd : 0) + (platform ? usd : 0),
+    },
     partial,
     last: hasPosition
-      ? { turn, step, ...usage, cny, usd }
+      ? { turn, step, ...usage, cny, usd, platform }
       : null,
-    model: nextModel,
+    model,
   }
 }
 
 /** A whole log's totals, for a session first asked about after a restart. */
 export function foldSessionCost(events: readonly UsageEvent[], document: PriceDocument, billing: BillingRows = NO_BILLING): CostState {
-  let state: CostState = { cny: 0, usd: 0, partial: false, last: null, model: null }
+  let state: CostState = { cny: 0, usd: 0, partial: false, last: null, model: null, provider: null, platform: { cny: 0, usd: 0 } }
   for (let i = 0; i < events.length; i++) state = applyCostEvent(state, events[i], document, billing)
   return state
 }
@@ -204,7 +215,8 @@ export function createSessionCost(ctx: DshContext, prices: PriceStore): SessionC
   }
 
   function answer(state: CostState): SessionCostAnswer {
-    return { cny: state.cny, usd: state.usd, partial: state.partial, model: state.model }
+    const { cny, usd, partial, model, inherited, platform } = state
+    return { cny, usd, partial, model, inherited, platform }
   }
 
   /** Price one committed event into a session already folded. */

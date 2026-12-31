@@ -34,11 +34,17 @@ export interface UsageEvent {
   data?: {
     usage?: UsageSample
     inherited?: boolean
+    header?: { config?: { provider?: string } }
     turn?: number
     step?: number
     stream?: { type?: string, chunk?: { type?: string, usage?: UsageSample } }[]
     message?: { source?: { model?: unknown }, usage?: UsageSample }
   }
+}
+
+/** The last such marker separates a fork's copied settlements from its own (D80). */
+export function inheritedCut(event: UsageEvent): boolean {
+  return event?.type === 'session/end-seed' && event.data?.inherited === true
 }
 
 /** One usage sample, in the host's own token names. */
@@ -206,7 +212,7 @@ export function advanceSessionFold(cursor: SessionFoldCursor, events: readonly U
     // with `session/end-seed { inherited: true }`; the parent's own log already
     // accounts for that prefix. Dropping what was folded before the marker keeps
     // one settlement on one day, while later child-owned events still count.
-    if (type === 'session/end-seed' && event.data?.inherited === true) {
+    if (inheritedCut(event)) {
       days.clear()
       hours.fill(0)
       cursor.last = null

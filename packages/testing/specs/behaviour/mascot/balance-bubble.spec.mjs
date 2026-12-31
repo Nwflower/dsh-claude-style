@@ -1,18 +1,17 @@
 /**
  * Resting the mouse on the mascot opens a pixel bubble: the account balance,
  * gifted wallets included, on top, and under it, quieter, what the
- * conversation on screen has cost — the same figure the statistics line
- * prints, with the balance carrying as many places and falling as that cost
- * grows. A press on the mascot
+ * conversation and its subagents have cost. The balance follows platform
+ * settlements in its currency. A press on the mascot
  * closes it, and with nothing to show there is no bubble.
  *
  * @capability mascot
  * @features mascot, context-stats, model
- * @risk Hovering the mascot shows nothing, shows a cost that disagrees with the statistics line, or leaves an empty bubble over the composer for a reader with no account and billing off.
+ * @risk The bubble omits child costs, counts inherited work or wallet charges twice, or remains open without a reading.
  */
 import { CONVERSATION_PARTS } from '@dsh-claude-style/engine/parts-table'
 import { spec, host } from '../../fixtures/behaviour.mjs'
-import { COST_PRICES, COST_ROUTE, PRICED_STATS, PRICED_USAGE, seatStatsSession } from '../../fixtures/stats-session.mjs'
+import { COST_PRICES, COST_ROUTE, PRICED_STATS, PRICED_USAGE, seatStatsSession, showSession } from '../../fixtures/stats-session.mjs'
 
 /** The class stem the part walk marks as the composer's stack, which the crab stands on. */
 const STACK_PART = Object.keys(CONVERSATION_PARTS).find((stem) => CONVERSATION_PARTS[stem] === 'composer-stack')
@@ -69,7 +68,91 @@ async function restOnCrab(t) {
   await t.page.waitForTimeout(500)
 }
 
+/** Wait for both the balance and the aggregate to land, including asynchronous child settlements. */
+async function expectFigures(t, balance, cost) {
+  await t.page.waitForFunction(([selector, amounts]) => {
+    const figures = [...document.querySelectorAll(selector)].map(node => node.innerText)
+    return figures.length === amounts.length && figures.every((value, i) => value === amounts[i])
+  }, [t.surface('mascot.bubble-figure'), [balance, cost]], { timeout: 5000 })
+  const bubble = await readBubble(t)
+  t.expectThat.equal(bubble?.open, true, `the bubble shows ${balance} and ${cost}`)
+  return bubble
+}
+
+/** The fork carries the parent prefix. Its own child bills a different provider. */
+async function publishTeam(t, owned, vendor, running) {
+  await t.page.evaluate(([main, ownedCost, vendorCost, busy]) => {
+    window.__costFixture.byId = {
+      fork: { ...main, cny: main.cny + ownedCost, usd: main.usd + 4000, inherited: main, platform: { cny: ownedCost, usd: 4000 } },
+      vendor: { ...main, cny: vendorCost, usd: 6000, platform: { cny: 0, usd: 0 } },
+    }
+    window.__pushStats('sessionList', {
+      byId: { fork: { running: busy } },
+      projectionsBySession: {
+        'smoke-stats': { values: { subagentCatalog: [{ id: 'fork' }, { id: 'fork' }, { id: 'remote', mode: 'external' }] } },
+        fork: { values: { subagentCatalog: [{ id: 'vendor' }], tokenUsage: { outputTokens: ownedCost } } },
+        vendor: { values: { subagentCatalog: [{ id: 'smoke-stats' }], tokenUsage: { outputTokens: vendorCost } } },
+        unrelated: { values: { subagentCatalog: [{ id: 'sibling' }] } },
+      },
+    })
+  }, [TOTAL, owned, vendor, running])
+}
+
 export default spec({ page: 'stats-inline' }, ({ test }) => {
+  test('a child created after the balance read contributes its first settlement and survives a missing snapshot', async (t) => {
+    await pricedCrab(t)
+    await t.page.evaluate(() => {
+      window.__balanceFixture = { ok: true, value: { status: 'ready', value: [{ currency: 'CNY', balance: '5' }], bonusWallets: [] } }
+    })
+    await t.page.hover(t.surface('mascot.crab-hit'))
+    await expectFigures(t, '¥5.0000', '¥0.0123')
+    await t.page.evaluate(main => {
+      const child = { id: 'new-agent', createdAt: Date.now() }
+      const platform = { cny: 50000, usd: 7000 }
+      window.__costFixture.byId = { [child.id]: { ...main, ...platform, platform } }
+      window.__pushStats('sessionList', { projectionsBySession: { 'smoke-stats': { values: { subagentCatalog: [child] } } } })
+    }, TOTAL)
+    await expectFigures(t, '¥4.9500', '¥0.0623')
+    await t.page.evaluate(() => window.__pushStats('sessionList', { projectionsBySession: {} }))
+    await expectFigures(t, '¥4.9500', '¥0.0623')
+    await t.prefs({ billingCurrency: 'off' })
+    await t.page.waitForFunction(selector => document.querySelectorAll(selector).length === 1, t.surface('mascot.bubble-row'))
+    t.expectThat.equal((await readBubble(t)).rows.map(line => line.kind), ['balance'], 'billing off drops the whole cost group')
+  })
+
+  test('the bubble follows nested settlements once, even across completion, currency changes and remounts', async (t) => {
+    await pricedCrab(t)
+    await t.page.evaluate(() => {
+      window.__balanceFixture = { ok: true, value: { status: 'ready', value: [{ currency: 'CNY', balance: '10' }], bonusWallets: [] } }
+    })
+    await publishTeam(t, 20000, 10000, true)
+    await t.page.hover(t.surface('mascot.crab-hit'))
+    const first = await expectFigures(t, '¥10.0000', '¥0.0423')
+    t.expectThat.equal(first.rows[1].text.split('¥')[0].includes('2'), true, 'the label counts the two local subagents')
+    t.expectThat.equal(await t.read.text(t.surface('stats.inline-cost')), '¥0.0123', 'the composer still shows only the parent')
+    const asked = await t.page.evaluate(() => window.__costRequests.map(item => item.id).filter(id => id && id !== 'smoke-stats'))
+    t.expectThat.equal(asked, ['fork', 'vendor'], 'only distinct local descendants need cost reads')
+
+    await publishTeam(t, 120000, 30000, true)
+    await expectFigures(t, '¥9.9000', '¥0.1623')
+    await publishTeam(t, 130000, 40000, false)
+    await expectFigures(t, '¥9.8900', '¥0.1823')
+    await t.prefs({ billingCurrency: 'USD' })
+    await expectFigures(t, '¥9.8900', '$0.0117')
+    await t.prefs({ billingCurrency: 'CNY' })
+    await expectFigures(t, '¥9.8900', '¥0.1823')
+
+    await t.prefs({ mascot: 'off' })
+    await t.page.locator(t.surface('mascot.bubble')).waitFor({ state: 'detached' })
+    await t.prefs({ mascot: 'crab' })
+    await t.page.hover(t.surface('mascot.crab-hit'))
+    await expectFigures(t, '¥9.8900', '¥0.1823')
+    await showSession(t, '')
+    await showSession(t, 'smoke-stats')
+    await t.page.hover(t.surface('mascot.crab-hit'))
+    await expectFigures(t, '¥9.8900', '¥0.1823')
+  })
+
   test('resting on the crab shows the balance above the conversation\'s cost, the cost quieter and equal to the statistics line, the balance falling as it grows', async (t) => {
     await pricedCrab(t)
     // The platform's own long decimals, and a gifted wallet beside the topped-up one.

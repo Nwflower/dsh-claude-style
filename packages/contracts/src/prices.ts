@@ -2,6 +2,12 @@
  * Shared official price snapshot and arithmetic (D73); currency tables remain distinct.
  * `costMicro` returns millionths of the currency, so `tokens × rate per million` needs no division.
  */
+import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
+
+/** A route with no directory yet may be official; a known external provider never spends the wallet. */
+export function platformBilledProvider(provider: string | null): boolean {
+  return provider === null || provider === OFFICIAL_MODEL_GROUP || provider === ACCOUNT_MODEL_GROUP
+}
 
 /** The two currencies the snapshot carries, in the settings' order. */
 export const CURRENCY_CNY = 'CNY'
@@ -75,10 +81,16 @@ export interface PriceUsage {
   cacheWrite: number
 }
 
-/** What a session's cost route answers, in both currencies. */
-export interface SessionCostAnswer {
+export interface CostAmounts {
   cny: number
   usd: number
+}
+
+/** The full transcript stays available to the statistics; a parent only adds the child's own work. */
+export interface SessionCostAnswer extends CostAmounts {
+  inherited?: CostAmounts
+  /** Platform-billed settlements after the inherited cut, excluding third-party providers. */
+  platform?: CostAmounts
   /** Whether every settlement could be priced: a settlement with no route is left out. */
   partial: boolean
   /** The route the latest settlement named; a streaming estimate is priced at it. */

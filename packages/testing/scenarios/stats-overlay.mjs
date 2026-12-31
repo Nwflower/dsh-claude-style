@@ -20,7 +20,7 @@
  * (D92): the table is what a lane names a skin mark through.
  */
 import { surfaceAttribute as mark, surfaceSelector as selector } from '../surface.mjs'
-import { COMPOSER_CARD_SELECTOR, COMPOSER_SELECTOR, CONVERSATION_SCROLL_SELECTOR, CONVERSATION_SESSION_ATTRIBUTE, CONVERSATION_SESSION_SELECTOR, SESSION_ROW_KEY_ATTRIBUTE, SIDEBAR_NEW_SESSION_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { COMPOSER_CARD_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_SELECTOR, PHASE_ATTRIBUTE, CONVERSATION_SCROLL_SELECTOR, CONVERSATION_SESSION_ATTRIBUTE, CONVERSATION_SESSION_SELECTOR, SESSION_ROW_KEY_ATTRIBUTE, SIDEBAR_NEW_SESSION_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { sendPrompt, waitForTurn } from '../prompt.mjs'
 const PAGE_ZOOM = mark('skin.page-zoom')
 const COMPOSER_GAP = mark('composer.bottom-gap')
@@ -193,6 +193,8 @@ const readFooter = (page) => page.evaluate(([cardSelector, lineMark, partMark, g
 async function readFooterSwitch(page) {
   const firstSession = await page.locator(CONVERSATION_SESSION_SELECTOR).getAttribute(CONVERSATION_SESSION_ATTRIBUTE)
   await page.locator(SIDEBAR_NEW_SESSION_SELECTOR).first().click()
+  // The old editor is still focusable until the conversation frame switches to the home phase (D91).
+  await page.locator(`[${PHASE_ATTRIBUTE}="hero"] ${COMPOSER_INPUT_SELECTOR}`).waitFor({ state: 'visible' })
   await sendPrompt(page, 'A second conversation for the compact composer.')
   await waitForTurn(page)
   const target = await page.locator(`[${SESSION_ROW_KEY_ATTRIBUTE}="session:${firstSession}"]`).elementHandle()

@@ -17,8 +17,8 @@ import { noteUnpricedModel } from './billing-editor'
 import { fallbackPieRest, paintContextPie, readPieRest, releaseContextPie } from './context-meter-pie'
 import { CONTEXT_STATS_ATTR, CONTEXT_PANEL_ATTR, clearStrayContextNodes, contextMeters, contextPanel, findContextMeter, markContextMeter, meterOccupancy, releaseCardWatch, releaseDialogWatch } from './stats-panel'
 import { contextRampKey, isContextDarkTheme, writeContextRamp } from './context-ramp'
-import { priceFor, priceModelId, priceTierAt } from '@dsh-claude-style/contracts/prices'
-import { platformBilledProvider } from '../../shared/account-balance'
+import { platformBilledProvider, priceFor, priceModelId, priceTierAt } from '@dsh-claude-style/contracts/prices'
+import { createSubagentCosts } from './subagent-costs'
 import { overlayBilling } from '@dsh-claude-style/contracts/billing-table'
 import type { Currency } from '@dsh-claude-style/contracts/prices'
 import type { HostContext, HostText } from '@dsh-claude-style/engine/host'
@@ -349,8 +349,18 @@ export function createSessionStats(ctx: HostContext, ring: () => MeterRingFace |
     const billing = currency()
     if (watch === null || billing === null) return null
     const read = reading()
-    return { sessionId: watch.sessionId, cost: read.cost, currency: billing, pending: read.costPending, official: officialRoute() }
+    const unit = billing === 'CNY' ? 'cny' : 'usd'
+    const answer = cost.value()
+    let platformCost: number | null = null
+    if (read.cost !== null && answer !== null) {
+      const official = officialRoute()
+      const settled = answer.platform?.[unit] ?? (official ? answer[unit] : 0)
+      platformCost = settled + (official ? read.cost - answer[unit] : 0)
+    }
+    return { sessionId: watch.sessionId, cost: read.cost, currency: billing, pending: read.costPending, platformCost }
   }
+
+  const family = createSubagentCosts(ctx, sessionCost, listenFigures)
 
   /**
    * A projection frame landed: both surfaces are the skin's own nodes, so they
@@ -520,11 +530,8 @@ export function createSessionStats(ctx: HostContext, ring: () => MeterRingFace |
     close() {
       binding.close()
     },
-    sessionCost,
+    watchSessionCosts: family.watch,
     figures,
-    /** Be told whenever the figures are written again; the return stops it. */
-    onSessionCost: listenFigures,
-    /** The same word, for the face that prints the figures rather than the cost alone. */
     onFigures: listenFigures,
     /**
      * The viewport moved under the panel: the host re-places it from its anchor,
@@ -552,6 +559,7 @@ export function createSessionStats(ctx: HostContext, ring: () => MeterRingFace |
       releaseWatch()
       offCost()
       offPrefs()
+      family.stop()
       cost.stop()
       figureListeners.clear()
       // The structure bus behind the estimate's call rows goes with the rest.

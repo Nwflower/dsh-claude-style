@@ -1,14 +1,9 @@
 import { CLIENT_VERSION } from 'virtual:dsh-claude-style/generated'
 import { hostRemoteAccount } from '@dsh-claude-style/engine/host'
 import { activeLocale } from '../core/i18n'
-import { ACCOUNT_MODEL_GROUP, OFFICIAL_MODEL_GROUP } from '@dsh-claude-style/contracts/services'
+import type { SessionCostReading } from './session-projections'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { HostAccountClient, HostWallet } from '@dsh-claude-style/contracts/account'
-
-/** Keep the balance available before a directory answers; known external routes never spend it. */
-export function platformBilledProvider(provider: string | null): boolean {
-  return provider === null || provider === OFFICIAL_MODEL_GROUP || provider === ACCOUNT_MODEL_GROUP
-}
 
 /** Host Remote validates this descriptor on every call; locale and zone must be read at call time.
  * CLIENT_VERSION is the bundle version because the host build version is unavailable here.
@@ -25,6 +20,25 @@ export function accountClient(ctx: HostContext): HostAccountClient {
 export interface BalanceTotal {
   currency: HostWallet['currency']
   micro: number
+  at: number
+  spending: Map<string, { first: number, last: number }>
+}
+
+/** Baselines live with the cached wallet: a remount reuses them, a fresh account read replaces them. */
+export function remainingBalance(total: BalanceTotal, readings: readonly SessionCostReading[]) {
+  for (const { sessionId, currency, platformCost, createdAt } of readings) {
+    if (platformCost === null || currency !== total.currency) continue
+    const seen = total.spending.get(sessionId)
+    if (seen) seen.last = platformCost
+    else {
+      // A child born after this wallet snapshot may have settled before the first hover.
+      const first = createdAt !== undefined && createdAt > total.at ? 0 : platformCost
+      total.spending.set(sessionId, { first, last: platformCost })
+    }
+  }
+  let remaining = total.micro
+  for (const { first, last } of total.spending.values()) remaining -= last - first
+  return remaining
 }
 
 /**
@@ -49,7 +63,8 @@ function totalsOf(wallets: readonly HostWallet[]): BalanceTotal[] {
     if (!Number.isFinite(micro)) throw new Error(`dsh-claude-style: the account balance "${wallet.balance}" is not a number`)
     totals.set(wallet.currency, (totals.get(wallet.currency) ?? 0) + micro)
   }
-  return [...totals].map(([currency, micro]) => ({ currency, micro }))
+  const at = Date.now()
+  return [...totals].map(([currency, micro]) => ({ currency, micro, at, spending: new Map() }))
 }
 
 /** How long one answer stands before the next ask reads the platform again. */

@@ -55,6 +55,10 @@ export interface SessionCostReading {
   cost: number | null
   currency: Currency
   pending: boolean
-  /** Whether the route bills at the platform's own list (the official models only). */
-  official: boolean
+  /** Only this session's platform-billed work moves the wallet, in the same currency. */
+  platformCost: number | null
+  createdAt?: number
 }
+
+/** First the visible session, then its distinct local descendants. Empty on the home page or with billing off. */
+export type SessionCostListener = (readings: readonly SessionCostReading[]) => void

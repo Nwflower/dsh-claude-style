@@ -168,5 +168,6 @@
   "mascotScopeHome": { "zh": "首页", "en": "Home" },
   "mascotScopeAll": { "zh": "首页与对话", "en": "Home and conversation" },
   "mascotBalanceLabel": { "zh": "余额", "en": "Balance" },
+  "mascotSessionWithAgents": { "zh": "会话（含 {count} 个子智能体）", "en": "Session (subagents: {count})" },
   "mascotSessionLabel": { "zh": "会话", "en": "Session" }
 }

@@ -1,6 +1,6 @@
 import { SESSION_STATS_ATTR } from '../../constants'
 import { createSessionStats } from './session-stats'
-import type { SessionCostReading, SessionFigures } from '../../shared/session-projections'
+import type { SessionCostListener, SessionFigures } from '../../shared/session-projections'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import type { CloseReason, FeatureHandle } from '@dsh-claude-style/engine/scheduler'
 import type { FeatureUi } from '../../core/feature'
@@ -11,8 +11,7 @@ import type manifest from './context-stats.manifest'
  * the streaming answer's estimate in them, its cost, and word of each rewrite.
  */
 export interface ContextStatsHandle extends FeatureHandle {
-  sessionCost(): SessionCostReading | null
-  onSessionCost(listener: () => void): () => void
+  watchSessionCosts(listener: SessionCostListener): () => void
   /** The figures the composer's line prints, for a second face of the same session (D113). */
   figures(): SessionFigures | null
   onFigures(listener: () => void): () => void
@@ -58,8 +57,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     close(reason?: CloseReason) {
       if (reason === 'composer') stats.close()
     },
-    sessionCost: stats.sessionCost,
-    onSessionCost: stats.onSessionCost,
+    watchSessionCosts: stats.watchSessionCosts,
     figures: stats.figures,
     onFigures: stats.onFigures,
   }

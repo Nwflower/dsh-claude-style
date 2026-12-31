@@ -129,7 +129,10 @@
       if (url === '/dsh-claude-style/prices') {
         return Promise.resolve(jsonResponse({ ok: true, document: cost.prices, fetchedAt: new Date().toISOString() }))
       }
-      if (cost.hold !== true) return Promise.resolve(jsonResponse({ ok: true, value: cost.value }))
+      if (cost.hold !== true) {
+        var answer = cost.byId && Object.hasOwn(cost.byId, reading.id) ? cost.byId[reading.id] : cost.value
+        return Promise.resolve(jsonResponse({ ok: true, value: answer }))
+      }
       return new Promise(function (resolve) {
         ;(window.__costReleasers = window.__costReleasers || []).push(function (value) {
           reading.released = true

@@ -12,7 +12,7 @@
     // Both projections start absent, the way a session whose baseline has not
     // landed yet answers: the skin's block holds the numbers' place until
     // __pushStats delivers the first frame.
-    var values = { sessionStats: undefined, tokenUsage: undefined }
+    var values = { sessionStats: undefined, tokenUsage: undefined, sessionList: { ids: [], byId: {}, projectionsBySession: {} } }
     var listeners = {}
     var faces = {}
     // Every key answers with a face — absence is an undefined snapshot, never a
@@ -41,10 +41,7 @@
     return {
       sessions: {
         selected: 'smoke-stats',
-        list: {
-          getSnapshot: function () { return { ids: [], byId: {}, projectionsBySession: {} } },
-          subscribe: function () { return function () {} },
-        },
+        list: faceOf('sessionList'),
         binding: function (id) {
           if (id !== 'smoke-stats') return undefined
           return { sessionId: id, session: { projections: { faceOf: faceOf } } }

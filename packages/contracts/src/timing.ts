@@ -4,7 +4,7 @@
  */
 
 /** The end-to-end lane's scenarios; the lane checks its own names against these. */
-export const E2E_SCENARIOS = ['conversation', 'systemTypography', 'messageActions', 'messageAnswerActions', 'messageRewindFiles', 'mobileHome', 'composerViewport', 'composerLive', 'workspaceSelection', 'narrow', 'tool', 'fileMerge', 'send', 'sendFull', 'scroll', 'readerScroll', 'returnTail', 'turnSpacer', 'doorPin', 'streamPace', 'streamJitter', 'streamJitterFooter', 'streamJitterInline', 'motion', 'processSummary', 'reasoningStream', 'reasoningContinuous', 'waitLine', 'washLine', 'longSession', 'statsPosition', 'statsOverlay', 'statsFooter', 'sidebarRail', 'sidebarTrack', 'narrowWindow', 'sidebarPeek', 'rightbar', 'sessionPanel', 'sessionPanelClearance', 'contract', 'importance', 'mobileImportance', 'remoteSettings', 'usernameComposition', 'usernameIme', 'customBrand', 'brandingPresets', 'brandingPresetUi', 'dsBot', 'shots'] as const
+export const E2E_SCENARIOS = ['conversation', 'systemTypography', 'messageActions', 'messageAnswerActions', 'messageRewindFiles', 'mobileHome', 'mascotCosts', 'composerViewport', 'composerLive', 'workspaceSelection', 'narrow', 'tool', 'fileMerge', 'send', 'sendFull', 'scroll', 'readerScroll', 'returnTail', 'turnSpacer', 'doorPin', 'streamPace', 'streamJitter', 'streamJitterFooter', 'streamJitterInline', 'motion', 'processSummary', 'reasoningStream', 'reasoningContinuous', 'waitLine', 'washLine', 'longSession', 'statsPosition', 'statsOverlay', 'statsFooter', 'sidebarRail', 'sidebarTrack', 'narrowWindow', 'sidebarPeek', 'rightbar', 'sessionPanel', 'sessionPanelClearance', 'contract', 'importance', 'mobileImportance', 'remoteSettings', 'usernameComposition', 'usernameIme', 'customBrand', 'brandingPresets', 'brandingPresetUi', 'dsBot', 'shots'] as const
 
 /** One timing assumption, and how it is held. */
 interface HostTimingEntry {
@@ -60,6 +60,12 @@ export const HOST_TIMING: HostTimingEntry[] = [
     assumption: 'The host mounts the right panel’s own collapse control only while that panel is expanded, inside a chrome strip under a transformed, clipped subtree.',
     use: 'The skin’s control stands in the header’s row and presses the host’s one, which cannot be placed there: a fixed box inside that subtree is measured from the panel and cut at its edge (features/header-band).',
     checks: ['scenario:rightbar'],
+  },
+  {
+    id: 'host.subagent-costs',
+    assumption: 'The sessions list publishes subagentCatalog and child tokenUsage without opening the child transcript. A fork marks the end of its inherited events before settling its own calls.',
+    use: 'The mascot adds local descendants once and leaves the composer on the visible session.',
+    checks: ['scenario:mascotCosts'],
   },
   {
     id: 'host.session-projections',

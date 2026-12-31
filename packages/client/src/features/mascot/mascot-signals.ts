@@ -1,7 +1,7 @@
-import { findChatTarget, hostSessionStatus, hostSessions, hostSnapshot, readTurnActivity } from '@dsh-claude-style/engine/host'
+import { findChatTarget, hostSessionStatus, hostSessions, hostSnapshot, readTurnActivity, subagentsOf } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import { isNonPrimarySessionOrigin } from '@dsh-claude-style/contracts/services'
-import type { HostChatSnapshot, HostChatTarget, HostFeedEntry, HostSessionEvent, HostSessionListSnapshot, HostSessionStatusSnapshot, HostSnapshotSource, HostSubagentEntry } from '@dsh-claude-style/contracts/services'
+import type { HostChatSnapshot, HostChatTarget, HostFeedEntry, HostSessionEvent, HostSessionListSnapshot, HostSessionStatusSnapshot, HostSnapshotSource } from '@dsh-claude-style/contracts/services'
 
 export interface MascotLevel {
   state: string
@@ -42,12 +42,6 @@ function busySessions(status: HostSessionStatusSnapshot | null, list: HostSessio
     if (!isNonPrimarySessionOrigin(list.byId[id]?.origin) && isRunning(id, status, list)) busy++
   }
   return busy
-}
-
-/** The subagents a session started, as the host's session list catalogues them. */
-function subagentsOf(id: string, list: HostSessionListSnapshot | null): HostSubagentEntry[] {
-  const catalog = list?.projectionsBySession[id]?.values?.subagentCatalog
-  return Array.isArray(catalog) ? catalog as HostSubagentEntry[] : []
 }
 
 /** One working animation per crowd size, as Clawd's working tiers pick them. */

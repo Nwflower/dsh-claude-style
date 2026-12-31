@@ -33,6 +33,7 @@ import { messageActionsScenario } from './scenarios/message-actions.mjs'
 import { messageRewindFilesScenario } from './scenarios/message-rewind-files.mjs'
 import { systemTypographyScenario } from './scenarios/system-typography.mjs'
 import { mobileHomeScenario } from './scenarios/mobile-home.mjs'
+import { mascotCostsScenario } from './scenarios/mascot-costs.mjs'
 import { composerViewportScenario } from './scenarios/composer-viewport.mjs'
 import { composerLiveScenario } from './scenarios/composer-live.mjs'
 import { workspaceSelectionScenario } from './scenarios/workspace-selection.mjs'
@@ -212,6 +213,7 @@ const SCENARIOS = {
    * does not scroll sideways.
    */
   mobileHome: mobileHomeScenario(),
+  mascotCosts: mascotCostsScenario(),
   composerViewport: { ...composerViewportScenario(), frames: true },
   composerLive: composerLiveScenario(),
   workspaceSelection: workspaceSelectionScenario(),

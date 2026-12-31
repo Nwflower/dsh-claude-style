@@ -5,6 +5,8 @@
  */
 
 import type { HostPermissionModesService } from '@dsh-claude-style/contracts/permission-modes'
+import type { HostSessionListSnapshot } from '@dsh-claude-style/contracts/services'
+import type { CatalogChild, CatalogSessions, ChildProjection } from '@dsh-claude-style/contracts/subagents'
 import type { HostAccountService } from '@dsh-claude-style/contracts/account'
 import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostPluginPackagesSnapshot, HostPluginSectionGroup, HostPluginSectionNavigation, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
 // Bundled into the client artifact by esbuild (`HOST_PACKAGES` does not externalize it),
@@ -105,6 +107,23 @@ export function hostPermissionModes(lookup: HostServiceLookup | null | undefined
 export function hostSessions(lookup: HostServiceLookup | null | undefined): HostSessionsService | null {
   const sessions = lookup?.get('sessions') as HostSessionsService | undefined
   return sessions ?? null
+}
+
+export function subagentProjection(id: string, list: HostSessionListSnapshot | null): ChildProjection | undefined {
+  return list?.projectionsBySession[id] as ChildProjection | undefined
+}
+
+/** One durable, direct-child catalog, shared by the activity and cost readers (D3, D43). */
+export function subagentsOf(id: string, list: HostSessionListSnapshot | null): readonly CatalogChild[] {
+  const catalog = subagentProjection(id, list)?.values?.subagentCatalog
+  return Array.isArray(catalog) ? catalog : []
+}
+
+/** A cold child need not have a retained binding; load its missing catalog once through the host. */
+export function loadSubagentCatalog(sessions: CatalogSessions, id: string, list: HostSessionListSnapshot | null) {
+  const projection = subagentProjection(id, list)
+  if (projection?.values?.subagentCatalog !== undefined) return
+  if (projection?.state === undefined || projection.state === 'idle') void sessions.refreshProjections?.(id)
 }
 
 export function hostUiSession(lookup: HostServiceLookup | null | undefined): HostUiSessionService | null {
