@@ -24,10 +24,8 @@ export function installHeroFrameSlot(
   function HeroFrameProbe({ hero }: { readonly hero: boolean }) {
     const markerRef = React.useRef<HTMLSpanElement | null>(null)
     React.useLayoutEffect(() => {
-      if (!hero) {
-        callbacks.onHeroRootChange(null)
-        return
-      }
+      // Embedded conversations share this slot; only the home that claimed the root may clear it (D43).
+      if (!hero) return
       const root = markerRef.current?.closest<HTMLElement>(`[${PHASE_ATTRIBUTE}="hero"]`) ?? null
       callbacks.onHeroRootChange(root)
       return () => { callbacks.onHeroRootChange(null) }
@@ -46,8 +44,8 @@ export function installHeroFrameSlot(
 
   const fiber: HostFiber | null = withSlots(ctx, (slots, scope) => {
     scope.effect(() => slots.inject(HERO_FRAME_SLOT, () => {
+      const unregister = slots.register({ name: HERO_FRAME_SLOT, id: 'dsh-claude-style:home-ripple' }, HeroFrameWrapper)
       callbacks.onDeclaredChange(true)
-      const unregister = slots.register({ name: HERO_FRAME_SLOT }, HeroFrameWrapper)
       return () => {
         unregister()
         callbacks.onHeroRootChange(null)

@@ -4,7 +4,7 @@
  * permission label share that left edge while their cards keep their own.
  *
  * @capability home-layout
- * @features home,composer
+ * @features home,composer,home-ripple
  * @risk The home page's left-hand content reads ragged, and the permission line slips away from the draft it belongs to.
  */
 import { host, spec, surface } from '../../fixtures/behaviour.mjs'
@@ -113,6 +113,21 @@ function readContentLine(t) {
 }
 
 export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ test }) => {
+  test('the ripple field leaves the studio content in place in both themes and follows the home layout', async (t) => {
+    await mountStudio(t)
+    const field = t.page.locator(surface('home-ripple.canvas'))
+    const before = await readContentLine(t)
+    await t.prefs({ homeRipple: true })
+    for (const dark of [false, true]) {
+      await t.page.evaluate(([attr, on]) => document.body.toggleAttribute(attr, on), [host('shell.dark-theme'), dark])
+      await field.waitFor({ state: 'visible' })
+      await t.settle()
+      t.expectThat.equal(await readContentLine(t), before, 'the background leaves the content line unchanged')
+    }
+    await t.prefs({ homeLayout: 'off' })
+    await field.waitFor({ state: 'detached' })
+  })
+
   test('the studio home starts its content on the input text line', async (t) => {
     await mountStudio(t)
     const reading = await readContentLine(t)

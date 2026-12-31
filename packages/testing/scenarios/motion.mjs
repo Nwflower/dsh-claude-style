@@ -14,7 +14,7 @@
  * model silent past the overtime mark, so the badge comes and goes in one turn.
  * The page runs the studio home, which draws the usage panel.
  */
-import { waitForSkin } from '../dsh-web.mjs'
+import { dismissOverlays, waitForSkin } from '../dsh-web.mjs'
 import { recordUntil } from '../lane.mjs'
 import { openSkinSettings } from './remote-settings.mjs'
 
@@ -179,6 +179,7 @@ function motionScenario({ check }) {
       notes.greeting = await animationOf(page, HOST.greeting)
       await page.waitForFunction(() => (window.__motionReveal ?? []).length > 0, undefined, { timeout: 30000 }).catch(() => {})
       notes.reveal = await page.evaluate(() => window.__motionReveal ?? [])
+      if (!await dismissOverlays(page)) throw new Error('the first-run overlay blocks the settings shortcut')
       await openSkinSettings(page)
       notes.slide = await readTabSlide(page, 1)
       // The main window tab carries switches of its own; the general tab has none.

@@ -15,5 +15,6 @@ export default {
     desc: 'homeRippleDesc',
     experimental: true,
   }],
-  cases: ['hero']
+  cases: ['hero'],
+  scenarios: ['mobileHome'],
 } satisfies FeatureManifest
