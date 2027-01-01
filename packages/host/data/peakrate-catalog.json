@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-31T09:13:33Z",
+  "updatedAt": "2027-01-01T09:24:47Z",
   "defaultProfile": "deepseek-v4",
   "profiles": [
     {
@@ -108,7 +108,7 @@
         }
       },
       "source": "https://api-docs.deepseek.com/quick_start/pricing/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-15T09:03:39Z",
       "policyNote": "Direct DeepSeek API Flash 1214 and V4 Pro 0813 are separately priced in the current table, both with a 2:1 peak/off-peak ratio. Use deepseek-flash and deepseek-v4-pro respectively. USD per 1M input/cache/output (peak vs off-peak): Flash 0.30/0.006/1.20 vs 0.15/0.003/0.60; Pro 1.32/0.044/3.96 vs 0.66/0.022/1.98. Only this provider’s Chinese public-holiday exception is applied. No published end date."
     },
@@ -127,7 +127,7 @@
       "events": [],
       "source": "https://chatgpt.com/codex",
       "sourceNote": "Personal countdown saved in this browser. Set the next reset shown in your Codex usage.",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-06T21:40:25Z"
     },
     {
@@ -167,7 +167,7 @@
         }
       },
       "source": "https://ollama.com/pricing",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-02T07:38:28Z"
     },
     {
@@ -209,7 +209,7 @@
         }
       },
       "source": "https://above.dev/docs",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-02T07:38:28Z"
     },
     {
@@ -249,7 +249,7 @@
         }
       },
       "source": "https://aihubmix.com/model/deepseek-v4.1-flash",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T22:19:11Z",
       "policyNote": "This clock follows the published model-catalog schedule for deepseek-v4.1-flash, daily 01:00–04:00 and 06:00–10:00 UTC. Provider-specific routes and automatic fallback can differ; a chosen-route price guarantee is unverified. Current catalog USD per 1M input/cache/output: off-peak 0.155/0.0031/0.62, peak 0.3098/0.006196/1.2392, approximately—not exactly—2×. The same catalog’s top-level prices (0.1408/0.002816/0.5632) conflict with those tier defaults; no single settled rate is certified. This is not the separate dated Flash 1017 promotion. No published end date for the catalog schedule."
     },
@@ -370,7 +370,7 @@
         }
       },
       "source": "https://help.aliyun.com/en/model-studio/deepseek-v4-1-flash",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-30T09:10:24Z",
       "policyNote": "Verified for deepseek-v4.1-flash, its dated snapshots deepseek-v4.1-flash-1017 and deepseek-v4.1-flash-1214, deepseek-v4-pro, deepseek-v4-pro-0813 and deepseek-v4-flash-0731. The undated deepseek-v4.1-flash ID now maps to the 1214 snapshot. Use the model pages for supported deployments and exact regional prices. Beijing list rates in CNY per million input / implicit cache hit / output tokens, busy vs idle: Flash 2 / 0.04 / 8 vs 1 / 0.02 / 4; Pro 9 / 0.9 / 27 vs 4.5 / 0.45 / 13.5. Pro pricing: https://help.aliyun.com/en/model-studio/deepseek-v4-pro. Official notice (https://www.aliyun.com/notice/118983) sets the expanded schedule from Dec 18, 2026 00:00 Beijing, with actual change time possibly varying; no published end date."
     },
@@ -469,7 +469,7 @@
         "offPeak": { "name": "Off-peak rate", "status": "Off-peak rate is active now", "badge": "0.5× peak" }
       },
       "source": "https://help.aliyun.com/zh/model-studio/confidential-inference",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-19T09:01:22Z"
     },
     {
@@ -518,7 +518,7 @@
         }
       },
       "source": "https://support.huaweicloud.com/intl/en-us/price-maas/price-maas-0002.html",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-21T09:01:06Z"
     },
     {
@@ -571,7 +571,7 @@
         }
       },
       "source": "https://toapis.com/model-guide/deepseek-v4-1-flash",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-22T09:01:43Z"
     },
         {
@@ -862,7 +862,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/promotions-and-pricing-notices/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z"
     },
     {
@@ -970,7 +970,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/pricing-and-usage/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z"
     },
     {
@@ -1032,7 +1032,7 @@
         }
       },
       "source": "https://docs.z.ai/devpack/overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-08T07:10:52Z"
     },
     {
@@ -1111,7 +1111,7 @@
         }
       },
       "source": "https://docs.z.ai/devpack/overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-27T23:50:45Z"
     },
     {
@@ -1149,7 +1149,7 @@
         }
       },
       "source": "https://help.aliyun.com/en/model-studio/token-plan-personal-overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T22:19:11Z",
       "policyNote": "China Beijing Token Plan coding/agent tools only · official overview confirms a limited-time 60% discount from 22:00–08:00 Beijing for Qwen3.8-Max and Qwen3.8-Flash · no published end date · Personal edition in China (Beijing), interactive coding/agent tools only, not the pay-as-you-go API. No general discount is inferred for unlisted model IDs."
     },
@@ -1256,7 +1256,7 @@
         }
       },
       "source": "https://help.aliyun.com/zh/model-studio/token-plan-personal-overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-30T09:10:24Z",
       "policyNote": "China (Beijing) Personal and Team Token Plans for supported coding tools, not pay-as-you-go API. Eligible IDs: deepseek-v4-pro-0813, deepseek-v4-flash-0731, deepseek-v4.1-flash-1214, deepseek-v4.1-flash-1017 and deepseek-v4.1-flash. Off-peak consumes half the normal Credits. Weekends (including makeup workdays) and Chinese public holidays are fully off-peak. Official notice (https://www.aliyun.com/notice/118983) sets the expanded schedule from Dec 18, 2026 00:00 Beijing, with actual change time possibly varying; no published end date. Team terms: https://help.aliyun.com/zh/model-studio/token-plan-team-overview"
     },
@@ -1295,7 +1295,7 @@
         }
       },
       "source": "https://mimo.mi.com/docs/en-US/tokenplan/Token%20Plan/team",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z"
     },
     {
@@ -1332,7 +1332,7 @@
         }
       },
       "source": "https://docs.qoder.cn/en/product-overview/qwen-3-7-series-model-staggering-discount",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-02T06:47:47Z"
     },
     {
@@ -1371,7 +1371,7 @@
         }
       },
       "source": "https://docs.qoder.cn/en/product-overview/qwen-3-7-series-model-staggering-discount",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-02T07:38:28Z"
     },
     {
@@ -1435,7 +1435,7 @@
         }
       },
       "source": "https://docs.qoder.cn/en/product-overview/qwen-3-7-series-model-staggering-discount",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z",
       "temporary": true
     },
@@ -1490,7 +1490,7 @@
         }
       },
       "source": "https://docs.qoder.cn/en/product-overview/qwen-3-7-series-model-staggering-discount",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z"
     },
         {
@@ -1541,7 +1541,7 @@
         }
       },
       "source": "https://intl.cloud.tencent.com/zh/document/product/1300/78937",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z",
       "policyNote": "TokenHub API prices in USD per million tokens, for the exact vendor-direct models named in this entry. Vendor-direct Flash 1214 (alias deepseek/deepseek-flash): off-peak input/cache-hit/output 0.15/0.003/0.6; peak 0.30/0.006/1.2. Vendor-direct Pro 0813 (aliases deepseek-v4-pro-202606, deepseek/deepseek-v4-pro-0813, deepseek/deepseek-v4-pro): off-peak 0.66/0.022/1.98; peak 1.32/0.044/3.96. Billing follows request reception time, not completion. Weekday Beijing 09:00–12:00 and 14:00–18:00 peak; weekends idle. No Chinese-public-holiday exemption or end date is stated. The source is the current pricing page, not the separate model catalog. This page does not establish a subscription-credit or Enterprise Pro Plan restriction; no such restriction is inferred."
     },
@@ -1592,7 +1592,7 @@
         }
       },
       "source": "https://intl.cloud.tencent.com/zh/document/product/1300/78937",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z",
       "policyNote": "TokenHub API prices in USD per million tokens, for the exact non-vendor models named in this entry. Non-vendor Flash 1214 (deepseek-v4.1-flash-1214), Flash 1017 (deepseek-v4.1-flash-1017) and undated Flash (deepseek-v4.1-flash): off-peak input/cache-hit/output 0.15/0.003/0.6; peak 0.30/0.006/1.2. Non-vendor Pro 0813 (deepseek-v4-pro-0813): off-peak 0.66/0.022/1.98; peak 1.32/0.044/3.96. Plain deepseek-v4-pro is flat-priced (1.74/0.145/3.48) and is not covered by this clock. Billing follows request reception time, not completion. Weekday Beijing 09:00–12:00 and 14:00–18:00 peak; weekends idle. No Chinese-public-holiday exemption or end date is stated. The source is the current pricing page, not the separate model catalog. This page does not establish a subscription-credit or Enterprise Pro Plan restriction; no such restriction is inferred."
     },
@@ -1633,7 +1633,7 @@
         }
       },
       "source": "https://docs.swarms.ai/docs/documentation/resources/pricing",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z"
     },
         {
@@ -1741,7 +1741,7 @@
         }
       },
       "source": "https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z",
       "policyNote": "Time-zone assumption: the official pricing document does not explicitly label a time zone; this clock assumes Beijing time. Baidu’s Dec 22, 2026 update lists Flash 1017, the undated Flash and Pro 0813 with daily busy hours 08:00–22:00 and idle hours 22:00–08:00. Flash 1214 has a separate weekday-peak clock. No public-holiday exemption is stated for these daily-schedule models. The earlier Sep 24–Oct 7 campaign has ended; standard prices now apply."
     },
@@ -1800,7 +1800,7 @@
         }
       },
       "source": "https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-08T07:10:52Z",
       "policyNote": "Time-zone assumption: the official campaign confirms the prices and Oct 7 at 23:59 deadline but does not explicitly label a time zone. This clock retains Beijing time; verify the cutoff in your console."
     },
@@ -1858,7 +1858,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/promotions-and-pricing-notices/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z",
       "enabled": false,
       "disabledReason": "Previously published MiMo promotional discount is no longer present in the current promotion index or model page; continued eligibility and the offer end time are unverified."
@@ -1950,7 +1950,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/promotions-and-pricing-notices/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-04T09:01:24Z"
     },
     {
@@ -2039,7 +2039,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/promotions-and-pricing-notices/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z"
     },
     {
@@ -2096,7 +2096,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/promotions-and-pricing-notices/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z",
       "enabled": false,
       "disabledReason": "Previously published MiMo promotional discount is no longer present in the current promotion index or model page; continued eligibility and the offer end time are unverified."
@@ -2163,7 +2163,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/models/glm-5-2/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T22:19:11Z",
       "policyNote": "API and web app offer: 60% of the standard reference price. The source publishes only the start date Aug 12, 2026, not an exact hour or time zone. The historical midnight Beijing boundary in this clock is an assumption, not a verified effective instant. Current offer pricing is confirmed; no published end date, and platform settlement controls."
     },
@@ -2229,7 +2229,7 @@
         }
       },
       "source": "https://docs.b.ai/llmservice/models/glm-5-3/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T22:19:11Z",
       "policyNote": "API and web app offer: 90% of the standard reference price. The source publishes only the start date Aug 14, 2026, not an exact hour or time zone. The historical midnight Beijing boundary in this clock is an assumption, not a verified effective instant. Current offer pricing is confirmed; no published end date, and platform settlement controls."
     },
@@ -2269,7 +2269,7 @@
         }
       },
       "source": "https://docs.qoder.cn/en/product-overview/qwen-3-7-series-model-staggering-discount",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-19T09:01:48Z"
     },
     {
@@ -2323,7 +2323,7 @@
         }
       },
       "source": "https://docs.qoder.cn/en/product-overview/qwen-3-7-series-model-staggering-discount",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-10T00:26:17Z"
     },
     {
@@ -2364,7 +2364,7 @@
         }
       },
       "source": "https://www.alibabacloud.com/help/en/model-studio/model-pricing",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-02T07:38:28Z"
     },
     {
@@ -2405,7 +2405,7 @@
         }
       },
       "source": "https://docs.siliconflow.cn/docs/release-notes/overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-06T21:41:06Z"
     },
     {
@@ -2446,7 +2446,7 @@
         }
       },
       "source": "https://goldflow.cc/pricing/deepseek-v4-1-flash-260910",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-11T07:01:23Z"
     },
     {
@@ -2484,7 +2484,7 @@
         }
       },
       "source": "https://docs.qwencloud.com/token-plan/personal/token-plan-personal-overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-10-15T07:04:41Z",
       "policyNote": "QwenCloud Token Plan Individual only, Singapore region with Global deployment. Eligible IDs: qwen3.8-max and qwen3.8-flash. The Team page does not publish this Qwen discount. Not the pay-as-you-go API or Alibaba's China Beijing Token Plan. Interactive use in compatible AI tools only; automated scripts and application backends are excluded. No published effective date or end date."
     },
@@ -2603,7 +2603,7 @@
         }
       },
       "source": "https://docs.qwencloud.com/token-plan/personal/token-plan-personal-overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-30T09:10:24Z",
       "policyNote": "QwenCloud Token Plan Individual and Team only, Singapore region with Global deployment. Eligible IDs: deepseek-v4-pro-0813, deepseek-v4-flash-0731, deepseek-v4.1-flash, deepseek-v4.1-flash-1017, and deepseek-v4.1-flash-1214. Peak hours are 09:00–12:00 and 14:00–18:00 Beijing time (UTC+8) on weekdays; all other times are off-peak, including all day on weekends (even designated workdays) and Chinese public holidays. The undated deepseek-v4-pro ID is not listed for this discount. Not the pay-as-you-go API or Alibaba’s China Beijing Token Plan. Interactive use in compatible AI tools only; automated scripts and application backends are excluded. Official changelog (https://docs.qwencloud.com/changelog/model-updates/118983) states the expansion was planned for Dec 18, 2026 at 00:00 UTC+8, with exact rollout time possibly varying; no published end date."
     },
@@ -2723,7 +2723,7 @@
         }
       },
       "source": "https://docs.qwencloud.com/models/deepseek-v4-1-flash",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-30T09:10:24Z",
       "policyNote": "QwenCloud pay-as-you-go API, not Token Plan. Applies to deepseek-v4.1-flash (undated maps to the 1214 snapshot), deepseek-v4.1-flash-1017 and deepseek-v4.1-flash-1214 in all six regions. USD per million input/cache-hit/output: Singapore International off-peak 0.15/0.003/0.60 vs peak 0.30/0.006/1.20; Global deployment in China North 2 (Beijing), Germany (Frankfurt), China (Hong Kong), Japan (Tokyo) and US (Virginia) off-peak 0.141/0.003/0.565 vs peak 0.283/0.006/1.131. Weekday peak hours are 09:00–12:00 and 14:00–18:00 Beijing; weekends (including makeup workdays) and Chinese public holidays are off-peak all day. Official changelog (https://docs.qwencloud.com/changelog/model-updates/118983) states the expansion was planned for Dec 18, 2026 at 00:00 UTC+8, with exact rollout time possibly varying; no published end date."
     },
@@ -2781,7 +2781,7 @@
         }
       },
       "source": "https://docs.qoder.cn/en/product-overview/qwen-3-7-series-model-staggering-discount",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-19T09:01:48Z",
       "temporary": true
     },
@@ -2824,7 +2824,7 @@
         }
       },
       "source": "https://ark.volcengine.com/region:cn-beijing/docs/model-pricing.md",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-26T09:23:38Z"
     },
         {
@@ -2876,7 +2876,7 @@
         }
       },
       "source": "https://www.qiniu.com/ai/tokenplan",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z"
     },
     {
@@ -2918,7 +2918,7 @@
         }
       },
       "source": "https://docs.paretoinference.com/pricing",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-15T09:03:39Z"
     },
     {
@@ -2966,7 +2966,7 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/tencent/hy3/endpoints",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-15T09:03:39Z"
     },
     {
@@ -3014,7 +3014,7 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/tencent/hy4-preview/endpoints",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-15T09:03:39Z"
     },
     {
@@ -3060,7 +3060,7 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/minimax/minimax-m3.1-flash/endpoints",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-19T08:58:27Z"
     },
     {
@@ -3108,7 +3108,7 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash/endpoints",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-27T23:29:40Z"
     },
     {
@@ -3156,7 +3156,7 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-27T23:29:40Z"
     },
     {
@@ -3204,7 +3204,7 @@
         }
       },
       "source": "https://openrouter.ai/api/v1/models/deepseek/deepseek-v4.1-flash-1214/endpoints",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-27T23:29:40Z"
     },
     {
@@ -3376,7 +3376,7 @@
         }
       },
       "source": "https://support.huaweicloud.com/price-maas/price-maas-0002.html",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z"
     },
     {
@@ -3424,7 +3424,7 @@
         }
       },
       "source": "https://live-turing-docs.cn.llm.tcljd.com/api-guides/billing/usage/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-20T09:33:03Z"
     },
     {
@@ -3470,7 +3470,7 @@
         }
       },
       "source": "https://live-turing-docs.cn.llm.tcljd.com/api-guides/billing/usage/",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-20T09:33:03Z"
     },
     {
@@ -3518,7 +3518,7 @@
         }
       },
       "source": "https://cloud.tencent.cn/document/product/1759/127343",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-29T09:07:20Z"
     },
     {
@@ -3564,7 +3564,7 @@
         }
       },
       "source": "https://sference.com/docs/pricing",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-14T09:00:53Z"
     },
     {
@@ -3679,7 +3679,7 @@
         }
       },
       "source": "https://api.zabio.ai/v1/public/prices",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-25T09:02:07Z"
     },
     {
@@ -3792,7 +3792,7 @@
         }
       },
       "source": "https://api.zabio.ai/v1/public/prices",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-11-25T09:02:07Z"
     },
     {
@@ -3836,7 +3836,7 @@
         }
       },
       "source": "https://docs.z.ai/devpack/overview",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-08T09:01:19Z"
     },
         {
@@ -3941,7 +3941,7 @@
         }
       },
       "source": "https://cloud.tencent.cn/document/product/1823/133811",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z"
     },
         {
@@ -3988,7 +3988,7 @@
         }
       },
       "source": "https://cloud.tencent.cn/document/product/1823/133811",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z"
     },
     {
@@ -4106,7 +4106,7 @@
         }
       },
       "source": "https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z"
     },
     {
@@ -4183,7 +4183,7 @@
         }
       },
       "source": "https://cloud.tencent.cn/document/product/1823/133811",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z"
     },
     {
@@ -4260,7 +4260,7 @@
         }
       },
       "source": "https://cloud.tencent.cn/document/product/1823/133811",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z"
     },
     {
@@ -4313,7 +4313,7 @@
         }
       },
       "source": "https://goldflow.cc/pricing/deepseek-v4-1-flash-261214",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z"
     },
     {
@@ -4446,7 +4446,7 @@
         }
       },
       "source": "https://aihubmix.com/model/deepseek-v4.1-flash-1214",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-25T12:03:42Z"
     },
     {
@@ -4500,7 +4500,7 @@
         }
       },
       "source": "https://cloud.tencent.cn/document/product/1823/130659",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z"
     },
     {
@@ -4552,7 +4552,7 @@
         }
       },
       "source": "https://www.siliconflow.cn/pricing",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-26T09:23:38Z"
     },
     {
@@ -4635,7 +4635,7 @@
         }
       },
       "source": "https://maas.xfyun.cn/modelSquare",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z"
     },
     {
@@ -4689,7 +4689,7 @@
         }
       },
       "source": "https://tokendance.space/models/deepseek-v4.1-flash-1214",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-28T09:11:07Z"
     },
     {
@@ -4740,7 +4740,7 @@
       },
       "policyNote": "Openference API model DeepSeek-V4.1-Flash-1214-Uncensored (aliases deepseek-v4.1-flash-1214-uncensored, DeepSeek V4.1 Flash 1214 Uncensored). The official catalog at https://api.openference.com/v1/models gives 25% off daily UTC 14:00–24:00 with no weekday filter; all other hours are standard rate. USD per 1M input/output/cached input: standard 0.30/1.20/0.10; off-peak 0.225/0.90/0.075. The discount applies to on-demand credit usage; Minion and Boss plan allowances meter this model at standard rates. The same catalog lists 50% off for DeepSeek-V4.1-Flash-1214 and DeepSeek-V4-Pro-0813, which are separate models not covered by this profile. No published end date; the announcement gives no effective date. Billing-boundary and routing details are not stated.",
       "source": "https://openference.com/models/DeepSeek-V4.1-Flash-1214-Uncensored",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-30T09:41:01Z"
     },
     {
@@ -4779,7 +4779,7 @@
         }
       },
       "source": "https://cloud.tencent.com.cn/document/product/1823/130055",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z",
       "policyNote": "Tencent TokenHub mainland China pay-as-you-go API only; not the international USD TokenHub rows, Token Plan or ADP. Exact model ID deepseek-v4.1-flash-economy (DeepSeek V4.1 Flash 经济版). CNY per million input / cache-hit / output: peak 1.6 / 0.032 / 6.4; off-peak 0.8 / 0.016 / 3.2. Weekday Beijing 09:00–12:00 and 14:00–18:00 peak; weekends idle. Billing follows request reception time, not completion. No Chinese-public-holiday exception or model-specific effective/end date is published."
     },
@@ -4817,9 +4817,357 @@
         }
       },
       "source": "https://www.alibabacloud.com/help/en/pai/product-overview/billing-of-pai-token-service",
-      "verifiedAt": "2026-12-31T09:13:33Z",
+      "verifiedAt": "2027-01-01T09:24:47Z",
       "updatedAt": "2026-12-31T09:13:33Z",
       "policyNote": "PAI Token Service pay-as-you-go only, not Model Studio or QwenCloud. Covers DeepSeek-V4.1-Flash-1017 and undated DeepSeek-V4.1-Flash, DeepSeek-V4-Pro-0813 and DeepSeek-V4-Flash-0731; plain DeepSeek-V4-Pro is flat-priced and outside this clock. Peak hours are 08:00–22:00 Beijing daily; off-peak 22:00–08:00 the next day. No weekend or Chinese-public-holiday exception, billing timestamp rule, effective date or end date is stated. USD per million input / output, peak vs off-peak: Flash 1017/undated 0.3396 / 1.3572 vs 0.1692 / 0.678 in China (Beijing), Germany (Frankfurt) and Japan (Tokyo), and 0.36 / 1.44 vs 0.18 / 0.72 in Singapore International; Pro 0813 1.5264 / 4.5792 vs 0.7632 / 2.2896 in Beijing/Frankfurt/Tokyo, and 1.584 / 4.752 vs 0.792 / 2.376 in Singapore; Flash 0731 0.5088 / 1.5264 vs 0.2544 / 0.7632 in Beijing/Frankfurt/Tokyo, and 0.528 / 1.584 vs 0.264 / 0.792 in Singapore. Plain DeepSeek-V4-Pro is 1.98 / 3.9612 in Beijing/Frankfurt/Tokyo and 2.88 / 5.76 in Singapore. Cache-hit prices are not listed in the DeepSeek tables; the page references a separate context-cache discount."
+    },
+    {
+      "id": "minimax-code-offpeak",
+      "slug": "minimax-code-offpeak",
+      "provider": "MiniMax",
+      "model": "MiniMax language models (M4 / M3.1 Flash / M3 and other subscription models)",
+      "product": "MiniMax Code · M Plan / Token Plan subscriptions",
+      "shortName": "MM",
+      "temporary": true,
+      "title": "MiniMax Code off-peak allowance clock",
+      "subtitle": "Double Token allowance in your local time",
+      "kicker": "MiniMax Code only · 2× Token allowance daily 23:00–09:00 Beijing",
+      "policyNote": "MiniMax Code exclusive offer for M Plan and Token Plan subscribers. During the daily off-peak window 23:00–09:00 Beijing (UTC+8), eligible MiniMax language models consume subscription allowance at 0.5× the normal rate, i.e. double the Token allowance. Applies only to subscription allowance, not paid credit packs. Eligible models are all MiniMax language models supported by the current subscription (examples: M4, M3.1 Flash, M3). The offer is active now; the page gives no start date and says the end will be announced separately. Only usage in MiniMax Code qualifies. The separate DeepSeek V4.1 Flash off-peak discount applies more broadly and is covered by the minimax-deepseek profile.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "23:00"
+          }
+        ],
+        "windowName": "standard-rate",
+        "sourceTitle": "Standard allowance hours (Beijing):",
+        "sourceWindows": "09:00–23:00 · off-peak 23:00–09:00 next day",
+        "sourceNote": "MiniMax Code offer · off-peak daily 23:00–09:00 Beijing · subscription allowance deducted at 0.5× normal (2× Token allowance) · M Plan and Token Plan subscribers; subscription allowance only, excluding paid credit packs · all MiniMax language models supported by the current subscription · offer active now; no published start date; end date to be announced separately"
+      },
+      "periods": {
+        "peak": {
+          "name": "Standard allowance",
+          "status": "Standard allowance consumption is active now",
+          "badge": "1× allowance",
+          "detail": "Subscription allowance is deducted at the normal rate outside the daily 23:00–09:00 Beijing off-peak window."
+        },
+        "offPeak": {
+          "name": "Double Token allowance",
+          "status": "2× Token allowance is active now",
+          "badge": "2× allowance",
+          "detail": "Subscription allowance is deducted at 0.5× the normal rate during 23:00–09:00 Beijing. MiniMax Code only; subscription allowance only, excluding paid credit packs."
+        }
+      },
+      "source": "https://platform.minimaxi.com/docs/m-plan/off-peak-offer",
+      "verifiedAt": "2027-01-01T09:24:47Z",
+      "updatedAt": "2027-01-01T09:24:47Z"
+    },
+    {
+      "id": "minimax-deepseek-v4-1-flash",
+      "slug": "minimax-deepseek",
+      "provider": "MiniMax",
+      "model": "DeepSeek V4.1 Flash 1214",
+      "product": "Subscriptions (M Plan / Token Plan) & paid credit packs",
+      "shortName": "MM",
+      "temporary": false,
+      "title": "MiniMax DeepSeek V4.1 Flash pricing clock",
+      "subtitle": "DeepSeek V4.1 Flash rates in your local time",
+      "kicker": "DeepSeek-Flash · weekday peaks, holidays off-peak",
+      "policyNote": "MiniMax official offer page states that DeepSeek V4.1 Flash follows DeepSeek's official off-peak rule, with 5折 off-peak. The official pricing page lists DeepSeek-Flash at current model version DeepSeek-V4.1-Flash-1214. CNY per million uncached input / cache-hit input / output: peak 2.00 / 0.04 / 8.00; off-peak 1.00 / 0.02 / 4.00. Peak is Monday–Friday 09:00–12:00 and 14:00–18:00 Beijing (UTC+8); all other hours, weekends and Chinese public holidays are off-peak. Applies to all subscriptions (M Plan and Token Plan) and paid credit packs; use in MiniMax Code or via subscription API Key. No published effective date, end date, billing timestamp rule, or adjusted-workday rule beyond the official Chinese public-holiday exemption. The separate MiniMax Code double-allowance offer for MiniMax language models is covered by minimax-code-offpeak.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "publicHolidayDates": [
+          "2026-01-01",
+          "2026-01-02",
+          "2026-01-03",
+          "2026-02-15",
+          "2026-02-16",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-02-19",
+          "2026-02-20",
+          "2026-02-21",
+          "2026-02-22",
+          "2026-02-23",
+          "2026-04-04",
+          "2026-04-05",
+          "2026-04-06",
+          "2026-05-01",
+          "2026-05-02",
+          "2026-05-03",
+          "2026-05-04",
+          "2026-05-05",
+          "2026-06-19",
+          "2026-06-20",
+          "2026-06-21",
+          "2026-09-25",
+          "2026-09-26",
+          "2026-09-27",
+          "2026-10-01",
+          "2026-10-02",
+          "2026-10-03",
+          "2026-10-04",
+          "2026-10-05",
+          "2026-10-06",
+          "2026-10-07",
+          "2027-01-01",
+          "2027-01-02",
+          "2027-01-03",
+          "2027-02-05",
+          "2027-02-06",
+          "2027-02-07",
+          "2027-02-08",
+          "2027-02-09",
+          "2027-02-10",
+          "2027-02-11",
+          "2027-02-12",
+          "2027-02-13",
+          "2027-04-03",
+          "2027-04-04",
+          "2027-04-05",
+          "2027-05-01",
+          "2027-05-02",
+          "2027-05-03",
+          "2027-05-04",
+          "2027-05-05",
+          "2027-06-09",
+          "2027-09-15",
+          "2027-10-01",
+          "2027-10-02",
+          "2027-10-03",
+          "2027-10-04",
+          "2027-10-05",
+          "2027-10-06",
+          "2027-10-07"
+        ],
+        "publicHolidayName": "Chinese public holiday",
+        "publicHolidayTimeZone": "Asia/Shanghai",
+        "publicHolidaySource": "https://english.beijing.gov.cn/latest/news/202611/t20261109_4937887.html",
+        "windowName": "peak",
+        "offDayName": "Weekend",
+        "sourceTitle": "Peak hours (Beijing):",
+        "sourceWindows": "09:00–12:00 · 14:00–18:00",
+        "sourceNote": "Official MiniMax pricing for DeepSeek-Flash · current version DeepSeek-V4.1-Flash-1214 · weekday peak 09:00–12:00 / 14:00–18:00 Beijing; weekends and Chinese public holidays fully off-peak · off-peak 5折 · applies to M Plan / Token Plan subscriptions and paid credit packs, in MiniMax Code or via subscription API Key · no published effective or end date"
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak rate",
+          "status": "Peak rate is active now",
+          "badge": "2× off-peak",
+          "detail": "CNY per million uncached input / cache-hit input / output: 2.00 / 0.04 / 8.00."
+        },
+        "offPeak": {
+          "name": "Off-peak rate",
+          "status": "Off-peak 5折 rate is active now",
+          "badge": "0.5× peak",
+          "detail": "CNY per million uncached input / cache-hit input / output: 1.00 / 0.02 / 4.00."
+        }
+      },
+      "source": "https://platform.minimaxi.com/docs/pricing/overview",
+      "verifiedAt": "2027-01-01T09:24:47Z",
+      "updatedAt": "2027-01-01T09:24:47Z"
+    },
+    {
+      "id": "stepfun-deepseek-v4-1-flash",
+      "slug": "stepfun-deepseek",
+      "provider": "StepFun",
+      "model": "DeepSeek V4.1 Flash",
+      "product": "StepFun API · pay-as-you-go",
+      "shortName": "SF",
+      "temporary": false,
+      "title": "StepFun DeepSeek V4.1 Flash pricing clock",
+      "subtitle": "DeepSeek V4.1 Flash API rates in your local time",
+      "kicker": "deepseek-v4.1-flash · weekday peaks, holidays off-peak",
+      "policyNote": "StepFun pay-as-you-go API only, model ID deepseek-v4.1-flash. CNY per million uncached input / cache-hit input / output: peak 2.00 / 0.04 / 8.00; off-peak 1.00 / 0.02 / 4.00. Peak is Monday–Friday 09:00–12:00 and 14:00–18:00 Beijing (UTC+8), excluding Chinese public holidays; all other hours are off-peak. Other StepFun models are flat-priced. No published effective date, end date, billing timestamp rule, or adjusted-workday rule beyond the official Chinese public-holiday exemption.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "peakWindows": [
+          {
+            "start": "09:00",
+            "end": "12:00"
+          },
+          {
+            "start": "14:00",
+            "end": "18:00"
+          }
+        ],
+        "publicHolidayDates": [
+          "2026-01-01",
+          "2026-01-02",
+          "2026-01-03",
+          "2026-02-15",
+          "2026-02-16",
+          "2026-02-17",
+          "2026-02-18",
+          "2026-02-19",
+          "2026-02-20",
+          "2026-02-21",
+          "2026-02-22",
+          "2026-02-23",
+          "2026-04-04",
+          "2026-04-05",
+          "2026-04-06",
+          "2026-05-01",
+          "2026-05-02",
+          "2026-05-03",
+          "2026-05-04",
+          "2026-05-05",
+          "2026-06-19",
+          "2026-06-20",
+          "2026-06-21",
+          "2026-09-25",
+          "2026-09-26",
+          "2026-09-27",
+          "2026-10-01",
+          "2026-10-02",
+          "2026-10-03",
+          "2026-10-04",
+          "2026-10-05",
+          "2026-10-06",
+          "2026-10-07",
+          "2027-01-01",
+          "2027-01-02",
+          "2027-01-03",
+          "2027-02-05",
+          "2027-02-06",
+          "2027-02-07",
+          "2027-02-08",
+          "2027-02-09",
+          "2027-02-10",
+          "2027-02-11",
+          "2027-02-12",
+          "2027-02-13",
+          "2027-04-03",
+          "2027-04-04",
+          "2027-04-05",
+          "2027-05-01",
+          "2027-05-02",
+          "2027-05-03",
+          "2027-05-04",
+          "2027-05-05",
+          "2027-06-09",
+          "2027-09-15",
+          "2027-10-01",
+          "2027-10-02",
+          "2027-10-03",
+          "2027-10-04",
+          "2027-10-05",
+          "2027-10-06",
+          "2027-10-07"
+        ],
+        "publicHolidayName": "Chinese public holiday",
+        "publicHolidayTimeZone": "Asia/Shanghai",
+        "publicHolidaySource": "https://english.beijing.gov.cn/latest/news/202611/t20261109_4937887.html",
+        "windowName": "peak",
+        "offDayName": "Weekend",
+        "sourceTitle": "Peak hours (Beijing):",
+        "sourceWindows": "09:00–12:00 · 14:00–18:00",
+        "sourceNote": "Official StepFun API pricing · model deepseek-v4.1-flash · weekday peak 09:00–12:00 / 14:00–18:00 Beijing, excluding Chinese public holidays; all other hours off-peak · other models flat-priced · no published effective or end date"
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak rate",
+          "status": "Peak rate is active now",
+          "badge": "2× off-peak",
+          "detail": "CNY per million uncached input / cache-hit input / output: 2.00 / 0.04 / 8.00."
+        },
+        "offPeak": {
+          "name": "Off-peak rate",
+          "status": "Off-peak rate is active now",
+          "badge": "0.5× peak",
+          "detail": "CNY per million uncached input / cache-hit input / output: 1.00 / 0.02 / 4.00."
+        }
+      },
+      "source": "https://platform.stepfun.com/docs/zh/guides/pricing/details",
+      "verifiedAt": "2027-01-01T09:24:47Z",
+      "updatedAt": "2027-01-01T09:24:47Z"
+    },
+    {
+      "id": "baidu-qianfan-ernie-5-5-flash",
+      "slug": "baidu-qianfan-ernie55-flash",
+      "provider": "Baidu Qianfan",
+      "model": "ERNIE-5.5-Flash / ERNIE-5.5-Flash-Preview",
+      "product": "Qianfan API · pay-as-you-go",
+      "shortName": "BD",
+      "temporary": false,
+      "title": "Baidu Qianfan ERNIE-5.5-Flash day/night clock",
+      "subtitle": "ERNIE-5.5-Flash API rates in your local time",
+      "kicker": "ERNIE-5.5-Flash · 2× peak; deep-thinking 活动价 50% off",
+      "policyNote": "Baidu Qianfan pay-as-you-go online-inference API only. Official pricing lists ERNIE-5.5-Flash, version ERNIE-5.5-Flash-Preview. Standard rates in CNY per million uncached input / cache-hit input / output: peak 08:00–22:00 daily 2 / 0.2 / 8; off-peak 22:00–08:00 the next day 1 / 0.1 / 4. A separate 深度思考 (deep-thinking) table lists current 活动价 at half of those list prices: peak 1 / 0.1 / 4; off-peak 0.5 / 0.05 / 2, with the standard rates shown as 原价. No activity period, effective date, end date, time-zone label, or billing timestamp rule is published. The page does not state a weekday or Chinese-public-holiday distinction, so the daily 08:00–22:00 window applies every day; this clock assumes Beijing time because the official page does not label a time zone. Page updated 2026-12-22. Other Qianfan models have separate profiles.",
+      "schedule": {
+        "timeZone": "Asia/Shanghai",
+        "peakDays": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "peakWindows": [
+          {
+            "start": "08:00",
+            "end": "22:00"
+          }
+        ],
+        "windowName": "peak",
+        "sourceTitle": "Peak hours (Beijing time assumed):",
+        "sourceWindows": "08:00–22:00 daily",
+        "sourceNote": "Official Qianfan pricing updated Dec 22, 2026 · ERNIE-5.5-Flash / ERNIE-5.5-Flash-Preview · daily peak 08:00–22:00 and off-peak 22:00–08:00 next day · no weekday or Chinese-public-holiday distinction · standard CNY/M input/cache/output 2/0.2/8 peak and 1/0.1/4 off-peak · separate deep-thinking table shows current 活动价 1/0.1/4 peak and 0.5/0.05/2 off-peak, with standard rates as 原价 · no published activity period, effective date, end date, billing timestamp rule, or time-zone label (Beijing assumed)"
+      },
+      "periods": {
+        "peak": {
+          "name": "Peak rate",
+          "status": "Peak rate is active now",
+          "badge": "2× off-peak",
+          "detail": "CNY per million input / cache-hit input / output: standard 2 / 0.2 / 8; deep-thinking 活动价 1 / 0.1 / 4."
+        },
+        "offPeak": {
+          "name": "Off-peak rate",
+          "status": "Off-peak rate is active now",
+          "badge": "0.5× peak",
+          "detail": "CNY per million input / cache-hit input / output: standard 1 / 0.1 / 4; deep-thinking 活动价 0.5 / 0.05 / 2."
+        }
+      },
+      "source": "https://cloud.baidu.com/doc/qianfan/s/wmh4sv6ya",
+      "verifiedAt": "2027-01-01T09:24:47Z",
+      "updatedAt": "2027-01-01T09:24:47Z"
     }
   ]
 }
