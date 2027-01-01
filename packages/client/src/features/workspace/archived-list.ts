@@ -17,10 +17,17 @@ export const ARCHIVED_PAGE_SIZE = 30
  * when they last moved; both come from the host's snapshots, so the skin's list
  * and the host's filter never disagree about what 已归档 holds.
  */
-export function archivedOrder(archivedIds: readonly string[], byId: Record<string, HostSessionSummary>, current?: string | null): string[] {
+export function archivedOrder(
+  archivedIds: readonly string[],
+  byId: Record<string, HostSessionSummary>,
+  current?: string | null,
+  deletingIds?: readonly string[],
+): string[] {
+  const deleting = deletingIds === undefined || deletingIds.length === 0 ? null : new Set(deletingIds)
   const out: string[] = []
   for (let i = 0; i < archivedIds.length; i++) {
     const id = archivedIds[i]
+    if (deleting?.has(id)) continue
     const summary = byId[id]
     if (summary === undefined || isNonPrimarySessionOrigin(summary.origin) || (summary.blank === true && id !== current)) continue
     out.push(id)
@@ -177,7 +184,7 @@ export function createArchivedList(deps: ArchivedListDeps): ArchivedList {
     const current = deps.host.currentSession()
     const ordered = orderMemo.get([workspaceSnapshot, snapshot, current], () => {
       const byId = snapshot?.byId ?? {}
-      return { order: archivedOrder(workspaceSnapshot?.archivedSessionIds ?? [], byId, current), byId }
+      return { order: archivedOrder(workspaceSnapshot?.archivedSessionIds ?? [], byId, current, workspaceSnapshot?.deletingSessionIds), byId }
     })
     // Only the visible window is signed; a change below it cannot move a held row.
     const sig = signatureMemo.get([ordered, cursor], () => JSON.stringify([

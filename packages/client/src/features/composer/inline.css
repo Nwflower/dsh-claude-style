@@ -50,7 +50,6 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   flex: 0 0 auto;
   overflow: visible;
   height: auto;
-  max-height: none;
 }
 /* The chat fades into the canvas where the composer begins. The seat paints an
    opaque canvas-coloured BAR across its own box — so the bar's height IS the
@@ -117,7 +116,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   border: 1px solid var(--dsw-alias-border-l1);
   border-bottom: none;
   border-radius: var(--dsh-claude-input-corner-radius) var(--dsh-claude-input-corner-radius) 0 0;
-  padding: 12px 14px 10px 14px;
+  padding: 12px calc(14px + var(--dsh-composer-attachment-clearance, 0px)) 10px 14px;
   margin: 0;
   width: 100%;
   max-width: 100%;
@@ -210,21 +209,19 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsh-claude-input-corner-radius);
   min-height: 38px;
-  height: auto;
-  max-height: var(--dsh-composer-text-max-height, 180px);
   box-sizing: border-box;
   display: block;
   width: 100%;
   max-width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 7px 36px 7px 14px;
+  padding: 7px 40px 7px 14px;
   margin: 0;
   position: relative;
   z-index: 2;
   cursor: text;
   box-shadow: 0 1px 3px rgba(20, 20, 19, 0.03);
-  transition: border-color var(--dsh-claude-timing-feedback), box-shadow var(--dsh-claude-timing-feedback);
+  transition: var(--dsh-composer-transition-properties, height var(--dsh-claude-timing-surface), max-height var(--dsh-claude-timing-surface)), border-color var(--dsh-claude-timing-feedback), box-shadow var(--dsh-claude-timing-feedback);
 }
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"][data-has-attachments="true"] [data-input-scroll],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-has-attachments="true"] [data-input-scroll] {
@@ -233,7 +230,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   /* Seamless join with attachment rail above: 1px negative margin prevents subpixel seam without clipping thumbnails */
   margin-top: -1px;
   min-height: 32px;
-  padding: 8px 36px 6px 14px;
+  padding: 8px 40px 6px 14px;
 }
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) [data-composer-card][data-composer-variant="inline"] [data-input-scroll],
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-input-scroll] {

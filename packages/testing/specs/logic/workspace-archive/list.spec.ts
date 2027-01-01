@@ -36,6 +36,7 @@ test('the archive follows host visibility and newest-first ordering', () => {
   }
   expect(archivedOrder(['old', 'child', 'side', 'blank', 'same', 'newest', 'current', 'missing'], byId, 'current'))
     .toEqual(['current', 'newest', 'same', 'old'])
+  expect(archivedOrder(['old', 'same', 'newest'], byId, null, ['same'])).toEqual(['newest', 'old'])
   expect(archivedOrder(['current'], byId, 'other')).toEqual([])
 })
 

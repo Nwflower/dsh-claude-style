@@ -58,6 +58,8 @@ export interface HostWorkspaceListSnapshot {
   phase?: string
   items: HostWorkspaceRow[]
   archivedSessionIds: string[]
+  /** Sessions whose permanent deletion is still in flight on the host. */
+  deletingSessionIds?: readonly string[]
   /** Absent while the host has not published its session pin set. */
   pinnedSessionIds?: readonly string[]
 }
