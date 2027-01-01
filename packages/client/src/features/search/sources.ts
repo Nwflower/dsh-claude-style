@@ -127,22 +127,25 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
 
   /**
    * The sessions a person can open, newest first: the host's list minus
-   * archived ones, subagent children and blank placeholders — the host
-   * tree's own visibility rule with the archived filter off.
+   * subagent children, side conversations and blank placeholders. Archived
+   * sessions are omitted from recents and empty browsing, and included when
+   * matching a nonempty query.
+   * @param includeArchived - whether archived sessions are candidates for the current query.
    */
-  function openableSessions() {
+  function openableSessions(includeArchived = false) {
     const sessions = hostSessions(ctx)
     const workspaces = hostWorkspaces(ctx)
     if (!sessions || !workspaces) return []
     const list = sessions.list.getSnapshot()
     const archive = workspaces.list.getSnapshot()
-    return rowMemos.sessions.get([list, archive], () => {
+    return rowMemos.sessions.get([list, archive, includeArchived], () => {
       const archived = new Set(archive.archivedSessionIds)
       const titles = workspaceTitles(archive)
       const rows: { summary: HostSessionSummary, workspace: string }[] = []
       for (let i = 0; i < list.ids.length; i++) {
         const summary = list.byId[list.ids[i]]
-        if (summary === undefined || summary.blank || isNonPrimarySessionOrigin(summary.origin) || archived.has(summary.id)) continue
+        if (summary === undefined || summary.blank || isNonPrimarySessionOrigin(summary.origin)) continue
+        if (!includeArchived && archived.has(summary.id)) continue
         rows.push({ summary, workspace: titles[summary.id] || '' })
       }
       rows.sort((a, b) => b.summary.updatedAt - a.summary.updatedAt)
@@ -175,14 +178,14 @@ export function createSearchSources(ctx: HostContext, reveal: (sessionId: string
   }
 
   /**
-   * Sessions whose title or workspace name holds the query, newest first,
+   * Sessions whose title or workspace name holds the query, including archived sessions, newest first,
    * then the sessions whose messages hold it, newest hit first, each once
    * — the same merge the host's sidebar search makes. A title match that
    * also has a content hit shows its excerpt too.
    */
   function matchSessions(query: string, contentHits: ContentHit[]) {
     const q = query.toLowerCase()
-    const entries = openableSessions()
+    const entries = openableSessions(true)
     const byId: Record<string, { summary: HostSessionSummary, workspace: string }> = {}
     const hits: Record<string, ContentHit> = {}
     for (let h = 0; h < contentHits.length; h++) hits[contentHits[h].sessionId] = contentHits[h]
