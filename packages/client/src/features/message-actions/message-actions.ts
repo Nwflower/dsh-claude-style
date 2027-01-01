@@ -6,7 +6,7 @@ import { buildElement } from '@dsh-claude-style/engine/dom'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import { hostUiWorkspace, hostWorkspaces, findChatTarget } from '@dsh-claude-style/engine/host'
-import type { HostUiWorkspaceService } from '@dsh-claude-style/contracts/services'
+import type { HostChatTarget, HostUiWorkspaceService } from '@dsh-claude-style/contracts/services'
 import type { RewindAction } from '@dsh-claude-style/contracts/session-rewind'
 import type { FeatureUi } from '../../core/feature'
 import { createHostToast } from '../../shared/host-toast'
@@ -14,6 +14,7 @@ import { peerPresent, subscribePeerPresence } from '../../shared/peer-plugin'
 import { ACTION_BUTTON_ATTRIBUTE, BUTTONS_SEAT_ATTRIBUTE, BUTTONS_SEAT_CLASS, MessageActionButtons } from './message-action-buttons'
 import { installMessageActionSlots } from './action-slots'
 import { copy } from './message-actions-copy'
+import { canRerunAnswer, canRewriteUserMessage, canUseAnswerActions } from './message-action-rules'
 import type manifest from './message-actions.manifest'
 import { answerPromptOf, answerRowOf, readerMessageOf } from './message-cut'
 import type { ReaderMessage } from './message-cut'
@@ -48,6 +49,15 @@ const USER_ROW_SELECTOR = `[${FLOW_KIND_ATTRIBUTE}="${USER_ROW_KIND}"]`
 const ACTION_SEAT_SELECTOR = `${USER_ROW_SELECTOR} [${MESSAGE_ACTION_ROW_ATTRIBUTE}]`
 const ANSWER_SEAT_SELECTOR = `${TURN_TAIL_SELECTOR} [${MESSAGE_ACTION_ROW_ATTRIBUTE}]`
 const MESSAGE_SEATS_SELECTOR = `${ACTION_SEAT_SELECTOR}, ${ANSWER_SEAT_SELECTOR}`
+
+/** Turns still open in one chat snapshot; a key that changes when a turn settles or opens. */
+function openTurnsKey(target: HostChatTarget): string {
+  const turns = target.getSnapshot()?.timeline?.turns
+  if (!(turns instanceof Map)) return ''
+  const open: number[] = []
+  for (const [turn, exchange] of turns) if (exchange.end === undefined) open.push(turn)
+  return open.sort((left, right) => left - right).join(',')
+}
 /** 打开编辑框的那一行：样式表靠它藏起原来的气泡。 */
 const EDITING_ATTRIBUTE = 'data-dsh-claude-message-editing'
 const EDITOR_CLASS = 'dsh-claude-message-editor'
@@ -78,6 +88,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   let editing: Editing | null = null
   let cancelFrame: (() => void) | null = null
   let seatsDirty = false
+  let slotsDirty = false
   let released = false
   let pendingAction = false
   /** dsh-rewind is on the page: the four write actions are its own (D111). */
@@ -143,14 +154,22 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
   }
 
-  /** 打开编辑框：同一时刻只开一个，另一行开着就先收回去。 */
-  function openEditor(row: HTMLElement, line: HTMLElement) {
+  /** The reader message a write action may use right now; blocked and unfinished rows are silent. */
+  function rewriteMessage(row: HTMLElement): ReaderMessage | null {
     const message = readerMessageOf(ctx, row)
     if (message === null) throw new Error('message-actions: the row no longer resolves to a message')
+    if (!canRewriteUserMessage(message)) return null
     if (message.open) {
       toast.show({ text: copy('running') })
-      return
+      return null
     }
+    return message
+  }
+
+  /** 打开编辑框：同一时刻只开一个，另一行开着就先收回去。 */
+  function openEditor(row: HTMLElement, line: HTMLElement) {
+    const message = rewriteMessage(row)
+    if (message === null) return
     const host = line.parentElement
     if (host === null) throw new Error('message-actions: the action row stands without a message row')
     closeEditor()
@@ -218,16 +237,20 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     if (text.trim() === '') return
     const message = readerMessageOf(ctx, current.row)
     if (message === null) throw new Error('message-actions: the row no longer resolves to a message')
-    if (await confirmedRewind(message, text, true, 'edit', copy('sent'))) closeEditor()
-  }
-
-  async function retractMessage(row: HTMLElement) {
-    const message = readerMessageOf(ctx, row)
-    if (message === null) throw new Error('message-actions: the row no longer resolves to a message')
+    if (!canRewriteUserMessage(message)) {
+      closeEditor()
+      return
+    }
     if (message.open) {
       toast.show({ text: copy('running') })
       return
     }
+    if (await confirmedRewind(message, text, true, 'edit', copy('sent'))) closeEditor()
+  }
+
+  async function retractMessage(row: HTMLElement) {
+    const message = rewriteMessage(row)
+    if (message === null) return
     if (await confirmedRewind(message, message.text, false, 'retract', copy('rewound'))) closeEditor()
   }
 
@@ -258,23 +281,24 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   function handlersFor(row: HTMLElement, line: HTMLElement) {
     if (row.matches(CHAT_ANSWER_ROW_SELECTOR)) {
       if (rewindYielded) return {}
-      const attachments = answerPromptOf(ctx, row)?.attachments === true
+      const prompt = answerPromptOf(ctx, row)
+      if (!canUseAnswerActions(prompt)) return {}
       return {
-        ...(attachments ? {} : { rerun() { run(() => rerunAnswer(row)) } }),
+        ...(canRerunAnswer(prompt) ? { rerun() { run(() => rerunAnswer(row)) } } : {}),
         delete() { run(() => deleteAnswer(row)) },
       }
     }
     const message = readerMessageOf(ctx, row)
     const history = message === null ? undefined : conversationFor(message.sessionId)
     return {
-      ...(rewindYielded ? {} : {
+      ...(!rewindYielded && canRewriteUserMessage(message) ? {
         retract() {
           run(() => retractMessage(row))
         },
         edit() {
           run(() => openEditor(row, line))
         },
-      }),
+      } : {}),
       ...(history === undefined || history.revisions.length < 2 ? {} : {
         history() {
           // Reading revisions is safe while the previous submission settles; it never forks or writes.
@@ -310,14 +334,8 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const answer = answerRowOf(line)
     const row = line.closest<HTMLElement>(USER_ROW_SELECTOR) ?? answer
     if (row === null) return
-    if (answer !== null) {
-      const message = answerPromptOf(ctx, answer)
-      if (message === null || message.open) return
-    } else {
-      // 附件是浏览器为一次发送上传的草稿，撤回或编辑会丢掉它们。
-      const message = readerMessageOf(ctx, row)
-      if (message !== null && (message.text === '' || message.attachments)) return
-    }
+    // 附件是浏览器为一次发送上传的草稿，撤回或编辑会丢掉它们；两个路径共用 handlersFor 的准入规则。
+    if (Object.keys(handlersFor(row, line)).length === 0) return
     const box = buildElement('span', BUTTONS_SEAT_CLASS)
     box.setAttribute(BUTTONS_SEAT_ATTRIBUTE, '')
     // 宿主在这一行里先画时间与复制；回答行的行尾是它的用量与时间。动作按钮排在
@@ -343,7 +361,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     }
   }
 
-  const seatsOnPage = observeMatches<HTMLElement>(MESSAGE_SEATS_SELECTOR, queue)
+  const seatsOnPage = observeMatches<HTMLElement>(MESSAGE_SEATS_SELECTOR, () => {
+    if (actionSlotsActive) slotsDirty = true
+    queue()
+  })
   const sessionRows = observeMatches<HTMLElement>(SESSION_ROW_SELECTOR, queue)
   const inheritedRows = observeMatches<HTMLElement>(INHERITED_HISTORY_ROW_SELECTOR, queue)
   const turnTailRows = observeMatches<HTMLElement>(TURN_TAIL_SELECTOR, queue)
@@ -358,10 +379,20 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** Ref-counted per-session snapshot subscriptions so N tail rows share one listener. */
   const sessionFollows = new Map<string, { refs: number, stop: () => void }>()
 
-  function acquireSessionFollow(sessionId: string, target: { subscribe: (fn: () => void) => () => void }): () => void {
+  function acquireSessionFollow(sessionId: string, target: HostChatTarget): () => void {
     let entry = sessionFollows.get(sessionId)
     if (entry === undefined) {
-      entry = { refs: 0, stop: target.subscribe(queue) }
+      let lastOpenKey = openTurnsKey(target)
+      entry = { refs: 0, stop: target.subscribe(() => {
+        if (actionSlotsActive) {
+          const nextOpenKey = openTurnsKey(target)
+          if (nextOpenKey !== lastOpenKey) {
+            lastOpenKey = nextOpenKey
+            slotsDirty = true
+          }
+        }
+        queue()
+      }) }
       sessionFollows.set(sessionId, entry)
     }
     entry.refs += 1
@@ -408,6 +439,7 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
       seatsDirty = false
       redrawSeats()
       notifySlotListeners()
+      slotsDirty = false
     }
     applyRevisionVisibility(sessionRows.all())
     const tails = turnTailRows.all()
@@ -428,6 +460,10 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     for (const line of seatsOnPage.all()) {
       if (line.isConnected) decorate(line)
     }
+    if (slotsDirty) {
+      slotsDirty = false
+      notifySlotListeners()
+    }
   }
 
   /**
@@ -437,12 +473,14 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   const stopRemovals = subscribeMutations(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [ROW_PHASE_ATTRIBUTE] }, (records) => {
     for (const record of records) {
       if (record.type === 'attributes') {
+        if (actionSlotsActive) slotsDirty = true
         queue()
         continue
       }
       for (const node of record.removedNodes) {
         if (!(node instanceof Element)) continue
         if (node.matches(`[${BUTTONS_SEAT_ATTRIBUTE}]`) || node.querySelector(`[${ACTION_BUTTON_ATTRIBUTE}]`) !== null) {
+          if (actionSlotsActive) slotsDirty = true
           queue()
           return
         }
