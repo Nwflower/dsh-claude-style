@@ -1,0 +1,8 @@
+{
+  "at": "2027-01-01",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复 dsh-mobile 专用手机页面上 Claude 标志与对话选中线重叠且标题被遮挡的问题（#684）",
+  "en": "Keep the Claude mark and the selected conversation tab apart on dsh-mobile pages while leaving the session title visible (#684)"
+}

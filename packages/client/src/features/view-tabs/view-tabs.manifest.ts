@@ -5,6 +5,7 @@ export default {
   order: 250,
   overlay: { surface: 'conversation.view-strip-layout', yieldsTo: ['conversation.windows-caption'] },
   contracts: [
+    'composer.dedicated-mobile',
     'header.conversation-tabs', 'header.conversation-active-tab', 'header.conversation-tab', 'header.tabs-strip',
     'header.views-more', 'header.corner', 'header.element', 'header.row', 'header.utilities',
     'header.title-cluster', 'header.title-fade', 'shell.header-slot',

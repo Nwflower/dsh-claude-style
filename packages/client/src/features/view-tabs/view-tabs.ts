@@ -1,4 +1,4 @@
-import { CONVERSATION_ACTIVE_TAB_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_TAB_SELECTOR, CONVERSATION_TABS_SELECTOR, HEADER_TITLE_ROW_SELECTOR, HEADER_VIEW_STRIP_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CONVERSATION_ACTIVE_TAB_SELECTOR, CONVERSATION_HEADER_SLOT_SELECTOR, CONVERSATION_TAB_SELECTOR, CONVERSATION_TABS_SELECTOR, DEDICATED_MOBILE_SELECTOR, HEADER_TITLE_ROW_SELECTOR, HEADER_VIEW_STRIP_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { createStamp } from '@dsh-claude-style/engine/dom'
 import { cacheFirstMatch, closestConversationHeader, conversationHeaderTools } from '@dsh-claude-style/engine/host'
@@ -150,6 +150,12 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     const titleRow = header.querySelector<HTMLElement>(HEADER_TITLE_ROW_SELECTOR)
     if (titleRow === null || width === 0) return { header, width, inline: null, underline }
 
+    // Dedicated dsh-mobile pins its drawer toggle to this corner and keeps the
+    // tabs on their own row. The inline seat would cover the toggle and title.
+    if (document.documentElement.matches(DEDICATED_MOBILE_SELECTOR)) {
+      return { header, width, inline: null, underline }
+    }
+
     const rowBox = inPageBox(titleRow.getBoundingClientRect())
     const headerBox = inPageBox(header.getBoundingClientRect())
     const { utilities, corner } = conversationHeaderTools(titleRow)
@@ -208,6 +214,11 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
     mark(found)
     ui.schedule?.()
   })
+  const stopMobile = subscribeMutations(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+    beforePaint: true,
+  }, () => { ui.schedule?.() })
   const stopPrefs = subscribePrefs(() => {
     if (motionReduced()) stopUnderlineMotion()
   })
@@ -218,6 +229,7 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   mark(find())
   return () => {
     stop()
+    stopMobile()
     stopPrefs()
     mark(null)
     delete ui.viewTabs
