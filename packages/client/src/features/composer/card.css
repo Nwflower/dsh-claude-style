@@ -28,6 +28,7 @@ body[data-dsh-claude-style] [data-composer-card] {
   border: var(--dsh-claude-input-frame-stroke) solid var(--dsw-alias-border-l1);
   position: relative;
   z-index: 2;
+  flex: 0 1 auto;
   gap: 8px;
   padding-bottom: 2px;
   min-height: 0;
@@ -184,11 +185,12 @@ body[data-dsh-claude-style] [data-composer-card] [data-dsh-claude-part~="row-che
    above the card and the usage panel between them, so every rule below is
    scoped away from it. */
 body[data-dsh-claude-style]:not([data-dsh-claude-home-layout="studio"]) [data-dsh-claude-part~="composer-stack"][data-composer-variant="hero"] {
-  --dsh-claude-bar-h: 96px;
+  --dsh-claude-bar-h: 42px;
 }
 
 body[data-dsh-claude-style]:not([data-dsh-claude-home-layout="studio"]) [data-dsh-claude-part~="composer-stack"][data-composer-variant="hero"] [data-dsh-claude-holds~="composer-card"] {
   order: 1;
+  flex: 0 1 auto;
   padding-bottom: 0 !important;
 }
 

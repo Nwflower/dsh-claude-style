@@ -33,6 +33,7 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
   gap: 0;
   display: flex;
   flex-direction: column;
+  flex: 0 1 auto;
   position: relative;
   width: 100%;
   max-width: var(--dsh-composer-card-max-width, 100%);
@@ -203,12 +204,23 @@ body[data-dsh-claude-style] [data-composer-card] [data-dsh-claude-part~="attachm
   position: absolute;
   z-index: 6;
 }
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] [data-dsh-claude-part~="composer-draft"],
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-dsh-claude-part~="composer-draft"] {
+  flex: 0 1 auto;
+}
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] [data-dsh-claude-part~="composer-resize"],
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-dsh-claude-part~="composer-resize"] {
+  z-index: 3;
+}
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] [data-input-scroll],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-input-scroll] {
+  --dsh-claude-scroll-chrome-y: 16px;
   background: var(--dsw-specific-input-major, #ffffff);
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsh-claude-input-corner-radius);
+  flex: 0 1 auto;
   min-height: 38px;
+  height: min(calc(var(--dsh-composer-content-height) + var(--dsh-claude-scroll-chrome-y, 16px)), var(--composer-rest-height, var(--dsh-composer-text-max-height, 180px)));
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -225,12 +237,18 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
 }
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"][data-has-attachments="true"] [data-input-scroll],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-has-attachments="true"] [data-input-scroll] {
+  --dsh-claude-scroll-chrome-y: 15px;
   border-top: none;
   border-radius: 0 0 var(--dsh-claude-input-corner-radius) var(--dsh-claude-input-corner-radius);
   /* Seamless join with attachment rail above: 1px negative margin prevents subpixel seam without clipping thumbnails */
   margin-top: -1px;
   min-height: 32px;
   padding: 8px 40px 6px 14px;
+}
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"][data-composer-expanded] [data-input-scroll],
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-composer-expanded] [data-input-scroll] {
+  height: var(--composer-expanded-height);
+  max-height: var(--composer-expanded-height);
 }
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) [data-composer-card][data-composer-variant="inline"] [data-input-scroll],
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-input-scroll] {

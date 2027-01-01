@@ -60,6 +60,19 @@ export function chatSendOpaque(color: string, behind: string) {
   return 'rgba(' + mix(0) + ', ' + mix(1) + ', ' + mix(2) + ', ' + Math.round(total * 1000) / 1000 + ')'
 }
 
+/** Index path from an ancestor element down to a descendant, or null when unrelated. */
+function pathWithin(ancestor: Element, descendant: Element): number[] | null {
+  const path: number[] = []
+  let walk: Element | null = descendant
+  while (walk !== null && walk !== ancestor) {
+    const parent: Element | null = walk.parentElement
+    if (parent === null) return null
+    path.unshift(Array.from(parent.children).indexOf(walk))
+    walk = parent
+  }
+  return walk === ancestor ? path : null
+}
+
 /** Find the first filled descendant because card.css may paint the scroll box instead of the card. */
 export function chatSendSurface(card: HTMLElement, cardStyle: CSSStyleDeclaration): { element: HTMLElement, path: number[] } {
   if (colorAlpha(cardStyle.backgroundColor) > 0) return { element: card, path: [] }
@@ -69,11 +82,8 @@ export function chatSendSurface(card: HTMLElement, cardStyle: CSSStyleDeclaratio
     if (node === undefined) break
     if (!(node instanceof HTMLElement)) continue
     if (colorAlpha(window.getComputedStyle(node).backgroundColor) > 0) {
-      const path: number[] = []
-      for (let walk: HTMLElement = node; walk !== card && walk.parentElement !== null; walk = walk.parentElement) {
-        path.unshift(Array.from(walk.parentElement.children).indexOf(walk))
-      }
-      return { element: node, path }
+      const path = pathWithin(card, node)
+      if (path !== null) return { element: node, path }
     }
     for (const child of node.children) queue.push(child)
   }
@@ -125,7 +135,8 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
   const box = inPageBox(card.getBoundingClientRect())
   if (box.width === 0 || box.height === 0) return null
   const scroll = input.closest(COMPOSER_SCROLL_SELECTOR)
-  if (scroll === null || scroll.parentElement !== card) return null
+  const scrollPath = scroll === null ? null : pathWithin(card, scroll)
+  if (scroll === null || scrollPath === null) return null
   const cardStyle = window.getComputedStyle(card)
   const inputStyle = window.getComputedStyle(input)
   const inputBox = inPageBox(input.getBoundingClientRect())
@@ -179,9 +190,15 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
     }
     paths.push({ path, rect })
   }
-  Array.from(card.children).forEach((child, index) => {
-    if (child !== scroll) collect(child, [index])
-  })
+  const collectOutsideScroll = (parent: Element, basePath: number[]) => {
+    Array.from(parent.children).forEach((child, index) => {
+      if (child === scroll) return
+      const path = [...basePath, index]
+      if (child.contains(scroll)) collectOutsideScroll(child, path)
+      else collect(child, path)
+    })
+  }
+  collectOutsideScroll(card, [])
 
   // Copy only custom properties whose card values differ from the mount point; equal or mount-only
   // values already inherit, while intermediate-ancestor values must travel with the clone.
@@ -248,8 +265,9 @@ export function snapshotComposer(input: HTMLElement, card: HTMLElement) {
     ['background', 'transparent'],
     ['box-shadow', 'none'],
   ])
-  // The clone has the card's shape, so the draft area sits at the same index.
-  const draft = clone.children[Array.from(card.children).indexOf(scroll)] as HTMLElement
+  // The clone has the card's shape, so the draft area sits at the same index path.
+  const draft = chatSendElementAt(clone, scrollPath)
+  if (draft === null) return null
   // The draft area's height is pinned: the hero state's minimum height hangs
   // off `.hero .input`, so the clone would collapse once it leaves `.hero`
   // and the toolbar would ride up with it.

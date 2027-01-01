@@ -88,9 +88,14 @@ body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-clau
 
 /* Every wrapper between the hero stack and the card takes order 3, so an extra
    slot or plugin container around `conversation.composer.bar` cannot drop the
-   card back to order 0 under the greeting. */
+   card back to order 0 under the greeting. DSH 0.4.1-alpha.2 gives InputBar's
+   root and card `flex: 1 1 auto`, which would eat the full-height studio
+   column and defeat the context row's `margin-top: auto`; `flex: 0 1 auto`
+   keeps the card hugging its content at the bottom while still shrinking on
+   short viewports or expanded drafts. */
 body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-claude-part~="composer-hero"] :is([data-dsh-claude-holds~="composer-card"], [data-composer-card]) {
   order: 3;
+  flex: 0 1 auto;
 }
 
 body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-claude-part~="composer-hero"] :is([data-dsh-claude-holds~="hero-workspace-row"], [data-dsh-claude-part~="hero-workspace-row"]) {

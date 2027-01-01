@@ -138,4 +138,131 @@ export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ tes
         `${part} starts on the input text line: ${JSON.stringify(reading)}`)
     }
   })
+
+  test('the studio home keeps the 0.4.1-alpha.2 input bar content-sized, unclipped, and expandable', async (t) => {
+    await mountStudio(t)
+    const EXPANDED = host('composer.expanded')
+    const draftClass = partClass(CONVERSATION_PARTS, 'composer-draft')
+    const resizeClass = partClass(CONVERSATION_PARTS, 'composer-resize')
+    const rowClass = partClass(CONVERSATION_PARTS, 'row')
+    const setup = await t.page.evaluate(([cardSelector, scrollAttribute, stackSelector, rootClass, draftCls, resizeCls, rowCls, partAttr]) => {
+      const stack = document.querySelector(stackSelector)
+      const card = document.querySelector(cardSelector)
+      const scroll = card?.querySelector(`[${scrollAttribute}]`)
+      if (stack === null || card === null || scroll === null) throw new Error('the input bar fixture is incomplete')
+      const style = document.createElement('style')
+      style.textContent = [
+        `.${rootClass} { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }`,
+        `.test-host-card { flex: 1 1 auto; min-height: 0; }`,
+        `.${draftCls} { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; --composer-rest-height: 230px; --composer-expanded-height: 480px; }`,
+        `.test-host-scroll { flex: 1 1 auto; min-height: 36px; height: min(var(--dsh-composer-content-height), var(--composer-rest-height)); max-height: var(--composer-rest-height); }`,
+        `.${resizeCls} { position: absolute; inset: 2px 10px auto auto; width: 28px; height: 28px; }`,
+      ].join('\n')
+      document.head.prepend(style)
+
+      stack.style.height = '760px'
+      stack.style.display = 'flex'
+      stack.style.flexDirection = 'column'
+      const barRoot = document.createElement('div')
+      barRoot.className = rootClass
+      card.parentElement.insertBefore(barRoot, card)
+      barRoot.append(card)
+      card.classList.add('test-host-card')
+
+      const draft = document.createElement('div')
+      draft.className = draftCls
+      card.insertBefore(draft, scroll)
+      draft.append(scroll)
+      scroll.classList.add('test-host-scroll')
+      scroll.style.setProperty('--dsh-composer-content-height', '24px')
+
+      const resize = document.createElement('button')
+      resize.type = 'button'
+      resize.className = resizeCls
+      draft.append(resize)
+
+      let row = card.querySelector(`[${partAttr}~="row"]`)
+      if (row === null) {
+        row = document.createElement('div')
+        row.className = rowCls
+        row.style.height = '28px'
+        card.append(row)
+      }
+      return true
+    }, [CARD, SCROLL_ATTRIBUTE, STACK, localClass('root'), draftClass, resizeClass, rowClass, PART_ATTRIBUTE])
+    t.expectThat.equal(setup, true, 'fixture mounted')
+    await t.settle()
+
+    const measure = () => t.page.evaluate(([cardSelector, scrollAttribute, stackSelector, partAttr]) => {
+      const stack = document.querySelector(stackSelector)
+      const card = document.querySelector(cardSelector)
+      const scroll = card.querySelector(`[${scrollAttribute}]`)
+      const row = card.querySelector(`[${partAttr}~="row"]`)
+      const resize = card.querySelector(`[${partAttr}~="composer-resize"]`)
+      const stackRect = stack.getBoundingClientRect()
+      const cardRect = card.getBoundingClientRect()
+      const scrollRect = scroll.getBoundingClientRect()
+      const rowRect = row.getBoundingClientRect()
+      return {
+        scrollHeight: scrollRect.height,
+        rowGap: rowRect.top - scrollRect.bottom,
+        cardBottomOffset: stackRect.bottom - cardRect.bottom,
+        resizeZ: getComputedStyle(resize).zIndex,
+        scrollZ: getComputedStyle(scroll).zIndex,
+      }
+    }, [CARD, SCROLL_ATTRIBUTE, STACK, PART_ATTRIBUTE])
+
+    const single = await measure()
+    t.expectThat.equal(single.scrollHeight >= 36 && single.scrollHeight <= 46, true,
+      `single-line scroll hugs content instead of stretching to 230px: ${JSON.stringify(single)}`)
+    t.expectThat.equal(single.rowGap >= -2 && single.rowGap <= 20, true,
+      `toolbar row sits directly below the input box: ${JSON.stringify(single)}`)
+    t.expectThat.equal(single.cardBottomOffset >= 0 && single.cardBottomOffset <= 40, true,
+      `card stays anchored at the bottom of the studio stack: ${JSON.stringify(single)}`)
+    t.expectThat.equal(Number(single.resizeZ) > Number(single.scrollZ), true,
+      `expand button stacks above input scroll: ${JSON.stringify(single)}`)
+
+    await t.page.evaluate(([cardSelector, scrollAttribute]) => {
+      document.querySelector(cardSelector).querySelector(`[${scrollAttribute}]`).style.setProperty('--dsh-composer-content-height', '48px')
+    }, [CARD, SCROLL_ATTRIBUTE])
+    await t.settle()
+    const twoLine = await measure()
+    t.expectThat.equal(Math.abs(twoLine.scrollHeight - 64) <= 1, true,
+      `content height adds 16px border-box chrome without clipping: ${JSON.stringify(twoLine)}`)
+
+    await t.page.evaluate(([cardSelector, expandedAttr]) => {
+      document.querySelector(cardSelector).setAttribute(expandedAttr, '')
+    }, [CARD, EXPANDED])
+    await t.settle()
+    const expanded = await measure()
+    t.expectThat.equal(Math.abs(expanded.scrollHeight - 480) <= 1, true,
+      `expanded composer reaches host expanded height: ${JSON.stringify(expanded)}`)
+  })
+
+  test('the classic home tray stays compact under the composer card', async (t) => {
+    await mountStudio(t)
+    await t.page.evaluate(([stackSelector, partAttr]) => {
+      const stack = document.querySelector(stackSelector)
+      if (stack !== null) {
+        stack.style.display = 'flex'
+        stack.style.flexDirection = 'column'
+        stack.style.gap = '8px'
+        stack.querySelector(`[${partAttr}~="composer-dock"]`)?.remove()
+      }
+    }, [STACK, PART_ATTRIBUTE])
+    await t.prefs({ homeLayout: 'classic' })
+    await t.settle()
+    const tray = await t.page.evaluate(([cardSelector, stackSelector, partAttr]) => {
+      const stack = document.querySelector(stackSelector)
+      const card = document.querySelector(cardSelector)
+      const row = stack?.querySelector(`[${partAttr}~="hero-workspace-row"]`)
+      if (card === null || row === null) return null
+      return {
+        rowHeight: row.getBoundingClientRect().height,
+        visibleTrayHeight: row.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom,
+      }
+    }, [CARD, STACK, PART_ATTRIBUTE])
+    t.expectThat.equal(tray !== null && tray.rowHeight <= 62 && tray.visibleTrayHeight > 0 && tray.visibleTrayHeight <= 52, true,
+      `classic home tray stays compact instead of 96px tall: ${JSON.stringify(tray)}`)
+  })
 })

@@ -122,6 +122,8 @@ export const CONVERSATION_PARTS: PartTable = {
   runningContent: 'running-content',
   callRow: 'call-row',
   scroll: 'input-scroll',
+  draft: 'composer-draft',
+  resizeButton: 'composer-resize',
   grow: 'input-grow',
   row: 'row',
   // A disclosure row's icon seat, which also holds the chevron its hover shows.

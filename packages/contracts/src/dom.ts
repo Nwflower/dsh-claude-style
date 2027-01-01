@@ -140,6 +140,8 @@ export const COMPOSER_FILE_INPUT_SELECTOR = 'input[type="file"]'
 export const COMPOSER_OVERLAY_SELECTOR = '[data-composer-overlay]'
 /** The draft's own scroll area inside that card. */
 export const COMPOSER_SCROLL_SELECTOR = '[data-input-scroll]'
+/** Present on the composer card while the host's expand toggle holds the draft open (DSH 0.4.1-alpha.2). */
+export const COMPOSER_EXPANDED_ATTRIBUTE = 'data-composer-expanded'
 /** The echo bubble the host mounts the moment a submission goes through. */
 export const SUBMISSION_ECHO_SELECTOR = '[data-submission-echo]'
 /** The bubble the host mounts for a steering message until the turn takes it in. */

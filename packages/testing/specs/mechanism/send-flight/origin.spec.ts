@@ -23,10 +23,12 @@ customElements.define('draft-widget', class extends HTMLElement {
   }
 })
 
-function mount() {
+function mount(nestedDraft = false) {
   const flow = attach(document.body, CHAT_FLOW_SELECTOR)
   const card = attach(document.body, COMPOSER_CARD_SELECTOR)
-  const scroll = attach(card, COMPOSER_SCROLL_SELECTOR)
+  const scrollHost = nestedDraft ? document.createElement('div') : card
+  if (nestedDraft) card.append(scrollHost)
+  const scroll = attach(scrollHost, COMPOSER_SCROLL_SELECTOR)
   const input = attach(scroll, COMPOSER_INPUT_SELECTOR)
   const text = document.createElement('span')
   text.textContent = 'draft'
@@ -59,10 +61,10 @@ test('editing, other controls and Enter outside the editor take no snapshot', ()
   expect(widgets).toBe(before)
 })
 
-test.each(['Enter', 'send icon', 'native primary'])('%s captures one draft and starts a flight on the echo', async path => {
-  const { flow, input, send, ui } = mount()
+test.each(['Enter', 'send icon', 'native primary', 'nested draft'])('%s captures one draft and starts a flight on the echo', async path => {
+  const { flow, input, send, ui } = mount(path === 'nested draft')
   const before = widgets
-  if (path === 'Enter') enter(input)
+  if (path === 'Enter' || path === 'nested draft') enter(input)
   else {
     if (path === 'native primary') send.removeAttribute(control)
     send.querySelector('path')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
