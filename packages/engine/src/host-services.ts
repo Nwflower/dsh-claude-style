@@ -9,6 +9,7 @@ import type { HostSessionListSnapshot } from '@dsh-claude-style/contracts/servic
 import type { CatalogChild, CatalogSessions, ChildProjection } from '@dsh-claude-style/contracts/subagents'
 import type { HostAccountService } from '@dsh-claude-style/contracts/account'
 import type { HostAgentTeamsRemote, HostBundleListAnswer, HostChatTarget, HostConfigFormsService, HostConversationService, HostInventoryAnswer, HostLocaleService, HostModelDirectoriesService, HostPluginBundle, HostPluginPackagesSnapshot, HostPluginSectionGroup, HostPluginSectionNavigation, HostServiceLookup, HostSession, HostSessionRenameAnswer, HostSessionsService, HostSessionStatusService, HostShortcutsService, HostSidebarPins, HostSlotOptions, HostSlotsService, HostSnapshotSource, HostUiConversationService, HostUiSessionService, HostUiWorkspaceService, HostWorkspacesService, HostWorkspaceViewStore } from '@dsh-claude-style/contracts/services'
+import type { HostRightPageControl, HostRightPageOptions, HostSidebarRightService, HostSidebarRightTabOccurrence, HostSidebarRightTabRecord, HostSidebarRightTabsService } from '@dsh-claude-style/contracts/sidebar-right'
 // Bundled into the client artifact by esbuild (`HOST_PACKAGES` does not externalize it),
 // so devDependencies must stay aligned with the supported host API (>=0.4.0-alpha.2).
 import { fileAddressFor } from '@deepseek-ai/dsh-util-workspace-path'
@@ -322,20 +323,100 @@ function hostRightPane(lookup: HostServiceLookup): HostValue {
   return lookup.get('sidebarRight')
 }
 
+function safeOccurrence(
+  sidebar: HostSidebarRightService,
+  sessionId: string | undefined,
+  tabId: string,
+): HostSidebarRightTabOccurrence | null {
+  if (!sessionId || typeof sidebar.tabDomain?.occurrence !== 'function') return null
+  try {
+    return sidebar.tabDomain.occurrence(sessionId, { id: tabId })
+  } catch {
+    // D12: an uncommitted or already removed occurrence throws here; treat it as absent on teardown or older hosts.
+    return null
+  }
+}
+
+function createRightPageControl(
+  sidebar: HostSidebarRightService,
+  sessionId: string | undefined,
+  guards: Map<string, (tab: HostSidebarRightTabRecord) => void | false>,
+): HostRightPageControl {
+  const keyFor = (tabId: string) => `${sessionId ?? ''}\0${tabId}`
+  return {
+    retain(tabId) {
+      const occ = safeOccurrence(sidebar, sessionId, tabId)
+      if (typeof occ?.retain !== 'function') return () => {}
+      return occ.retain()
+    },
+    markDirty(tabId) {
+      const occ = safeOccurrence(sidebar, sessionId, tabId)
+      if (typeof occ?.markDirty !== 'function') return () => {}
+      return occ.markDirty()
+    },
+    canInterceptClose(tabId) {
+      // DSH 0.4.0-rc.2 exposes registerCloseHandler but ignores `false`; probe occurrence.markDirty to gate interception.
+      const occ = safeOccurrence(sidebar, sessionId, tabId)
+      return typeof occ?.markDirty === 'function'
+    },
+    onCloseRequest(tabId, handler) {
+      if (!sessionId) return () => {}
+      const key = keyFor(tabId)
+      guards.set(key, handler)
+      return () => {
+        if (guards.get(key) === handler) guards.delete(key)
+      }
+    },
+    reveal(tabId) {
+      if (!sessionId || sidebar.mounted?.getSnapshot() !== sessionId) return
+      sidebar.focus?.(tabId, { reveal: true })
+    },
+    close(tabId) {
+      if (!sessionId) return
+      sidebar.closeIn?.(sessionId, tabId)
+    },
+  }
+}
+
 /** A singleton page in the same session pane that hosts files and terminals. */
 export function registerRightPage(ctx: HostContext, id: string, title: () => string, component: unknown,
-  connect: (open: () => boolean) => () => void) {
+  connect: (open: () => boolean) => () => void, options?: HostRightPageOptions) {
   return ctx.inject?.(['slots', 'sidebarRight', 'sidebarRightTabs'], scope => {
     const slots = hostSlots(scope)
-    const tabs = scope.get('sidebarRightTabs')
-    const sidebar = hostRightPane(scope)
+    const tabs = scope.get('sidebarRightTabs') as HostSidebarRightTabsService | undefined
+    const sidebar = hostRightPane(scope) as HostSidebarRightService | undefined
     if (!slots || !tabs?.register || !sidebar?.openTab) return
     const name = 'sidebar.right.pane.tab'
-    scope.effect(() => tabs.register({ id, kind: id, title }), id)
-    scope.effect(() => slots.inject(name, () => slots.register({ name, key: id }, component)), id)
+    const guards = new Map<string, (tab: HostSidebarRightTabRecord) => void | false>()
+    scope.effect(() => tabs.register({
+      id,
+      kind: id,
+      title,
+      ...(options?.keepMounted === true ? { keepMounted: true } : {}),
+    }), id)
+    scope.effect(() => slots.inject(name, () => slots.register({
+      name,
+      key: id,
+      inject: (sessionId?: string) => ({ rightPage: createRightPageControl(sidebar, sessionId, guards) }),
+    }, component)), id)
+    if (typeof sidebar.registerCloseHandler === 'function') {
+      const registerClose = sidebar.registerCloseHandler.bind(sidebar)
+      scope.effect(() => {
+        const unregister = registerClose(id, (sessionId, tab) => {
+          const guard = guards.get(`${sessionId}\0${tab.id}`)
+          if (guard === undefined) return undefined
+          if (typeof safeOccurrence(sidebar, sessionId, tab.id)?.markDirty !== 'function') return undefined
+          return guard(tab)
+        })
+        return () => {
+          guards.clear()
+          unregister()
+        }
+      }, id)
+    }
     scope.effect(() => connect(() => {
       if (!sidebar.mounted?.getSnapshot()) return false
-      sidebar.openTab(id, { destination: 'sidebar' })
+      sidebar.openTab(id)
       return true
     }), id)
   })

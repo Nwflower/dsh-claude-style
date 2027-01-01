@@ -2,17 +2,33 @@ import * as React from 'react'
 import * as primitives from '@deepseek-ai/dsh-client-ui-primitives'
 import { SESSION_DELETE_PATH } from '@dsh-claude-style/contracts/routes'
 import { HostHttpError, readHostJson } from '@dsh-claude-style/engine/resource'
-import type { HostSessionsService } from '@dsh-claude-style/contracts/services'
+import type { HostSessionsService, HostUiWorkspaceService, HostWorkspacesService } from '@dsh-claude-style/contracts/services'
 import type { createHostToast } from '../../shared/host-toast'
 import { archiveDeleteNoticeKey } from './archive-delete-copy'
 import { copy } from './copy'
 
-/** Archived-session deletion through the host half's route and service (D43, D75). */
+export type ArchivedDeleteMode = 'native' | 'unsupported' | 'legacy'
+
+/** Decide whether archived-session deletion uses the host confirmation dialog, stops early, or falls back to the plugin route. */
+export function resolveArchivedDeleteMode(input: {
+  readonly capabilities?: { readonly sessionDelete?: boolean }
+  readonly hasNativeRequest: boolean
+}): ArchivedDeleteMode {
+  if (input.capabilities?.sessionDelete === true && input.hasNativeRequest) return 'native'
+  if (input.capabilities?.sessionDelete === false) return 'unsupported'
+  return 'legacy'
+}
+
+/** Archived-session deletion through the host native flow on 0.4.1-alpha.2+, falling back to the host half route on older hosts (D43, D75). */
 export function createArchivedActions(options: {
   /** The host's Toast, rendered by the skin itself; disposed with the feature. */
   toast: ReturnType<typeof createHostToast>
   /** The session service, acquired once the host's registration stands. */
   sessions: () => HostSessionsService | null
+  /** Optional workspace service exposing deletion capabilities on newer hosts. */
+  workspaces?: () => HostWorkspacesService | null
+  /** Optional shell workspace actions exposing `requestSessionDelete` on newer hosts. */
+  uiWorkspace?: () => HostUiWorkspaceService | null
 }) {
   /** Render the host Toast here because its notice channel is private to ui-workspace. */
   function notifyToast(text: string) {
@@ -33,12 +49,26 @@ export function createArchivedActions(options: {
   }
 
   /**
-   * Delete one stored session. Only a confirmed removal refreshes the session
-   * list. An old host's JSON 404 counts as already gone; local occupancy (409),
-   * cross-writer lock conflicts and unsupported backends keep the row and each
-   * show their own reason (D75).
+   * Delete one stored session. Hosts advertising `capabilities.sessionDelete`
+   * and `requestSessionDelete` own the confirmation dialog, optimistic hiding
+   * and outcome notice. Older hosts keep the plugin route fallback (D75).
    */
   function removeArchived(id: string) {
+    const workspaces = options.workspaces?.() ?? null
+    const uiWorkspace = options.uiWorkspace?.() ?? null
+    const capabilities = workspaces?.list?.getSnapshot?.().capabilities
+    const mode = resolveArchivedDeleteMode({
+      capabilities,
+      hasNativeRequest: typeof uiWorkspace?.requestSessionDelete === 'function',
+    })
+    if (mode === 'native' && uiWorkspace?.requestSessionDelete) {
+      uiWorkspace.requestSessionDelete(id)
+      return
+    }
+    if (mode === 'unsupported') {
+      notifyToast(copy('archiveDeleteUnsupported', { detail: '' }))
+      return
+    }
     readHostJson(SESSION_DELETE_PATH, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

@@ -29,6 +29,19 @@ body[data-dsh-claude-style] .dsh-claude-workshop > .dsh-claude-pack-line {
   margin-bottom: 12px;
 }
 
+body[data-dsh-claude-style] .dsh-claude-workshop-close-guard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsh-claude-card);
+  color: var(--dsw-alias-label-primary);
+  font-size: calc(13px * var(--dsh-claude-interface-font-scale, 1));
+}
+
 body[data-dsh-claude-style] .dsh-claude-workshop :is(button, select, input[type="number"], input[type="text"], input[type="search"]) {
   min-width: 0;
   max-width: 100%;

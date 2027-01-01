@@ -173,6 +173,10 @@ interface EditorProps {
   message: string
   change(edit: WorkshopEdit): void
   bind(routes: Record<string, string>): void
+  onDraftDirtyChange?: (dirty: boolean) => void
+  onPreviewOpenChange?: (open: boolean) => void
+  flushDraftRef?: React.MutableRefObject<() => void>
+  discardDraftRef?: React.MutableRefObject<() => void>
 }
 
 function Gallery({ children, close }: { children?: React.ReactNode; close(): void }) {
@@ -188,7 +192,7 @@ function Gallery({ children, close }: { children?: React.ReactNode; close(): voi
   }, h('div', null, children))
 }
 
-export function PackEditor({ pack, options, change, message, bind }: EditorProps) {
+export function PackEditor({ pack, options, change, message, bind, onDraftDirtyChange, onPreviewOpenChange, flushDraftRef, discardDraftRef }: EditorProps) {
   const [state, setState] = React.useState<PackState>('idle')
   const [search, query] = React.useState('')
   const [category, setCategory] = React.useState('')
@@ -265,6 +269,11 @@ export function PackEditor({ pack, options, change, message, bind }: EditorProps
   const stateName = (s: PackState) => copy(`packState_${s}`)
   const hint = (s: PackState) => copy(`packHint_${s}`)
   const keywords = Object.keys(options.routes).filter(key => options.routes[key] === pack.id).join(', ')
+  const [draft, setDraft] = React.useState(keywords)
+  React.useEffect(() => { setDraft(keywords) }, [keywords])
+  const draftDirty = draft !== keywords
+  React.useEffect(() => { onDraftDirtyChange?.(draftDirty) }, [draftDirty, onDraftDirtyChange])
+  React.useEffect(() => { onPreviewOpenChange?.(preview !== '') }, [preview, onPreviewOpenChange])
   function route(text: string) {
     if (text === keywords) return
     const routes = Object.fromEntries(Object.entries(options.routes).filter(([, id]) => id !== pack.id))
@@ -274,6 +283,10 @@ export function PackEditor({ pack, options, change, message, bind }: EditorProps
     }
     bind(routes)
   }
+  React.useEffect(() => {
+    if (flushDraftRef) flushDraftRef.current = () => { route(draft) }
+    if (discardDraftRef) discardDraftRef.current = () => { setDraft(keywords) }
+  })
   return h('section', { className: 'dsh-claude-pack-settings dsh-claude-workshop', 'aria-label': copy('packWorkshop') },
     h('header', null,
       h('img', { width: 34, height: 34, src: assetUrl(pack, 'avatar'), alt: '' }),
@@ -328,8 +341,9 @@ export function PackEditor({ pack, options, change, message, bind }: EditorProps
         h('small', null, copy('packHint')),
         h('details', { className: 'dsh-claude-workshop-more' },
           h('summary', null, copy('packMore')),
-          h('label', null, copy('packModels'), h('input', { type: 'text', key: keywords,
-            defaultValue: keywords, placeholder: pack.models.join(', '),
+          h('label', null, copy('packModels'), h('input', { type: 'text',
+            value: draft, placeholder: pack.models.join(', '),
+            onChange: (e: React.ChangeEvent<HTMLInputElement>) => setDraft(e.target.value),
             onBlur: (e: React.FocusEvent<HTMLInputElement>) => route(e.target.value) }))))),
     enlarged && h(Gallery, { close: () => open('') },
       h('div', { className: 'dsh-claude-workshop-row' },

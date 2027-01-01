@@ -225,6 +225,32 @@ export default spec({ page: 'switches' }, ({ test }) => {
     t.expectThat.equal(await rowCount(t), 30, 'the page keeps its size')
   })
 
+  test('delete delegates to uiWorkspace.requestSessionDelete when capabilities.sessionDelete is true', async (t) => {
+    await setup(t, 3)
+    await t.page.evaluate(() => {
+      const state = window.__archiveFixture
+      state.nativeDeletes = []
+      const get = window.__ctx.get.bind(window.__ctx)
+      window.__ctx.get = (name) => name === 'uiWorkspace'
+        ? {
+          openSession: (id) => { state.opened.push(id) },
+          requestSessionDelete: (id) => { state.nativeDeletes.push(id) },
+        }
+        : get(name)
+      const workspaces = window.__ctx.get('workspaces')
+      workspaces.list.getSnapshot = () => ({
+        phase: 'ready',
+        archivedSessionIds: state.archived,
+        capabilities: { sessionDelete: true },
+      })
+    })
+    await pickArchived(t)
+    await row(t, '归档会话 2').locator('button').last().click()
+    await t.settle()
+    const nativeDeletes = await t.page.evaluate(() => window.__archiveFixture.nativeDeletes)
+    t.expectThat.equal(nativeDeletes, ['arch-0002'], 'the native confirmation flow receives the archived session id')
+  })
+
   test('pressing a conversation asks the host to open it', async (t) => {
     await setup(t, 420)
     await pickArchived(t)

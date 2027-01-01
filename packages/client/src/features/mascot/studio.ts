@@ -14,7 +14,13 @@ import type { StudioTab } from './workshop-channel'
 
 const h = React.createElement
 export type { StudioTab }
-type Props = { tab: StudioTab; setTab: (tab: StudioTab) => void; editor: React.ReactNode }
+type Props = {
+  tab: StudioTab
+  setTab: (tab: StudioTab) => void
+  editor: React.ReactNode
+  onBusyChange?: (busy: boolean) => void
+  abortRef?: React.MutableRefObject<() => void>
+}
 const tools = 'https://github.com/Tlyer233/dsh-claude-style'
 const link = (href: string, label: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, label)
 const button = (text: string, onClick: () => void, disabled = false, primary = false) =>
@@ -51,7 +57,7 @@ function Transfer({ progress, stop }: { progress: Progress; stop: () => void }) 
   )
 }
 
-export function Studio({ tab, setTab, editor }: Props) {
+export function Studio({ tab, setTab, editor, onBusyChange, abortRef }: Props) {
   const [data, setData] = React.useState<Catalogue>()
   const [mode, setMode] = React.useState(readPrefs().mascot)
   const [progress, setProgress] = React.useState<Progress>()
@@ -62,6 +68,13 @@ export function Studio({ tab, setTab, editor }: Props) {
   const controller = React.useRef<AbortController | undefined>(undefined)
   const zip = React.useRef<HTMLInputElement>(null)
   const folder = React.useRef<HTMLInputElement>(null)
+  React.useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
+  React.useEffect(() => {
+    if (!abortRef) return
+    abortRef.current = () => { controller.current?.abort() }
+  }, [abortRef])
   React.useEffect(() => {
     let live = true
     let received = false

@@ -61,7 +61,12 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   /** The list's additions, marked before the frame paints; see watchAdditions. */
   let stopAdditions: (() => void) | null = null
   let additionsRoot: Element | null = null
-  const actions = createArchivedActions({ toast, sessions: () => sessions })
+  const actions = createArchivedActions({
+    toast,
+    sessions: () => sessions,
+    workspaces: () => hostWorkspaces(ctx) ?? workspaces,
+    uiWorkspace: () => (hostUiWorkspace(ctx) ?? uiWorkspace) as HostUiWorkspaceService | null,
+  })
 
   const list = createArchivedList({
     tooltip: hostTooltip,

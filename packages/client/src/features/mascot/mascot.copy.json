@@ -169,5 +169,10 @@
   "mascotScopeAll": { "zh": "首页与对话", "en": "Home and conversation" },
   "mascotBalanceLabel": { "zh": "余额", "en": "Balance" },
   "mascotSessionWithAgents": { "zh": "会话（含 {count} 个子智能体）", "en": "Session (subagents: {count})" },
-  "mascotSessionLabel": { "zh": "会话", "en": "Session" }
+  "mascotSessionLabel": { "zh": "会话", "en": "Session" },
+  "workshopCloseTransfer": { "zh": "角色包正在下载或导入，关闭标签页将中止当前任务。", "en": "A mascot pack transfer is still running. Closing this tab will cancel it." },
+  "workshopCloseUnsaved": { "zh": "动作配置有尚未保存的修改。", "en": "There are unsaved changes in the workshop." },
+  "workshopStopAndClose": { "zh": "停止并关闭", "en": "Stop and close" },
+  "workshopSaveAndClose": { "zh": "保存并关闭", "en": "Save and close" },
+  "workshopDiscardAndClose": { "zh": "放弃并关闭", "en": "Discard and close" }
 }

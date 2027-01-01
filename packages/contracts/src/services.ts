@@ -62,6 +62,8 @@ export interface HostWorkspaceListSnapshot {
   deletingSessionIds?: readonly string[]
   /** Absent while the host has not published its session pin set. */
   pinnedSessionIds?: readonly string[]
+  /** Absent on hosts older than 0.4.1-alpha.2 where persistence capabilities are not published. */
+  readonly capabilities?: { readonly sessionDelete?: boolean }
 }
 
 /** One workspace: its identity, its name, where it lives, and the sessions under it. */
@@ -153,6 +155,7 @@ export interface HostSlotOptions {
   priority?: number
   locale?: string
   label?(): string
+  inject?(sessionId?: string): Record<string, unknown>
 }
 
 /** The sidebar's pin list, as its registration's business face hands it out: the unpinned panel ids (held in memory until the host plugin reloads) and the one write. */
@@ -530,6 +533,8 @@ export interface HostUiWorkspaceService {
    * guard stands down.
    */
   openWorkspace?(workspaceId: string, beforeOpen?: (sessionId: string) => void, options?: { agentPreset?: string }): Promise<void>
+  deleteSession?(sessionId: string): Promise<readonly string[]>
+  requestSessionDelete?(sessionId: string): void
 }
 
 /** The shell's `uiConversation`: one session's conversation binding. */
