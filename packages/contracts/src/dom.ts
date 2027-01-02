@@ -311,6 +311,11 @@ export const COMPOSER_STAT_SELECTOR = '[data-composer-stat]'
 export const MOBILE_PORTRAIT_SELECTOR = 'body.dsh-remote-portrait'
 /** dsh-mobile's documented marker for the lifetime of its dedicated page. */
 export const DEDICATED_MOBILE_SELECTOR = 'html.dsh-native-mobile-active'
+/** Presence hooks for dsh-mobile's toolbar CSS. Mobile writes "true" on a row it recognizes. */
+export const MOBILE_COMPOSER_ROW_ATTRIBUTE = 'data-dsh-mobile-composer-row'
+export const MOBILE_COMPOSER_TOOLS_ATTRIBUTE = 'data-dsh-mobile-composer-tools'
+export const MOBILE_COMPOSER_TRAILING_ATTRIBUTE = 'data-dsh-mobile-composer-trailing'
+export const MOBILE_COMPOSER_CONTROLS_ATTRIBUTE = 'data-dsh-mobile-composer-controls'
 /** The filled meter circle has a dash array; its track circle does not. */
 export const CONTEXT_METER_FILL_SELECTOR = '[data-dsh-claude-context-meter] circle[stroke-dasharray]'
 /** The composer variant mirrored by the skin onto each card and stack (`hero` / `inline`). */

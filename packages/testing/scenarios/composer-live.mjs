@@ -39,6 +39,7 @@ async function read(page) {
     const first = spans[0]
     const katex = card.querySelector(`${block} ${math}`)
     return {
+      focused: input.contains(document.activeElement),
       text: input.textContent,
       blocks: blocks.map((element) => element.textContent.trim().slice(0, 40)),
       heading: blocks[0]?.querySelector('h1')?.textContent ?? null,
@@ -84,12 +85,15 @@ function composerLiveScenario() {
       await typeDraft(page, DRAFT)
       await waitForBlocks(page, 2, false)
       const typing = await read(page)
-      await input.evaluate((element) => element.blur())
+      // Give focus to the next control. With blur() alone the host can restore
+      // the editor's selection before the preview reads the resting draft (D115).
+      await page.keyboard.press('Tab')
       await waitForBlocks(page, 3, true)
       const resting = await read(page)
       await sanitizePage((expression) => page.evaluate(expression))
       await page.screenshot({ path: path.join(out, 'composer-live.png') })
       const checks = [
+        check('按 Tab 后输入框失去焦点', typing.focused && !resting.focused, `${typing.focused} → ${resting.focused}`),
         check('光标所在的公式块显示源码，其余块显示渲染结果', typing.blocks.length === 2 && typing.heading === 'Heading' && typing.display === false, JSON.stringify(typing.blocks)),
         check('失去焦点后三个块都显示渲染结果', resting.blocks.length === 3 && resting.display === true, JSON.stringify(resting.blocks)),
         check('公式由宿主加载的 KaTeX 样式排版', resting.mathFace !== null && resting.mathFace.includes('KaTeX_Main'), String(resting.mathFace)),
@@ -101,10 +105,13 @@ function composerLiveScenario() {
       // the returning rendering in the same frame: a block rendered without a
       // measured height contracts the field until the ResizeObserver reports one
       // (composer-markdown.ts's measureNewViews).
+      // Start this measurement with an empty Lexical editor. After Tab, a
+      // page-level select-all can race the editor restoring its selection.
+      await input.fill('')
+      await input.filter({ hasText: /^$/ }).waitFor()
       await input.focus()
-      await page.keyboard.press('Control+A')
-      await page.keyboard.press('Backspace')
       await typeDraft(page, ['1', '2', ''])
+      await input.filter({ hasText: /^1\s*2$/ }).waitFor()
       await waitForBlocks(page, 1, false)
       await page.keyboard.press('ArrowUp')
       await waitForBlocks(page, 0, false)

@@ -18,6 +18,7 @@ export { BOOT_APPEARANCE_KEY, readBootAppearance, rememberBootForm, rememberBoot
 export { adoptSettingsForm, clearPrefsAttributes, disposePrefsBinding, readPrefs } from './core/prefs'
 export { createRevealScanner } from './features/chat-reveal/reveal-diff'
 export { install as installChatSend } from './features/chat-send/send-flight'
+export { openRewindSession } from './features/message-actions/message-cut'
 export { createChatRevealEngine, createRevealRenderer, createRunColorPublisher } from './features/chat-reveal/reveal-engine'
 export { createChatProcessFollow } from './features/chat-follow/process-follow'
 export { createProcessSummary, PROCESS_SUMMARY_ATTR, PROCESS_SUMMARY_CLASS, PROCESS_SUMMARY_REPLACED_ATTR } from './features/chat-fold/process-summary'

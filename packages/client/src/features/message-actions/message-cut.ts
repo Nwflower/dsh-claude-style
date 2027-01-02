@@ -15,6 +15,8 @@ import {
   findChatTarget,
   hostConversation,
   hostSessions,
+  hostUiWorkspace,
+  sessionById,
 } from '@dsh-claude-style/engine/host'
 import type { HostContext } from '@dsh-claude-style/engine/host'
 
@@ -24,10 +26,9 @@ import type { HostContext } from '@dsh-claude-style/engine/host'
  * 原 Session 永远不被改写（D111）。
  */
 
-/** 活动版本挂上输入框的上限：宿主要先建物理 fork、再把它的绑定交给页面。 */
-const DRAFT_SEED_WAIT_MS = 4000
-/** 两次查看绑定之间的间隔。 */
-const DRAFT_SEED_POLL_MS = 60
+/** Bound each wait for the host to bind a session during a rewind (D111). */
+const BINDING_WAIT_MS = 4000
+const nextBindingCheck = () => new Promise<void>(resolve => { setTimeout(resolve, 60) })
 
 /** 一条读者消息：它所在的会话、它的事件序号、它发出的正文，以及那一轮是否还在跑。 */
 export interface ReaderMessage {
@@ -120,6 +121,25 @@ export function answerPromptOf(ctx: HostContext, row: Element): ReaderMessage | 
 }
 
 /**
+ * Archiving the source can start a blank session before the commit returns.
+ * Open the fork immediately to cancel pending navigation. If DSH already
+ * selected the blank, let its sidebar finish opening before the switch
+ * releases that reference. A stalled blank must not strand the fork (D111).
+ */
+export async function openRewindSession(ctx: HostContext, sourceId: string, childId: string): Promise<void> {
+  const selected = currentSessionId(ctx)
+  if (selected !== null && selected !== sourceId && selected !== childId && hostSessions(ctx)?.list.getSnapshot().byId[selected]?.blank) {
+    const deadline = Date.now() + BINDING_WAIT_MS
+    while (currentSessionId(ctx) === selected && sessionById(ctx, selected)?.getSnapshot?.().openState === 'loading' && Date.now() < deadline) {
+      await nextBindingCheck()
+    }
+  }
+  const workspace = hostUiWorkspace(ctx)
+  if (typeof workspace?.openSession !== 'function') throw new Error('message-actions: host uiWorkspace.openSession is unavailable')
+  workspace.openSession(childId)
+}
+
+/**
  * 把 `text` 放进活动版本的输入框并等它真的落到那里；`send` 为真时接着用宿主的
  * 提交动作发出去（与编辑器里按 Enter 同一个入口）。
  *
@@ -127,7 +147,7 @@ export function answerPromptOf(ctx: HostContext, row: Element): ReaderMessage | 
  * 到上限还没有就抛出 —— 分岔已经把消息切掉了，读者的文字不能悄悄不见。
  */
 export async function seedDraft(ctx: HostContext, sessionId: string, text: string, send: boolean): Promise<void> {
-  const deadline = Date.now() + DRAFT_SEED_WAIT_MS
+  const deadline = Date.now() + BINDING_WAIT_MS
   for (;;) {
     const binding = hostSessions(ctx)?.binding(sessionId)
     const conversation = binding === undefined || binding === null ? null : hostConversation(binding.ctx)
@@ -143,6 +163,6 @@ export async function seedDraft(ctx: HostContext, sessionId: string, text: strin
       return
     }
     if (Date.now() >= deadline) throw new Error(`message-actions: the forked session ${sessionId} never bound its composer`)
-    await new Promise<void>((resolve) => { setTimeout(resolve, DRAFT_SEED_POLL_MS) })
+    await nextBindingCheck()
   }
 }

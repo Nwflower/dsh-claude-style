@@ -21,7 +21,7 @@
     "packages/client/src/features/composer-markdown/composer-markdown.ts": 4,
     "packages/client/src/features/composer/composer.ts": 6,
     "packages/client/src/features/composer/placeholder-copy.ts": 2,
-    "packages/client/src/features/composer/responsive.ts": 5,
+    "packages/client/src/features/composer/responsive.ts": 6,
     "packages/client/src/features/context-stats/meter-ring.ts": 2,
     "packages/client/src/features/context-stats/stream-estimate.ts": 2,
     "packages/client/src/features/date-groups/date-groups.ts": 3,

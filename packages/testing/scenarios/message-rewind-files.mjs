@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { CONVERSATION_SESSION_ATTRIBUTE, CONVERSATION_SESSION_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { SESSION_REVISIONS_PATH, SESSION_REWIND_COMMIT_PATH } from '@dsh-claude-style/contracts/routes'
 
 const PROMPT = 'Change app.js and add notes.md.'
 
@@ -64,11 +65,25 @@ function messageRewindFilesScenario({ check }) {
       await dialog.waitFor({ timeout: 20000 })
       const dialogText = (await dialog.textContent()) ?? ''
       const showsFiles = /2 个文件|2 files/.test(dialogText) && dialogText.includes('app.js') && dialogText.includes('notes.md')
-      await page.getByRole('button', { name: /^(确认回退|Confirm rewind)$/ }).click()
-      await page.waitForFunction(({ selector, attribute, previous }) => {
-        const current = document.querySelector(selector)?.getAttribute(attribute)
-        return current !== null && current !== undefined && current !== previous
-      }, { selector: CONVERSATION_SESSION_SELECTOR, attribute: CONVERSATION_SESSION_ATTRIBUTE, previous: source }, { timeout: 30000 })
+      // Archiving the source can also select a blank session. Hold the history
+      // refresh until the committed fork itself has opened (D91, D111).
+      const history = Promise.withResolvers()
+      await page.route(`**${SESSION_REVISIONS_PATH}`, async route => {
+        await history.promise
+        await route.continue()
+      }, { times: 1 })
+      try {
+        const [commit] = await Promise.all([
+          page.waitForResponse(response => response.url().endsWith(SESSION_REWIND_COMMIT_PATH)),
+          page.getByRole('button', { name: /^(确认回退|Confirm rewind)$/ }).click(),
+        ])
+        const target = (await commit.json()).value?.activeSessionId
+        if (!target || target === source) throw new Error('The rewind did not commit a new active session')
+        await page.waitForFunction(({ selector, attribute, target }) => document.querySelector(selector)?.getAttribute(attribute) === target,
+          { selector: CONVERSATION_SESSION_SELECTOR, attribute: CONVERSATION_SESSION_ATTRIBUTE, target }, { timeout: 30000 })
+      } finally {
+        history.resolve()
+      }
       await page.waitForFunction(prompt => (document.querySelector('[data-composer-input]')?.textContent ?? '').trim() === prompt, PROMPT, { timeout: 20000 })
       const app = fs.readFileSync(path.join(notes.workspace, 'app.js'), 'utf8')
       const added = fs.existsSync(path.join(notes.workspace, 'notes.md'))

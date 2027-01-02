@@ -21,13 +21,13 @@ import path from 'node:path'
 import { createImportanceAudit, planImportance, dropImportance, mobileSelector, ROOT } from './importance-audit.mjs'
 import { openSkinSettings } from './settings-route.mjs'
 import { readAppearance, compareAppearance, writeAppearance, HOST_DEPENDENT_STATES } from './appearance.mjs'
-import { DEDICATED_MOBILE_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { surfaceAttribute } from '../surface.mjs'
+import { DEDICATED_MOBILE_SELECTOR, MOBILE_COMPOSER_ROW_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import { surfaceAttribute, surfaceSelector } from '../surface.mjs'
 import { dismissOverlays, firstRunOverlayText } from '../dsh-web.mjs'
 
 const MOBILE_PLUGIN = 'dsh-mobile'
 const MOBILE_VERSION = '0.9.18'
-const MOBILE_TOOLBAR = `${DEDICATED_MOBILE_SELECTOR} [${surfaceAttribute('composer.responsive-toolbar')}][data-dsh-mobile-composer-row]`
+const MOBILE_TOOLBAR = `${DEDICATED_MOBILE_SELECTOR} [${surfaceAttribute('composer.responsive-toolbar')}][${MOBILE_COMPOSER_ROW_ATTRIBUTE}]`
 
 /** The brand in force: the mark the page carries, set by the walk and read back around it. */
 const BRAND = 'data-dsh-claude-brand'
@@ -440,7 +440,14 @@ function mobileImportanceScenario({ check }) {
       const url = new URL(page.url())
       url.searchParams.set('dsh-mobile-preview', '')
       await page.goto(url.href, { waitUntil: 'domcontentloaded' })
-      await page.locator(MOBILE_TOOLBAR).filter({ visible: true }).first().waitFor()
+      const toolbar = page.locator(MOBILE_TOOLBAR).filter({ visible: true }).first()
+      // The row can mount before the model and meter that the audit measures.
+      for (const id of ['model.seat-name', 'stats.meter-ring']) {
+        await toolbar.locator(surfaceSelector(id)).filter({ visible: true }).first().waitFor()
+      }
+      // Mobile reserves at least 44 CSS pixels on each axis for both ends of the row.
+      const targets = await Promise.all(['commands', 'send'].map(control =>
+        toolbar.locator(`[${surfaceAttribute('composer.control')}="${control}"]`).filter({ visible: true }).first().boundingBox()))
       const audit = await createImportanceAudit(page, undefined, MOBILE_PLUGIN)
       await audit.state('mobile composer')
       const result = audit.result()
@@ -453,6 +460,7 @@ function mobileImportanceScenario({ check }) {
       const unproven = keys.filter((key) => entries[key].verdict !== 'needed'
         || !entries[key].opponents?.some((own) => own.kind === 'host-important' && own.owner === MOBILE_PLUGIN))
       return [
+        check('专用手机页保留加号和发送按钮的触控尺寸', targets.every(box => box !== null && box.width >= 44 && box.height >= 44), JSON.stringify(targets)),
         check('专用手机页覆盖移动样式的选择器', result.sweep.total > 0 && result.sweep.dead.length === 0 && result.sweep.unparsed.length === 0,
           `${result.sweep.matched}/${result.sweep.total}；${[...result.sweep.dead, ...result.sweep.unparsed].join('；')}`),
         check('专用手机页的重要声明均覆盖 Mobile 自带的重要声明', keys.length > 0 && unproven.length === 0,

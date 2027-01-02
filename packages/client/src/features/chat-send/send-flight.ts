@@ -7,7 +7,7 @@ import { currentRow, lastUserRow, takeFreshEcho, touchesUserRow } from './send-r
 import { watchGrowEnter } from './send-grow'
 import { CHAT_FLIGHT_MS, CHAT_LANDING_MS } from './send-shape'
 import { snapshotComposer } from './send-snapshot'
-import { CHAT_FLOW_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_INPUT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, SUBMISSION_ECHO_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CHAT_FLOW_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_EXPANDED_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, SUBMISSION_ECHO_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { conversationColumn, userBubble } from '@dsh-claude-style/engine/chat-dom'
 import { findComposerInput } from '@dsh-claude-style/engine/host'
 import { motionEase } from '../../shared/motion'
@@ -395,9 +395,12 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   }
 
   /** Capture the submitting card before React clears it, even with several composers mounted. */
-  const captureOrigin = (target: Element) => {
+  const captureOrigin = (target: Element, key?: KeyboardEvent) => {
     const card = target.closest(COMPOSER_CARD_SELECTOR)
     if (!(card instanceof HTMLElement)) return
+    // DSH keeps plain Enter for a newline in an expanded draft. Ctrl/Cmd+Enter
+    // can submit in either state. Leave the gesture to the host (D43).
+    if (key && !key.ctrlKey && !key.metaKey && card.hasAttribute(COMPOSER_EXPANDED_ATTRIBUTE)) return
     // The reader's animation choice, resolved and read here rather than once
     // at install (D40): a still page is a decision the reader can change
     // without a reload, and the resolved answer is what the rest of the skin
@@ -417,10 +420,11 @@ export function install(_ctx: HostContext, ui: FeatureUi<typeof manifest>) {
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.repeat) return
+    if ((event.ctrlKey && event.metaKey) || event.getModifierState('AltGraph')) return
     if (event.isComposing || !(event.target instanceof Element)) return
     const input = event.target.closest(COMPOSER_INPUT_SELECTOR)
-    if (input !== null) captureOrigin(input)
+    if (input !== null) captureOrigin(input, event)
   }
 
   const onClick = (event: MouseEvent) => {

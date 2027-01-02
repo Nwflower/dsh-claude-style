@@ -5,7 +5,7 @@
  */
 import { expect, test } from 'vitest'
 import { installChatSend } from '@dsh-claude-style/client/mechanisms'
-import { CHAT_FLOW_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_INPUT_SELECTOR, COMPOSER_SCROLL_SELECTOR, SUBMISSION_ECHO_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { CHAT_FLOW_SELECTOR, COMPOSER_CARD_SELECTOR, COMPOSER_EXPANDED_ATTRIBUTE, COMPOSER_INPUT_SELECTOR, COMPOSER_SCROLL_SELECTOR, SUBMISSION_ECHO_SELECTOR } from '@dsh-claude-style/contracts/dom'
 import { attach } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
 import { surfaceAttribute } from '../../fixtures/surface'
@@ -55,16 +55,33 @@ test('editing, other controls and Enter outside the editor take no snapshot', ()
   card.click()
   enter(input, { shiftKey: true })
   enter(input, { isComposing: true })
+  enter(input, { repeat: true })
+  enter(input, { ctrlKey: true, metaKey: true })
+  enter(input, { ctrlKey: true, shiftKey: true })
+  enter(input, { metaKey: true, altKey: true })
   enter(document.body)
   send.setAttribute(control, 'stop')
   send.click()
   expect(widgets).toBe(before)
 })
 
-test.each(['Enter', 'send icon', 'native primary', 'nested draft'])('%s captures one draft and starts a flight on the echo', async path => {
+test.each(['ctrlKey', 'metaKey'])('expanded drafts keep Enter for editing and capture the %s submission', modifier => {
+  const { card, input } = mount(true)
+  card.setAttribute(COMPOSER_EXPANDED_ATTRIBUTE, '')
+  const before = widgets
+  enter(input)
+  enter(input, { [modifier]: true, isComposing: true })
+  enter(input, { [modifier]: true, repeat: true })
+  expect(widgets).toBe(before)
+  enter(input, { [modifier]: true })
+  expect(widgets).toBe(before + 1)
+})
+
+test.each(['Enter', 'Ctrl+Enter', 'send icon', 'native primary', 'nested draft'])('%s captures one draft and starts a flight on the echo', async path => {
   const { flow, input, send, ui } = mount(path === 'nested draft')
   const before = widgets
   if (path === 'Enter' || path === 'nested draft') enter(input)
+  else if (path === 'Ctrl+Enter') enter(input, { ctrlKey: true })
   else {
     if (path === 'native primary') send.removeAttribute(control)
     send.querySelector('path')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
