@@ -1,11 +1,10 @@
 /** Browser orchestration: plan, fork through DSH, then commit files and lineage through the plugin. */
 import type { HostContext } from '@dsh-claude-style/engine/host'
-import { hostSessions, hostUiWorkspace } from '@dsh-claude-style/engine/host'
-import type { HostUiWorkspaceService } from '@dsh-claude-style/contracts/services'
+import { hostSessions } from '@dsh-claude-style/engine/host'
 import { SESSION_REWIND_COMMIT_PATH, SESSION_REWIND_PLAN_PATH } from '@dsh-claude-style/contracts/routes'
 import type { LogicalConversation, RewindAction, RewindPlan } from '@dsh-claude-style/contracts/session-rewind'
 import type { ReaderMessage } from './message-cut'
-import { seedDraft } from './message-cut'
+import { openRewindSession, seedDraft } from './message-cut'
 import { refreshConversations } from './revision-history'
 
 async function request<Value>(path: string, body: unknown): Promise<Value> {
@@ -55,12 +54,7 @@ export async function executeRewind(
     await refreshConversations()
     throw error
   }
-  const workspace = hostUiWorkspace(ctx) as HostUiWorkspaceService | null
-  if (workspace === null || typeof workspace.openSession !== 'function') throw new Error('message-actions: host uiWorkspace.openSession is unavailable')
-  // Archiving the source starts DSH's navigation to a blank session. Opening
-  // the committed fork cancels it before a history fetch gives the sidebar
-  // time to mount a session it would immediately have to release (D111).
-  workspace.openSession(childId)
+  await openRewindSession(ctx, message.sessionId, childId)
   await refreshConversations()
   await seedDraft(ctx, childId, text, send)
 }
