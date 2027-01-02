@@ -1,7 +1,12 @@
-import { COMPOSER_VARIANT_ATTRIBUTE, MODEL_SLOT_SELECTOR, PHASE_ATTRIBUTE } from '@dsh-claude-style/contracts/dom'
+import {
+  COMPOSER_CONTROLS_SELECTOR, COMPOSER_TRAILING_SELECTOR as TRAILING, COMPOSER_VARIANT_ATTRIBUTE,
+  DEDICATED_MOBILE_SELECTOR, MOBILE_COMPOSER_CONTROLS_ATTRIBUTE, MOBILE_COMPOSER_ROW_ATTRIBUTE,
+  MOBILE_COMPOSER_TOOLS_ATTRIBUTE, MOBILE_COMPOSER_TRAILING_ATTRIBUTE, MODEL_SLOT_SELECTOR,
+  PHASE_ATTRIBUTE, SIDEBAR_CHAT_SELECTOR,
+} from '@dsh-claude-style/contracts/dom'
 import { HOLDS_ATTR } from '../../constants'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
-import { observeSize } from '@dsh-claude-style/engine/bus'
+import { observeSize, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { setAttributeIfChanged } from '@dsh-claude-style/engine/dom'
 import { findMainConversationFrame } from '@dsh-claude-style/engine/host'
 
@@ -13,10 +18,13 @@ const HEIGHT = '--dsh-claude-composer-toolbar-height'
 const TRAILING_MIN = '--dsh-claude-composer-trailing-min'
 const MOBILE_FIT = '--dsh-claude-composer-mobile-fit'
 const LABEL_NATURAL = '--dsh-claude-model-label-natural'
-const TRAILING = '[data-dsh-claude-part~="trailing"]'
+const TOOLS = '[data-dsh-claude-part~="tools"]'
+const MOBILE_OWNER = 'dsh-claude-style'
+type MobileAttribute = typeof MOBILE_COMPOSER_ROW_ATTRIBUTE | typeof MOBILE_COMPOSER_TOOLS_ATTRIBUTE
+  | typeof MOBILE_COMPOSER_TRAILING_ATTRIBUTE | typeof MOBILE_COMPOSER_CONTROLS_ATTRIBUTE
 const HOST_MODEL_ROOT = `${MODEL_SLOT_SELECTOR} > [data-dsh-claude-part~="host-root"]`
 const HOST_MODEL_TRIGGER = `${HOST_MODEL_ROOT} > [data-dsh-claude-part~="trigger"]`
-const MODEL_FLEX = `[data-dsh-claude-part~="composer-controls"], .dsh-claude-model-seat, .dsh-claude-model-seat-model, .dsh-claude-model-btn, ${HOST_MODEL_ROOT}, ${HOST_MODEL_TRIGGER}`
+const MODEL_FLEX = `${COMPOSER_CONTROLS_SELECTOR}, .dsh-claude-model-seat, .dsh-claude-model-seat-model, .dsh-claude-model-btn, ${HOST_MODEL_ROOT}, ${HOST_MODEL_TRIGGER}`
 const MODEL_LABEL = `.dsh-claude-model-btn-label, ${HOST_MODEL_TRIGGER} > [data-dsh-claude-part~="trigger-label"]`
 
 function number(value: string) {
@@ -102,12 +110,52 @@ function composerTrailingMinimum(card: HTMLElement, row: HTMLElement, mobile: bo
   return state.sawLabel || mobile ? width : null
 }
 
-/** Share the composer's scheduler and size notifications; no second observer. */
+/**
+ * Mobile finds the toolbar after a direct scrollport. With DSH's draft wrapper
+ * its 44px targets and wrapping rules lose their hooks. Supply only the layout
+ * attributes, yielding the entire row as soon as Mobile marks it (D3, D43).
+ */
+function mobileToolbarHooks(rows: ReadonlyMap<HTMLElement, HTMLElement>) {
+  if (rows.size === 0 || !document.documentElement.matches(DEDICATED_MOBILE_SELECTOR)) return
+  // Per view: reconcile replaced groups even when React keeps the same row.
+  const hooks = new Map<Element, MobileAttribute>()
+  for (const [card, row] of rows) {
+    if (row.parentElement !== card || !row.previousElementSibling?.matches('[data-dsh-claude-part~="composer-draft"]')) continue
+    if (card.closest(SIDEBAR_CHAT_SELECTOR)) continue
+    const owner = row.getAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE)
+    if (owner !== null && owner !== MOBILE_OWNER) continue
+    hooks.set(row, MOBILE_COMPOSER_ROW_ATTRIBUTE)
+    const tools = row.querySelector(TOOLS)
+    const trailing = row.querySelector(TRAILING)
+    const controls = trailing?.querySelector(COMPOSER_CONTROLS_SELECTOR)
+    if (tools) hooks.set(tools, MOBILE_COMPOSER_TOOLS_ATTRIBUTE)
+    if (trailing) hooks.set(trailing, MOBILE_COMPOSER_TRAILING_ATTRIBUTE)
+    if (controls) hooks.set(controls, MOBILE_COMPOSER_CONTROLS_ATTRIBUTE)
+  }
+  return hooks
+}
+
+/** Share the composer's scheduler and size notifications (D40). */
 export function createComposerResponsive() {
   const rows = new Map<HTMLElement, HTMLElement>()
   const frames = new Set<HTMLElement>()
   let sizeStops: (() => void)[] = []
   let cancel: (() => void) | null = null
+  let mobileHooks: ReturnType<typeof mobileToolbarHooks>
+
+  function syncMobile() {
+    const next = mobileToolbarHooks(rows)
+    for (const [element, name] of mobileHooks ?? []) {
+      if (next?.get(element) !== name && element.getAttribute(name) === MOBILE_OWNER) element.removeAttribute(name)
+    }
+    for (const [element, name] of next ?? []) {
+      if (!element.hasAttribute(name)) element.setAttribute(name, MOBILE_OWNER)
+    }
+    mobileHooks = next
+  }
+  const stopMobile = subscribeMutations(document.documentElement, {
+    attributes: true, attributeFilter: ['class'], beforePaint: true,
+  }, syncMobile)
 
   function stopSizes() {
     for (const stop of sizeStops) stop()
@@ -202,7 +250,7 @@ export function createComposerResponsive() {
       const next = new Map<HTMLElement, HTMLElement>()
       if (active) {
         for (const card of cards) {
-          const tools = card.querySelector<HTMLElement>('[data-dsh-claude-part~="tools"]')
+          const tools = card.querySelector<HTMLElement>(TOOLS)
           const row = tools?.parentElement
           if (row?.matches('[data-dsh-claude-part~="row"]')) next.set(card, row)
         }
@@ -214,6 +262,7 @@ export function createComposerResponsive() {
         rows.set(card, row)
         setAttributeIfChanged(row, TOOLBAR, '')
       }
+      syncMobile()
       if (unchanged) return
       stopSizes()
       // A repeated scheduler sync with the same boxes has nothing to measure.
@@ -223,11 +272,13 @@ export function createComposerResponsive() {
     },
     measure,
     dispose() {
+      stopMobile()
       stopSizes()
       cancel?.()
       cancel = null
       for (const [card, row] of rows) clear(card, row)
       rows.clear()
+      syncMobile()
       for (const frame of frames) frame.removeAttribute(FRAME)
       frames.clear()
     },

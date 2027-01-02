@@ -9,10 +9,12 @@ import { page } from 'vitest/browser'
 import { composerResponsiveCss, createComposerResponsive } from '@dsh-claude-style/client/mechanisms'
 import { installParts } from '@dsh-claude-style/engine/parts'
 import {
-  COMPOSER_CARD_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_CONTENT_SELECTOR,
-  CONVERSATION_MAIN_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, PHASE_ATTRIBUTE,
+  COMPOSER_CARD_SELECTOR, COMPOSER_SCROLL_SELECTOR, COMPOSER_VARIANT_ATTRIBUTE, CONVERSATION_CONTENT_SELECTOR,
+  CONVERSATION_MAIN_SLOT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, DEDICATED_MOBILE_SELECTOR,
+  MOBILE_COMPOSER_CONTROLS_ATTRIBUTE, MOBILE_COMPOSER_ROW_ATTRIBUTE,
+  MOBILE_COMPOSER_TOOLS_ATTRIBUTE, MOBILE_COMPOSER_TRAILING_ATTRIBUTE, PHASE_ATTRIBUTE,
 } from '@dsh-claude-style/contracts/dom'
-import { attach } from '../../fixtures/host-markup'
+import { attach, hostElement } from '../../fixtures/host-markup'
 import { pageCleanups } from '../../fixtures/page'
 import { partRegion } from '../../fixtures/part-region'
 import { surfaceAttribute } from '../../fixtures/surface'
@@ -66,6 +68,69 @@ function mount(phase = 'active', structure: 'direct' | 'embedded' | 'no-main' = 
 function addRow(card: HTMLElement) {
   const row = region.box('row', region.box('tools')); card.append(row); return row
 }
+
+async function mobileCard(wrapped: boolean) {
+  const { card, responsive } = mount()
+  const scroll = attach(card, COMPOSER_SCROLL_SELECTOR)
+  if (wrapped) card.append(region.box('draft', scroll))
+  const row = addRow(card)
+  const tools = row.firstElementChild!
+  const controls = region.box('standardControls')
+  const trailing = region.box('trailing', controls)
+  row.append(trailing)
+  const mobile = hostElement(DEDICATED_MOBILE_SELECTOR).className
+  cleanups.push(() => document.documentElement.classList.remove(mobile))
+  document.documentElement.classList.add(mobile)
+  await settle()
+  responsive.sync([card], true)
+  return { card, responsive, scroll, row, tools, controls, trailing, mobile }
+}
+
+test('only a wrapped draft on the dedicated mobile page needs the missing toolbar hooks', async () => {
+  const { card, responsive, scroll, row, tools, controls, trailing, mobile } = await mobileCard(false)
+  expect(row.hasAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE)).toBe(false)
+
+  document.documentElement.classList.remove(mobile)
+  const draft = region.box('draft', scroll)
+  row.before(draft)
+  await settle()
+  responsive.sync([card], true)
+  expect(row.hasAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE)).toBe(false)
+  document.documentElement.classList.add(mobile)
+  await settle()
+  expect(row.hasAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE)).toBe(true)
+  expect(tools.hasAttribute(MOBILE_COMPOSER_TOOLS_ATTRIBUTE)).toBe(true)
+  expect(trailing.hasAttribute(MOBILE_COMPOSER_TRAILING_ATTRIBUTE)).toBe(true)
+  expect(controls.hasAttribute(MOBILE_COMPOSER_CONTROLS_ATTRIBUTE)).toBe(true)
+  expect(scroll.parentElement).toBe(draft)
+  expect(draft.nextElementSibling).toBe(row)
+
+  const replacement = region.box('standardControls')
+  controls.replaceWith(replacement)
+  await settle()
+  responsive.sync([card], true)
+  expect(controls.hasAttribute(MOBILE_COMPOSER_CONTROLS_ATTRIBUTE)).toBe(false)
+  expect(replacement.hasAttribute(MOBILE_COMPOSER_CONTROLS_ATTRIBUTE)).toBe(true)
+  document.documentElement.classList.remove(mobile)
+  await settle()
+  expect(row.hasAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE)).toBe(false)
+  expect(tools.hasAttribute(MOBILE_COMPOSER_TOOLS_ATTRIBUTE)).toBe(false)
+  expect(trailing.hasAttribute(MOBILE_COMPOSER_TRAILING_ATTRIBUTE)).toBe(false)
+  expect(replacement.hasAttribute(MOBILE_COMPOSER_CONTROLS_ATTRIBUTE)).toBe(false)
+})
+
+test('a mobile toolbar claimed by the peer stays under its control through restyle and teardown', async () => {
+  const { card, responsive, row, tools } = await mobileCard(true)
+  responsive.sync([card], false)
+  expect(row.hasAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE)).toBe(false)
+  responsive.sync([card], true)
+  expect(tools.hasAttribute(MOBILE_COMPOSER_TOOLS_ATTRIBUTE)).toBe(true)
+  row.setAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE, 'true')
+  responsive.sync([card], true)
+  expect(tools.hasAttribute(MOBILE_COMPOSER_TOOLS_ATTRIBUTE)).toBe(false)
+  responsive.dispose()
+  expect(row.getAttribute(MOBILE_COMPOSER_ROW_ATTRIBUTE)).toBe('true')
+})
 
 test('the main slot phase root claims its cards through native wrappers', async () => {
   for (const phase of ['hero', 'settling', 'active']) {

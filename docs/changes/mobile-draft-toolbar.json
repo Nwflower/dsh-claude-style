@@ -1,0 +1,8 @@
+{
+  "at": "2027-01-02",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复新版 DSH 的可展开输入框在 dsh-mobile 专用手机页上丢失工具栏换行和按钮触控尺寸的问题",
+  "en": "Restore toolbar wrapping and button touch targets on dsh-mobile pages with DSH’s expandable composer"
+}
