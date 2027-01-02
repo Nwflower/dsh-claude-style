@@ -57,7 +57,10 @@ export async function executeRewind(
   }
   const workspace = hostUiWorkspace(ctx) as HostUiWorkspaceService | null
   if (workspace === null || typeof workspace.openSession !== 'function') throw new Error('message-actions: host uiWorkspace.openSession is unavailable')
-  await refreshConversations()
+  // Archiving the source starts DSH's navigation to a blank session. Opening
+  // the committed fork cancels it before a history fetch gives the sidebar
+  // time to mount a session it would immediately have to release (D111).
   workspace.openSession(childId)
+  await refreshConversations()
   await seedDraft(ctx, childId, text, send)
 }

@@ -1,0 +1,8 @@
+{
+  "at": "2027-01-02",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "消息回退成功后直接打开目标会话，避免等待版本历史时短暂切换到空会话",
+  "en": "Open the restored conversation as soon as a rewind succeeds so a slow history refresh no longer takes the reader to a blank session"
+}
