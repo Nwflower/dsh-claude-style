@@ -40,6 +40,7 @@ const VARIANT = host('composer.variant')
 /** The host's question card's option row, read where the fixture mounted it. */
 const OPTION_ATTR = host.attribute('composer.question-option')
 const CONTENT = host('chat.content')
+const MOBILE = host('composer.dedicated-mobile')
 const CUSTOM_LABEL = surface('question-card.label')
 const FLOW_ITEM = surface('question-card.flow-item')
 const QUESTION_SURFACE_ATTR = surface.attribute('question-card.surface')
@@ -77,6 +78,21 @@ function readRadioMark(page) {
       selectionBlue: paint(probe).backgroundColor,
     }
   })
+}
+
+/** Where the host's question surface stands and which skin marks it carries. */
+function readQuestionPlacement(page) {
+  return page.evaluate(({ flowItem, label, surfaceAttr }) => {
+    const { card, section, content, fallbackAttr } = window.__debugQuestion
+    return {
+      inCard: section.parentElement === card,
+      frameDisplay: getComputedStyle(card).display,
+      mounts: document.querySelectorAll(flowItem).length,
+      labels: document.querySelectorAll(label).length,
+      surface: section.hasAttribute(surfaceAttr),
+      composerDisplay: content.querySelector(`[${fallbackAttr}]`).style.display,
+    }
+  }, { flowItem: FLOW_ITEM, label: CUSTOM_LABEL, surfaceAttr: QUESTION_SURFACE_ATTR })
 }
 
 /**
@@ -427,20 +443,31 @@ export default spec({ page: 'composer' }, ({ test }) => {
     await t.page.waitForFunction((attribute) => document.querySelector(`[${attribute}]`) !== null, QUESTION_SURFACE_ATTR)
     await t.prefs({ questionCard: false })
     await t.page.waitForFunction((attribute) => document.querySelector(`[${attribute}]`) === null, QUESTION_SURFACE_ATTR)
-    const handed = await t.page.evaluate(({ flowItem, label }) => {
-      const { card, section, content, fallbackAttr } = window.__debugQuestion
-      return {
-        inCard: section.parentElement === card,
-        frameDisplay: getComputedStyle(card).display,
-        mounts: document.querySelectorAll(flowItem).length,
-        labels: document.querySelectorAll(label).length,
-        composerDisplay: content.querySelector(`[${fallbackAttr}]`).style.display,
-      }
-    }, { flowItem: FLOW_ITEM, label: CUSTOM_LABEL })
-    t.expectThat.equal(handed, { inCard: true, frameDisplay: 'block', mounts: 0, labels: 0, composerDisplay: 'none' }, 'the card stands in the composer seat again, with nothing of the skin left in it')
+    const handed = await readQuestionPlacement(t.page)
+    t.expectThat.equal(handed, { inCard: true, frameDisplay: 'block', mounts: 0, labels: 0, surface: false, composerDisplay: 'none' }, 'the card stands in the composer seat again, with nothing of the skin left in it')
     await t.prefs({ questionCard: true })
     await t.page.waitForFunction((attribute) => document.querySelector(`[${attribute}]`) !== null, QUESTION_SURFACE_ATTR)
     t.expectThat.equal(await t.page.evaluate((flowItem) => window.__debugQuestion.section.parentElement.matches(flowItem), FLOW_ITEM), true, 'turning it back on moves the card to the flow\'s end again')
+    await unmountQuestion(t.page)
+  })
+
+  test('the dedicated mobile page keeps the host question card in its own layout', async (t) => {
+    const mobileClass = MOBILE.slice('html.'.length)
+    await t.page.evaluate((name) => document.documentElement.classList.add(name), mobileClass)
+    await mountQuestion(t.page, SELECTION_PROPERTY)
+    await t.settle()
+    const native = await readQuestionPlacement(t.page)
+    t.expectThat.equal(native, { inCard: true, frameDisplay: 'block', mounts: 0, labels: 0, surface: false, composerDisplay: 'none' },
+      'the card stays in the composer seat with nothing of the skin in it')
+    await t.page.evaluate((name) => document.documentElement.classList.remove(name), mobileClass)
+    await t.page.waitForFunction((attribute) => document.querySelector(`[${attribute}]`) !== null, QUESTION_SURFACE_ATTR)
+    const relocated = await readQuestionPlacement(t.page)
+    t.expectThat.equal(relocated, { inCard: false, frameDisplay: 'none', mounts: 1, labels: 1, surface: true, composerDisplay: 'contents' },
+      'leaving the dedicated mobile page restores the transcript layout')
+    await t.page.evaluate((name) => document.documentElement.classList.add(name), mobileClass)
+    await t.page.waitForFunction((attribute) => document.querySelector(`[${attribute}]`) === null, QUESTION_SURFACE_ATTR)
+    t.expectThat.equal(await readQuestionPlacement(t.page), native, 'returning to the dedicated mobile page hands the card back again')
+    await t.page.evaluate((name) => document.documentElement.classList.remove(name), mobileClass)
     await unmountQuestion(t.page)
   })
 

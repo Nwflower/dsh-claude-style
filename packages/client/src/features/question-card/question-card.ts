@@ -1,5 +1,5 @@
-import { CHAIN_OVERLAY_FALLBACK_ATTRIBUTE, CHAT_FLOW_SLOT_SELECTOR, COMPOSER_SELECTOR, CONVERSATION_CONTENT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, QUESTION_CARD_SELECTOR } from '@dsh-claude-style/contracts/dom'
-import { observeMatches } from '@dsh-claude-style/engine/bus'
+import { CHAIN_OVERLAY_FALLBACK_ATTRIBUTE, CHAT_FLOW_SLOT_SELECTOR, COMPOSER_SELECTOR, CONVERSATION_CONTENT_SELECTOR, CONVERSATION_SCROLL_SELECTOR, DEDICATED_MOBILE_SELECTOR, QUESTION_CARD_SELECTOR } from '@dsh-claude-style/contracts/dom'
+import { observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus'
 import { buildElement, setAttributeIfChanged, writeTextInPlace } from '@dsh-claude-style/engine/dom'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import { writeScroll } from '@dsh-claude-style/engine/scroll-owner'
@@ -75,6 +75,11 @@ export function createQuestionCards() {
     pendingFrames.add(cancel)
   }
   const cards = observeMatches<HTMLElement>(QUESTION_CARD_SELECTOR, () => queue(sync))
+  const stopMobile = subscribeMutations(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class'],
+    beforePaint: true,
+  }, () => queue(sync))
   const labels = new Map<HTMLElement, HTMLButtonElement>()
   let customSelected = new WeakSet<HTMLElement>()
   const placements = new Map<HTMLElement, Placement>()
@@ -126,6 +131,18 @@ export function createQuestionCards() {
     showComposer(seat)
     if (followsTail && scroller !== null) writeScroll(scroller, scroller.scrollHeight, 'composer')
     return placements.get(frame)!
+  }
+
+  /** Return the host's card to its own frame and remove the skin's marks from it. */
+  function handBack(frame: HTMLElement, placement: Placement) {
+    frame.append(placement.surface)
+    frame.removeAttribute(RELOCATED_ATTR)
+    placement.surface.removeAttribute(SURFACE_ATTR)
+    placement.surface.removeAttribute(CUSTOM_CHOICE_ATTR)
+    placement.surface.querySelector(':scope > header')?.classList.remove(TITLED_HEADER_CLASS)
+    placement.surface.querySelector(':scope > footer > div:first-child')?.classList.remove(PAGER_IDLE_CLASS)
+    placement.surface.querySelectorAll(`.${SHORTCUT_CLASS}`).forEach(shortcut => shortcut.remove())
+    placement.mount.remove()
   }
 
   function syncCustomAnswers(surface: HTMLElement, seen: Set<HTMLElement>) {
@@ -206,7 +223,20 @@ export function createQuestionCards() {
     if (released) return
     const seenRows = new Set<HTMLElement>()
     const seenFrames = new Set<HTMLElement>()
+    // dsh-mobile lays out the host's question card itself on the dedicated
+    // phone page. Moving the surface into the transcript disables those
+    // narrow-screen rules and pulls the card past the viewport's left edge.
+    const mobile = document.documentElement.matches(DEDICATED_MOBILE_SELECTOR)
     for (const frame of cards.all()) {
+      if (mobile) {
+        const standing = placements.get(frame)
+        if (standing !== undefined) {
+          handBack(frame, standing)
+          releaseComposer(standing.seat, false)
+          placements.delete(frame)
+        }
+        continue
+      }
       const placement = place(frame)
       if (placement === null) continue
       seenFrames.add(frame)
@@ -241,17 +271,11 @@ export function createQuestionCards() {
         choiceBound = false
       }
       for (const [frame, placement] of placements) {
-        frame.append(placement.surface)
-        frame.removeAttribute(RELOCATED_ATTR)
-        placement.surface.removeAttribute(SURFACE_ATTR)
-        placement.surface.removeAttribute(CUSTOM_CHOICE_ATTR)
-        placement.surface.querySelector(':scope > header')?.classList.remove(TITLED_HEADER_CLASS)
-        placement.surface.querySelector(':scope > footer > div:first-child')?.classList.remove(PAGER_IDLE_CLASS)
-        placement.surface.querySelectorAll(`.${SHORTCUT_CLASS}`).forEach(shortcut => shortcut.remove())
-        placement.mount.remove()
+        handBack(frame, placement)
         releaseComposer(placement.seat, false)
       }
       placements.clear()
+      stopMobile()
       for (const [row, label] of labels) {
         label.remove()
         row.removeAttribute(CUSTOM_ATTR)
