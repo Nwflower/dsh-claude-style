@@ -105,10 +105,13 @@ function composerLiveScenario() {
       // the returning rendering in the same frame: a block rendered without a
       // measured height contracts the field until the ResizeObserver reports one
       // (composer-markdown.ts's measureNewViews).
+      // Start this measurement with an empty Lexical editor. After Tab, a
+      // page-level select-all can race the editor restoring its selection.
+      await input.fill('')
+      await input.filter({ hasText: /^$/ }).waitFor()
       await input.focus()
-      await page.keyboard.press('Control+A')
-      await page.keyboard.press('Backspace')
       await typeDraft(page, ['1', '2', ''])
+      await input.filter({ hasText: /^1\s*2$/ }).waitFor()
       await waitForBlocks(page, 1, false)
       await page.keyboard.press('ArrowUp')
       await waitForBlocks(page, 0, false)
