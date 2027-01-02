@@ -80,7 +80,7 @@ function composerLiveScenario() {
     script: 'greeting',
     prompt: 'hello there',
     async assert({ page, session, out }) {
-      const input = page.locator(COMPOSER_INPUT_SELECTOR).filter({ visible: true }).last()
+      const input = page.locator(`${COMPOSER_INPUT_SELECTOR}[contenteditable]`).filter({ visible: true }).last()
       await input.focus()
       await typeDraft(page, DRAFT)
       await waitForBlocks(page, 2, false)
