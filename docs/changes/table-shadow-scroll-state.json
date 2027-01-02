@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-30",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "宽表格在从左到右排版下的边缘阴影改由滚动方向状态直接切换，去掉逐帧滚动时间线动画以减轻横向滚动时的主线程工作",
-  "en": "Switch wide-table edge shadows in left-to-right layout directly from scroll direction state and drop the per-frame scroll-timeline animation to reduce main-thread work during horizontal scrolling"
-}

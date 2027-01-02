@@ -2,6 +2,48 @@
 
 All notable changes to `dsh-claude-style` are documented here, newest first.
 
+## [0.25.1] - 2027-01-02
+
+[中文](#cn-0.25.1) | [English](#en-0.25.1)
+
+<h3 id="cn-0.25.1">体验优化</h3>
+
+- 吉祥物悬浮气泡的会话费用包含子智能体，并显示计入的数量（#677）
+- 宽表格在从左到右排版下的边缘阴影改由滚动方向状态直接切换，去掉逐帧滚动时间线动画以减轻横向滚动时的主线程工作
+- 宽表格横向滚动条改用浏览器内置细滚动条，拖动走合成器而不再卡顿，外观变为系统细条样式且不再有悬停变色
+
+### 问题修复
+
+- 修复新版 DSH 在短窗口中附件与工具栏重叠、展开按钮出现时机不准，以及展开草稿换行后发送动画显示旧内容的问题
+- 修复输入框样式压制新版宿主展开与收起功能的问题，并在已归档会话列表中过滤正在删除的会话
+- 修复新版宿主首页开启水波纹字符背景后仍然空白的问题（#678）
+- 修复新版消息动作槽绕过附件和空正文保护的问题，并让未完成回答的动作跟随轮次结算
+- 修复新版 DSH 的可展开输入框在 dsh-mobile 专用手机页上丢失工具栏换行和按钮触控尺寸的问题
+- 修复 dsh-mobile 专用手机页面上 Claude 标志与对话选中线重叠且标题被遮挡的问题（#684）
+- 修复 dsh-mobile 专用手机页上提问卡片被移出宿主布局导致左缘、圆角与选项被裁切的问题（#688）
+- 修复从版本历史打开旧版本后仍被当作非活动版本隐藏的问题，打开时将其设为活动版本并取消归档，原活动版本退回版本历史
+- 修复消息回退时可能短暂切换到空会话并触发侧栏加载错误的问题
+- 修复全局搜索无法找到已归档会话的问题
+
+<h3 id="en-0.25.1">Improvements</h3>
+
+- Include subagent costs and their count in the mascot’s session total (#677)
+- Switch wide-table edge shadows in left-to-right layout directly from scroll direction state and drop the per-frame scroll-timeline animation to reduce main-thread work during horizontal scrolling
+- Use the browser's built-in thin horizontal scrollbar for wide tables so dragging runs on the compositor, with the system thin style and no hover colour
+
+### Bug Fixes
+
+- Keep attachments clear of the toolbar in short windows, show the expand button at the third line, and animate the submitted text after editing an expanded draft in DSH
+- Allow the host composer expand and collapse controls to work inside the inline composer style, and filter in-flight deleting sessions out of the archived list
+- Restore the ripple glyph background on the new conversation page in recent hosts (#678)
+- Restore the attachment and empty-text guards on the new message action slots and refresh answer actions when a turn settles
+- Restore toolbar wrapping and button touch targets on dsh-mobile pages with DSH’s expandable composer
+- Keep the Claude mark and the selected conversation tab apart on dsh-mobile pages while leaving the session title visible (#684)
+- Keep the host question card in its own layout on dedicated dsh-mobile pages so the card stays inside the viewport (#688)
+- Fix an older revision opened from revision history staying hidden as inactive by making it the active version and unarchiving it, while the previous active version returns to revision history
+- Fix a brief switch to a blank conversation and a sidebar loading error during message rewinds
+- Include archived sessions in global search results
+
 ## [0.25.0] - 2026-12-29
 
 [中文](#cn-0.25.0) | [English](#en-0.25.0)

@@ -1,8 +1,0 @@
-{
-  "at": "2027-01-02",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复消息回退时可能短暂切换到空会话并触发侧栏加载错误的问题",
-  "en": "Fix a brief switch to a blank conversation and a sidebar loading error during message rewinds"
-}

@@ -1,8 +1,0 @@
-{
-  "at": "2027-01-02",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复新版 DSH 在短窗口中附件与工具栏重叠、展开按钮出现时机不准，以及展开草稿换行后发送动画显示旧内容的问题",
-  "en": "Keep attachments clear of the toolbar in short windows, show the expand button at the third line, and animate the submitted text after editing an expanded draft in DSH"
-}

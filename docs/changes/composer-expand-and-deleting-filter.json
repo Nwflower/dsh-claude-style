@@ -1,8 +1,0 @@
-{
-  "at": "2027-01-01",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复输入框样式压制新版宿主展开与收起功能的问题，并在已归档会话列表中过滤正在删除的会话",
-  "en": "Allow the host composer expand and collapse controls to work inside the inline composer style, and filter in-flight deleting sessions out of the archived list"
-}

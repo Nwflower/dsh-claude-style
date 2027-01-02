@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-30",
-  "group": "improvements",
-  "order": 1,
-  "external": true,
-  "zh": "宽表格横向滚动条改用浏览器内置细滚动条，拖动走合成器而不再卡顿，外观变为系统细条样式且不再有悬停变色",
-  "en": "Use the browser's built-in thin horizontal scrollbar for wide tables so dragging runs on the compositor, with the system thin style and no hover colour"
-}

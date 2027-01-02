@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-31",
-  "group": "improvements",
-  "order": 0,
-  "external": true,
-  "zh": "吉祥物悬浮气泡的会话费用包含子智能体，并显示计入的数量（#677）",
-  "en": "Include subagent costs and their count in the mascot’s session total (#677)"
-}

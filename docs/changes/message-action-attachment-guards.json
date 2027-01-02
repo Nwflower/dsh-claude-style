@@ -1,8 +1,0 @@
-{
-  "at": "2027-01-01",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复新版消息动作槽绕过附件和空正文保护的问题，并让未完成回答的动作跟随轮次结算",
-  "en": "Restore the attachment and empty-text guards on the new message action slots and refresh answer actions when a turn settles"
-}

@@ -1,8 +1,0 @@
-{
-  "at": "2026-12-31",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复新版宿主首页开启水波纹字符背景后仍然空白的问题（#678）",
-  "en": "Restore the ripple glyph background on the new conversation page in recent hosts (#678)"
-}

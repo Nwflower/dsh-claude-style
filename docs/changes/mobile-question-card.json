@@ -1,8 +1,0 @@
-{
-  "at": "2027-01-02",
-  "group": "fixes",
-  "order": 0,
-  "external": true,
-  "zh": "修复 dsh-mobile 专用手机页上提问卡片被移出宿主布局导致左缘、圆角与选项被裁切的问题（#688）",
-  "en": "Keep the host question card in its own layout on dedicated dsh-mobile pages so the card stays inside the viewport (#688)"
-}
