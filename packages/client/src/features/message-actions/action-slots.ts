@@ -35,31 +35,54 @@ export function installMessageActionSlots(
     bridge.onActiveChange(next)
   }
 
+  const actionNames = ['rerun', 'retract', 'edit', 'delete', 'history'] as const
+  type SlotView = { key: string, labels: MessageActionLabels }
+  const signatureOf = (handlers: MessageActionHandlers | null, labels: MessageActionLabels) => handlers === null
+    ? 'none'
+    : [actionNames.filter(name => handlers[name] !== undefined).join(','), ...actionNames.map(name => labels[name])].join('\0')
+
   function ActionSlotItem() {
     const seatRef = React.useRef<HTMLSpanElement | null>(null)
-    const [tick, setTick] = React.useState(0)
-    const [handlers, setHandlers] = React.useState<MessageActionHandlers | null>(null)
-
-    React.useEffect(() => bridge.subscribe(() => { setTick(value => value + 1) }), [])
+    const handlersRef = React.useRef<MessageActionHandlers | null>(null)
+    const [view, setView] = React.useState<SlotView | null>(null)
 
     React.useLayoutEffect(() => {
-      const seat = seatRef.current
-      const line = seat?.closest<HTMLElement>(`[${MESSAGE_ACTION_ROW_ATTRIBUTE}]`) ?? null
-      const answer = line === null ? null : answerRowOf(line)
-      const row = line?.closest<HTMLElement>(USER_ROW_SELECTOR) ?? answer
-      if (line === null || row === null) {
-        setHandlers(null)
-        return
+      const refresh = () => {
+        const seat = seatRef.current
+        const line = seat?.closest<HTMLElement>(`[${MESSAGE_ACTION_ROW_ATTRIBUTE}]`) ?? null
+        const answer = line === null ? null : answerRowOf(line)
+        const row = line?.closest<HTMLElement>(USER_ROW_SELECTOR) ?? answer
+        if (line === null || row === null) {
+          handlersRef.current = null
+          setView(previous => previous === null ? previous : null)
+          return
+        }
+        const nextHandlers = bridge.getHandlers(row, line)
+        handlersRef.current = nextHandlers
+        const nextLabels = bridge.getLabels()
+        const nextKey = signatureOf(nextHandlers, nextLabels)
+        setView(previous => previous !== null && previous.key === nextKey ? previous : { key: nextKey, labels: nextLabels })
       }
-      setHandlers(bridge.getHandlers(row, line))
-    }, [tick])
+      refresh()
+      return bridge.subscribe(refresh)
+    }, [])
+
+    function proxiedHandlers(key: string): MessageActionHandlers {
+      const [actionPart = ''] = key.split('\0', 1)
+      const actions = new Set(actionPart.split(',').filter(Boolean))
+      const handlers: MessageActionHandlers = {}
+      for (const name of actionNames) {
+        if (actions.has(name)) handlers[name] = () => { handlersRef.current?.[name]?.() }
+      }
+      return handlers
+    }
 
     return React.createElement(
       'span',
       { ref: seatRef, className: BUTTONS_SEAT_CLASS, [BUTTONS_SEAT_ATTRIBUTE]: '' },
-      handlers === null
+      view === null || view.key === 'none'
         ? null
-        : React.createElement(MessageActionButtons, { labels: bridge.getLabels(), handlers }),
+        : React.createElement(MessageActionButtons, { labels: view.labels, handlers: proxiedHandlers(view.key) }),
     )
   }
 

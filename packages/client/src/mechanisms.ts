@@ -92,3 +92,6 @@ export { install as installWorkspaceSwitch, WORKSPACE_SWITCH_ATTR } from './feat
 export { default as TABLE_SCROLL_SHADOW_SHEET } from './theme/table-scroll-shadow.css?raw'
 export { SLOT_BRIDGE_SLOT_KEY } from './features/model/slot-bridge'
 export { createMascotCanvas, watchMascotInk } from './features/mascot/mascot-canvas'
+export { installMessageActionSlots } from './features/message-actions/action-slots'
+export type { MessageActionSlotBridge } from './features/message-actions/action-slots'
+export { ACTION_BUTTON_ATTRIBUTE, BUTTONS_SEAT_ATTRIBUTE } from './features/message-actions/message-action-buttons'

@@ -37,6 +37,7 @@ export default defineConfig({
       '@dsh-claude-style/client/mechanisms': path.join(SRC, 'mechanisms.ts'),
       '@dsh-claude-style/contracts': path.resolve(import.meta.dirname, 'packages/contracts/src'),
       '@dsh-claude-style/engine': path.resolve(import.meta.dirname, 'packages/engine/src'),
+      '@deepseek-ai/dsh-client-ui-primitives': path.resolve(import.meta.dirname, 'packages/testing/specs/fixtures/ui-primitives.ts'),
       'virtual:dsh-claude-style/generated': GENERATED_FILE,
     },
   },
