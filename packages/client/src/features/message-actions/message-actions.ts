@@ -5,7 +5,7 @@ import { observeMatches, subscribeMutations } from '@dsh-claude-style/engine/bus
 import { buildElement } from '@dsh-claude-style/engine/dom'
 import { requestFrame } from '@dsh-claude-style/engine/frame'
 import type { HostContext } from '@dsh-claude-style/engine/host'
-import { hostUiWorkspace, hostWorkspaces, findChatTarget } from '@dsh-claude-style/engine/host'
+import { hostUiWorkspace, findChatTarget } from '@dsh-claude-style/engine/host'
 import type { HostChatTarget, HostUiWorkspaceService } from '@dsh-claude-style/contracts/services'
 import type { RewindAction } from '@dsh-claude-style/contracts/session-rewind'
 import type { FeatureUi } from '../../core/feature'
@@ -18,7 +18,7 @@ import { canRerunAnswer, canRewriteUserMessage, canUseAnswerActions } from './me
 import type manifest from './message-actions.manifest'
 import { answerPromptOf, answerRowOf, readerMessageOf } from './message-cut'
 import type { ReaderMessage } from './message-cut'
-import { executeRewind, prepareRewind } from './rewind-client'
+import { activateRevision, executeRewind, prepareRewind } from './rewind-client'
 import { closeRewindDialogs, confirmRewind, dismissRewindConfirmations, openRevisionHistory } from './rewind-dialog'
 import { applyForkArtifactVisibility, applyRevisionVisibility, clearRevisionVisibility, conversationFor, refreshConversations, rowSession, REVISIONS_CHANGED_EVENT } from './revision-history'
 
@@ -37,7 +37,7 @@ import { applyForkArtifactVisibility, applyRevisionVisibility, clearRevisionVisi
  *
  * 四个动作共用确认计划（rewind-client.ts）：DSH 仍从消息前 fork，插件恢复
  * 目标检查点并把新旧 Session 收进同一条逻辑对话。侧边栏只显示活动版本，
- * 原 Session 一个事件都不动，可从版本历史打开（D111）。
+ * 原 Session 一个事件都不动，从版本历史打开旧版本会将它设为活动版本（D111）。
  *
  * dsh-rewind 在页面上时，四个动作交给它：按钮不画，编辑框与确认对话框随即
  * 收起；版本隐藏与版本历史按钮照旧，它们不写会话（D111）。
@@ -304,12 +304,13 @@ export function install(ctx: HostContext, ui: FeatureUi<typeof manifest>) {
           // Reading revisions is safe while the previous submission settles; it never forks or writes.
           try {
             openRevisionHistory(history, sessionId => {
-              const archives = hostWorkspaces(ctx)
               const workspace = hostUiWorkspace(ctx) as HostUiWorkspaceService | null
-              if (archives === null) throw new Error('message-actions: host workspaces service is unavailable')
               if (workspace === null || typeof workspace.openSession !== 'function') throw new Error('message-actions: host uiWorkspace.openSession is unavailable')
-              // The dialog closes immediately; navigation errors surface through the same toast as every other action.
-              void archives.unarchiveSession(sessionId).then(() => { workspace.openSession(sessionId) }).catch(report)
+              // The dialog closes immediately; the opened revision becomes active before its session is shown.
+              void activateRevision(sessionId)
+                .then(() => refreshConversations())
+                .then(() => { workspace.openSession(sessionId) })
+                .catch(report)
             })
           } catch (error) {
             report(error)

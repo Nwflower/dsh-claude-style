@@ -1,7 +1,7 @@
 /** Browser orchestration: plan, fork through DSH, then commit files and lineage through the plugin. */
 import type { HostContext } from '@dsh-claude-style/engine/host'
 import { hostSessions } from '@dsh-claude-style/engine/host'
-import { SESSION_REWIND_COMMIT_PATH, SESSION_REWIND_PLAN_PATH } from '@dsh-claude-style/contracts/routes'
+import { SESSION_REWIND_ACTIVATE_PATH, SESSION_REWIND_COMMIT_PATH, SESSION_REWIND_PLAN_PATH } from '@dsh-claude-style/contracts/routes'
 import type { LogicalConversation, RewindAction, RewindPlan } from '@dsh-claude-style/contracts/session-rewind'
 import type { ReaderMessage } from './message-cut'
 import { openRewindSession, seedDraft } from './message-cut'
@@ -28,6 +28,10 @@ export function prepareRewind(message: ReaderMessage): Promise<RewindPlan> {
     messageSeq: message.seq,
     turn: message.turn,
   })
+}
+
+export function activateRevision(sessionId: string): Promise<LogicalConversation> {
+  return request<LogicalConversation>(SESSION_REWIND_ACTIVATE_PATH, { sessionId })
 }
 
 export async function executeRewind(

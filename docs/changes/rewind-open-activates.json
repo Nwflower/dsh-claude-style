@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-28",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复从版本历史打开旧版本后仍被当作非活动版本隐藏的问题，打开时将其设为活动版本并取消归档，原活动版本退回版本历史",
+  "en": "Fix an older revision opened from revision history staying hidden as inactive by making it the active version and unarchiving it, while the previous active version returns to revision history"
+}
