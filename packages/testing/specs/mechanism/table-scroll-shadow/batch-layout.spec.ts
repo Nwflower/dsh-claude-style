@@ -1,8 +1,9 @@
 /**
  * Wide table edge shadows run declaratively through `@container scroll-state`
- * overflow gating and an inline scroll-timeline on sticky pseudo-elements
- * inside the table scroll container, without sibling overlays, horizontal
- * sibling displacement, or geometry reads.
+ * on sticky pseudo-elements inside the table scroll container, without sibling
+ * overlays, horizontal sibling displacement, or geometry reads. LTR edge state
+ * uses the physical direction queries; RTL keeps the named inline
+ * scroll-timeline for Chromium's fractional-width rounding bug.
  *
  * @capability table-scroll-shadow
  * @features core
@@ -63,6 +64,8 @@ test('scroll-state drives edge shadows across scroll and resize without overlays
   await frames(2)
   expect([...block.children]).toEqual([wide, narrow])
   expect(block.style.position).toBe('')
+  expect(getComputedStyle(wide).scrollTimeline).toBe('none')
+  expect(getComputedStyle(wide, '::before').animationName).toBe('none')
   expect(getComputedStyle(wide, '::before').opacity).toBe('0')
   expect(getComputedStyle(wide, '::after').opacity).toBe('1')
   expect(getComputedStyle(narrow, '::before').opacity).toBe('0')

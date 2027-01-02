@@ -192,6 +192,14 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"] {
   max-width: var(--dsh-chat-content-width, 100%) !important;
   margin-left: auto !important;
   margin-right: auto !important;
+  /* Standard scrollbar properties make Chromium ignore the host's WebKit
+     scrollbar skin for this frame, so its horizontal bar drags on the
+     compositor instead of the main thread. The local width token matches the
+     standard thin bar height (10px in Chromium on Linux) that the host
+     reserves while the hover-revealed bar is hidden. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsh-scrollbar-thumb) transparent;
+  --dsh-scrollbar-width: 10px;
 }
 
 body[data-dsh-claude-style] [data-dsh-claude-part~="table-scroll"] table {
