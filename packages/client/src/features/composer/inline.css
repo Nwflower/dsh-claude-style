@@ -214,41 +214,55 @@ body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-c
 }
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] [data-input-scroll],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-input-scroll] {
-  --dsh-claude-scroll-chrome-y: 16px;
+  --dsh-claude-draft-bottom: 7px;
   background: var(--dsw-specific-input-major, #ffffff);
   border: 1px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsh-claude-input-corner-radius);
   flex: 0 1 auto;
   min-height: 38px;
-  height: min(calc(var(--dsh-composer-content-height) + var(--dsh-claude-scroll-chrome-y, 16px)), var(--composer-rest-height, var(--dsh-composer-text-max-height, 180px)));
   box-sizing: border-box;
   display: block;
   width: 100%;
   max-width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 7px 40px 7px 14px;
+  padding: 7px 40px 0 14px;
   margin: 0;
   position: relative;
   z-index: 2;
   cursor: text;
   box-shadow: 0 1px 3px rgba(20, 20, 19, 0.03);
-  transition: var(--dsh-composer-transition-properties, height var(--dsh-claude-timing-surface), max-height var(--dsh-claude-timing-surface)), border-color var(--dsh-claude-timing-feedback), box-shadow var(--dsh-claude-timing-feedback);
+  transition-property: var(--dsh-composer-transition-properties, height, max-height, border-color, box-shadow);
 }
 body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"][data-has-attachments="true"] [data-input-scroll],
 body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-has-attachments="true"] [data-input-scroll] {
-  --dsh-claude-scroll-chrome-y: 15px;
+  --dsh-claude-draft-bottom: 6px;
   border-top: none;
   border-radius: 0 0 var(--dsh-claude-input-corner-radius) var(--dsh-claude-input-corner-radius);
   /* Seamless join with attachment rail above: 1px negative margin prevents subpixel seam without clipping thumbnails */
   margin-top: -1px;
   min-height: 32px;
-  padding: 8px 40px 6px 14px;
+  padding-top: 8px;
 }
-body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"][data-composer-expanded] [data-input-scroll],
-body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card][data-composer-expanded] [data-input-scroll] {
-  height: var(--composer-expanded-height);
-  max-height: var(--composer-expanded-height);
+/* Older hosts put the scrollport directly in the card and size it by content. */
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] > [data-input-scroll],
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] > [data-input-scroll] {
+  padding-bottom: var(--dsh-claude-draft-bottom);
+  transition: border-color var(--dsh-claude-timing-feedback), box-shadow var(--dsh-claude-timing-feedback);
+}
+/* DSH compares the grow box with three line heights. Keep the bottom inset
+   inside that measurement, as fractional zoom can round three lines just
+   below the threshold. The text and its overlays keep their origin (D115). */
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"] [data-dsh-claude-part~="composer-draft"] > [data-input-scroll] > [data-dsh-claude-part~="input-grow"],
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-dsh-claude-part~="composer-draft"] > [data-input-scroll] > [data-dsh-claude-part~="input-grow"] {
+  padding-bottom: var(--dsh-claude-draft-bottom);
+  line-height: var(--dsh-claude-input-line-height);
+}
+/* Only the top inset and borders remain outside the measured box: 7 + 2,
+   or 8 + 1 with an attachment. DSH owns the expanded height and both caps. */
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="inline"]:not([data-composer-expanded]) [data-dsh-claude-part~="composer-draft"] > [data-input-scroll],
+body[data-dsh-claude-style] [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card]:not([data-composer-expanded]) [data-dsh-claude-part~="composer-draft"] > [data-input-scroll] {
+  height: min(calc(var(--dsh-composer-content-height) + 9px), var(--composer-rest-height));
 }
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) [data-composer-card][data-composer-variant="inline"] [data-input-scroll],
 body[data-dsh-claude-style]:not([data-ds-dark-theme]) [data-dsh-claude-part~="composer-stack"]:not([data-composer-variant="hero"]) [data-composer-card] [data-input-scroll] {

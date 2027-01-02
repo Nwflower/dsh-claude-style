@@ -36,17 +36,18 @@ body[data-dsh-claude-style] [data-composer-card] {
   transition: border-color var(--dsh-claude-timing-feedback), box-shadow var(--dsh-claude-timing-feedback);
 }
 
-/* Input height, by composer variant. The hero (new conversation) keeps the
-   tall 86px field it was tuned to. An active conversation instead hugs its
-   draft: the shipped 36px floor holds exactly one line, the contenteditable
-   then grows a line at a time, and .scroll caps the box at
-   --dsh-composer-text-max-height before it starts scrolling. Both hooks are
-   ancestors of the field, so :is() also keeps the tall field through the
-   settling frame, while an active composer matches neither. */
+/* Keep the tall hero field through the settling frame. When DSH measures
+   the editor for its third-line toggle, the scrollport must own the extra
+   space or an empty editor already qualifies for expansion. */
 body[data-dsh-claude-style] :is([data-dsh-claude-part~="composer-hero"], [data-phase="hero"]) [data-composer-input] {
   min-height: 86px;
 }
 
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="hero"] [data-dsh-claude-part~="composer-draft"] > [data-input-scroll] {
+  min-height: min(86px, var(--composer-rest-height));
+}
+
+body[data-dsh-claude-style] [data-composer-card][data-composer-variant="hero"] [data-dsh-claude-part~="composer-draft"] [data-composer-input],
 body[data-dsh-claude-style] [data-composer-input] {
   min-height: 36px;
   height: auto;

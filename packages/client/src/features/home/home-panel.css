@@ -90,12 +90,17 @@ body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-clau
    slot or plugin container around `conversation.composer.bar` cannot drop the
    card back to order 0 under the greeting. DSH 0.4.1-alpha.2 gives InputBar's
    root and card `flex: 1 1 auto`, which would eat the full-height studio
-   column and defeat the context row's `margin-top: auto`; `flex: 0 1 auto`
-   keeps the card hugging its content at the bottom while still shrinking on
-   short viewports or expanded drafts. */
+   column and defeat the context row's `margin-top: auto`. Let the card hug
+   its content at the bottom. */
 body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-claude-part~="composer-hero"] :is([data-dsh-claude-holds~="composer-card"], [data-composer-card]) {
   order: 3;
   flex: 0 1 auto;
+}
+
+/* The restyled attachment rail and toolbar must fit alongside the editor.
+   Let the scrollable dashboard give up space before those rows overlap. */
+body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"][data-dsh-claude-composer-active] [data-dsh-claude-part~="composer-hero"] :is([data-dsh-claude-holds~="composer-card"], [data-composer-card]) {
+  min-height: auto;
 }
 
 body[data-dsh-claude-style][data-dsh-claude-home-layout="studio"] [data-dsh-claude-part~="composer-hero"] :is([data-dsh-claude-holds~="hero-workspace-row"], [data-dsh-claude-part~="hero-workspace-row"]) {

@@ -5,7 +5,7 @@
  *
  * @capability home-layout
  * @features home,composer,home-ripple
- * @risk The home page's left-hand content reads ragged, and the permission line slips away from the draft it belongs to.
+ * @risk The home page's text loses its common left edge, or a draft clips the toolbar or offers expansion at the wrong height.
  */
 import { host, spec, surface } from '../../fixtures/behaviour.mjs'
 import { CONVERSATION_PARTS } from '@dsh-claude-style/engine/parts-table'
@@ -17,6 +17,7 @@ const INPUT = host('composer.input')
 const SCROLLER = host('chat.scroller')
 const ROOT_SLOT = host('shell.root-slot')
 const SCROLL_ATTRIBUTE = host.attribute('composer.scroll')
+const EXPANDED = host('composer.expanded')
 const PHASE_ATTRIBUTE = host('shell.phase')
 const PART_ATTRIBUTE = surface.attribute('skin.part')
 const STACK = `[${PART_ATTRIBUTE}~="composer-stack"]`
@@ -139,13 +140,13 @@ export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ tes
     }
   })
 
-  test('the studio home keeps the 0.4.1-alpha.2 input bar content-sized, unclipped, and expandable', async (t) => {
+  async function mountExpandable(t) {
     await mountStudio(t)
-    const EXPANDED = host('composer.expanded')
     const draftClass = partClass(CONVERSATION_PARTS, 'composer-draft')
+    const growClass = partClass(CONVERSATION_PARTS, 'input-grow')
     const resizeClass = partClass(CONVERSATION_PARTS, 'composer-resize')
     const rowClass = partClass(CONVERSATION_PARTS, 'row')
-    const setup = await t.page.evaluate(([cardSelector, scrollAttribute, stackSelector, rootClass, draftCls, resizeCls, rowCls, partAttr]) => {
+    await t.page.evaluate(([cardSelector, scrollAttribute, stackSelector, rootClass, draftCls, resizeCls, rowCls, partAttr, growCls, expanded]) => {
       const stack = document.querySelector(stackSelector)
       const card = document.querySelector(cardSelector)
       const scroll = card?.querySelector(`[${scrollAttribute}]`)
@@ -153,9 +154,10 @@ export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ tes
       const style = document.createElement('style')
       style.textContent = [
         `.${rootClass} { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }`,
-        `.test-host-card { flex: 1 1 auto; min-height: 0; }`,
+        `.test-host-card { flex: 1 1 auto; min-height: 0; line-height: 24px; }`,
         `.${draftCls} { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; --composer-rest-height: 230px; --composer-expanded-height: 480px; }`,
         `.test-host-scroll { flex: 1 1 auto; min-height: 36px; height: min(var(--dsh-composer-content-height), var(--composer-rest-height)); max-height: var(--composer-rest-height); }`,
+        `.test-host-card[${expanded}] > .${draftCls} > .test-host-scroll { height: var(--composer-expanded-height); max-height: var(--composer-expanded-height); }`,
         `.${resizeCls} { position: absolute; inset: 2px 10px auto auto; width: 28px; height: 28px; }`,
       ].join('\n')
       document.head.prepend(style)
@@ -174,7 +176,10 @@ export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ tes
       card.insertBefore(draft, scroll)
       draft.append(scroll)
       scroll.classList.add('test-host-scroll')
-      scroll.style.setProperty('--dsh-composer-content-height', '24px')
+      const grow = document.createElement('div')
+      grow.className = growCls
+      grow.append(...scroll.childNodes)
+      scroll.append(grow)
 
       const resize = document.createElement('button')
       resize.type = 'button'
@@ -188,10 +193,28 @@ export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ tes
         row.style.height = '28px'
         card.append(row)
       }
-      return true
-    }, [CARD, SCROLL_ATTRIBUTE, STACK, localClass('root'), draftClass, resizeClass, rowClass, PART_ATTRIBUTE])
-    t.expectThat.equal(setup, true, 'fixture mounted')
+    }, [CARD, SCROLL_ATTRIBUTE, STACK, localClass('root'), draftClass, resizeClass, rowClass, PART_ATTRIBUTE, growClass, EXPANDED])
     await t.settle()
+  }
+
+  // DSH measures the grow wrapper's border box and compares it with three
+  // line heights. The scrollport itself may have a larger visual minimum.
+  async function writeLines(t, count) {
+    const overTwo = await t.page.evaluate(([inputSelector, scrollAttribute, lines]) => {
+      const input = document.querySelector(inputSelector)
+      const scroll = input.closest(`[${scrollAttribute}]`)
+      input.textContent = Array(lines).fill('Text').join('\n')
+      const content = getComputedStyle(scroll.firstElementChild)
+      scroll.style.setProperty('--dsh-composer-content-height', content.height)
+      return Number.parseFloat(content.height) >= 3 * Number.parseFloat(content.lineHeight)
+    }, [INPUT, SCROLL_ATTRIBUTE, count])
+    await t.settle()
+    return overTwo
+  }
+
+  test('the studio home keeps the 0.4.1-alpha.2 input bar content-sized, unclipped, and expandable', async (t) => {
+    await mountExpandable(t)
+    await writeLines(t, 1)
 
     const measure = () => t.page.evaluate(([cardSelector, scrollAttribute, stackSelector, partAttr]) => {
       const stack = document.querySelector(stackSelector)
@@ -222,10 +245,7 @@ export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ tes
     t.expectThat.equal(Number(single.resizeZ) > Number(single.scrollZ), true,
       `expand button stacks above input scroll: ${JSON.stringify(single)}`)
 
-    await t.page.evaluate(([cardSelector, scrollAttribute]) => {
-      document.querySelector(cardSelector).querySelector(`[${scrollAttribute}]`).style.setProperty('--dsh-composer-content-height', '48px')
-    }, [CARD, SCROLL_ATTRIBUTE])
-    await t.settle()
+    await writeLines(t, 2)
     const twoLine = await measure()
     t.expectThat.equal(Math.abs(twoLine.scrollHeight - 64) <= 1, true,
       `content height adds 16px border-box chrome without clipping: ${JSON.stringify(twoLine)}`)
@@ -237,6 +257,44 @@ export default spec({ page: 'automode-hero', bands: ['wide', 'medium'] }, ({ tes
     const expanded = await measure()
     t.expectThat.equal(Math.abs(expanded.scrollHeight - 480) <= 1, true,
       `expanded composer reaches host expanded height: ${JSON.stringify(expanded)}`)
+
+    await t.page.evaluate(([cardSelector, attr]) => document.querySelector(cardSelector).removeAttribute(attr), [CARD, EXPANDED])
+    await t.settle()
+    const collapsed = await measure()
+    t.expectThat.equal(Math.abs(collapsed.scrollHeight - twoLine.scrollHeight) <= 1, true, 'collapse restores the draft height')
+
+    await t.page.evaluate(([cardSelector, stackSelector, scrollAttribute, attr]) => {
+      const card = document.querySelector(cardSelector)
+      const scroll = card.querySelector(`[${scrollAttribute}]`)
+      document.querySelector(stackSelector).style.height = '220px'
+      const rail = document.createElement('div')
+      rail.style.flex = '0 0 160px'
+      scroll.before(rail)
+      scroll.parentElement.style.maxHeight = '230px'
+      card.setAttribute(attr, '')
+    }, [CARD, STACK, SCROLL_ATTRIBUTE, EXPANDED])
+    await t.settle()
+    const short = await measure()
+    t.expectThat.equal(short.rowGap >= 0 && short.scrollHeight >= single.scrollHeight, true,
+      `attachment and draft stay above the toolbar in a short window: ${JSON.stringify(short)}`)
+  })
+
+  test('only the third line crosses the host expansion threshold at fractional zoom', async (t) => {
+    await mountExpandable(t)
+    await t.prefs({ pageZoom: '120' })
+    t.expectThat.equal(await writeLines(t, 2), false, 'two lines stay below the threshold')
+    t.expectThat.equal(await writeLines(t, 3), true, 'three lines reach the threshold')
+  })
+
+  test('the tall classic field does not count its empty space as three lines', async (t) => {
+    await mountExpandable(t)
+    await t.prefs({ homeLayout: 'classic' })
+    t.expectThat.equal(await writeLines(t, 0), false, 'the empty field has no expand control')
+    const tall = await t.page.evaluate(([selector, scrollAttribute]) => {
+      const input = document.querySelector(selector)
+      return input.closest(`[${scrollAttribute}]`).clientHeight > input.clientHeight
+    }, [INPUT, SCROLL_ATTRIBUTE])
+    t.expectThat.equal(tall, true, 'the classic field reserves more space than the editor')
   })
 
   test('the classic home tray stays compact under the composer card', async (t) => {
