@@ -1,0 +1,8 @@
+{
+  "at": "2027-01-01",
+  "group": "fixes",
+  "order": 0,
+  "external": true,
+  "zh": "修复全局搜索无法找到已归档会话的问题",
+  "en": "Include archived sessions in global search results"
+}
